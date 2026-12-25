@@ -5,6 +5,8 @@ extends SceneTree
 ##  - 点开 → 9.1 历史 POMCUS 开关按钮在「关 ↔ 开」之间切换 profile.pomcus_enabled；
 ##  - 2.3b 候选逐枚列在窗里，点按钮在「进盒 ↔ 普通增援」之间切换 profile.special_choice；
 ##  - 非 IC 作品（FJ）不出现该按钮、窗也不显。
+##  - review 修正：撤回不回滚选项；1945（无站点）禁用 9.1；已到达候选置灰；
+##    PVE 过滤对手方候选；联机客席无入口；选项窗与回合援军窗互斥；标题通用。
 ## 运行：godot --headless --path . --script tests/test_ic_options_ui.gd
 
 var fails := 0
@@ -27,18 +29,24 @@ func _init() -> void:
 	call_deferred("_run")
 
 
-func _run() -> void:
-	var packed = load("res://main.tscn")
+func _boot(packed, work_id: String, scenario_id: String, game_mode: String = "SOLO"):
 	var app = packed.instantiate()
-	app.work_id = "iron-curtain"
-	app.scenario_id = "10.5"
-	app.game_mode = "SOLO"
+	app.work_id = work_id
+	if scenario_id != "":
+		app.scenario_id = scenario_id
+	app.game_mode = game_mode
 	app.game_seed = 20261226
 	root.add_child(app)
 	await process_frame
 	await process_frame
 	await process_frame
 	app._refresh()
+	return app
+
+
+func _run() -> void:
+	var packed = load("res://main.tscn")
+	var app = await _boot(packed, "iron-curtain", "10.5")
 
 	var gs = app.state
 	var prof = gs.profile if gs != null else null
@@ -52,6 +60,8 @@ func _run() -> void:
 	check("IC: 9.1 toggle starts off", prof.pomcus_enabled, false)
 	check_true("IC: 9.1 button text reads 关",
 		app.ic_opt_pomcus_btn.text.contains("9.1") and app.ic_opt_pomcus_btn.text.contains("关"))
+	check("IC: 1983 has POMCUS stations → 9.1 enabled", app.ic_opt_pomcus_btn.disabled, false)
+	check("IC: window title is the generic 作品选项", app.ic_opt_title.text, "作品选项（9.1 · 2.3b）")
 
 	# 9.1 开关：关 → 开 → 关
 	app.ic_opt_pomcus_btn.pressed.emit()
@@ -69,6 +79,7 @@ func _run() -> void:
 	var first: Dictionary = cands[0]
 	var uid := str(first.get("unitId", ""))
 	check("2.3b: default choice is box", str(first.get("choice", "")), "box")
+	check("2.3b: nobody has arrived yet at game start", bool(first.get("arrived", true)), false)
 	var row: Node = app.ic_opt_list.get_child(0)
 	check_true("2.3b: candidate row carries a choice button", row.get_child_count() >= 2)
 	var b: Button = row.get_child(1)
@@ -82,26 +93,101 @@ func _run() -> void:
 	check("2.3b: pressing it again goes back to box", prof.special_choice_of(uid), "box")
 	check("2.3b: preset cleared back to box", str(prof.special_choice.get(uid, "box")), "box")
 
+	# review P2：撤回不能把刚设的选项一起回滚
+	gs.push_undo("占位动作")
+	app.ic_opt_pomcus_btn.pressed.emit()
+	(app.ic_opt_list.get_child(0).get_child(1) as Button).pressed.emit()
+	check("undo: precondition — 9.1 on", prof.pomcus_enabled, true)
+	check("undo: precondition — first candidate regular", prof.special_choice_of(uid), "regular")
+	gs.undo()
+	app.ic_opt_sig = ""
+	app._refresh()
+	check("undo: 9.1 toggle survives undo (not rolled back by snapshot)", prof.pomcus_enabled, true)
+	check("undo: 2.3b preset survives undo", prof.special_choice_of(uid), "regular")
+	check_true("undo: 9.1 button text stays 开 after undo", app.ic_opt_pomcus_btn.text.contains("开"))
+	# 复位：关 9.1、候选回进盒
+	app.ic_opt_pomcus_btn.pressed.emit()
+	(app.ic_opt_list.get_child(0).get_child(1) as Button).pressed.emit()
+	check("undo: reset back to off/box", "%s/%s" % [prof.pomcus_enabled, prof.special_choice_of(uid)], "false/box")
+
+	# review P3-2：已到达的候选置灰、点了也不再改预设
+	prof.arrival_done["war|2|nato"] = true
+	app.ic_opt_sig = ""
+	app._refresh()
+	var ab: Button = app.ic_opt_list.get_child(0).get_child(1)
+	check("arrived: first candidate (war T2 nato) button disabled", ab.disabled, true)
+	check("arrived: button text reads 已到达", ab.text, "已到达")
+	ab.pressed.emit()
+	check("arrived: pressing it does not change the preset", prof.special_choice_of(uid), "box")
+	prof.arrival_done.erase("war|2|nato")
+	app.ic_opt_sig = ""
+	app._refresh()
+	var ab2: Button = app.ic_opt_list.get_child(0).get_child(1)
+	check("arrived: reverting arrival_done re-enables the button", ab2.disabled, false)
+	check("arrived: button back to 进盒", ab2.text, "进盒")
+
+	# review P3-3a：PVE 下对手方（AI）的候选不列入
+	var n_all: int = cands.size()
+	var n_nato := 0
+	for c in cands:
+		if str(c.get("side", "")) == "nato":
+			n_nato += 1
+	app.game_mode = "PVE"
+	app.ai_side = "wp"
+	check("PVE: _ic_opt_candidates keeps own side only", app._ic_opt_candidates(prof).size(), n_nato)
+	app.ic_opt_sig = ""
+	app._refresh_ic_opt_window()
+	check("PVE: options list drops the AI side's candidates", app.ic_opt_list.get_child_count(), n_nato)
+	app.game_mode = "SOLO"
+	app.ai_side = ""
+	app.ic_opt_sig = ""
+	app._refresh_ic_opt_window()
+	check("SOLO: options list shows both sides again", app.ic_opt_list.get_child_count(), n_all)
+
+	# review P3-3b：联机客席没有入口（选项由房主设定）
+	app.net_guest = RefCounted.new()
+	check_true("NET guest: _ic_opt_mod() is null", app._ic_opt_mod() == null)
+	app.net_guest = null
+	check_true("NET guest: host/solo still has the options hook", app._ic_opt_mod() != null)
+
 	# 关窗
 	app.ic_opt_btn.pressed.emit()
 	check_true("IC: clicking the tool button again hides the window", not app.ic_opt_window.visible)
+
+	# review P3-4：选项窗与回合援军窗同占右上，互斥显示
+	app.track_window.visible = true
+	app.ic_opt_btn.pressed.emit()
+	check_true("overlap: opening options closes the track window", not app.track_window.visible)
+	check_true("overlap: options window is open", app.ic_opt_window.visible)
+	app._open_track_window(1, {"nato_units": ["IC5761"]})
+	check_true("overlap: opening the track window closes options", not app.ic_opt_window.visible)
+	check_true("overlap: track window is shown", app.track_window.visible)
+	app.track_window.visible = false
 
 	# 非 IC 作品（FJ）：按钮不显、窗不显
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
-	var app2 = packed.instantiate()
-	app2.work_id = "fallschirmjaeger"
-	app2.game_mode = "SOLO"
-	app2.game_seed = 20261226
-	root.add_child(app2)
-	await process_frame
-	await process_frame
-	await process_frame
-	app2._refresh()
+	var app2 = await _boot(packed, "fallschirmjaeger", "")
 	check_true("FJ: '作品选项' button stays hidden", app2.ic_opt_btn != null and not app2.ic_opt_btn.visible)
 	check_true("FJ: options window stays hidden", not app2.ic_opt_window.visible)
 	check_true("FJ: _ic_opt_mod() is null", app2._ic_opt_mod() == null)
+	root.remove_child(app2)
+	app2.queue_free()
+	await process_frame
+
+	# review P3-1：1945 剧本（10.1）无 POMCUS 站点 → 9.1 按钮禁用、点了也不生效
+	var app3 = await _boot(packed, "iron-curtain", "10.1")
+	var prof3 = app3.state.profile
+	check("1945: pomcus_available() is false", prof3.pomcus_available(), false)
+	check_true("1945: 作品选项 button still shown (title + 2.3b note)", app3.ic_opt_btn.visible)
+	app3.ic_opt_btn.pressed.emit()
+	check("1945: options window opens", app3.ic_opt_window.visible, true)
+	check("1945: 9.1 button disabled (no POMCUS stations this era)", app3.ic_opt_pomcus_btn.disabled, true)
+	check_true("1945: 9.1 button text reads 不适用", app3.ic_opt_pomcus_btn.text.contains("不适用"))
+	app3.ic_opt_pomcus_btn.pressed.emit()
+	check("1945: pressing the disabled 9.1 button keeps pomcus off", prof3.pomcus_enabled, false)
+	check("1945: 10.1 has no 2.3b candidates → single note label", app3.ic_opt_list.get_child_count(), 1)
 
 	print("IC OPTIONS UI  pass=%d fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)

@@ -4892,8 +4892,12 @@ func _open_track_window(turn_no: int, data: Dictionary) -> void:
 			flow.add_child(_track_counter(str(uid)))
 		rows += int(ceil(float(ids.size()) / 9.0))
 	track_window.size = Vector2(430, clampf(66.0 + float(rows) * 45.0, 120.0, 316.0))
-	# 靠右上，避开左侧的指派 / 增援窗。
+	# 靠右上，避开左侧的指派 / 增援窗。作品选项窗也停在右上（同 y）：让位，别互相盖住。
 	track_window.position = Vector2(maxf(6.0, size.x - track_window.size.x - 10.0), 46.0)
+	if ic_opt_window != null and ic_opt_window.visible:
+		ic_opt_window.visible = false
+		ic_opt_sig = ""
+		_refresh_ic_opt_window()
 	track_window.visible = true
 	track_window.move_to_front()
 
@@ -14941,13 +14945,37 @@ var ic_opt_sig := ""
 
 
 ## 带选项钩子的作品（IC profile：special_candidates / set_pomcus_enabled）才出这块面板。
+## 联机客席不给入口：选项由房主（裁判）设定，客席本地改了也会被下一次视图同步覆盖。
 func _ic_opt_mod():
 	if state == null or state.profile == null:
 		return null
 	if not state.profile.has_method("special_candidates") \
 			or not state.profile.has_method("set_pomcus_enabled"):
 		return null
+	if _is_net() and net_guest != null:
+		return null
 	return state.profile
+
+
+## 2.3b 候选里本机玩家能决定的那些：PVE 下对手方（AI）的候选不给人类改；
+## 同机（SOLO）与联机房主（裁判）看全表。
+func _ic_opt_candidates(prof) -> Array:
+	var out: Array = []
+	for it in prof.special_candidates():
+		if _is_pve() and ai_side != "" and str(it.get("side", "")) == ai_side:
+			continue
+		out.append(it)
+	return out
+
+
+## 选项是「设置项」不是行动：改完把撤回栈里各快照的 work_state 同步成新值，
+## 否则玩家切完选项再按「撤回」，选项会跟着旧快照一起回滚。
+func _ic_opt_sync_undo(prof) -> void:
+	if state == null or prof == null or not state.has_method("patch_undo_work_state"):
+		return
+	state.patch_undo_work_state(func(ws: Dictionary):
+		ws["pomcus_enabled"] = bool(prof.pomcus_enabled)
+		ws["special_choice"] = prof.special_choice.duplicate())
 
 
 func _ic_opt_fit() -> void:
@@ -15004,6 +15032,9 @@ func _ic_opt_toggle() -> void:
 	if ic_opt_window == null:
 		return
 	ic_opt_window.visible = not ic_opt_window.visible
+	# 选项窗和回合援军窗都停在右上：开一个就收起另一个，别互相盖住。
+	if ic_opt_window.visible and track_window != null and track_window.visible:
+		track_window.visible = false
 	ic_opt_sig = ""
 	_refresh()
 
@@ -15013,7 +15044,11 @@ func _ic_opt_toggle_pomcus() -> void:
 	var prof = _ic_opt_mod()
 	if prof == null:
 		return
+	if prof.has_method("pomcus_available") and not bool(prof.pomcus_available()):
+		_toast("9.1 不适用：本年代印面 9.1 清单没有 POMCUS 站点")
+		return
 	prof.set_pomcus_enabled(not bool(prof.pomcus_enabled))
+	_ic_opt_sync_undo(prof)
 	_toast("9.1 历史 POMCUS：%s" % ("开" if bool(prof.pomcus_enabled) else "关"))
 	ic_opt_sig = ""
 	_refresh()
@@ -15024,8 +15059,13 @@ func _ic_opt_toggle_special(uid: String) -> void:
 	var prof = _ic_opt_mod()
 	if prof == null or uid == "":
 		return
+	for it in prof.special_candidates():
+		if str(it.get("unitId", "")) == uid and bool(it.get("arrived", false)):
+			_toast("%s：这一批已到达，预设不再生效" % state.unit_name(uid))
+			return
 	var nxt := "box" if str(prof.special_choice_of(uid)) == "regular" else "regular"
 	prof.set_special_choice(uid, nxt)
+	_ic_opt_sync_undo(prof)
 	_toast("%s：%s" % [state.unit_name(uid),
 		"进 Special Assets Box" if nxt == "box" else "转普通增援（5.3b，失去登陆能力）"])
 	ic_opt_sig = ""
@@ -15048,8 +15088,9 @@ func _refresh_ic_opt_window() -> void:
 		return
 	_ic_opt_fit()
 	var bits: Array = []
-	for it in prof.special_candidates():
-		bits.append("%s:%s" % [str(it.get("unitId", "")), str(it.get("choice", ""))])
+	for it in _ic_opt_candidates(prof):
+		bits.append("%s:%s%s" % [str(it.get("unitId", "")), str(it.get("choice", "")),
+			":a" if bool(it.get("arrived", false)) else ""])
 	var sig := "%d|%s|%s|%s" % [int(prof.era()), str(bool(prof.pomcus_enabled)),
 		str(state.phase_key()), ",".join(bits)]
 	if sig == ic_opt_sig:
@@ -15059,10 +15100,18 @@ func _refresh_ic_opt_window() -> void:
 
 
 func _fill_ic_opt_window(prof) -> void:
-	ic_opt_title.text = "铁幕选项（9.1 · 2.3b）"
-	var on := bool(prof.pomcus_enabled)
-	ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：%s" % [int(prof.era()), "开" if on else "关"]
-	ic_opt_pomcus_btn.tooltip_text = "可选规则 9.1：开 → US/CA 增援改在印面点名的 POMCUS 格入场"
+	ic_opt_title.text = "作品选项（9.1 · 2.3b）"
+	var avail := true
+	if prof.has_method("pomcus_available"):
+		avail = bool(prof.pomcus_available())
+	var on := bool(prof.pomcus_enabled) and avail
+	ic_opt_pomcus_btn.disabled = not avail
+	if avail:
+		ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：%s" % [int(prof.era()), "开" if on else "关"]
+		ic_opt_pomcus_btn.tooltip_text = "可选规则 9.1：开 → US/CA 增援改在印面点名的 POMCUS 格入场"
+	else:
+		ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：不适用" % int(prof.era())
+		ic_opt_pomcus_btn.tooltip_text = "本年代印面 9.1 清单没有 POMCUS 站点 → 9.1 不适用，照 5.3b 入场"
 	_choice_button(ic_opt_pomcus_btn, on)
 	ic_opt_info.text = "9.1 默认关：开 → US/CA 增援按印面 9.1 点名 POMCUS 格入场，未列单位照 5.3b。\n" \
 		+ "2.3b：OOA 列 Special Assets 的候选逐枚二选一 —— 进盒（到达即入盒，当回合可登陆）" \
@@ -15071,24 +15120,28 @@ func _fill_ic_opt_window(prof) -> void:
 		ic_opt_list.remove_child(c)
 		c.queue_free()
 	var side_names := {"nato": "北约", "wp": "华约"}
-	for it in prof.special_candidates():
+	for it in _ic_opt_candidates(prof):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 3)
 		ic_opt_list.add_child(row)
 		var choice := str(it.get("choice", "box"))
+		var arrived := bool(it.get("arrived", false))
 		var lbl := _airbox_cell("%s T%d · %s%s" % [
 			str(side_names.get(str(it.get("side", "")), str(it.get("side", "")))),
 			int(it.get("periodTurn", 0)), str(it.get("name", it.get("unitId", ""))),
 			"" if str(it.get("period", "")) == "war" else "（Run-Up）"],
-			Color(0.88, 0.90, 0.80), 9)
+			Color(0.72, 0.72, 0.66) if arrived else Color(0.88, 0.90, 0.80), 9)
 		row.add_child(lbl)
-		var b := _airbox_btn("进盒" if choice == "box" else "普通增援", choice == "box", 74.0)
-		b.tooltip_text = "点一下切换：进 Special Assets Box / 转普通增援（5.3b）"
+		var b := _airbox_btn("已到达" if arrived else ("进盒" if choice == "box" else "普通增援"),
+			(not arrived) and choice == "box", 74.0)
+		b.disabled = arrived
+		b.tooltip_text = "这一批的到达回合已经过了（到达时已按当时预设处理，不再切换）" if arrived \
+			else "点一下切换：进 Special Assets Box / 转普通增援（5.3b）"
 		var uid := str(it.get("unitId", ""))
 		b.pressed.connect(func(): _ic_opt_toggle_special(uid))
 		row.add_child(b)
 	if ic_opt_list.get_child_count() == 0:
-		ic_opt_list.add_child(_airbox_cell("本剧本 OOA 没有列进 Special Assets 的候选单位（2.3b）。",
+		ic_opt_list.add_child(_airbox_cell("没有可设定的 2.3b 候选（OOA 未列 Special Assets，或候选属对手方）。",
 			Color(0.72, 0.72, 0.66), 9))
 
 

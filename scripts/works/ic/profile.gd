@@ -606,6 +606,14 @@ func set_pomcus_enabled(on: bool) -> void:
 	pomcus_enabled = on
 
 
+## 9.1：本剧本年代在印面 9.1 清单里有没有 POMCUS 站点。没有的年代（原文：该年代
+## 不点名站点，选 5.3b 的入场符号自便）开关不适用，选项窗据此禁用 9.1 按钮。
+func pomcus_available() -> bool:
+	var eras: Dictionary = pomcus.get("eras", {}) if pomcus is Dictionary else {}
+	var rec = eras.get(str(era()), {})
+	return rec is Dictionary and not (rec.get("entries", []) as Array).is_empty()
+
+
 ## 9.1：当前剧本年代里被点名的单位 → 指定 POMCUS 格。
 func _pomcus_hexes() -> Dictionary:
 	var key := str(era())
@@ -640,21 +648,26 @@ func special_choice_of(uid: String) -> String:
 
 
 ## 2.3b：本剧本 OOA 列进 Special Assets 的全部候选（按到达先后），给选项窗逐枚二选一。
-## 每项：{side, period, periodTurn, unitId, name, class, choice}。
+## 每项：{side, period, periodTurn, unitId, name, class, choice, arrived}。
+## arrived = 这一批的到达回合已经跑过（`_run_arrivals` 在 arrival_done 记过账）：
+## 到达时预设已经读过一次，之后再切不再生效，选项窗据此把该行置灰。
 func special_candidates() -> Array:
 	var out: Array = []
 	for b in scenario.get("specialReinforcements", []):
 		var side := str(b.get("side", ""))
+		var period := str(b.get("period", "war"))
+		var pturn := int(b.get("periodTurn", 0))
+		var arrived := bool(arrival_done.get("%s|%d|%s" % [period, pturn, side], false))
 		for u in b.get("units", []):
 			var uid := str(u.get("unitId", ""))
 			if uid == "":
 				continue
 			out.append({
-				"side": side, "period": str(b.get("period", "war")),
-				"periodTurn": int(b.get("periodTurn", 0)),
+				"side": side, "period": period,
+				"periodTurn": pturn,
 				"unitId": uid, "name": str(u.get("name", uid)),
 				"class": str(u.get("class", "")),
-				"choice": special_choice_of(uid),
+				"choice": special_choice_of(uid), "arrived": arrived,
 			})
 	return out
 

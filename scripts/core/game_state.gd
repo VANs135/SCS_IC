@@ -673,6 +673,19 @@ func undo() -> bool:
 	return true
 
 
+## 作品选项这类「设置项」改了之后（不是行动、不压自己的撤回点），把撤回栈里
+## 各快照的 work_state 同步成当前值：否则玩家切完选项再按「撤回」，选项会跟着
+## 旧快照一起回滚。patch 收到每个快照的 work_state 字典（原地改）。
+func patch_undo_work_state(patch: Callable) -> void:
+	for e in undo_stack:
+		var snap = e.get("snap", {})
+		if not (snap is Dictionary):
+			continue
+		var ws = snap.get("work_state", {})
+		if ws is Dictionary:
+			patch.call(ws)
+
+
 func lock_undo() -> void:
 	undo_stack.clear()
 

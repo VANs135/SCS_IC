@@ -457,6 +457,11 @@ func _test_special_default_box() -> void:
 func _test_special_regular_choice() -> void:
 	var a := _load("10.3", [3, 3])
 	var prof = a.profile
+	var arrived_before := 0
+	for c in prof.special_candidates():
+		if bool(c.get("arrived", false)):
+			arrived_before += 1
+	check("2.3b candidates: nobody arrived before the first turn begins", arrived_before, 0)
 	prof.set_special_choice("IC5507", "regular")
 	prof.mode = "war"
 	prof.war_turn = 2
@@ -466,6 +471,42 @@ func _test_special_regular_choice() -> void:
 		if str(e.get("iid", "")) == "IC5507":
 			in_box = true
 	check("2.3b regular choice: NOT in the Special Assets Box", in_box, false)
+	var arrived_wp := false
+	var not_arrived := 0
+	var total_c := 0
+	for c in prof.special_candidates():
+		total_c += 1
+		if str(c.get("side", "")) == "wp" and int(c.get("periodTurn", 0)) == 2 \
+				and bool(c.get("arrived", false)):
+			arrived_wp = true
+		if not bool(c.get("arrived", true)):
+			not_arrived += 1
+	check_true("2.3b candidates: 10.3 has war-T2 candidates", total_c > 0)
+	check("2.3b candidates mark the processed war-T2 batches as arrived", arrived_wp, true)
+	check("2.3b candidates: every 10.3 batch (all war T2) is arrived", not_arrived, 0)
+	# 10.5 有 T2–T5 多批：跑过 war T2 后，后面的批次仍未到达
+	var d := _load("10.5")
+	var pd = d.profile
+	pd.mode = "war"
+	pd.war_turn = 2
+	pd.on_turn_begin(d)
+	var t2_arrived := 0
+	var t2_total := 0
+	var t3_unarrived := 0
+	var t3_total := 0
+	for c in pd.special_candidates():
+		var pt := int(c.get("periodTurn", 0))
+		if pt == 2:
+			t2_total += 1
+			if bool(c.get("arrived", false)):
+				t2_arrived += 1
+		elif pt == 3:
+			t3_total += 1
+			if not bool(c.get("arrived", true)):
+				t3_unarrived += 1
+	check_true("2.3b candidates: 10.5 has war-T2 and war-T3 batches", t2_total > 0 and t3_total > 0)
+	check("2.3b candidates (10.5): war-T2 batches arrived", t2_arrived, t2_total)
+	check("2.3b candidates (10.5): war-T3 batches stay un-arrived", t3_unarrived, t3_total)
 	var queued := {}
 	for b in a.due_reinforcements:
 		for u in b.get("units", []):
@@ -543,6 +584,9 @@ func _test_pomcus_option() -> void:
 	check_true("pomcus.json has entries for 1962/1975/1983/1989",
 		eras.has("1962") and eras.has("1975") and eras.has("1983") and eras.has("1989"))
 	check("9.1: no 1945 entries (no POMCUS sites in 1945)", eras.has("1945"), false)
+	check("9.1 available for a 1962-era scenario", prof.pomcus_available(), true)
+	check("9.1 not available for a 1945 scenario (no POMCUS sites)",
+		_load("10.1").profile.pomcus_available(), false)
 	# 1962 Turn 3: 4 US Inf Div (IC5654) → Kaiserslautern 23.30
 	var batch := {}
 	for b in a.scenario.get("reinforcements", []):

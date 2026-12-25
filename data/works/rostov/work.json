@@ -1,0 +1,26 @@
+{
+ "workId": "rostov-41",
+ "name": "Rostov '41",
+ "nameZh": "罗斯托夫 41",
+ "series": "SCS",
+ "seriesVersion": "1.8",
+ "dataVersion": "2026-12-05",
+ "status": "map-ready-rules-complete",
+ "scenarios": [
+  "2.1",
+  "2.2",
+  "2.3",
+  "2.4"
+ ],
+ "terrainSource": "terrain_db_v2",
+ "terrainDBStatus": "terrain_measured（P5 建库完成，P6 契约通过，P7 目检已签认 2026-12-14）",
+ "mapHexCount": 2044,
+ "mapPlayableCount": 2026,
+ "mapDecoCount": 18,
+ "default": true,
+ "defaultScenario": "2.4",
+ "modules": {
+  "profile": "res://scripts/works/rostov/profile.gd",
+  "tables": "res://scripts/works/rostov/tables.gd"
+ }
+}

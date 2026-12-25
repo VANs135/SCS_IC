@@ -1,0 +1,231 @@
+{
+ "meta": {
+  "title": "Map Tracks (Turn / Tension / Air Superiority / Weather)",
+  "title_zh": "地图四轨（回合 / 张力 / 空中优势 / 天气）",
+  "source_pdf": "WWIII-Map.png",
+  "page": null,
+  "schema": "ic-chart-db/2",
+  "extract_note": "盘面版四处方框，按 300dpi 原图裁切目读（chk_track_*.png / chk_airdrop3.png）。Tension 0–5 的掷骰区间逐档覆盖 1 骰 6 面且不重不漏；Air Superiority 掷 2 骰 + DRM（NATO 优势框单位数 − WP 优势框单位数）；Air Drop 行按兵种符号判读：X + 伞顶弧＝Airborne，箭头交叉＝Commando。",
+  "map_crop": {
+   "tension": [
+    2480,
+    10,
+    3630,
+    430
+   ],
+   "weather": [
+    3240,
+    330,
+    3630,
+    720
+   ],
+   "airSuperiority": [
+    30,
+    790,
+    1160,
+    1310
+   ],
+   "turnRecord": [
+    20,
+    5340,
+    1500,
+    5610
+   ]
+  }
+ },
+ "turn": {
+  "title": "Turn Record",
+  "boxes": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "note": "打印 1–10 十个方框；Run Up 与 War 共用同一条轨（6.0b）。",
+  "refs": [
+   "6.0b",
+   "1.2a"
+  ]
+ },
+ "tension": {
+  "title": "Tension Track",
+  "levels": [
+   {
+    "level": 0,
+    "no_change": "1-3",
+    "plus1": "4-6",
+    "plus2": null
+   },
+   {
+    "level": 1,
+    "no_change": "1-2",
+    "plus1": "3-5",
+    "plus2": "6"
+   },
+   {
+    "level": 2,
+    "no_change": "1",
+    "plus1": "2-4",
+    "plus2": "5-6"
+   },
+   {
+    "level": 3,
+    "no_change": "1",
+    "plus1": "2-4",
+    "plus2": "5-6"
+   },
+   {
+    "level": 4,
+    "no_change": "1",
+    "plus1": "2-6",
+    "plus2": null
+   },
+   {
+    "level": 5,
+    "no_change": null,
+    "plus1": null,
+    "plus2": null,
+    "special": "War Outbreak",
+    "text": "Place all remaining Run Up Reinforcements, then begin the first War Turn."
+   }
+  ],
+  "roll": "one die at the end of each Run Up Turn, read under the current Tension Level",
+  "start_level": 0,
+  "notes": [
+   "Reinforcement placement does not count as “units moved” unless they exit their arrival location.",
+   "Roll one die after moving each Stack (5.0b); if the roll is a 1 the Player Turn ends, on any other roll move another Stack. (＝6.0f)",
+   "Level 5：放完剩余 Run Up 增援，随即开始第一个 War Turn（＝6.2b / 6.3）。",
+   "Tension Levels are limited to those shown on the Tension Track."
+  ],
+  "refs": [
+   "6.1",
+   "6.2b",
+   "6.3",
+   "6.0f"
+  ]
+ },
+ "airSuperiority": {
+  "title": "Air Superiority Track",
+  "roll": "two dice + DRM (NATO superiority-box air units − WP superiority-box air units)",
+  "levels": [
+   {
+    "level": "WP Superiority",
+    "range": "2 or less",
+    "potentialLoss": {
+     "nato": 10,
+     "wp": 5
+    },
+    "airDrop": {
+     "nato": [],
+     "wp": [
+      "airborne",
+      "commando"
+     ]
+    }
+   },
+   {
+    "level": "WP Control",
+    "range": "3-5",
+    "potentialLoss": {
+     "nato": 8,
+     "wp": 6
+    },
+    "airDrop": {
+     "nato": [
+      "commando"
+     ],
+     "wp": [
+      "airborne",
+      "commando"
+     ]
+    }
+   },
+   {
+    "level": "Entirely Contested",
+    "range": "6-8",
+    "potentialLoss": {
+     "nato": 7,
+     "wp": 7
+    },
+    "airDrop": {
+     "nato": [
+      "commando"
+     ],
+     "wp": [
+      "commando"
+     ]
+    }
+   },
+   {
+    "level": "NATO Control",
+    "range": "9-11",
+    "potentialLoss": {
+     "nato": 6,
+     "wp": 8
+    },
+    "airDrop": {
+     "nato": [
+      "airborne",
+      "commando"
+     ],
+     "wp": [
+      "commando"
+     ]
+    }
+   },
+   {
+    "level": "NATO Superiority",
+    "range": "12 or more",
+    "potentialLoss": {
+     "nato": 5,
+     "wp": 10
+    },
+    "airDrop": {
+     "nato": [
+      "airborne",
+      "commando"
+     ],
+     "wp": []
+    }
+   }
+  ],
+  "notes": [
+   "Potential Loss Checks: Roll the indicated value or more to Pass. Rolling less than the value is a Fail and the Air Unit is moved to the Potential Loss Box for resolution.",
+   "Air Drop 行只列允许空降的兵种：Airborne（X + 伞顶弧）与 Commando（箭头交叉）。",
+   "偶数档（WP Sup / NATO Sup）给对方留空＝该方本回合不得空降。"
+  ],
+  "refs": [
+   "7.3d",
+   "7.3e",
+   "7.6b"
+  ]
+ },
+ "weather": {
+  "title": "Weather Track",
+  "roll": "one die each Weather Phase (Selection Roll)",
+  "table": [
+   {
+    "roll": "1-2",
+    "weather": "Soup"
+   },
+   {
+    "roll": "3-6",
+    "weather": "Fair"
+   }
+  ],
+  "notes": [
+   "In Soup, only Air Units marked “W” can function.",
+   "Soup 不得空降（3.2 / 7.6b）。"
+  ],
+  "refs": [
+   "3.2",
+   "7.6b"
+  ]
+ }
+}

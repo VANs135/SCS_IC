@@ -1,0 +1,43 @@
+{
+ "meta": {
+  "title": "Chemical Weapons Table",
+  "title_zh": "化学武器表",
+  "source_pdf": "IC_Tables.pdf",
+  "page": 2,
+  "schema": "ic-chart-db/2",
+  "extract_note": "与 7.5c 正文互为表文对照，两侧入格数值方向不同，须按正文分方判定"
+ },
+ "columns": [
+  "one_die",
+  "strike",
+  "entry_nato",
+  "entry_wp"
+ ],
+ "rows": [
+  {
+   "one_die": "1-3",
+   "strike": "-",
+   "entry_nato": "-",
+   "entry_wp": "-"
+  },
+  {
+   "one_die": "4",
+   "strike": "Step",
+   "entry_nato": "-",
+   "entry_wp": "-"
+  },
+  {
+   "one_die": "5",
+   "strike": "Step",
+   "entry_nato": "Step",
+   "entry_wp": "-"
+  },
+  {
+   "one_die": "6",
+   "strike": "Step",
+   "entry_nato": "Step",
+   "entry_wp": "Step"
+  }
+ ],
+ "cross_check": "7.5c：打击时 1-3 无损失 / 4-6 一步；NATO 入格 1-4 无损失 / 5-6 一步；WP 入格 1-5 无损失 / 6 一步。与本表逐格一致。"
+}

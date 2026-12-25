@@ -1,0 +1,29 @@
+{
+ "workId": "iron-curtain",
+ "name": "Iron Curtain",
+ "nameZh": "铁幕",
+ "series": "SCS",
+ "seriesVersion": "1.8",
+ "rulesVersion": "1.10",
+ "dataVersion": "2026-12-25-ic-onboard",
+ "eraSplit": 1945,
+ "mapHexCount": 1964,
+ "scenarios": [
+  "10.1",
+  "10.2",
+  "10.3",
+  "10.4",
+  "10.5",
+  "10.6",
+  "10.7",
+  "10.8"
+ ],
+ "defaultScenario": "10.3",
+ "unitCount": 1038,
+ "modules": {
+  "profile": "res://scripts/works/ic/profile.gd",
+  "rules": "res://scripts/works/ic/rules.gd",
+  "tables": "res://scripts/works/ic/tables.gd"
+ },
+ "notes": "IC 专规集接入：双年代 TEM/TEC/CRT、四轨、Run-Up 张力轨、地形/道路年份/渡口/柏林/禁入国、堆叠2+直升机、空移、突袭需exploit、天气Fair/Soup、1945简式补给(CRT DRM)、1962三段骰CRT、VP城市/崩溃判定。空战任务盒/核化/化学/登陆执行器与Run-Up续掷骰UI为后续缺口（数据已入库）。"
+}

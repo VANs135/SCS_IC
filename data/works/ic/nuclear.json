@@ -1,0 +1,40 @@
+{
+ "meta": {
+  "title": "Nuclear Weapons Table",
+  "title_zh": "核武表",
+  "source_pdf": "IC_Tables.pdf",
+  "page": 2,
+  "schema": "ic-chart-db/2"
+ },
+ "columns": [
+  "one_die",
+  "strike",
+  "entry"
+ ],
+ "rows": [
+  {
+   "one_die": "1-2",
+   "strike": "-",
+   "entry": "-"
+  },
+  {
+   "one_die": "3",
+   "strike": "Step",
+   "entry": "-"
+  },
+  {
+   "one_die": "4-5",
+   "strike": "Step",
+   "entry": "Step"
+  },
+  {
+   "one_die": "6",
+   "strike": "Elim",
+   "entry": "Step"
+  }
+ ],
+ "legend": {
+  "Elim": "消灭该单位。",
+  "Step": "对掷骰单位造成 1 步损失。"
+ }
+}

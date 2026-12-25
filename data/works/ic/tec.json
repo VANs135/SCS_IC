@@ -1,0 +1,549 @@
+{
+ "meta": {
+  "title": "Terrain Effects on Movement Chart",
+  "title_zh": "地形移动效果表",
+  "source_pdf": "IC_Tables.pdf",
+  "page": 2,
+  "schema": "ic-chart-db/2",
+  "extract_note": "印面表头 Mech / Any / Leg 三列。单值行（Open/Primary Road/Secondary Road/RR/Major City/City/Forest）数值印在中间 Any 列＝所有移动类型同价；双值行（Rough 2/1、Mountain 5/2）分别落在 Mech 与 Leg 列。本库统一折算为 mp_mech / mp_leg 两列，单值行两列同值。列位已用 300dpi 像素列心实测（Any≈1030px、Mech≈916px、Leg≈1134px）。",
+  "note": "TEM 是移动表；单值行数值印在 Any 列（全类型同价），双值行为 Mech/Leg 两列。战斗用的 TEC 按 CRT 分代，见 tec_combat_1945.json / tec_combat_1962_1989.json"
+ },
+ "columns": [
+  "terrain",
+  "mp_mech",
+  "mp_leg",
+  "defender_terrain",
+  "no_retreat",
+  "airstrike_1962_1989",
+  "airstrike_1945"
+ ],
+ "columns_zh": [
+  "地形类型",
+  "Mech 移动消耗",
+  "Leg 移动消耗",
+  "防御方地形",
+  "不退地形",
+  "空袭成功值 1962-1989",
+  "空袭成功值 1945"
+ ],
+ "rows": [
+  {
+   "terrain": "Open",
+   "mp_mech": "1",
+   "mp_leg": "1",
+   "defender_terrain": "-",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "4",
+   "airstrike_1945": "5"
+  },
+  {
+   "terrain": "Primary Road",
+   "mp_mech": "1/2",
+   "mp_leg": "1/2",
+   "defender_terrain": "-",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "ot",
+   "airstrike_1945": "ot"
+  },
+  {
+   "terrain": "Secondary Road",
+   "mp_mech": "1",
+   "mp_leg": "1",
+   "defender_terrain": "-",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "ot",
+   "airstrike_1945": "ot"
+  },
+  {
+   "terrain": "RR",
+   "mp_mech": "1/2",
+   "mp_leg": "1/2",
+   "defender_terrain": "-",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "ot",
+   "airstrike_1945": "ot"
+  },
+  {
+   "terrain": "Major City",
+   "mp_mech": "1",
+   "mp_leg": "1",
+   "defender_terrain": "Yes",
+   "no_retreat": "Yes",
+   "airstrike_1962_1989": "6",
+   "airstrike_1945": "6"
+  },
+  {
+   "terrain": "City",
+   "mp_mech": "1",
+   "mp_leg": "1",
+   "defender_terrain": "Yes",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "5",
+   "airstrike_1945": "6"
+  },
+  {
+   "terrain": "Forest",
+   "mp_mech": "1",
+   "mp_leg": "1",
+   "defender_terrain": "Yes",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "4",
+   "airstrike_1945": "5"
+  },
+  {
+   "terrain": "Rough",
+   "mp_mech": "2",
+   "mp_leg": "1",
+   "defender_terrain": "Yes",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "5",
+   "airstrike_1945": "5"
+  },
+  {
+   "terrain": "Mountain",
+   "mp_mech": "5",
+   "mp_leg": "2",
+   "defender_terrain": "Yes",
+   "no_retreat": "Yes",
+   "airstrike_1962_1989": "5",
+   "airstrike_1945": "6"
+  },
+  {
+   "terrain": "Ferry (hex 56.15)",
+   "mp_mech": "+3",
+   "mp_leg": "+3",
+   "defender_terrain": "Attack Not Allowed Across",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "ot",
+   "airstrike_1945": "ot"
+  },
+  {
+   "terrain": "River/Canal",
+   "mp_mech": "+1",
+   "mp_leg": "+1",
+   "defender_terrain": "Yes[2]",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "ot",
+   "airstrike_1945": "ot"
+  },
+  {
+   "terrain": "Secondary Road Bridge",
+   "mp_mech": "-[1]",
+   "mp_leg": "-[1]",
+   "defender_terrain": "-",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "ot",
+   "airstrike_1945": "ot"
+  },
+  {
+   "terrain": "Major River",
+   "mp_mech": "P",
+   "mp_leg": "P",
+   "defender_terrain": "Yes[2]",
+   "no_retreat": "Yes",
+   "airstrike_1962_1989": "ot",
+   "airstrike_1945": "ot"
+  },
+  {
+   "terrain": "Sea Line",
+   "mp_mech": "P",
+   "mp_leg": "P",
+   "defender_terrain": "Yes[2, 3]",
+   "no_retreat": "Yes",
+   "airstrike_1962_1989": "ot",
+   "airstrike_1945": "ot"
+  },
+  {
+   "terrain": "Ocean",
+   "mp_mech": "P",
+   "mp_leg": "P",
+   "defender_terrain": "Attack Not Allowed",
+   "no_retreat": "-",
+   "airstrike_1962_1989": "ot",
+   "airstrike_1945": "ot"
+  }
+ ],
+ "terrains": {
+  "Open": {
+   "terrain": "Open",
+   "mp": {
+    "mech_raw": "1",
+    "leg_raw": "1"
+   },
+   "combat": {
+    "defender_terrain": "-",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "4",
+    "1945": "5"
+   },
+   "raw": {
+    "terrain": "Open",
+    "mp_mech": "1",
+    "mp_leg": "1",
+    "defender_terrain": "-",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "4",
+    "airstrike_1945": "5"
+   }
+  },
+  "Primary Road": {
+   "terrain": "Primary Road",
+   "mp": {
+    "mech_raw": "1/2",
+    "leg_raw": "1/2"
+   },
+   "combat": {
+    "defender_terrain": "-",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "ot",
+    "1945": "ot"
+   },
+   "raw": {
+    "terrain": "Primary Road",
+    "mp_mech": "1/2",
+    "mp_leg": "1/2",
+    "defender_terrain": "-",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "ot",
+    "airstrike_1945": "ot"
+   }
+  },
+  "Secondary Road": {
+   "terrain": "Secondary Road",
+   "mp": {
+    "mech_raw": "1",
+    "leg_raw": "1"
+   },
+   "combat": {
+    "defender_terrain": "-",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "ot",
+    "1945": "ot"
+   },
+   "raw": {
+    "terrain": "Secondary Road",
+    "mp_mech": "1",
+    "mp_leg": "1",
+    "defender_terrain": "-",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "ot",
+    "airstrike_1945": "ot"
+   }
+  },
+  "RR": {
+   "terrain": "RR",
+   "mp": {
+    "mech_raw": "1/2",
+    "leg_raw": "1/2"
+   },
+   "combat": {
+    "defender_terrain": "-",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "ot",
+    "1945": "ot"
+   },
+   "raw": {
+    "terrain": "RR",
+    "mp_mech": "1/2",
+    "mp_leg": "1/2",
+    "defender_terrain": "-",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "ot",
+    "airstrike_1945": "ot"
+   }
+  },
+  "Major City": {
+   "terrain": "Major City",
+   "mp": {
+    "mech_raw": "1",
+    "leg_raw": "1"
+   },
+   "combat": {
+    "defender_terrain": "Yes",
+    "no_retreat": "Yes"
+   },
+   "airstrike": {
+    "1962_1989": "6",
+    "1945": "6"
+   },
+   "raw": {
+    "terrain": "Major City",
+    "mp_mech": "1",
+    "mp_leg": "1",
+    "defender_terrain": "Yes",
+    "no_retreat": "Yes",
+    "airstrike_1962_1989": "6",
+    "airstrike_1945": "6"
+   }
+  },
+  "City": {
+   "terrain": "City",
+   "mp": {
+    "mech_raw": "1",
+    "leg_raw": "1"
+   },
+   "combat": {
+    "defender_terrain": "Yes",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "5",
+    "1945": "6"
+   },
+   "raw": {
+    "terrain": "City",
+    "mp_mech": "1",
+    "mp_leg": "1",
+    "defender_terrain": "Yes",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "5",
+    "airstrike_1945": "6"
+   }
+  },
+  "Forest": {
+   "terrain": "Forest",
+   "mp": {
+    "mech_raw": "1",
+    "leg_raw": "1"
+   },
+   "combat": {
+    "defender_terrain": "Yes",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "4",
+    "1945": "5"
+   },
+   "raw": {
+    "terrain": "Forest",
+    "mp_mech": "1",
+    "mp_leg": "1",
+    "defender_terrain": "Yes",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "4",
+    "airstrike_1945": "5"
+   }
+  },
+  "Rough": {
+   "terrain": "Rough",
+   "mp": {
+    "mech_raw": "2",
+    "leg_raw": "1"
+   },
+   "combat": {
+    "defender_terrain": "Yes",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "5",
+    "1945": "5"
+   },
+   "raw": {
+    "terrain": "Rough",
+    "mp_mech": "2",
+    "mp_leg": "1",
+    "defender_terrain": "Yes",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "5",
+    "airstrike_1945": "5"
+   }
+  },
+  "Mountain": {
+   "terrain": "Mountain",
+   "mp": {
+    "mech_raw": "5",
+    "leg_raw": "2"
+   },
+   "combat": {
+    "defender_terrain": "Yes",
+    "no_retreat": "Yes"
+   },
+   "airstrike": {
+    "1962_1989": "5",
+    "1945": "6"
+   },
+   "raw": {
+    "terrain": "Mountain",
+    "mp_mech": "5",
+    "mp_leg": "2",
+    "defender_terrain": "Yes",
+    "no_retreat": "Yes",
+    "airstrike_1962_1989": "5",
+    "airstrike_1945": "6"
+   }
+  },
+  "Ferry (hex 56.15)": {
+   "terrain": "Ferry (hex 56.15)",
+   "mp": {
+    "mech_raw": "+3",
+    "leg_raw": "+3"
+   },
+   "combat": {
+    "defender_terrain": "Attack Not Allowed Across",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "ot",
+    "1945": "ot"
+   },
+   "raw": {
+    "terrain": "Ferry (hex 56.15)",
+    "mp_mech": "+3",
+    "mp_leg": "+3",
+    "defender_terrain": "Attack Not Allowed Across",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "ot",
+    "airstrike_1945": "ot"
+   }
+  },
+  "River/Canal": {
+   "terrain": "River/Canal",
+   "mp": {
+    "mech_raw": "+1",
+    "leg_raw": "+1"
+   },
+   "combat": {
+    "defender_terrain": "Yes[2]",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "ot",
+    "1945": "ot"
+   },
+   "raw": {
+    "terrain": "River/Canal",
+    "mp_mech": "+1",
+    "mp_leg": "+1",
+    "defender_terrain": "Yes[2]",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "ot",
+    "airstrike_1945": "ot"
+   }
+  },
+  "Secondary Road Bridge": {
+   "terrain": "Secondary Road Bridge",
+   "mp": {
+    "mech_raw": "-[1]",
+    "leg_raw": "-[1]"
+   },
+   "combat": {
+    "defender_terrain": "-",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "ot",
+    "1945": "ot"
+   },
+   "raw": {
+    "terrain": "Secondary Road Bridge",
+    "mp_mech": "-[1]",
+    "mp_leg": "-[1]",
+    "defender_terrain": "-",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "ot",
+    "airstrike_1945": "ot"
+   }
+  },
+  "Major River": {
+   "terrain": "Major River",
+   "mp": {
+    "mech_raw": "P",
+    "leg_raw": "P"
+   },
+   "combat": {
+    "defender_terrain": "Yes[2]",
+    "no_retreat": "Yes"
+   },
+   "airstrike": {
+    "1962_1989": "ot",
+    "1945": "ot"
+   },
+   "raw": {
+    "terrain": "Major River",
+    "mp_mech": "P",
+    "mp_leg": "P",
+    "defender_terrain": "Yes[2]",
+    "no_retreat": "Yes",
+    "airstrike_1962_1989": "ot",
+    "airstrike_1945": "ot"
+   }
+  },
+  "Sea Line": {
+   "terrain": "Sea Line",
+   "mp": {
+    "mech_raw": "P",
+    "leg_raw": "P"
+   },
+   "combat": {
+    "defender_terrain": "Yes[2, 3]",
+    "no_retreat": "Yes"
+   },
+   "airstrike": {
+    "1962_1989": "ot",
+    "1945": "ot"
+   },
+   "raw": {
+    "terrain": "Sea Line",
+    "mp_mech": "P",
+    "mp_leg": "P",
+    "defender_terrain": "Yes[2, 3]",
+    "no_retreat": "Yes",
+    "airstrike_1962_1989": "ot",
+    "airstrike_1945": "ot"
+   }
+  },
+  "Ocean": {
+   "terrain": "Ocean",
+   "mp": {
+    "mech_raw": "P",
+    "leg_raw": "P"
+   },
+   "combat": {
+    "defender_terrain": "Attack Not Allowed",
+    "no_retreat": "-"
+   },
+   "airstrike": {
+    "1962_1989": "ot",
+    "1945": "ot"
+   },
+   "raw": {
+    "terrain": "Ocean",
+    "mp_mech": "P",
+    "mp_leg": "P",
+    "defender_terrain": "Attack Not Allowed",
+    "no_retreat": "-",
+    "airstrike_1962_1989": "ot",
+    "airstrike_1945": "ot"
+   }
+  }
+ },
+ "notes": [
+  {
+   "id": "1",
+   "text": "该特征抵消格边消耗，但不因此允许 Overrun。"
+  },
+  {
+   "id": "2",
+   "text": "属格边地形，只有全部攻方单位都跨该格边（或其他地形特征）攻击时才作为地形生效。"
+  },
+  {
+   "id": "3",
+   "text": "只有该格边可由 Road 或 RR 通过时，才允许跨该特征攻击。"
+  },
+  "表列之外的地形对移动、战斗、空袭、撤退均无效果。",
+  "Primary 与 Secondary Roads 的区分见 3.1h。"
+ ],
+ "legend": {
+  "P": "禁止通行。非空移单位除经 Ferry / Road / RR 外不得跨越（或跨此格边攻击）；经这些特征攻击时该格边向守方提供 Terrain 效果。空移单位不受此限。",
+  "-": "无效果（No Effect）。",
+  "ot": "使用该格其他地形（Use Other Terrain in the hex）。"
+ }
+}

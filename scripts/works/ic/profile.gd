@@ -1,0 +1,534 @@
+class_name IcProfile
+extends WorkProfile
+
+## Iron Curtain (SCS #23) work profile. Two eras (early postwar / 1962-1989) share one map
+## and unit library but use different combat TEC/CRT. Only values and hooks that
+## really differ from the SCS 1.8 baseline live here; scenario numbers and years
+## come from the data pack, never hardcoded.
+##
+## Staged (data registered, dedicated executors/windows not yet built): air-war
+## mission boxes + potential loss, nuclear/chemical strikes, amphibious/airborne
+## landings, Run-Up per-stack continuation die UI, category entry selection.
+
+const WORK_ID := "iron-curtain"
+const STACK_LIMIT := 2
+const HexGridScript = preload("res://scripts/core/hexgrid.gd")
+const IcTablesScript = preload("res://scripts/works/ic/tables.gd")
+const IcRulesScript = preload("res://scripts/works/ic/rules.gd")
+
+var rules: IcRules
+var tem: Dictionary = {}
+var crt_box: Dictionary = {}
+## Run-Up vs War mode and the four map tracks (work state, snapshotted).
+var mode := "war"
+var tension := 0
+var air_sup_idx := 2
+var weather_state := "Fair"
+var runup_turn := 0
+var war_turn := 0
+## Forced per-unit loss protection for the 1962 three-roll CRT (combat only).
+var _loss_plan: Dictionary = {}
+
+
+func _init() -> void:
+	work_id = WORK_ID
+	data_dir = "res://data/works/ic/"
+	map_image = "res://assets/map/ic.png"
+	load_work(data_dir)
+	default_scenario_id = str(work_data.get("defaultScenario", "")) \
+			if FileAccess.file_exists(data_dir + "map.json") else ""
+	rules = IcRulesScript.new()
+	rules.load_all(data_dir)
+	tem = rules._read(data_dir, "tec.json")
+	crt_box = rules._read(data_dir, "crt.json")
+
+
+func era() -> int:
+	return int(scenario.get("era", 1962))
+
+
+## Data-driven boundary between the early postwar era and the 1962-1989 era.
+func era_split() -> int:
+	return int(work_data.get("eraSplit", 0))
+
+
+# ---------------------------------------------------------------- sides
+func side_ids() -> Array:
+	return ["nato", "wp"]
+
+
+func side_name(side: String) -> String:
+	if side == "nato":
+		return "北约"
+	if side == "wp":
+		return "华约"
+	return side
+
+
+func side_color(side: String) -> Color:
+	if side == "nato":
+		return Color(0.20, 0.38, 0.66)
+	if side == "wp":
+		return Color(0.66, 0.22, 0.20)
+	return super.side_color(side)
+
+
+func vp_color(side: String) -> Color:
+	if side == "nato":
+		return Color(0.12, 0.36, 0.78)
+	if side == "wp":
+		return Color(0.78, 0.16, 0.16)
+	return super.vp_color(side)
+
+
+func default_player_side() -> String:
+	return "nato"
+
+
+func objective_side() -> String:
+	# WP is the strategic attacker in most scenarios; NATO aggressor per 4.2.
+	return "wp"
+
+
+func setup_side_order() -> Array:
+	return ["wp", "nato"]
+
+
+# ---------------------------------------------------------------- stacking
+func stacking_limit() -> int:
+	return STACK_LIMIT
+
+
+## 5.1c: commando and air units do not count for stacking.
+func counts_for_stacking(udef: Dictionary) -> bool:
+	var cls := str(udef.get("class", "")).to_lower()
+	var typ := str(udef.get("type", "")).to_lower()
+	if cls == "air" or typ == "air" or cls == "commando" or typ == "commando":
+		return false
+	if bool(udef.get("air_mobile", false)) and cls == "air":
+		return false
+	return true
+
+
+# ---------------------------------------------------------------- phase flow
+func phase_order(_side: String) -> Array:
+	if mode == "runup":
+		# 1.3 / R3: reinforcement then movement only; no combat/air/landing.
+		return ["reinforcement", "movement"]
+	# War ground game. Landings / ground strikes / air war executors are staged.
+	return ["reinforcement", "movement", "combat", "exploitation"]
+
+
+func phase_enabled(_state, _side: String, id: String) -> bool:
+	if mode == "runup":
+		return id == "reinforcement" or id == "movement"
+	return true
+
+
+func phase_label(id: String) -> String:
+	return super.phase_label(id)
+
+
+func default_weather() -> String:
+	# IC weather (Fair/Soup) only affects air operations; ground game unaffected.
+	return "clear"
+
+
+func has_weather() -> bool:
+	return false
+
+
+func time_label(state) -> String:
+	var t := int(state.turn) if state != null else 1
+	if mode == "runup":
+		return "Run-Up %d · 张力 %d" % [t, tension]
+	return "战争回合 %d/10" % war_turn
+
+
+# ---------------------------------------------------------------- scenario / turns
+func on_scenario_start(state) -> void:
+	_loss_plan.clear()
+	tension = 0
+	air_sup_idx = 2
+	weather_state = "Fair"
+	runup_turn = 0
+	war_turn = 1
+	# Early-era scenarios open in Run-Up (tension 0); 1962+ open at war.
+	mode = "runup" if era() <= era_split() else "war"
+	if state != null:
+		state.weather = "clear"
+
+
+func on_phase_begin(_state, _side: String, _phase_id: String) -> void:
+	# Forced-loss protection is combat-scoped; drop it once a new phase begins.
+	_loss_plan.clear()
+
+
+func on_player_turn_end(state, side: String) -> void:
+	if mode == "runup":
+		# Tension roll at the end of each Run-Up turn (after the second side).
+		if side == _second_side():
+			runup_turn += 1
+			var roll: int = state.roll_d6()
+			var before := tension
+			tension = rules.tension_next(tension, roll)
+			state._log("Run-Up %d 结束：张力骰 %d，%d→%d" % [runup_turn, roll, before, tension])
+			if tension >= 5:
+				_outbreak(state)
+	else:
+		# War: NATO collapse check at end of each war turn (after second side).
+		if side == _second_side():
+			_collapse_check(state)
+			war_turn += 1
+
+
+func _second_side() -> String:
+	var fs := str(scenario.get("firstSide", "nato"))
+	return "wp" if fs == "nato" else "nato"
+
+
+func _outbreak(state) -> void:
+	mode = "war"
+	war_turn = 1
+	state._log("张力达到 5：放置剩余 Run-Up 增援，开始第一个战争回合。")
+	# Remaining Run-Up reinforcements release is handled by the data batches;
+	# precise placement-before-war is a staged executor nuance.
+
+
+func _collapse_check(state) -> void:
+	var v: Dictionary = scenario.get("victory", {})
+	if str(v.get("type", "")) != "victoryReasons":
+		return
+	var berlin: Array = v.get("berlinTriggerHexes", [])
+	var berlin_held := not berlin.is_empty()
+	for hx in berlin:
+		if state.control_of(hx) != "wp":
+			berlin_held = false
+	var reasons := rules.collapse_reason_count(state, berlin)
+	# 8.1: need Berlin four hexes + at least one Victory Reason to roll.
+	if not berlin_held or reasons < 1:
+		return
+	var roll: int = state.roll_d6()
+	if roll <= reasons:
+		state.game_over = true
+		state._log("NATO 崩溃（骰 %d ≤ 理由 %d）：华约胜。" % [roll, reasons])
+	else:
+		state._log("NATO 崩溃检定失败（骰 %d > 理由 %d）。" % [roll, reasons])
+
+
+# ---------------------------------------------------------------- work state snapshot
+func capture_work_state() -> Dictionary:
+	return {"mode": mode, "tension": tension, "air_sup_idx": air_sup_idx,
+			"weather_state": weather_state, "runup_turn": runup_turn, "war_turn": war_turn}
+
+
+func restore_work_state(s: Dictionary) -> void:
+	mode = str(s.get("mode", "war"))
+	tension = int(s.get("tension", 0))
+	air_sup_idx = int(s.get("air_sup_idx", 2))
+	weather_state = str(s.get("weather_state", "Fair"))
+	runup_turn = int(s.get("runup_turn", 0))
+	war_turn = int(s.get("war_turn", 1))
+
+
+# ---------------------------------------------------------------- hex notation
+## Printed A.BB -> map key A.B (strip leading zero on the column part).
+func normalize_hex(raw: String, _hexes: Dictionary) -> String:
+	var s := str(raw).strip_edges()
+	if not s.contains("."):
+		return s
+	var p := s.split(".")
+	if p.size() != 2:
+		return s
+	return "%d.%d" % [int(p[0]), int(p[1])]
+
+
+# ---------------------------------------------------------------- movement / terrain
+func terrain_mp(tec: Dictionary, terrain: String, _weather: String, motorized: bool = false,
+		_unit_def: Dictionary = {}) -> float:
+	return IcTablesScript.terrain_mp(tem, terrain, motorized)
+
+
+func road_mp(_tec: Dictionary, kind: String, _weather: String, _motorized: bool = false) -> float:
+	return IcTablesScript.road_mp(kind, era(), rules.roads)
+
+
+func edge_cost(kind: String, _weather: String, udef: Dictionary = {}) -> float:
+	var k := kind.to_lower()
+	if k.contains("bridge"):
+		return 0.0
+	if k.contains("ferry"):
+		return 3.0
+	if k.contains("sea_line") or k.contains("sea"):
+		return IMPASSABLE
+	if k.contains("major_river"):
+		return IMPASSABLE
+	if k.contains("river"):
+		return 1.0
+	return 0.0
+
+
+## Precise step cost: multi-terrain takes the highest MP (3.1b); road class by
+## print color + scenario year (3.1h / 4.3d); air-mobile pays a flat 1 per hex.
+## Ferry / engineer / blown-bridge cases fall through to the core (return null).
+func movement_step_cost(state, uid: String, from_hx: String, to_hx: String):
+	var udef: Dictionary = state.unit_def(uid)
+	var ek: String = state.edge_kind(from_hx, to_hx).to_lower()
+	if ek.contains("ferry"):
+		return null
+	if bool(udef.get("air_mobile", false)):
+		return 1.0
+	var motorized := bool(udef.get("motorized", false))
+	var tnames: Array = state.terrain_names(to_hx)
+	var terrain_cost := 0.0
+	for t in tnames:
+		terrain_cost = maxf(terrain_cost, IcTablesScript.terrain_mp(tem, str(t), motorized))
+	if terrain_cost <= 0.0:
+		terrain_cost = 1.0
+	var edge := edge_cost(state.edge_kind(from_hx, to_hx), state.weather, udef)
+	if edge >= IMPASSABLE:
+		return IMPASSABLE
+	var best := terrain_cost + edge
+	# road along the hexside cancels hex terrain (not an uncancelled river).
+	var road_cost := _road_cost_for_edge(state, from_hx, to_hx)
+	if road_cost >= 0.0:
+		best = minf(best, road_cost + edge)
+	if best >= IMPASSABLE:
+		return IMPASSABLE
+	var cost := maxf(best, 0.0)
+	if state.is_enemy_zoc(to_hx, state.unit_side(uid)) and not _ignores_zoc(udef):
+		cost += state.series.zoc_mp_cost()
+	return cost
+
+
+func _road_cost_for_edge(state, from_hx: String, to_hx: String) -> float:
+	var kind: String = state.edge_kind(from_hx, to_hx).to_lower()
+	var toks := kind.split("+")
+	var has_rail := false
+	var colors: Array = []
+	for t in toks:
+		var s := str(t).strip_edges()
+		if s == "railroad":
+			has_rail = true
+		elif s == "road_white":
+			colors.append("White")
+		elif s == "road_gray":
+			colors.append("Grey")
+		elif s == "road_yellow":
+			colors.append("Yellow")
+		elif s.begins_with("road"):
+			colors.append("Grey")
+	if colors.is_empty() and not has_rail:
+		return -1.0
+	var primary_colors := rules.road_primary_colors(era())
+	var mp: Dictionary = rules.roads.get("mp", {})
+	var primary := 0.5
+	var secondary := 1.0
+	var best := IMPASSABLE
+	for c in colors:
+		var rate := primary if c in primary_colors else secondary
+		best = minf(best, rate)
+	if has_rail:
+		best = minf(best, primary)
+	return best
+
+
+func _ignores_zoc(udef: Dictionary) -> bool:
+	return bool(udef.get("air_mobile", false))
+
+
+func ignore_movement_zoc(_state, uid: String) -> bool:
+	return bool(_state.unit_def(uid).get("air_mobile", false))
+
+
+func movement_ignores_enemy(_state, uid: String, _other: String = "") -> bool:
+	return bool(_state.unit_def(uid).get("air_mobile", false))
+
+
+func can_attack_across_edge(kind: String, _weather: String) -> bool:
+	var k := kind.to_lower()
+	if k.contains("ferry"):
+		return false
+	if k.contains("major_river") and not k.contains("bridge"):
+		return false
+	if k.contains("sea") and not k.contains("bridge"):
+		return false
+	return true
+
+
+# ---------------------------------------------------------------- combat
+func combat_shift(terrain: String, tec: Dictionary) -> int:
+	return IcTablesScript.combat_shift_left(tec, [terrain]) if era() <= era_split() else 0
+
+
+func hex_combat_shift(terrain_names: Array, _tec: Dictionary) -> int:
+	if era() <= era_split():
+		return IcTablesScript.combat_shift_left(rules.combat_tec(era_split()), terrain_names)
+	# 1962 row shift is applied inside the work resolver.
+	return 0
+
+
+func hex_barrage_mod(_terrain_names: Array, _tec: Dictionary) -> int:
+	return 0
+
+
+func barrage_mod(_terrain: String, _tec: Dictionary) -> int:
+	return 0
+
+
+## Early-era abbreviated supply: CRT DRM from defender/attacker OOS at combat instant.
+func combat_roll_modifier_at(state, target_hx: String, attacker_ids: Array, _overrun: bool = false) -> int:
+	if era() > era_split():
+		return 0
+	var def_oos := _trace_oos(state, target_hx, "wp" if _def_side(state, target_hx) == "wp" else "nato")
+	var any_oos := false
+	var all_oos := true
+	var seen := {}
+	for uid in attacker_ids:
+		var hx: String = str(state.unit_state[uid]["hex"])
+		if seen.has(hx):
+			continue
+		seen[hx] = true
+		var oos := _trace_oos(state, hx, state.unit_side(uid))
+		if oos:
+			any_oos = true
+		else:
+			all_oos = false
+	var a_state := "None"
+	if any_oos:
+		a_state = "All" if all_oos else "Some"
+	if not def_oos:
+		return rules.drm_1945(false, "Any" if any_oos else "None")
+	return rules.drm_1945(true, a_state)
+
+
+func _def_side(state, hx: String) -> String:
+	var us: Array = state.hex_units(hx)
+	return state.unit_side(us[0]) if not us.is_empty() else "wp"
+
+
+## Abbreviated trace: a hex is OOS if it cannot reach a friendly map-edge supply
+## hex through friendly/non-EZOC hexes. Simplified BFS over the neighbour table.
+func _trace_oos(state, hx: String, side: String) -> bool:
+	var sources := supply_sources(state.hexes, side)
+	if sources.is_empty():
+		return false
+	if hx in sources:
+		return false
+	var seen := {hx: true}
+	var frontier: Array = [hx]
+	var src_set := {}
+	for s in sources:
+		src_set[s] = true
+	while not frontier.is_empty():
+		var next: Array = []
+		for cur in frontier:
+			for nb in HexGridScript.neighbors(cur):
+				var nk := str(nb)
+				if nk == "" or seen.has(nk) or not state.hexes.has(nk):
+					continue
+				if src_set.has(nk):
+					return false
+				if state.is_enemy_zoc(nk, side):
+					continue
+				seen[nk] = true
+				next.append(nk)
+		frontier = next
+	return true
+
+
+## 1962-1989 three-roll CRT via the generic work-resolver hook.
+func roll_combat_work(state, target_hx: String, attacker_ids: Array, is_overrun: bool) -> Dictionary:
+	if era() <= era_split() or is_overrun:
+		return {}
+	var d := rules.resolve_1962(state, target_hx, attacker_ids, is_overrun, era())
+	_loss_plan = d.get("ic_protect", {})
+	return d
+
+
+func protected_from_combat_loss(_state, uid: String) -> bool:
+	return _loss_plan.has(uid)
+
+
+# ---------------------------------------------------------------- overrun
+func overrun_requires_exploit() -> bool:
+	return true
+
+
+func overrun_state(_terrain: String, _tec: Dictionary) -> int:
+	return 1
+
+
+func unit_overrun_allowed(_state, uid: String) -> bool:
+	# 5.2a: air-mobile cannot overrun hex-to-hex.
+	return not bool(_state.unit_def(uid).get("air_mobile", false))
+
+
+# ---------------------------------------------------------------- supply
+## IC does not use lingering SCS supply: the early era is abbreviated (combat-instant
+## DRM only), 1962+ uses no SCS supply trace. Treat units as supplied; the early-era DRM
+## is computed at combat via combat_roll_modifier.
+func supply_rules_ready(_side: String = "") -> bool:
+	return false
+
+
+func supply_sources(hexes: Dictionary, side: String) -> Array:
+	var out: Array = []
+	if side == "wp":
+		for letter in entry_areas:
+			var area: Dictionary = entry_areas.get(letter, {})
+			if str(area.get("side", "")) != "wp":
+				continue
+			for hx in area.get("hexes", []):
+				if hexes.has(hx) and not out.has(hx):
+					out.append(hx)
+		return out
+	# NATO: friendly western map edge (B max columns) — abbreviated trace source.
+	for hx in hexes:
+		var h: Dictionary = hexes[hx]
+		if int(h.get("B", 0)) >= 34 and bool(h.get("playable", false)):
+			out.append(hx)
+	return out
+
+
+# ---------------------------------------------------------------- victory
+func compute_vp(state) -> Dictionary:
+	var v: Dictionary = scenario.get("victory", {})
+	var details: Array = []
+	if str(v.get("type", "")) == "cityPoints":
+		var vp := 0
+		for loc in v.get("locations", []):
+			var held := true
+			for hx in loc.get("hexes", []):
+				if state.control_of(hx) != "nato":
+					held = false
+			if held:
+				vp += int(loc.get("vp", 0))
+				details.append("%s +%d" % [loc.get("name", "?"), int(loc.get("vp", 0))])
+		return {"vp": vp, "details": details, "need": v.get("need"), "of": v.get("of")}
+	# victoryReasons: report Berlin occupancy + reason count as the VP readout.
+	var berlin: Array = v.get("berlinTriggerHexes", [])
+	var bheld := 0
+	for hx in berlin:
+		if state.control_of(hx) == "wp":
+			bheld += 1
+	var reasons := rules.collapse_reason_count(state, berlin)
+	details.append("柏林 %d/%d" % [bheld, berlin.size()])
+	details.append("崩溃理由 %d" % reasons)
+	return {"vp": reasons, "details": details}
+
+
+# ---------------------------------------------------------------- tracks / misc
+func turn_track() -> Dictionary:
+	# TURN RECORD box (grid_fit panels): rect [9,5291,1325,5609], 10 boxes.
+	return {"x": 9.0, "y": 5291.0, "cell_w": 131.6, "cell_h": 318.0, "turns": 10}
+
+
+func rules_overlay() -> Dictionary:
+	# IC abbreviated supply has no lingering OOS penalties; declare the work prefix
+	# so any future IC-specific constant compiles under the series ruleset.
+	return {"layer": "work", "id": "iron-curtain", "rulePrefix": "IC", "constants": {}}
+
+
+func in_play_area(_hx: String) -> bool:
+	return true

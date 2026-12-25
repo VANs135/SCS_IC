@@ -1,0 +1,100 @@
+extends SceneTree
+
+## Iron Curtain work acceptance: data pack loads for every scenario, era-aware
+## tables/geometry survive the trip, stacking/supply/VP hooks answer, the tension
+## track advances, and the 1962 three-roll CRT resolver returns a valid detail.
+## 运行：godot --headless --path . --script tests/test_ic_work.gd
+
+const WORK_ID := "iron-curtain"
+const HexGridScript = preload("res://scripts/core/hexgrid.gd")
+
+var fails := 0
+
+
+func check(label: String, got, want) -> void:
+	if got == want:
+		print("PASS  ", label)
+	else:
+		fails += 1
+		print("FAIL  ", label, "  got=", got, " want=", want)
+
+
+func check_true(label: String, cond: bool) -> void:
+	if cond:
+		print("PASS  ", label)
+	else:
+		fails += 1
+		print("FAIL  ", label)
+
+
+func _init() -> void:
+	var ids := ["10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8"]
+	for sid in ids:
+		var gs = GameState.new()
+		check_true("load " + sid, gs.load_work(WORK_ID, sid))
+	var gs = GameState.new()
+	gs.load_work(WORK_ID, "10.3")
+	var p = gs.profile
+	check("work_id", p.work_id, WORK_ID)
+	check("sides", p.side_ids(), ["nato", "wp"])
+	check("stacking", p.stacking_limit(), 2)
+	check("era 10.3", p.era(), 1962)
+	check("mode 10.3", p.mode, "war")
+	check("normalize 39.10", p.normalize_hex("39.10", gs.hexes), "39.10")
+	check("normalize 8.13", p.normalize_hex("8.13", gs.hexes), "8.13")
+	check("map hex_count", gs.hexes.size(), 1964)
+	# geometry: a known neighbour pair must be distance 1 (pointy-top cube)
+	var k0 := "39.10"
+	var nb0: String = str(gs.hexes[k0]["nb"][0])
+	if nb0 != "":
+		check("pointy distance 1", HexGridScript.distance(k0, nb0), 1)
+	# TEM movement values
+	check("TEM Open mech", p.terrain_mp(gs.tec, "Open", "clear", true), 1.0)
+	check("TEM Mountain mech", p.terrain_mp(gs.tec, "Mountain", "clear", true), 5.0)
+	check("TEM Mountain leg", p.terrain_mp(gs.tec, "Mountain", "clear", false), 2.0)
+	check("TEM Rough mech", p.terrain_mp(gs.tec, "Rough", "clear", true), 2.0)
+	check("road Highway", p.road_mp(gs.tec, "Highway", "clear", true), 0.5)
+	# stacking exemption: air units do not count
+	check_true("air exempt stacking", not p.counts_for_stacking({"class": "air"}))
+	check_true("armor counts stacking", p.counts_for_stacking({"class": "armor"}))
+	# supply: IC treats units as supplied (no lingering SCS trace)
+	check("supply_rules_ready", p.supply_rules_ready("wp"), false)
+	check_true("wp supply sources non-empty", not p.supply_sources(gs.hexes, "wp").is_empty())
+	# VP readout structure
+	var vp: Dictionary = p.compute_vp(gs)
+	check_true("vp has details", vp.has("details"))
+	# tension track: level 0, roll 4-6 -> +1 ; roll 1-3 -> no change
+	check("tension 0 roll 5", p.rules.tension_next(0, 5), 1)
+	check("tension 0 roll 2", p.rules.tension_next(0, 2), 0)
+	check("tension 2 roll 6", p.rules.tension_next(2, 6), 4)
+	# air superiority index from modified roll
+	check("airsup roll 7 contested", p.rules.air_sup_index(7), 2)
+	check("airsup roll 2 wp", p.rules.air_sup_index(2), 0)
+	# 1945 scenario opens in run-up
+	var g45 = GameState.new()
+	g45.load_work(WORK_ID, "10.1")
+	check("era 10.1", g45.profile.era(), 1945)
+	check("mode 10.1", g45.profile.mode, "runup")
+	check("1945 work resolver empty", g45.profile.roll_combat_work(g45, "39.10", [], false), {})
+	# 1962 three-roll resolver: construct an adjacent attack and verify detail shape
+	var atk := ""
+	var def := ""
+	for uid in gs.unit_state:
+		var d: Dictionary = gs.unit_def(uid)
+		if str(d.get("side", "")) == "wp" and atk == "":
+			atk = str(uid)
+		if str(d.get("side", "")) == "nato" and def == "":
+			def = str(uid)
+	if atk != "" and def != "":
+		var dhx: String = str(gs.unit_state[def]["hex"])
+		var ahx: String = str(gs.hexes[dhx]["nb"][0])
+		if ahx != "" and gs.hexes.has(ahx):
+			gs.unit_state[atk]["hex"] = ahx
+			var detail: Dictionary = p.roll_combat_work(gs, dhx, [atk], false)
+			check_true("1962 resolver ok", bool(detail.get("ok", false)))
+			check_true("1962 has atk_loss", detail.has("atk_loss"))
+			check_true("1962 has def_loss", detail.has("def_loss"))
+			check_true("1962 has def_retreat", detail.has("def_retreat"))
+			check_true("1962 has protect plan", detail.has("ic_protect"))
+	print("IC WORK  fails=%d" % fails)
+	quit(0 if fails == 0 else 1)

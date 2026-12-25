@@ -1,0 +1,102 @@
+{
+ "meta": {
+  "title": "1962-1989 Terrain Effects on Combat Chart",
+  "title_zh": "1962-1989 地形战斗效果表（TEC）",
+  "source_pdf": "IC_Rules.pdf",
+  "page": 51,
+  "schema": "ic-chart-db/2",
+  "extract_note": "渲染页目读；表下自注 See Key under 1945 TEC pg 50，脚注编号沿用 p50 的 [1][2]"
+ },
+ "columns": [
+  "terrain",
+  "defender_terrain",
+  "no_retreat",
+  "airstrike_success"
+ ],
+ "columns_zh": [
+  "地形类型",
+  "防御方地形",
+  "不退地形",
+  "空袭成功值"
+ ],
+ "rows": [
+  {
+   "terrain": "Open",
+   "defender_terrain": "-",
+   "no_retreat": "-",
+   "airstrike_success": "4"
+  },
+  {
+   "terrain": "Major City",
+   "defender_terrain": "Yes",
+   "no_retreat": "Yes",
+   "airstrike_success": "6"
+  },
+  {
+   "terrain": "City",
+   "defender_terrain": "Yes",
+   "no_retreat": "-",
+   "airstrike_success": "5"
+  },
+  {
+   "terrain": "Forest",
+   "defender_terrain": "Yes",
+   "no_retreat": "-",
+   "airstrike_success": "4"
+  },
+  {
+   "terrain": "Rough",
+   "defender_terrain": "Yes",
+   "no_retreat": "-",
+   "airstrike_success": "5"
+  },
+  {
+   "terrain": "Mountain",
+   "defender_terrain": "Yes",
+   "no_retreat": "Yes",
+   "airstrike_success": "5"
+  },
+  {
+   "terrain": "Ferry (hex 56.15)",
+   "defender_terrain": "Attack Not Allowed Across",
+   "no_retreat": "-",
+   "airstrike_success": "-"
+  },
+  {
+   "terrain": "River/Canal",
+   "defender_terrain": "Yes[1]",
+   "no_retreat": "-",
+   "airstrike_success": "-"
+  },
+  {
+   "terrain": "Major River",
+   "defender_terrain": "Yes[1]",
+   "no_retreat": "Yes",
+   "airstrike_success": "-"
+  },
+  {
+   "terrain": "Sea Line",
+   "defender_terrain": "Yes[1,2]",
+   "no_retreat": "Yes",
+   "airstrike_success": "-"
+  }
+ ],
+ "notes": [
+  {
+   "id": "1",
+   "text": "Hexside Terrain：仅当全部攻方单位都跨该格边（或其他格边地形）攻击时才作为地形生效。"
+  },
+  {
+   "id": "2",
+   "text": "只有该格边可由 Road 或 RR 通过时才允许跨该特征攻击。"
+  },
+  "- = No Effect",
+  "未列地形对空袭、战斗、撤退均无效果。"
+ ],
+ "refs": [
+  "3.1",
+  "3.1a",
+  "3.1b",
+  "7.4"
+ ]
+}

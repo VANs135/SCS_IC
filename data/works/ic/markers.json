@@ -1,0 +1,374 @@
+{
+ "schemaVersion": 1,
+ "workId": "iron-curtain",
+ "airDir": "res://assets/markers/ic/",
+ "air": {
+  "nato": null,
+  "wp": null
+ },
+ "note": "IC 的空中力量是算子（units.json 中 class=air，role=superiority/strike），不是标记；本文件登记 13 枚真正标记，字段以 units.json 为准同步。",
+ "pieces": [
+  {
+   "id": "ICM4948",
+   "gpid": 4948,
+   "entry": "Weather",
+   "name": "Weather",
+   "name_print": "WEATHER",
+   "name_zh": "天气标记",
+   "marker_type": "weather",
+   "rule_ref": [
+    "3.2"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_272.png",
+   "image_dir": "标记",
+   "layers": [
+    "IC-4-F_272.png"
+   ],
+   "note": "印面 WEATHER；3.2 天气阶段掷骰（1-2 Soup / 3-6 Fair）后标在天气轨。"
+  },
+  {
+   "id": "ICM4949",
+   "gpid": 4949,
+   "entry": "KTX",
+   "name": "KTX",
+   "name_print": "KTX",
+   "name_zh": "KTX 色盘标记",
+   "marker_type": "color_disc",
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "blue_KTX.png",
+   "image_dir": "标记",
+   "layers": [
+    "blue_KTX.png",
+    "brown_KTX.png",
+    "gray_KTX.png",
+    "green_KTX.png",
+    "pink_KTX.png",
+    "purple_KTX.png",
+    "red_KTX.png",
+    "yellow_KTX.png"
+   ],
+   "variants": [
+    "blue_KTX.png",
+    "brown_KTX.png",
+    "gray_KTX.png",
+    "green_KTX.png",
+    "pink_KTX.png",
+    "purple_KTX.png",
+    "red_KTX.png",
+    "yellow_KTX.png"
+   ],
+   "states": 8,
+   "note": "模块 emb2 八态色层（Increase/Decrease 循环）；规则书、图表、勘误全文均无 KTX 命中，规则用途待核，仅按实物登记 8 张层图，不臆造用法。"
+  },
+  {
+   "id": "ICM4950",
+   "gpid": 4950,
+   "entry": "Tension",
+   "name": "Tension Level",
+   "name_print": "TENSION",
+   "name_zh": "紧张度标记",
+   "marker_type": "tension",
+   "rule_ref": [
+    "6.1"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_270.png",
+   "image_dir": "标记",
+   "layers": [
+    "IC-4-F_270.png"
+   ],
+   "note": "印面 TENSION；6.1 紧张度共 0–5 档，Run-Up 回合逐级抬升。"
+  },
+  {
+   "id": "ICM4951",
+   "gpid": 4951,
+   "entry": "Air Superiority",
+   "name": "Air Superiority Level",
+   "name_print": "AIR SUPERIORITY",
+   "name_zh": "空中优势标记",
+   "marker_type": "air_superiority",
+   "rule_ref": [
+    "7.3c",
+    "7.3d"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_271.png",
+   "image_dir": "标记",
+   "layers": [
+    "IC-4-F_271.png"
+   ],
+   "note": "印面 AIR SUPERIORITY；7.3c/7.3d 空中优势轨五档，决定双方空军损失。"
+  },
+  {
+   "id": "ICM4952",
+   "gpid": 4952,
+   "entry": "1945",
+   "name": "Turn 1945",
+   "name_print": "War 1945 / Run-Up 1945",
+   "name_zh": "回合标记（1945）",
+   "marker_type": "turn",
+   "rule_ref": [
+    "5.0a",
+    "6.0a",
+    "6.0b"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_284.png",
+   "image_dir": "标记",
+   "back_image": "IC-4-B_282.png",
+   "layers": [
+    "IC-4-F_284.png",
+    "IC-4-B_282.png"
+   ],
+   "faces": {
+    "war": "IC-4-F_284.png",
+    "runUp": "IC-4-B_282.png"
+   },
+   "note": "5.0a：每年一枚回合标记，一面用于 Run-Up、另一面用于 War；6.0b 开战时翻到 War 面并从 Turn 1 重计。库内 image=War 面、back_image=Run-Up 面（旧库把 Run-Up 面当主图）。"
+  },
+  {
+   "id": "ICM4953",
+   "gpid": 4953,
+   "entry": "1962",
+   "name": "Turn 1962",
+   "name_print": "War 1962 / Run-Up 1962",
+   "name_zh": "回合标记（1962）",
+   "marker_type": "turn",
+   "rule_ref": [
+    "5.0a",
+    "6.0a",
+    "6.0b"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_285.png",
+   "image_dir": "标记",
+   "back_image": "IC-4-B_281.png",
+   "layers": [
+    "IC-4-F_285.png",
+    "IC-4-B_281.png"
+   ],
+   "faces": {
+    "war": "IC-4-F_285.png",
+    "runUp": "IC-4-B_281.png"
+   },
+   "note": "5.0a：每年一枚回合标记，一面用于 Run-Up、另一面用于 War；6.0b 开战时翻到 War 面并从 Turn 1 重计。库内 image=War 面、back_image=Run-Up 面（旧库把 Run-Up 面当主图）。"
+  },
+  {
+   "id": "ICM4954",
+   "gpid": 4954,
+   "entry": "1975",
+   "name": "Turn 1975",
+   "name_print": "War 1975 / Run-Up 1975",
+   "name_zh": "回合标记（1975）",
+   "marker_type": "turn",
+   "rule_ref": [
+    "5.0a",
+    "6.0a",
+    "6.0b"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_286.png",
+   "image_dir": "标记",
+   "back_image": "IC-4-B_280.png",
+   "layers": [
+    "IC-4-F_286.png",
+    "IC-4-B_280.png"
+   ],
+   "faces": {
+    "war": "IC-4-F_286.png",
+    "runUp": "IC-4-B_280.png"
+   },
+   "note": "5.0a：每年一枚回合标记，一面用于 Run-Up、另一面用于 War；6.0b 开战时翻到 War 面并从 Turn 1 重计。库内 image=War 面、back_image=Run-Up 面（旧库把 Run-Up 面当主图）。"
+  },
+  {
+   "id": "ICM4955",
+   "gpid": 4955,
+   "entry": "1983",
+   "name": "Turn 1983",
+   "name_print": "War 1983 / Run-Up 1983",
+   "name_zh": "回合标记（1983）",
+   "marker_type": "turn",
+   "rule_ref": [
+    "5.0a",
+    "6.0a",
+    "6.0b"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_287.png",
+   "image_dir": "标记",
+   "back_image": "IC-4-B_279.png",
+   "layers": [
+    "IC-4-F_287.png",
+    "IC-4-B_279.png"
+   ],
+   "faces": {
+    "war": "IC-4-F_287.png",
+    "runUp": "IC-4-B_279.png"
+   },
+   "note": "5.0a：每年一枚回合标记，一面用于 Run-Up、另一面用于 War；6.0b 开战时翻到 War 面并从 Turn 1 重计。库内 image=War 面、back_image=Run-Up 面（旧库把 Run-Up 面当主图）。"
+  },
+  {
+   "id": "ICM4956",
+   "gpid": 4956,
+   "entry": "1989",
+   "name": "Turn 1989",
+   "name_print": "War 1989 / Run-Up 1989",
+   "name_zh": "回合标记（1989）",
+   "marker_type": "turn",
+   "rule_ref": [
+    "5.0a",
+    "6.0a",
+    "6.0b"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_288.png",
+   "image_dir": "标记",
+   "back_image": "IC-4-B_278.png",
+   "layers": [
+    "IC-4-F_288.png",
+    "IC-4-B_278.png"
+   ],
+   "faces": {
+    "war": "IC-4-F_288.png",
+    "runUp": "IC-4-B_278.png"
+   },
+   "note": "5.0a：每年一枚回合标记，一面用于 Run-Up、另一面用于 War；6.0b 开战时翻到 War 面并从 Turn 1 重计。库内 image=War 面、back_image=Run-Up 面（旧库把 Run-Up 面当主图）。"
+  },
+  {
+   "id": "ICM4957",
+   "gpid": 4957,
+   "entry": "Chemical Wpns",
+   "name": "Chemical Strike",
+   "name_print": "绿色圆盘化学符号",
+   "name_zh": "化学武器标记",
+   "marker_type": "chem",
+   "rule_ref": [
+    "7.5c"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_289.png",
+   "image_dir": "标记",
+   "layers": [
+    "IC-4-F_289.png"
+   ],
+   "note": "印面为绿色底红色三球化学符号（无文字）；7.5c 化学武器只留一回合，每回合末移除（8.3b）。"
+  },
+  {
+   "id": "ICM4958",
+   "gpid": 4958,
+   "entry": "Nuclear Wpns",
+   "name": "Nuclear Strike",
+   "name_print": "蘑菇云 + 辐射符号",
+   "name_zh": "核武器标记",
+   "marker_type": "nuke",
+   "rule_ref": [
+    "7.5b"
+   ],
+   "size": {
+    "w": 75,
+    "h": 75
+   },
+   "image": "IC-4-F_347.png",
+   "image_dir": "标记",
+   "layers": [
+    "IC-4-F_347.png"
+   ],
+   "note": "印面为蘑菇云 + 左上角辐射符号（无文字）；7.5b 核打击落点，落地后长期留场。"
+  },
+  {
+   "id": "ICM6058",
+   "gpid": 6058,
+   "entry": "WP VP",
+   "name": "WP VP",
+   "name_print": "WP VP",
+   "name_zh": "华约胜利点标记",
+   "marker_type": "vp",
+   "rule_ref": [
+    "8.3"
+   ],
+   "size": {
+    "w": 99,
+    "h": 112
+   },
+   "image": "WP-VP.png",
+   "image_dir": "标记",
+   "overlay_image": "WP-VP-Outline.png",
+   "layers": [
+    "WP-VP.png",
+    "WP-VP-Outline.png"
+   ],
+   "note": "印面红色 VP；标 8.2 目标格当前归华约。素材此前误记未收图，实为 WP-VP.png + WP-VP-Outline.png（高亮层）。"
+  },
+  {
+   "id": "ICM6059",
+   "gpid": 6059,
+   "entry": "NATO VP",
+   "name": "NATO VP",
+   "name_print": "NATO VP",
+   "name_zh": "北约胜利点标记",
+   "marker_type": "vp",
+   "rule_ref": [
+    "8.3"
+   ],
+   "size": {
+    "w": 99,
+    "h": 112
+   },
+   "image": "NATO-VP.png",
+   "image_dir": "标记",
+   "overlay_image": "NATO-VP-Outline.png",
+   "layers": [
+    "NATO-VP.png",
+    "NATO-VP-Outline.png"
+   ],
+   "note": "印面蓝色 VP；标 8.2 目标格当前归北约。素材此前误记未收图，实为 NATO-VP.png + NATO-VP-Outline.png（高亮层）。"
+  }
+ ],
+ "legend": {
+  "source": "规则书 p3 Markers 图例（7 类）",
+  "classes": [
+   "War Turn",
+   "Run Up Turn",
+   "Tension Level",
+   "Air Superiority Level",
+   "Weather",
+   "Nuclear Strike",
+   "Chemical Strike"
+  ],
+  "extra": [
+   "KTX（模块 emb2 8 态色盘，规则书无文字定义，用途待核）",
+   "WP VP / NATO VP（8.3 胜利格归属标记）"
+  ]
+ }
+}

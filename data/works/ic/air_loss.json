@@ -1,0 +1,35 @@
+{
+ "meta": {
+  "title": "Loss Resolution (Player Display)",
+  "title_zh": "空中潜在损失结算",
+  "source_pdf": "IC_PlayerDisplay.pdf",
+  "page": 1,
+  "schema": "ic-chart-db/2",
+  "extract_note": "该页无文本层，按渲染图判读"
+ },
+ "columns": [
+  "roll",
+  "result"
+ ],
+ "rows": [
+  {
+   "roll": "1-2",
+   "result": "Air Unit Destroyed（空中单位被消灭）"
+  },
+  {
+   "roll": "3",
+   "result": "Recovery：再掷一骰，该空中单位在若干回合后作为增援返回"
+  },
+  {
+   "roll": "4-6",
+   "result": "No Effect：放回 Available Box"
+  }
+ ],
+ "display_boxes": [
+  "Air Superiority",
+  "Strike",
+  "Potential Loss",
+  "Available",
+  "Special Assets"
+ ]
+}

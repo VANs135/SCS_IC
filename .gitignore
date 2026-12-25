@@ -1,0 +1,18 @@
+# Godot
+.godot/
+*.import
+export_presets.cfg
+
+# Local-only working dirs and source assets
+.env
+.env.*
+!.env.example
+_工作文件/
+local_assets/
+*.tmp
+*.log
+*.lnk
+
+# OS
+Thumbs.db
+.DS_Store

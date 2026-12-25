@@ -1,0 +1,103 @@
+{
+ "meta": {
+  "title": "1945 Terrain Effects on Combat Chart",
+  "title_zh": "1945 地形战斗效果表（TEC）",
+  "source_pdf": "IC_Rules.pdf",
+  "page": 50,
+  "schema": "ic-chart-db/2",
+  "extract_note": "渲染页目读；仅列印面有的 10 行，未列地形对空袭/战斗/撤退均无效果"
+ },
+ "columns": [
+  "terrain",
+  "defender_terrain",
+  "no_retreat",
+  "airstrike_success"
+ ],
+ "columns_zh": [
+  "地形类型",
+  "防御方地形",
+  "不退地形",
+  "空袭成功值"
+ ],
+ "rows": [
+  {
+   "terrain": "Open",
+   "defender_terrain": "-",
+   "no_retreat": "-",
+   "airstrike_success": "5"
+  },
+  {
+   "terrain": "Major City",
+   "defender_terrain": "Yes",
+   "no_retreat": "Yes",
+   "airstrike_success": "6"
+  },
+  {
+   "terrain": "City",
+   "defender_terrain": "Yes",
+   "no_retreat": "-",
+   "airstrike_success": "6"
+  },
+  {
+   "terrain": "Forest",
+   "defender_terrain": "Yes",
+   "no_retreat": "-",
+   "airstrike_success": "5"
+  },
+  {
+   "terrain": "Rough",
+   "defender_terrain": "Yes",
+   "no_retreat": "-",
+   "airstrike_success": "5"
+  },
+  {
+   "terrain": "Mountain",
+   "defender_terrain": "Yes",
+   "no_retreat": "Yes",
+   "airstrike_success": "6"
+  },
+  {
+   "terrain": "Ferry (hex 56.15)",
+   "defender_terrain": "Attack Not Allowed Across",
+   "no_retreat": "-",
+   "airstrike_success": "-"
+  },
+  {
+   "terrain": "River/Canal",
+   "defender_terrain": "Yes[1]",
+   "no_retreat": "-",
+   "airstrike_success": "-"
+  },
+  {
+   "terrain": "Major River",
+   "defender_terrain": "Yes[1]",
+   "no_retreat": "Yes",
+   "airstrike_success": "-"
+  },
+  {
+   "terrain": "Sea Line",
+   "defender_terrain": "Yes[1,2]",
+   "no_retreat": "Yes",
+   "airstrike_success": "-"
+  }
+ ],
+ "notes": [
+  {
+   "id": "1",
+   "text": "This is Hexside Terrain, so it only applies as Terrain if all attacking units are attacking across hexside this or other terrain features."
+  },
+  {
+   "id": "2",
+   "text": "Attack only allowed across this feature if the hexside can be crossed by a Road or RR."
+  },
+  "- = No Effect",
+  "Unlisted features have no effect on Air Strikes, Combat or Retreat."
+ ],
+ "refs": [
+  "3.1",
+  "3.1a",
+  "3.1b",
+  "4.3f",
+  "7.4"
+ ]
+}

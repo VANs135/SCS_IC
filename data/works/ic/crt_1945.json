@@ -1,0 +1,155 @@
+{
+ "meta": {
+  "title": "1945 Combat Results Table",
+  "title_zh": "1945 战斗结果表",
+  "source_pdf": "IC_Tables.pdf",
+  "page": 1,
+  "schema": "ic-chart-db/2",
+  "extract_note": "印面双行堆叠结果（A1 与 D1 分两行）合并为 A1D1，须目检复核"
+ },
+ "columns": [
+  "die",
+  "1:3",
+  "1:2",
+  "1:1",
+  "2:1",
+  "3:1",
+  "4:1 or more"
+ ],
+ "rows": [
+  {
+   "die": 2,
+   "1:3": "A2",
+   "1:2": "A2",
+   "1:1": "A2",
+   "2:1": "A2",
+   "3:1": "A2",
+   "4:1 or more": "A2"
+  },
+  {
+   "die": 3,
+   "1:3": "A2",
+   "1:2": "A2",
+   "1:1": "A2",
+   "2:1": "A1",
+   "3:1": "A1",
+   "4:1 or more": "A1"
+  },
+  {
+   "die": 4,
+   "1:3": "A2",
+   "1:2": "A2",
+   "1:1": "A1",
+   "2:1": "A1",
+   "3:1": "A1",
+   "4:1 or more": "A1D1"
+  },
+  {
+   "die": 5,
+   "1:3": "A1",
+   "1:2": "A1",
+   "1:1": "A1",
+   "2:1": "A1",
+   "3:1": "D1",
+   "4:1 or more": "D1r"
+  },
+  {
+   "die": 6,
+   "1:3": "A1",
+   "1:2": "A1",
+   "1:1": "ne",
+   "2:1": "D1",
+   "3:1": "D1r",
+   "4:1 or more": "D1r"
+  },
+  {
+   "die": 7,
+   "1:3": "A1",
+   "1:2": "A1",
+   "1:1": "D1",
+   "2:1": "D1r",
+   "3:1": "D1r",
+   "4:1 or more": "D1r"
+  },
+  {
+   "die": 8,
+   "1:3": "A1",
+   "1:2": "A1D1",
+   "1:1": "D1r",
+   "2:1": "D1r",
+   "3:1": "D1r",
+   "4:1 or more": "D2r"
+  },
+  {
+   "die": 9,
+   "1:3": "A1D1",
+   "1:2": "D1r",
+   "1:1": "D1r",
+   "2:1": "D1r",
+   "3:1": "D2r",
+   "4:1 or more": "D2r"
+  },
+  {
+   "die": 10,
+   "1:3": "D1r",
+   "1:2": "D1r",
+   "1:1": "D2r",
+   "2:1": "D2r",
+   "3:1": "D2r",
+   "4:1 or more": "D2r"
+  },
+  {
+   "die": 11,
+   "1:3": "D1r",
+   "1:2": "D2r",
+   "1:1": "D2r",
+   "2:1": "D2r",
+   "3:1": "D2r",
+   "4:1 or more": "D2r"
+  },
+  {
+   "die": 12,
+   "1:3": "D2r",
+   "1:2": "D2r",
+   "1:1": "D2r",
+   "2:1": "D2r",
+   "3:1": "D3r",
+   "4:1 or more": "D3r"
+  }
+ ],
+ "header_note": "Shift one column left if the defender has Terrain. 两骰。",
+ "extract_note": "印面双行堆叠结果（A1 与 D1 分两行）合并为 A1D1，须目检复核",
+ "drm": [
+  {
+   "drm": "+2",
+   "defender_oos": "Yes",
+   "attacker_stacks_oos": "None"
+  },
+  {
+   "drm": "+1",
+   "defender_oos": "Yes",
+   "attacker_stacks_oos": "Some"
+  },
+  {
+   "drm": "+0",
+   "defender_oos": "Yes",
+   "attacker_stacks_oos": "All"
+  },
+  {
+   "drm": "-2",
+   "defender_oos": "No",
+   "attacker_stacks_oos": "Any"
+  }
+ ],
+ "legend": {
+  "A": "攻方结果",
+  "D": "守方结果",
+  "#": "步损失数",
+  "r": "守方撤退 3 格（No Retreat 地形时忽略该 r）",
+  "ne": "无效果"
+ },
+ "notes": [
+  "DRM 只用一次，且两列同时生效（Use only one DRM and true in both columns）。",
+  "低于表列允许比值时按 SCS 7.4 自动按 A1 处理。"
+ ]
+}

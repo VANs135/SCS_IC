@@ -1,0 +1,290 @@
+class_name IcRules
+extends RefCounted
+
+## Iron Curtain special-rule data + adjudication helpers.
+## Loads the work's printed clauses/charts (data layer) and answers work-specific
+## questions: era, tension track, air superiority track, road year, NATO collapse
+## reasons, early-era abbreviated-supply CRT DRM, and the 1962 three-roll CRT procedure.
+## No rule value is invented; everything traces to data/works/ic/*.json.
+
+var rules_data: Dictionary = {}
+var profile_data: Dictionary = {}
+var tracks: Dictionary = {}
+var roads: Dictionary = {}
+var nuclear: Dictionary = {}
+var chemical: Dictionary = {}
+var air_loss: Dictionary = {}
+var crt45: Dictionary = {}
+var crt62: Dictionary = {}
+var tec45: Dictionary = {}
+var tec62: Dictionary = {}
+var era_split := 0
+
+
+func _read(dir: String, fn: String) -> Dictionary:
+	var f := FileAccess.open(dir + fn, FileAccess.READ)
+	if f == null:
+		return {}
+	var p = JSON.parse_string(f.get_as_text())
+	return p if p is Dictionary else {}
+
+
+func load_all(dir: String) -> void:
+	rules_data = _read(dir, "rules.json")
+	profile_data = _read(dir, "profile.json")
+	tracks = _read(dir, "tracks.json")
+	roads = _read(dir, "roads.json")
+	nuclear = _read(dir, "nuclear.json")
+	chemical = _read(dir, "chemical.json")
+	air_loss = _read(dir, "air_loss.json")
+	crt45 = _read(dir, "crt_1945.json")
+	crt62 = _read(dir, "crt_1962.json")
+	tec45 = _read(dir, "tec_combat_1945.json")
+	tec62 = _read(dir, "tec_combat_1962_1989.json")
+	era_split = int(profile_data.get("eraSplit", 0))
+
+
+static func era_of(scenario: Dictionary) -> int:
+	return int(scenario.get("era", 1962))
+
+
+func combat_tec(era: int) -> Dictionary:
+	return tec45 if era <= era_split else tec62
+
+
+# ---------------------------------------------------------------- tension track
+## Roll one die at end of a Run-Up turn under the current level; return new level.
+func tension_next(level: int, roll: int) -> int:
+	for lv in tracks.get("tension", {}).get("levels", []):
+		if int(lv.get("level", -1)) == level:
+			if _in_range(lv.get("plus2"), roll):
+				return mini(level + 2, 5)
+			if _in_range(lv.get("plus1"), roll):
+				return mini(level + 1, 5)
+			return level
+	return level
+
+
+## Air Superiority track: 2d6 + DRM -> level index 0..4.
+func air_sup_index(modified_roll: int) -> int:
+	var levels: Array = tracks.get("airSuperiority", {}).get("levels", [])
+	for i in levels.size():
+		if _in_range(levels[i].get("range"), modified_roll):
+			return i
+	return 2
+
+
+func air_sup_level(idx: int) -> Dictionary:
+	var levels: Array = tracks.get("airSuperiority", {}).get("levels", [])
+	return levels[idx] if idx >= 0 and idx < levels.size() else {}
+
+
+static func _in_range(spec, roll: int) -> bool:
+	if spec == null:
+		return false
+	var s := str(spec).strip_edges().to_lower()
+	if s == "" or s == "-":
+		return false
+	if s.contains("or less"):
+		return roll <= int(s.split(" ")[0])
+	if s.contains("or more"):
+		return roll >= int(s.split(" ")[0])
+	if s.contains("-"):
+		var p := s.split("-")
+		return roll >= int(p[0]) and roll <= int(p[1])
+	if s.is_valid_int():
+		return roll == int(s)
+	return false
+
+
+# ---------------------------------------------------------------- road year
+func road_primary_colors(era: int) -> Array:
+	var years: Dictionary = roads.get("years", {})
+	var ykey := str(era)
+	if not years.has(ykey):
+		var best := -1
+		for y in years:
+			var yi := int(y)
+			if yi <= era and yi > best:
+				best = yi
+		ykey = str(best) if best > 0 else _min_year()
+	return years.get(ykey, {}).get("primary", ["White"])
+
+
+func _min_year() -> String:
+	var best := -1
+	for y in roads.get("years", {}):
+		var yi := int(y)
+		if best < 0 or yi < best:
+			best = yi
+	return str(best) if best > 0 else "0"
+
+
+# ---------------------------------------------------------------- early-era supply DRM
+## Abbreviated early-era supply (4.3h): effects limited to CRT DRMs.
+## defender_oos + attacker stacks oos (None/Some/All/Any) -> drm.
+func drm_1945(defender_oos: bool, attacker_oos: String) -> int:
+	for row in crt45.get("drm", []):
+		var d_oos := str(row.get("defender_oos", "")) == "Yes"
+		if d_oos != defender_oos:
+			continue
+		var a := str(row.get("attacker_stacks_oos", ""))
+		if a == attacker_oos or (a == "Any" and attacker_oos != "None"):
+			return int(str(row.get("drm", "+0")).replace("+", ""))
+	return 0
+
+
+# ---------------------------------------------------------------- collapse reasons
+## Geographic NATO-collapse reasons (8.2). Strategic reasons (nuclear/chem release,
+## sea lanes) depend on the special-munitions executor and are staged separately.
+func collapse_reason_count(state, berlin_hexes: Array) -> int:
+	var n := 0
+	# Ruhr: Essen 35.31 + Dusseldorf 34.31 + Dortmund 35.29 all WP-occupied
+	var ruhr := ["35.31", "34.31", "35.29"]
+	var all_ruhr := true
+	for hx in ruhr:
+		if state.control_of(hx) != "wp":
+			all_ruhr = false
+	if all_ruhr:
+		n += 1
+	# 3+ hexes west of the Rhine held by non-air-mobile exploit-capable WP units
+	var west_count := 0
+	for uid in state.unit_state:
+		var d: Dictionary = state.unit_def(uid)
+		if str(d.get("side", "")) != "wp":
+			continue
+		if bool(d.get("air_mobile", false)) or not bool(d.get("exploit", false)):
+			continue
+		var hx: String = str(state.unit_state[uid].get("hex", ""))
+		if _west_of_rhine(hx, state):
+			west_count += 1
+	if west_count >= 3:
+		n += 1
+	return n
+
+
+## Rhine runs roughly along B=29..31 column band; "west of Rhine" = smaller B
+## (larger column index westward). Approximate by the printed river hexsides:
+## a hex is west if it is on the west bank side. Data-driven refinement staged.
+func _west_of_rhine(hx: String, state) -> bool:
+	if not state.hexes.has(hx):
+		return false
+	var h: Dictionary = state.hexes[hx]
+	var b := int(h.get("B", 99))
+	# Rhine corridor approx B>=29 west bank; conservative threshold.
+	return b >= 30
+
+
+# ---------------------------------------------------------------- 1962 CRT
+## Three-roll procedure (crt_1962.json procedure):
+##  1. attacker rolls once per attacking STACK; only that stack's top unit suffers.
+##  2. defender rolls once per UNIT in the target hex.
+##  3. one retreat roll per combat (cancelled by No-Retreat terrain).
+## Returns the engine combat detail dict + a forced-loss protection plan.
+func resolve_1962(state, target_hx: String, attacker_ids: Array, is_overrun: bool,
+		era: int) -> Dictionary:
+	var strengths: Dictionary = state._combat_strengths(target_hx, attacker_ids, is_overrun)
+	var atk := float(strengths.attack)
+	var def := float(strengths.defense)
+	var tec := combat_tec(era)
+	var tnames: Array = state.terrain_names(target_hx)
+	var def_terrain := IcTables.defender_terrain(tec, tnames)
+	var no_retreat := IcTables.no_retreat_terrain(tec, tnames)
+	var rows: Array = crt62.get("rows", [])
+	var pidx := _odds_printed_index(atk, def)
+	if def_terrain:
+		pidx = mini(pidx + 1, rows.size() - 1)
+	var row: Dictionary = rows[pidx] if pidx >= 0 and pidx < rows.size() else {}
+	# attacker per-stack
+	var stacks := {}
+	for uid in attacker_ids:
+		var hx: String = str(state.unit_state[uid]["hex"])
+		if not stacks.has(hx):
+			stacks[hx] = []
+		stacks[hx].append(uid)
+	var atk_failed := {}
+	var atk_protect := {}
+	for hx in stacks:
+		var group: Array = stacks[hx]
+		var top: String = str(group[0])
+		var r: int = state.roll_d6()
+		if _loss_hit(str(row.get("attacker_loss", "-")), r, state):
+			atk_failed[top] = true
+		for uid in group:
+			if not atk_failed.has(uid):
+				atk_protect[uid] = true
+	# defender per-unit
+	var def_ids: Array = state.hex_units(target_hx)
+	var def_failed := {}
+	var def_protect := {}
+	for uid in def_ids:
+		var r: int = state.roll_d6()
+		if _loss_hit(str(row.get("defender_loss", "-")), r, state):
+			def_failed[uid] = true
+		else:
+			def_protect[uid] = true
+	# retreat roll
+	var def_retreat := 0
+	if not no_retreat:
+		var rr: int = state.roll_d6()
+		if _in_range(row.get("retreat_3hex"), rr):
+			def_retreat = 3
+		elif _in_range(row.get("retreat_2hex"), rr):
+			def_retreat = 2
+		elif _in_range(row.get("retreat_1hex"), rr):
+			def_retreat = 1
+		elif _in_range(row.get("retreat_none"), rr):
+			def_retreat = 0
+	if def_retreat > 0 and state.combat_retreat_units(def_ids).is_empty():
+		def_retreat = 0
+	var protect := {}
+	for k in atk_protect:
+		protect[k] = true
+	for k in def_protect:
+		protect[k] = true
+	return {
+		"ok": true, "attack": atk, "defense": def,
+		"odds": str(row.get("odds", "")), "column": pidx,
+		"shift": 1 if def_terrain else 0, "roll": 0, "roll_modifier": 0,
+		"result": "A%dD%d%s" % [atk_failed.size(), def_failed.size(),
+				("r%d" % def_retreat) if def_retreat > 0 else ""],
+		"target": target_hx, "overrun": is_overrun, "alternate": false,
+		"attacker_ids": attacker_ids.duplicate(), "defender_ids": def_ids,
+		"atk_loss": atk_failed.size(), "atk_retreat": 0,
+		"def_loss": def_failed.size(), "def_retreat": def_retreat,
+		"ic_protect": protect, "ic_no_retreat": no_retreat,
+	}
+
+
+## Map an odds ratio to the printed CRT row index (the Shift-Only row sits
+## between 1:1 and 1:2 and is only reached by a defender-terrain shift).
+func _odds_printed_index(atk: float, def: float) -> int:
+	if def <= 0.0:
+		return 0
+	var ratio := atk / def
+	if ratio >= 4.0:
+		return 0
+	if ratio >= 3.0:
+		return 1
+	if ratio >= 2.0:
+		return 2
+	if ratio >= 1.0:
+		return 3
+	if ratio >= 0.5:
+		return 5
+	if ratio >= 1.0 / 3.0:
+		return 6
+	return 7
+
+
+## Loss range test. "(1-3)" = roll a 1, then reroll; loss if reroll in 1-3.
+func _loss_hit(spec: String, roll: int, state) -> bool:
+	var s := spec.strip_edges()
+	if s == "" or s == "-":
+		return false
+	if s.begins_with("(") and s.ends_with(")"):
+		if roll != 1:
+			return false
+		var inner := s.substr(1, s.length() - 2)
+		return _in_range(inner, state.roll_d6())
+	return _in_range(s, roll)

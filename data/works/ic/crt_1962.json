@@ -1,0 +1,105 @@
+{
+ "meta": {
+  "title": "1962 - 1989 Combat Results Table",
+  "title_zh": "1962-1989 战斗结果表",
+  "source_pdf": "IC_Tables.pdf",
+  "page": 1,
+  "schema": "ic-chart-db/2",
+  "extract_note": "渲染页人工目读转录；每行三组独立骰（攻方逐堆损失 / 守方逐单位损失 / 单次撤退骰），不是单骰总表"
+ },
+ "columns": [
+  "odds",
+  "attacker_loss",
+  "defender_loss",
+  "retreat_none",
+  "retreat_1hex",
+  "retreat_2hex",
+  "retreat_3hex"
+ ],
+ "rows": [
+  {
+   "odds": "4:1 or more",
+   "attacker_loss": "(1-3)",
+   "defender_loss": "4-6",
+   "retreat_none": "-",
+   "retreat_1hex": "-",
+   "retreat_2hex": "1",
+   "retreat_3hex": "2-6"
+  },
+  {
+   "odds": "3:1",
+   "attacker_loss": "1",
+   "defender_loss": "4-6",
+   "retreat_none": "-",
+   "retreat_1hex": "-",
+   "retreat_2hex": "1-2",
+   "retreat_3hex": "3-6"
+  },
+  {
+   "odds": "2:1",
+   "attacker_loss": "1-2",
+   "defender_loss": "4-6",
+   "retreat_none": "1",
+   "retreat_1hex": "2",
+   "retreat_2hex": "3-4",
+   "retreat_3hex": "5-6"
+  },
+  {
+   "odds": "1:1",
+   "attacker_loss": "1-3",
+   "defender_loss": "5-6",
+   "retreat_none": "1",
+   "retreat_1hex": "2-3",
+   "retreat_2hex": "4-5",
+   "retreat_3hex": "6"
+  },
+  {
+   "odds": "1:1 (Shift Only)",
+   "attacker_loss": "1-4",
+   "defender_loss": "5-6",
+   "retreat_none": "1-2",
+   "retreat_1hex": "3-4",
+   "retreat_2hex": "5",
+   "retreat_3hex": "6"
+  },
+  {
+   "odds": "1:2",
+   "attacker_loss": "1-4",
+   "defender_loss": "6",
+   "retreat_none": "1-3",
+   "retreat_1hex": "4-5",
+   "retreat_2hex": "6",
+   "retreat_3hex": "-"
+  },
+  {
+   "odds": "1:3",
+   "attacker_loss": "1-4",
+   "defender_loss": "6",
+   "retreat_none": "1-4",
+   "retreat_1hex": "5-6",
+   "retreat_2hex": "-",
+   "retreat_3hex": "-"
+  },
+  {
+   "odds": "1:4 or less",
+   "attacker_loss": "1-4",
+   "defender_loss": "6",
+   "retreat_none": "1-5",
+   "retreat_1hex": "6",
+   "retreat_2hex": "-",
+   "retreat_3hex": "-"
+  }
+ ],
+ "header_note": "Shift one row DOWN if Defender Terrain applies. One row regardless if the Defender has a hex, hexside, or both.",
+ "extract_note": "渲染页人工目读转录；每行三组独立骰（攻方逐堆损失 / 守方逐单位损失 / 单次撤退骰），不是单骰总表",
+ "notes": [
+  "* 目标格适用 No Retreat 地形时完全不掷撤退骰。",
+  "** 不必掷出成功撤退结果也可推进进入被消灭守方原格。"
+ ],
+ "procedure": [
+  "攻方先为自己每个参战 STACK 各掷一次损失骰，只有该堆顶层单位受影响。",
+  "随后对守方堆内每一个单位分别掷损失骰。",
+  "最后用同一行掷一次骰判定是否出现撤退结果。",
+  "(1-3) 表示：损失骰掷出 1 则重掷一次，重掷落在 1-3 才算损失。"
+ ]
+}

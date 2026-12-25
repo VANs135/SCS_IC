@@ -1,0 +1,1524 @@
+{
+  "source": "Fallschirmjager.pdf (The Gamers, 2001) §§1.8, 2.1, 2.3–2.7 and 5.1–5.3; separate printed platoons share company artwork. Map supplies airfield capacities, starting totals, night turns and scatter directions.",
+  "side": "axis",
+  "ju52": {
+    "trackMax": 9,
+    "firstTurnCarryover": 2
+  },
+  "nightTurns": [
+    5,
+    8,
+    11,
+    14
+  ],
+  "airfields": [
+    {
+      "hex": "30.24",
+      "name": "Waalhaven",
+      "cap": 12,
+      "max": 16
+    },
+    {
+      "hex": "49.16",
+      "name": "Ypenburg",
+      "cap": 12,
+      "max": 16
+    },
+    {
+      "hex": "57.04",
+      "name": "Valkenburg",
+      "cap": 8,
+      "max": 12
+    },
+    {
+      "hex": "58.21",
+      "name": "Ockenburg",
+      "cap": 6,
+      "max": 8
+    }
+  ],
+  "scenarios": {
+    "5.1": {
+      "startingJu52": 24,
+      "paradrop": [
+        {
+          "unitId": "C272",
+          "formation": "1/I/1",
+          "platoon": 1,
+          "historicalHex": "9.20"
+        },
+        {
+          "unitId": "C272-2",
+          "formation": "1/I/1",
+          "platoon": 2,
+          "historicalHex": "9.20"
+        },
+        {
+          "unitId": "C272-3",
+          "formation": "1/I/1",
+          "platoon": 3,
+          "historicalHex": "9.20"
+        },
+        {
+          "unitId": "C274",
+          "formation": "2/I/1",
+          "platoon": 1,
+          "historicalHex": "9.21"
+        },
+        {
+          "unitId": "C274-2",
+          "formation": "2/I/1",
+          "platoon": 2,
+          "historicalHex": "9.21"
+        },
+        {
+          "unitId": "C274-3",
+          "formation": "2/I/1",
+          "platoon": 3,
+          "historicalHex": "9.21"
+        },
+        {
+          "unitId": "C276",
+          "formation": "3/I/1",
+          "platoon": 1,
+          "historicalHex": "12.18"
+        },
+        {
+          "unitId": "C276-2",
+          "formation": "3/I/1",
+          "platoon": 2,
+          "historicalHex": "12.18"
+        },
+        {
+          "unitId": "C276-3",
+          "formation": "3/I/1",
+          "platoon": 3,
+          "historicalHex": "15.20"
+        },
+        {
+          "unitId": "C278",
+          "formation": "4/I/1",
+          "platoon": 1,
+          "historicalHex": "10.22"
+        },
+        {
+          "unitId": "C278-2",
+          "formation": "4/I/1",
+          "platoon": 2,
+          "historicalHex": "10.22"
+        },
+        {
+          "unitId": "C278-3",
+          "formation": "4/I/1",
+          "platoon": 3,
+          "historicalHex": "10.22"
+        },
+        {
+          "unitId": "C280",
+          "formation": "5/II/1",
+          "platoon": 1,
+          "historicalHex": "8.23"
+        },
+        {
+          "unitId": "C280-2",
+          "formation": "5/II/1",
+          "platoon": 2,
+          "historicalHex": "8.23"
+        },
+        {
+          "unitId": "C280-3",
+          "formation": "5/II/1",
+          "platoon": 3,
+          "historicalHex": "8.23"
+        },
+        {
+          "unitId": "C282",
+          "formation": "6/II/1",
+          "platoon": 1,
+          "historicalHex": "8.24"
+        },
+        {
+          "unitId": "C282-2",
+          "formation": "6/II/1",
+          "platoon": 2,
+          "historicalHex": "8.24"
+        },
+        {
+          "unitId": "C282-3",
+          "formation": "6/II/1",
+          "platoon": 3,
+          "historicalHex": "8.24"
+        },
+        {
+          "unitId": "C284",
+          "formation": "7/II/1",
+          "platoon": 1,
+          "historicalHex": "4.25"
+        },
+        {
+          "unitId": "C284-2",
+          "formation": "7/II/1",
+          "platoon": 2,
+          "historicalHex": "4.25"
+        },
+        {
+          "unitId": "C284-3",
+          "formation": "7/II/1",
+          "platoon": 3,
+          "historicalHex": "4.25"
+        },
+        {
+          "unitId": "C286",
+          "formation": "8/II/1",
+          "platoon": 1,
+          "historicalHex": "5.27"
+        },
+        {
+          "unitId": "C286-2",
+          "formation": "8/II/1",
+          "platoon": 2,
+          "historicalHex": "5.27"
+        },
+        {
+          "unitId": "C286-3",
+          "formation": "8/II/1",
+          "platoon": 3,
+          "historicalHex": "5.27"
+        }
+      ],
+      "paradropCounts": {
+        "printedPlatoons": 24,
+        "platoonCounters": 24,
+        "companyArtworks": 8
+      },
+      "paradropSupport": [],
+      "air_landing": [],
+      "seaplane": [],
+      "supplyHeads": [
+        {
+          "id": "para-supply-1",
+          "mode": "paradrop",
+          "name": "伞降补给站 1",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "para-supply-2",
+          "mode": "paradrop",
+          "name": "伞降补给站 2",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "para-supply-3",
+          "mode": "paradrop",
+          "name": "伞降补给站 3",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        }
+      ],
+      "villageJumpers": 2,
+      "stadium": "",
+      "counterGaps": [],
+      "startBox": "box.scen51"
+    },
+    "5.2": {
+      "startingJu52": 36,
+      "paradrop": [
+        {
+          "unitId": "C273",
+          "formation": "1/I/2",
+          "platoon": 1,
+          "historicalHex": "48.16"
+        },
+        {
+          "unitId": "C273-2",
+          "formation": "1/I/2",
+          "platoon": 2,
+          "historicalHex": "48.16"
+        },
+        {
+          "unitId": "C273-3",
+          "formation": "1/I/2",
+          "platoon": 3,
+          "historicalHex": "48.16"
+        },
+        {
+          "unitId": "C275",
+          "formation": "2/I/2",
+          "platoon": 1,
+          "historicalHex": "48.16"
+        },
+        {
+          "unitId": "C275-2",
+          "formation": "2/I/2",
+          "platoon": 2,
+          "historicalHex": "49.14"
+        },
+        {
+          "unitId": "C275-3",
+          "formation": "2/I/2",
+          "platoon": 3,
+          "historicalHex": "49.14"
+        },
+        {
+          "unitId": "C277",
+          "formation": "3/I/2",
+          "platoon": 1,
+          "historicalHex": "49.14"
+        },
+        {
+          "unitId": "C277-2",
+          "formation": "3/I/2",
+          "platoon": 2,
+          "historicalHex": "49.14"
+        },
+        {
+          "unitId": "C277-3",
+          "formation": "3/I/2",
+          "platoon": 3,
+          "historicalHex": "50.16"
+        },
+        {
+          "unitId": "C279",
+          "formation": "4/I/2",
+          "platoon": 1,
+          "historicalHex": "50.16"
+        },
+        {
+          "unitId": "C279-2",
+          "formation": "4/I/2",
+          "platoon": 2,
+          "historicalHex": "50.16"
+        },
+        {
+          "unitId": "C279-3",
+          "formation": "4/I/2",
+          "platoon": 3,
+          "historicalHex": "50.16"
+        },
+        {
+          "unitId": "C281",
+          "formation": "5/II/2",
+          "platoon": 1,
+          "historicalHex": "50.15"
+        },
+        {
+          "unitId": "C281-2",
+          "formation": "5/II/2",
+          "platoon": 2,
+          "historicalHex": "50.15"
+        },
+        {
+          "unitId": "C281-3",
+          "formation": "5/II/2",
+          "platoon": 3,
+          "historicalHex": "50.15"
+        },
+        {
+          "unitId": "C283",
+          "formation": "6/II/2",
+          "platoon": 1,
+          "historicalHex": "57.04"
+        },
+        {
+          "unitId": "C283-2",
+          "formation": "6/II/2",
+          "platoon": 2,
+          "historicalHex": "57.04"
+        },
+        {
+          "unitId": "C283-3",
+          "formation": "6/II/2",
+          "platoon": 3,
+          "historicalHex": "58.21"
+        }
+      ],
+      "paradropCounts": {
+        "printedPlatoons": 18,
+        "platoonCounters": 18,
+        "companyArtworks": 6
+      },
+      "paradropSupport": [],
+      "air_landing": [
+        {
+          "unitId": "C229"
+        },
+        {
+          "unitId": "C246"
+        },
+        {
+          "unitId": "C248"
+        },
+        {
+          "unitId": "C262"
+        },
+        {
+          "unitId": "C263"
+        },
+        {
+          "unitId": "C292"
+        },
+        {
+          "unitId": "C293"
+        },
+        {
+          "unitId": "C296"
+        },
+        {
+          "unitId": "C297"
+        },
+        {
+          "unitId": "C300"
+        },
+        {
+          "unitId": "C301"
+        },
+        {
+          "unitId": "C303"
+        },
+        {
+          "unitId": "C306"
+        },
+        {
+          "unitId": "C307"
+        },
+        {
+          "unitId": "C311"
+        },
+        {
+          "unitId": "C312"
+        },
+        {
+          "unitId": "C315"
+        },
+        {
+          "unitId": "C316"
+        },
+        {
+          "unitId": "C320"
+        },
+        {
+          "unitId": "C321"
+        },
+        {
+          "unitId": "C325"
+        },
+        {
+          "unitId": "C326"
+        },
+        {
+          "unitId": "C330"
+        },
+        {
+          "unitId": "C331"
+        },
+        {
+          "unitId": "C333"
+        },
+        {
+          "unitId": "C340"
+        },
+        {
+          "unitId": "C346"
+        },
+        {
+          "unitId": "C347"
+        },
+        {
+          "unitId": "C350"
+        },
+        {
+          "unitId": "C351"
+        },
+        {
+          "unitId": "C333-2"
+        },
+        {
+          "unitId": "C333-3"
+        },
+        {
+          "unitId": "C263-2"
+        }
+      ],
+      "seaplane": [],
+      "supplyHeads": [
+        {
+          "id": "para-supply-1",
+          "mode": "paradrop",
+          "name": "伞降补给站 1",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "para-supply-2",
+          "mode": "paradrop",
+          "name": "伞降补给站 2",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "Ypenburg",
+          "mode": "air_landing",
+          "name": "Ypenburg 补给站",
+          "hex": "49.16",
+          "cost": [
+            10,
+            5
+          ],
+          "range": [
+            25,
+            13
+          ],
+          "image": [
+            "ge_Ypenburg_f.png",
+            "ge_Ypenburg_b.png"
+          ]
+        },
+        {
+          "id": "Valkenburg",
+          "mode": "air_landing",
+          "name": "Valkenburg 补给站",
+          "hex": "57.04",
+          "cost": [
+            6,
+            3
+          ],
+          "range": [
+            8,
+            4
+          ],
+          "image": [
+            "ge_Valkenburg_f.png",
+            "ge_Valkenburg_b.png"
+          ]
+        },
+        {
+          "id": "Ockenburg",
+          "mode": "air_landing",
+          "name": "Ockenburg 补给站",
+          "hex": "58.21",
+          "cost": [
+            3,
+            2
+          ],
+          "range": [
+            5,
+            3
+          ],
+          "image": [
+            "ge_Ockenburg_f.png",
+            "ge_Ockenburg_b.png"
+          ]
+        }
+      ],
+      "villageJumpers": 0,
+      "stadium": "",
+      "counterGaps": [],
+      "conditionalAirLanding": {
+        "airfield": "49.16",
+        "units": [
+          {
+            "unitId": "C249"
+          },
+          {
+            "unitId": "C294"
+          },
+          {
+            "unitId": "C298"
+          },
+          {
+            "unitId": "C302"
+          },
+          {
+            "unitId": "C308"
+          },
+          {
+            "unitId": "C313"
+          },
+          {
+            "unitId": "C317"
+          },
+          {
+            "unitId": "C322"
+          },
+          {
+            "unitId": "C327"
+          },
+          {
+            "unitId": "C332"
+          },
+          {
+            "unitId": "C341"
+          },
+          {
+            "unitId": "C348"
+          },
+          {
+            "unitId": "C352"
+          }
+        ]
+      },
+      "historicalNotes": [
+        "I/2 FJR: the printed history gives three hexes without assigning the twelve platoons individually. The preset distributes four per hex."
+      ],
+      "startBox": "box.scen52"
+    },
+    "5.3": {
+      "startingJu52": 72,
+      "paradrop": [
+        {
+          "unitId": "C272",
+          "formation": "1/I/1",
+          "platoon": 1,
+          "historicalHex": "9.20"
+        },
+        {
+          "unitId": "C272-2",
+          "formation": "1/I/1",
+          "platoon": 2,
+          "historicalHex": "9.20"
+        },
+        {
+          "unitId": "C272-3",
+          "formation": "1/I/1",
+          "platoon": 3,
+          "historicalHex": "9.20"
+        },
+        {
+          "unitId": "C274",
+          "formation": "2/I/1",
+          "platoon": 1,
+          "historicalHex": "9.21"
+        },
+        {
+          "unitId": "C274-2",
+          "formation": "2/I/1",
+          "platoon": 2,
+          "historicalHex": "9.21"
+        },
+        {
+          "unitId": "C274-3",
+          "formation": "2/I/1",
+          "platoon": 3,
+          "historicalHex": "9.21"
+        },
+        {
+          "unitId": "C276",
+          "formation": "3/I/1",
+          "platoon": 1,
+          "historicalHex": "12.18"
+        },
+        {
+          "unitId": "C276-2",
+          "formation": "3/I/1",
+          "platoon": 2,
+          "historicalHex": "12.18"
+        },
+        {
+          "unitId": "C276-3",
+          "formation": "3/I/1",
+          "platoon": 3,
+          "historicalHex": "15.20"
+        },
+        {
+          "unitId": "C278",
+          "formation": "4/I/1",
+          "platoon": 1,
+          "historicalHex": "10.22"
+        },
+        {
+          "unitId": "C278-2",
+          "formation": "4/I/1",
+          "platoon": 2,
+          "historicalHex": "10.22"
+        },
+        {
+          "unitId": "C278-3",
+          "formation": "4/I/1",
+          "platoon": 3,
+          "historicalHex": "10.22"
+        },
+        {
+          "unitId": "C280",
+          "formation": "5/II/1",
+          "platoon": 1,
+          "historicalHex": "8.23"
+        },
+        {
+          "unitId": "C280-2",
+          "formation": "5/II/1",
+          "platoon": 2,
+          "historicalHex": "8.23"
+        },
+        {
+          "unitId": "C280-3",
+          "formation": "5/II/1",
+          "platoon": 3,
+          "historicalHex": "8.23"
+        },
+        {
+          "unitId": "C282",
+          "formation": "6/II/1",
+          "platoon": 1,
+          "historicalHex": "8.24"
+        },
+        {
+          "unitId": "C282-2",
+          "formation": "6/II/1",
+          "platoon": 2,
+          "historicalHex": "8.24"
+        },
+        {
+          "unitId": "C282-3",
+          "formation": "6/II/1",
+          "platoon": 3,
+          "historicalHex": "8.24"
+        },
+        {
+          "unitId": "C284",
+          "formation": "7/II/1",
+          "platoon": 1,
+          "historicalHex": "4.25"
+        },
+        {
+          "unitId": "C284-2",
+          "formation": "7/II/1",
+          "platoon": 2,
+          "historicalHex": "4.25"
+        },
+        {
+          "unitId": "C284-3",
+          "formation": "7/II/1",
+          "platoon": 3,
+          "historicalHex": "4.25"
+        },
+        {
+          "unitId": "C286",
+          "formation": "8/II/1",
+          "platoon": 1,
+          "historicalHex": "5.27"
+        },
+        {
+          "unitId": "C286-2",
+          "formation": "8/II/1",
+          "platoon": 2,
+          "historicalHex": "5.27"
+        },
+        {
+          "unitId": "C286-3",
+          "formation": "8/II/1",
+          "platoon": 3,
+          "historicalHex": "5.27"
+        },
+        {
+          "unitId": "C288",
+          "formation": "9/III/1",
+          "platoon": 1,
+          "historicalHex": "29.24"
+        },
+        {
+          "unitId": "C288-2",
+          "formation": "9/III/1",
+          "platoon": 2,
+          "historicalHex": "29.24"
+        },
+        {
+          "unitId": "C288-3",
+          "formation": "9/III/1",
+          "platoon": 3,
+          "historicalHex": "29.24"
+        },
+        {
+          "unitId": "C269",
+          "formation": "10/III/1",
+          "platoon": 1,
+          "historicalHex": "29.23"
+        },
+        {
+          "unitId": "C269-2",
+          "formation": "10/III/1",
+          "platoon": 2,
+          "historicalHex": "29.23"
+        },
+        {
+          "unitId": "C269-3",
+          "formation": "10/III/1",
+          "platoon": 3,
+          "historicalHex": "29.23"
+        },
+        {
+          "unitId": "C270",
+          "formation": "11/III/1",
+          "platoon": 1,
+          "historicalHex": "28.19"
+        },
+        {
+          "unitId": "C270-2",
+          "formation": "11/III/1",
+          "platoon": 2,
+          "historicalHex": "32.25"
+        },
+        {
+          "unitId": "C270-3",
+          "formation": "11/III/1",
+          "platoon": 3,
+          "historicalHex": "32.25"
+        },
+        {
+          "unitId": "C271",
+          "formation": "12/III/1",
+          "platoon": 1,
+          "historicalHex": "31.25"
+        },
+        {
+          "unitId": "C271-2",
+          "formation": "12/III/1",
+          "platoon": 2,
+          "historicalHex": "31.25"
+        },
+        {
+          "unitId": "C271-3",
+          "formation": "12/III/1",
+          "platoon": 3,
+          "historicalHex": "31.25"
+        },
+        {
+          "unitId": "C273",
+          "formation": "1/I/2",
+          "platoon": 1,
+          "historicalHex": "48.16"
+        },
+        {
+          "unitId": "C273-2",
+          "formation": "1/I/2",
+          "platoon": 2,
+          "historicalHex": "48.16"
+        },
+        {
+          "unitId": "C273-3",
+          "formation": "1/I/2",
+          "platoon": 3,
+          "historicalHex": "48.16"
+        },
+        {
+          "unitId": "C275",
+          "formation": "2/I/2",
+          "platoon": 1,
+          "historicalHex": "48.16"
+        },
+        {
+          "unitId": "C275-2",
+          "formation": "2/I/2",
+          "platoon": 2,
+          "historicalHex": "49.14"
+        },
+        {
+          "unitId": "C275-3",
+          "formation": "2/I/2",
+          "platoon": 3,
+          "historicalHex": "49.14"
+        },
+        {
+          "unitId": "C277",
+          "formation": "3/I/2",
+          "platoon": 1,
+          "historicalHex": "49.14"
+        },
+        {
+          "unitId": "C277-2",
+          "formation": "3/I/2",
+          "platoon": 2,
+          "historicalHex": "49.14"
+        },
+        {
+          "unitId": "C277-3",
+          "formation": "3/I/2",
+          "platoon": 3,
+          "historicalHex": "50.16"
+        },
+        {
+          "unitId": "C279",
+          "formation": "4/I/2",
+          "platoon": 1,
+          "historicalHex": "50.16"
+        },
+        {
+          "unitId": "C279-2",
+          "formation": "4/I/2",
+          "platoon": 2,
+          "historicalHex": "50.16"
+        },
+        {
+          "unitId": "C279-3",
+          "formation": "4/I/2",
+          "platoon": 3,
+          "historicalHex": "50.16"
+        },
+        {
+          "unitId": "C281",
+          "formation": "5/II/2",
+          "platoon": 1,
+          "historicalHex": "50.15"
+        },
+        {
+          "unitId": "C281-2",
+          "formation": "5/II/2",
+          "platoon": 2,
+          "historicalHex": "50.15"
+        },
+        {
+          "unitId": "C281-3",
+          "formation": "5/II/2",
+          "platoon": 3,
+          "historicalHex": "50.15"
+        },
+        {
+          "unitId": "C283",
+          "formation": "6/II/2",
+          "platoon": 1,
+          "historicalHex": "57.04"
+        },
+        {
+          "unitId": "C283-2",
+          "formation": "6/II/2",
+          "platoon": 2,
+          "historicalHex": "57.04"
+        },
+        {
+          "unitId": "C283-3",
+          "formation": "6/II/2",
+          "platoon": 3,
+          "historicalHex": "58.21"
+        },
+        {
+          "unitId": "C285",
+          "formation": "7/II/2",
+          "platoon": 1,
+          "historicalHex": ""
+        },
+        {
+          "unitId": "C285-2",
+          "formation": "7/II/2",
+          "platoon": 2,
+          "historicalHex": ""
+        },
+        {
+          "unitId": "C285-3",
+          "formation": "7/II/2",
+          "platoon": 3,
+          "historicalHex": ""
+        },
+        {
+          "unitId": "C287",
+          "formation": "8/II/2",
+          "platoon": 1,
+          "historicalHex": ""
+        },
+        {
+          "unitId": "C287-2",
+          "formation": "8/II/2",
+          "platoon": 2,
+          "historicalHex": ""
+        },
+        {
+          "unitId": "C287-3",
+          "formation": "8/II/2",
+          "platoon": 3,
+          "historicalHex": ""
+        }
+      ],
+      "paradropCounts": {
+        "printedPlatoons": 60,
+        "platoonCounters": 60,
+        "companyArtworks": 20
+      },
+      "paradropSupport": [
+        {
+          "unitId": "C264"
+        },
+        {
+          "unitId": "C265"
+        },
+        {
+          "unitId": "C266"
+        },
+        {
+          "unitId": "C267"
+        },
+        {
+          "unitId": "C268"
+        }
+      ],
+      "air_landing": [
+        {
+          "unitId": "C229"
+        },
+        {
+          "unitId": "C246"
+        },
+        {
+          "unitId": "C247"
+        },
+        {
+          "unitId": "C248"
+        },
+        {
+          "unitId": "C249"
+        },
+        {
+          "unitId": "C262"
+        },
+        {
+          "unitId": "C263"
+        },
+        {
+          "unitId": "C291"
+        },
+        {
+          "unitId": "C292"
+        },
+        {
+          "unitId": "C293"
+        },
+        {
+          "unitId": "C294"
+        },
+        {
+          "unitId": "C295"
+        },
+        {
+          "unitId": "C296"
+        },
+        {
+          "unitId": "C297"
+        },
+        {
+          "unitId": "C298"
+        },
+        {
+          "unitId": "C300"
+        },
+        {
+          "unitId": "C301"
+        },
+        {
+          "unitId": "C302"
+        },
+        {
+          "unitId": "C303"
+        },
+        {
+          "unitId": "C305"
+        },
+        {
+          "unitId": "C306"
+        },
+        {
+          "unitId": "C307"
+        },
+        {
+          "unitId": "C308"
+        },
+        {
+          "unitId": "C310"
+        },
+        {
+          "unitId": "C311"
+        },
+        {
+          "unitId": "C312"
+        },
+        {
+          "unitId": "C313"
+        },
+        {
+          "unitId": "C314"
+        },
+        {
+          "unitId": "C315"
+        },
+        {
+          "unitId": "C316"
+        },
+        {
+          "unitId": "C317"
+        },
+        {
+          "unitId": "C319"
+        },
+        {
+          "unitId": "C320"
+        },
+        {
+          "unitId": "C321"
+        },
+        {
+          "unitId": "C322"
+        },
+        {
+          "unitId": "C324"
+        },
+        {
+          "unitId": "C325"
+        },
+        {
+          "unitId": "C326"
+        },
+        {
+          "unitId": "C327"
+        },
+        {
+          "unitId": "C329"
+        },
+        {
+          "unitId": "C330"
+        },
+        {
+          "unitId": "C331"
+        },
+        {
+          "unitId": "C332"
+        },
+        {
+          "unitId": "C333"
+        },
+        {
+          "unitId": "C339"
+        },
+        {
+          "unitId": "C340"
+        },
+        {
+          "unitId": "C341"
+        },
+        {
+          "unitId": "C345"
+        },
+        {
+          "unitId": "C346"
+        },
+        {
+          "unitId": "C347"
+        },
+        {
+          "unitId": "C348"
+        },
+        {
+          "unitId": "C349"
+        },
+        {
+          "unitId": "C350"
+        },
+        {
+          "unitId": "C351"
+        },
+        {
+          "unitId": "C352"
+        },
+        {
+          "unitId": "C230"
+        },
+        {
+          "unitId": "C333-2"
+        },
+        {
+          "unitId": "C333-3"
+        },
+        {
+          "unitId": "C263-2"
+        }
+      ],
+      "seaplane": [
+        {
+          "unitId": "C299",
+          "historicalHex": "31.19",
+          "cost": 0
+        },
+        {
+          "unitId": "C299-2",
+          "historicalHex": "31.19",
+          "cost": 0
+        },
+        {
+          "unitId": "C299-3",
+          "historicalHex": "31.19",
+          "cost": 0
+        }
+      ],
+      "supplyHeads": [
+        {
+          "id": "para-supply-1",
+          "mode": "paradrop",
+          "name": "伞降补给站 1",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "para-supply-2",
+          "mode": "paradrop",
+          "name": "伞降补给站 2",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "para-supply-3",
+          "mode": "paradrop",
+          "name": "伞降补给站 3",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "para-supply-4",
+          "mode": "paradrop",
+          "name": "伞降补给站 4",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "para-supply-5",
+          "mode": "paradrop",
+          "name": "伞降补给站 5",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "para-supply-6",
+          "mode": "paradrop",
+          "name": "伞降补给站 6",
+          "cost": [
+            5,
+            3
+          ],
+          "range": [
+            3,
+            2
+          ],
+          "image": [
+            "ge_Paradrop_f.png",
+            "ge_paradrop_b.png"
+          ]
+        },
+        {
+          "id": "Waalhaven",
+          "mode": "air_landing",
+          "name": "Waalhaven 补给站",
+          "hex": "30.24",
+          "cost": [
+            10,
+            5
+          ],
+          "range": [
+            25,
+            13
+          ],
+          "image": [
+            "ge_Waalhaven_f.png",
+            "ge_Waalhaven_b.png"
+          ]
+        },
+        {
+          "id": "Ypenburg",
+          "mode": "air_landing",
+          "name": "Ypenburg 补给站",
+          "hex": "49.16",
+          "cost": [
+            10,
+            5
+          ],
+          "range": [
+            25,
+            13
+          ],
+          "image": [
+            "ge_Ypenburg_f.png",
+            "ge_Ypenburg_b.png"
+          ]
+        },
+        {
+          "id": "Valkenburg",
+          "mode": "air_landing",
+          "name": "Valkenburg 补给站",
+          "hex": "57.04",
+          "cost": [
+            6,
+            3
+          ],
+          "range": [
+            8,
+            4
+          ],
+          "image": [
+            "ge_Valkenburg_f.png",
+            "ge_Valkenburg_b.png"
+          ]
+        },
+        {
+          "id": "Ockenburg",
+          "mode": "air_landing",
+          "name": "Ockenburg 补给站",
+          "hex": "58.21",
+          "cost": [
+            3,
+            2
+          ],
+          "range": [
+            5,
+            3
+          ],
+          "image": [
+            "ge_Ockenburg_f.png",
+            "ge_Ockenburg_b.png"
+          ]
+        }
+      ],
+      "villageJumpers": 2,
+      "stadium": "28.19",
+      "counterGaps": [],
+      "historicalNotes": [
+        "I/2 FJR: the printed history gives three hexes without assigning the twelve platoons individually. The preset distributes four per hex."
+      ],
+      "adHocCompanies": [
+        "C289",
+        "C289-2",
+        "C289-3",
+        "C289-4",
+        "C289-5",
+        "C289-6",
+        "C289-7"
+      ],
+      "startBox": "box.scen53"
+    }
+  },
+  "airSupport": {
+    "axis": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        1
+      ],
+      [
+        2,
+        1,
+        1
+      ],
+      [
+        2,
+        1,
+        1
+      ],
+      [
+        3,
+        2,
+        2
+      ],
+      [
+        3,
+        2,
+        2
+      ],
+      [
+        3,
+        3,
+        2
+      ],
+      [
+        4,
+        3,
+        2
+      ],
+      [
+        4,
+        4,
+        2
+      ],
+      [
+        6,
+        5,
+        3
+      ],
+      [
+        6,
+        6,
+        3
+      ]
+    ],
+    "allied": [
+      [
+        "C-V"
+      ],
+      [
+        "T-V"
+      ],
+      [
+        "C-V",
+        "C-X"
+      ],
+      [
+        "C-V",
+        "C-X"
+      ],
+      [
+        "T-V",
+        "C-X",
+        "C-V",
+        "D-XXI"
+      ],
+      [
+        "T-V",
+        "C-X",
+        "C-V",
+        "D-XXI"
+      ]
+    ],
+    "britishTurn": 7,
+    "british": [
+      1,
+      2,
+      3,
+      3,
+      3,
+      3
+    ],
+    "aircraft": {
+      "Ju-87b": {
+        "rating": 4,
+        "adjacent": 2,
+        "image": "ge_Ju-87b_f.png"
+      },
+      "Ju-88a": {
+        "rating": 5,
+        "image": "ge_Ju-88a_f.png"
+      },
+      "He-111h": {
+        "rating": 5,
+        "image": "ge_He111h_f.png"
+      },
+      "C-V": {
+        "rating": 2,
+        "image": "du_FokkerC-V_f.png"
+      },
+      "C-X": {
+        "rating": 2,
+        "image": "du_FokkerC-X_f.png"
+      },
+      "D-XXI": {
+        "rating": 2,
+        "image": "du_FokkerD-XXI_f.png"
+      },
+      "T-V": {
+        "rating": 3,
+        "image": "du_FokkerT-V_f.png"
+      },
+      "Blenheim": {
+        "rating": 4,
+        "image": "du_Blenheim_f.png"
+      }
+    }
+  }
+}

@@ -1,0 +1,1627 @@
+{
+ "schemaVersion": 1,
+ "scenarioId": "10.2",
+ "workId": "iron-curtain",
+ "name": "Don’t Fence Me In— 1945 Soviet Offensive",
+ "nameZh": "",
+ "era": 1945,
+ "seriesVersion": "1.8",
+ "firstTurn": 1,
+ "lastTurn": 15,
+ "weather": "Fair",
+ "weatherAutomatic": false,
+ "initiative": "wp",
+ "firstSide": "wp",
+ "units": [
+  {
+   "unitId": "IC4960",
+   "hex": "8.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5026",
+   "hex": "48.21",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5027",
+   "hex": "51.20",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5028",
+   "hex": "30.31",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5029",
+   "hex": "37.25",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5030",
+   "hex": "37.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5031",
+   "hex": "45.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5032",
+   "hex": "40.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5033",
+   "hex": "4.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5034",
+   "hex": "35.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5035",
+   "hex": "45.22",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5037",
+   "hex": "34.31",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5039",
+   "hex": "4.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4961",
+   "hex": "41.31",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5042",
+   "hex": "46.30",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5044",
+   "hex": "45.26",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5045",
+   "hex": "40.34",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5054",
+   "hex": "22.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5055",
+   "hex": "13.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5056",
+   "hex": "15.25",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5057",
+   "hex": "11.24",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5058",
+   "hex": "18.26",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5059",
+   "hex": "14.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5060",
+   "hex": "19.29",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5061",
+   "hex": "14.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5062",
+   "hex": "9.25",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4959",
+   "hex": "20.23",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4962",
+   "hex": "35.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4963",
+   "hex": "25.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4964",
+   "hex": "16.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4965",
+   "hex": "32.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4966",
+   "hex": "30.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4967",
+   "hex": "33.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4968",
+   "hex": "22.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4969",
+   "hex": "24.17",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4970",
+   "hex": "10.20",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4971",
+   "hex": "11.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4972",
+   "hex": "18.22",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4973",
+   "hex": "13.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4974",
+   "hex": "22.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4975",
+   "hex": "12.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4976",
+   "hex": "21.21",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4979",
+   "hex": "11.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4983",
+   "hex": "18.18",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4984",
+   "hex": "17.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4985",
+   "hex": "23.30",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4986",
+   "hex": "44.24",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4987",
+   "hex": "28.17",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4988",
+   "hex": "1.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4989",
+   "hex": "28.30",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4990",
+   "hex": "15.23",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4991",
+   "hex": "9.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4993",
+   "hex": "14.18",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4994",
+   "hex": "22.23",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4995",
+   "hex": "13.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4997",
+   "hex": "32.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4998",
+   "hex": "29.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC4999",
+   "hex": "15.21",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5001",
+   "hex": "29.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5002",
+   "hex": "32.24",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5003",
+   "hex": "25.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5004",
+   "hex": "12.21",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5005",
+   "hex": "15.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5006",
+   "hex": "23.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5007",
+   "hex": "2.18",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5011",
+   "hex": "22.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5012",
+   "hex": "19.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5013",
+   "hex": "24.22",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5014",
+   "hex": "17.23",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5015",
+   "hex": "30.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5016",
+   "hex": "8.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5017",
+   "hex": "29.29",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5018",
+   "hex": "3.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5025",
+   "hex": "10.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5050",
+   "hex": "42.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5049",
+   "hex": "20.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5069",
+   "hex": "41.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5070",
+   "hex": "44.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5071",
+   "hex": "23.4",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5072",
+   "hex": "24.3",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5073",
+   "hex": "41.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5074",
+   "hex": "22.3",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5075",
+   "hex": "30.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5076",
+   "hex": "42.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5153",
+   "hex": "33.4",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5154",
+   "hex": "32.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5155",
+   "hex": "37.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5157",
+   "hex": "13.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5158",
+   "hex": "30.0",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5159",
+   "hex": "23.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5077",
+   "hex": "10.3",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5078",
+   "hex": "7.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5079",
+   "hex": "21.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5080",
+   "hex": "20.7",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5081",
+   "hex": "32.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5160",
+   "hex": "39.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5161",
+   "hex": "23.3",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5093",
+   "hex": "33.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5094",
+   "hex": "37.7",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5175",
+   "hex": "49.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5219",
+   "hex": "49.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5167",
+   "hex": "48.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5216",
+   "hex": "48.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5150",
+   "hex": "47.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5215",
+   "hex": "47.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5151",
+   "hex": "46.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5174",
+   "hex": "46.7",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5207",
+   "hex": "45.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5194",
+   "hex": "45.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5218",
+   "hex": "43.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5186",
+   "hex": "43.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5188",
+   "hex": "43.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5193",
+   "hex": "43.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5205",
+   "hex": "42.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5177",
+   "hex": "42.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5185",
+   "hex": "41.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5221",
+   "hex": "41.6",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5192",
+   "hex": "41.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5166",
+   "hex": "40.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5162",
+   "hex": "40.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5120",
+   "hex": "40.4",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5171",
+   "hex": "40.3",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5217",
+   "hex": "40.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5090",
+   "hex": "39.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5147",
+   "hex": "39.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5206",
+   "hex": "39.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5114",
+   "hex": "39.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5124",
+   "hex": "38.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5222",
+   "hex": "38.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5128",
+   "hex": "38.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5209",
+   "hex": "38.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5212",
+   "hex": "38.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5200",
+   "hex": "38.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5184",
+   "hex": "37.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5183",
+   "hex": "36.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5203",
+   "hex": "36.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5191",
+   "hex": "36.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5170",
+   "hex": "35.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5189",
+   "hex": "35.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5085",
+   "hex": "35.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5138",
+   "hex": "35.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5143",
+   "hex": "34.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5092",
+   "hex": "33.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5135",
+   "hex": "33.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5121",
+   "hex": "33.7",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5145",
+   "hex": "32.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5113",
+   "hex": "32.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5125",
+   "hex": "32.7",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5140",
+   "hex": "31.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5116",
+   "hex": "30.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5149",
+   "hex": "29.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5086",
+   "hex": "29.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5087",
+   "hex": "29.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5148",
+   "hex": "28.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5139",
+   "hex": "28.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5100",
+   "hex": "28.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5083",
+   "hex": "26.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5126",
+   "hex": "26.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5088",
+   "hex": "25.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5112",
+   "hex": "24.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5082",
+   "hex": "24.7",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5117",
+   "hex": "23.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5213",
+   "hex": "22.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5163",
+   "hex": "22.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5119",
+   "hex": "22.7",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5201",
+   "hex": "21.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5133",
+   "hex": "21.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5142",
+   "hex": "21.7",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5096",
+   "hex": "20.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5098",
+   "hex": "19.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5091",
+   "hex": "17.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5169",
+   "hex": "16.2",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5197",
+   "hex": "16.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5190",
+   "hex": "15.3",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5176",
+   "hex": "15.2",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5144",
+   "hex": "15.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5223",
+   "hex": "15.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5127",
+   "hex": "14.2",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5123",
+   "hex": "14.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5210",
+   "hex": "13.2",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5129",
+   "hex": "5.2",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5101",
+   "hex": "4.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5089",
+   "hex": "3.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5136",
+   "hex": "34.7",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  }
+ ],
+ "reinforcements": [
+  {
+   "turn": 1,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC5036",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5043",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "36.35"
+   ]
+  },
+  {
+   "turn": 1,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5156",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area A"
+   ]
+  },
+  {
+   "turn": 2,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC5038",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5051",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5052",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5048",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "1.15"
+   ]
+  },
+  {
+   "turn": 2,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5095",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area A"
+   ]
+  },
+  {
+   "turn": 3,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC4996",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "33.35"
+   ]
+  },
+  {
+   "turn": 4,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC5009",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5046",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "1.15"
+   ]
+  },
+  {
+   "turn": 5,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC4978",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5008",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "33.35 or Port"
+   ]
+  },
+  {
+   "turn": 8,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5164",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area A"
+   ]
+  },
+  {
+   "turn": 8,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5097",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5130",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area C"
+   ]
+  },
+  {
+   "turn": 8,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5131",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5173",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area D"
+   ]
+  },
+  {
+   "turn": 9,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5084",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area A"
+   ]
+  },
+  {
+   "turn": 9,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5118",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area C"
+   ]
+  },
+  {
+   "turn": 9,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5134",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5179",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area D"
+   ]
+  },
+  {
+   "turn": 10,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5165",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area A"
+   ]
+  }
+ ],
+ "victory": {
+  "locations": [
+   {
+    "name": "Hamburg",
+    "hexes": [
+     "46.19",
+     "46.20"
+    ],
+    "vp": 2,
+    "enterVp": 0
+   },
+   {
+    "name": "Hannover",
+    "hexes": [
+     "39.22"
+    ],
+    "vp": 1,
+    "enterVp": 0
+   },
+   {
+    "name": "Essen",
+    "hexes": [
+     "35.31"
+    ],
+    "vp": 1,
+    "enterVp": 0
+   },
+   {
+    "name": "Düsseldorf",
+    "hexes": [
+     "34.31"
+    ],
+    "vp": 1,
+    "enterVp": 0
+   },
+   {
+    "name": "Dortmund",
+    "hexes": [
+     "35.29"
+    ],
+    "vp": 1,
+    "enterVp": 0
+   },
+   {
+    "name": "Munich",
+    "hexes": [
+     "13.19",
+     "14.18"
+    ],
+    "vp": 2,
+    "enterVp": 0
+   },
+   {
+    "name": "Frankfurt am Main",
+    "hexes": [
+     "26.26"
+    ],
+    "vp": 1,
+    "enterVp": 0
+   },
+   {
+    "name": "Stuttgart",
+    "hexes": [
+     "18.26"
+    ],
+    "vp": 1,
+    "enterVp": 0
+   }
+  ],
+  "need": 6,
+  "of": 10,
+  "winner": "The Soviets",
+  "type": "cityPoints"
+ },
+ "airStrikes": {
+  "nato": 0,
+  "wp": 0
+ },
+ "setupFromScenario": "10.1",
+ "hexNotInMap": [
+  "30.0"
+ ],
+ "specialBoxes": [],
+ "source": {
+  "clause": "IC-10.2",
+  "page_first": 35,
+  "page_last": 36
+ }
+}

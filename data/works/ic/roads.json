@@ -1,0 +1,75 @@
+{
+ "meta": {
+  "title": "Road Construction by Year",
+  "title_zh": "道路等级年份表",
+  "source_pdf": "IC_Rules.pdf",
+  "page": 7,
+  "schema": "ic-chart-db/2",
+  "extract_note": "3.1h 正文表；IMPORTANT: Roads upgraded on or before the scenario date are Primary Roads. All others are Secondary Roads."
+ },
+ "years": {
+  "1945": {
+   "primary": [
+    "White"
+   ],
+   "secondary": [
+    "Grey",
+    "Yellow"
+   ]
+  },
+  "1962": {
+   "primary": [
+    "White",
+    "Grey"
+   ],
+   "secondary": [
+    "Yellow"
+   ]
+  },
+  "1975": {
+   "primary": [
+    "White",
+    "Grey",
+    "Yellow"
+   ],
+   "secondary": []
+  },
+  "1983": {
+   "primary": [
+    "White",
+    "Grey",
+    "Yellow"
+   ],
+   "secondary": []
+  },
+  "1989": {
+   "primary": [
+    "White",
+    "Grey",
+    "Yellow"
+   ],
+   "secondary": []
+  }
+ },
+ "autobahnUnbroken1945": {
+  "hexPairs": [
+   "38.17/38.18",
+   "31.21/31.22",
+   "27.16/26.16"
+  ],
+  "scope": [
+   "10.1",
+   "10.2"
+  ],
+  "text": "1945 剧本里这三对格号上的白色 Primary Road 连续、未被铁幕切断（其余白色主干道按断处理）。"
+ },
+ "mp": {
+  "primary": "1/2",
+  "secondary": "1",
+  "bridgeAlongRoadAlwaysExists": true
+ },
+ "refs": [
+  "3.1h",
+  "4.3d"
+ ]
+}

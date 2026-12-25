@@ -1,0 +1,541 @@
+{
+ "schemaVersion": 1,
+ "workId": "iron-curtain",
+ "name": "Iron Curtain",
+ "nameZh": "铁幕",
+ "series": "SCS",
+ "seriesVersion": "1.8",
+ "rulesVersion": "1.10",
+ "era": {
+  "label": "1945 / 1962-1989",
+  "note": "同一作品跨两个时代，印面制式与 CRT 不同（2.1b / 4.3）"
+ },
+ "sides": {
+  "nato": {
+   "name": "NATO",
+   "nameZh": "北约"
+  },
+  "wp": {
+   "name": "Warsaw Pact",
+   "nameZh": "华约"
+  }
+ },
+ "turnStructure": {
+  "runUp": {
+   "phases": [
+    "wp.reinforcement",
+    "wp.movement",
+    "nato.reinforcement",
+    "nato.movement",
+    "tensionLevelChangeRoll",
+    "runUpTurnEnd"
+   ],
+   "printedOrder": [
+    "wp.movement",
+    "wp.reinforcement",
+    "nato.movement",
+    "nato.reinforcement",
+    "tensionLevelChangeRoll",
+    "runUpTurnEnd"
+   ],
+   "orderErrata": "R3",
+   "noCombat": true,
+   "noAirWar": true,
+   "noLandings": true,
+   "noSpecialMunitions": true,
+   "noZoc": true,
+   "cannotCrossIronCurtain": true,
+   "stackByStackMovementWithContinuation": true,
+   "continuationRollEndsPhaseOn": 1,
+   "refs": [
+    "1.3",
+    "6.0c",
+    "6.0e",
+    "6.0f",
+    "6.0g",
+    "R3"
+   ]
+  },
+  "war": {
+   "phases": [
+    "preparation",
+    "weather",
+    "airSpecialAssetReinforcement",
+    "airWar",
+    "specialMunitions",
+    "wp.turn",
+    "nato.turn",
+    "turnEnd"
+   ],
+   "playerPhases": [
+    "landings",
+    "groundStrikes",
+    "movement",
+    "combat",
+    "exploitation",
+    "reinforcement"
+   ],
+   "turnEnd": [
+    "natoCollapseCheck",
+    "chemMarkerRemoval",
+    "advanceTurnMarker"
+   ],
+   "warTurnsFixed": 10,
+   "refs": [
+    "1.4",
+    "1.2a"
+   ]
+  }
+ },
+ "stacking": {
+  "default": 2,
+  "extraAttackHelicopter": 1,
+  "ignoreForStacking": [
+   "commando",
+   "air"
+  ],
+  "airAssaultCountsNormally": true,
+  "orderMatters": true,
+  "reinforcementEntryExempt": true,
+  "setupMayOverstack": true,
+  "refs": [
+   "5.1a",
+   "5.1b",
+   "5.1c",
+   "4.1c"
+  ]
+ },
+ "zoc": {
+  "noneDuringRunUp": true,
+  "ezocAtFirstWarTurn": true,
+  "noZocAcrossFerryHexside": true,
+  "noEffectOnLandings": true,
+  "airMobileIgnores": true,
+  "refs": [
+   "7.1",
+   "6.0d",
+   "3.1i",
+   "5.2"
+  ]
+ },
+ "combat": {
+  "system": "per_stack_and_per_unit_rolls",
+  "attackerLossRollPerStack": true,
+  "defenderLossRollPerUnit": true,
+  "retreatRoll": "one_per_combat",
+  "retreatRollEvenIfDefenderDestroyed": true,
+  "terrainShift": "down_one_row",
+  "terrainShiftOnce": true,
+  "shiftOnlyRow": true,
+  "noRetreatTerrain": {
+   "cancelRetreatRoll": true,
+   "cannotOptToRetreat": true,
+   "advanceLimitedToDefenderHex": true
+  },
+  "advanceAfterCombat1945": {
+   "exploitCapable": 3,
+   "nonExploit": 1,
+   "defenderEliminatedAndNoRetreatResult": 1,
+   "note": "1945 用固定推进格数，按勘误 R1 改",
+   "refs": [
+    "7.2e",
+    "R1"
+   ]
+  },
+  "refs": [
+   "7.2",
+   "7.2a",
+   "7.2b",
+   "7.2c",
+   "7.2d",
+   "7.2e"
+  ]
+ },
+ "overrun": {
+  "requiresExploitCapable": true,
+  "airMobileCannotOverrunHexToHex": true,
+  "airMobileMayCrossProhibitedHexside": true,
+  "cannotLaunchFromProhibitedHex": true,
+  "refs": [
+   "5.2a",
+   "SCS 1.x"
+  ]
+ },
+ "airMobile": {
+  "ma": 10,
+  "terrainAlwaysOne": true,
+  "ignoreEnemyUnitsAndEzoc": true,
+  "unaffectedByWeatherAndAirSuperiority": true,
+  "cannotStopInEnemyOrProhibitedHex": true,
+  "cancelsHexsideCombatTerrain": true,
+  "refs": [
+   "5.2",
+   "3.1a"
+  ]
+ },
+ "terrain": {
+  "hexsideTerrain": {
+   "appliesAsTerrainOnlyIfAllAttackersCrossThatHexside": true,
+   "otherTerrainFeaturesInSameHexDoNotGrantTerrain": true,
+   "refs": [
+    "3.1a"
+   ]
+  },
+  "multiTerrainChoice": {
+   "movement": "取格内与格边地形中最高 MP 消耗",
+   "combat": "只按其中一档地形结算（不得叠加）",
+   "airstrike": "取最难命中（最高）的成功值",
+   "refs": [
+    "3.1b"
+   ]
+  },
+  "ferry": {
+   "hexes": [
+    "56.15",
+    "56.16"
+   ],
+   "usableFromBothSides": true,
+   "indestructible": true,
+   "noZocAcross": true,
+   "cannotStopMidway": true,
+   "refs": [
+    "3.1i"
+   ]
+  },
+  "elbeSeitenkanal": {
+   "yellowFrom1975": true,
+   "refs": [
+    "3.1j"
+   ]
+  },
+  "berlin": {
+   "y1945WholeBerlinSoviet": true,
+   "postwarWestBerlinNato": true,
+   "natoCannotExitWestBerlin": true,
+   "refs": [
+    "3.1e"
+   ]
+  },
+  "prohibitedCountries": {
+   "switzerland": true,
+   "sweden": true,
+   "note": "两国境内禁止任何一方进入",
+   "refs": [
+    "3.1g"
+   ]
+  },
+  "roadYearTable": {
+   "chart": "roads.json",
+   "note": "道路白/灰/黄等级随剧本年份升级为 Primary；1945 三对 Autobahn 不断",
+   "refs": [
+    "3.1h",
+    "4.3d"
+   ]
+  },
+  "tracks": {
+   "chart": "tracks.json",
+   "digitized": true,
+   "note": "四轨已按盘面版数字化：Turn 1–10、Tension 0–5（逐档 1 骰 6 面不重不漏）、Air Superiority 5 档（掷 2 骰 + 双方优势框差额 DRM，含双方 Potential Loss 值与空降许可）、Weather 1–2 Soup / 3–6 Fair"
+  }
+ },
+ "weather": {
+  "types": [
+   "Fair",
+   "Soup"
+  ],
+  "roll": "1d6 per War Turn Weather Phase",
+  "soupRestriction": "only W (all-weather) air units; no air drops",
+  "unaffected": [
+   "airMobile",
+   "amphibious",
+   "groundUnits",
+   "combat",
+   "nukes",
+   "chem"
+  ],
+  "refs": [
+   "3.2"
+  ]
+ },
+ "airWar": {
+  "superiorityRoll": {
+   "dice": 2,
+   "by": "nato",
+   "drm": "nato_superiority_units - wp_superiority_units",
+   "levelFrom": "Air Superiority Track"
+  },
+  "potentialLossCheck": {
+   "dice": 2,
+   "per": "each air unit in superiority or strike box",
+   "trigger": "roll < side's potential loss value",
+   "secondStrikeReroll": true
+  },
+  "potentialLossResolution": {
+   "table": "air_loss.json",
+   "dice": 1,
+   "results": {
+    "1-2": "destroyed",
+    "3": "recovery_1d6_turns",
+    "4-6": "no_effect_available"
+   }
+  },
+  "refs": [
+   "2.2a",
+   "2.2b",
+   "7.3",
+   "7.3d",
+   "7.3e"
+  ],
+  "roleAssignment": {
+   "source": "印面 Superiority / Strike 字样即当前角色（2.2a）",
+   "missionBoxes": {
+    "superiority": "Air Superiority Box",
+    "strike": "Strike Box"
+   },
+   "constraint": "只能进入与当前朝上角色匹配的任务盒",
+   "chooseWhen": "每回合 Air Unit Assignment 阶段翻面选定",
+   "fixedForTurn": true,
+   "multiRoleCounters": "双面机仍为 1 步，不因两面而多步",
+   "flipIndicator": "Bomb / Up and Away 箭头＝背面另有角色；箭头只是提示，不是额外能力",
+   "historicalNote": "存在按教范只能 Strike 的机型（如部分 MiG-17），属正确设定",
+   "refs": [
+    "2.2a"
+   ]
+  },
+  "allWeather": {
+   "notation": "W",
+   "effect": "Soup 天气下照常运作（3.2）",
+   "refs": [
+    "2.2b",
+    "3.2"
+   ]
+  }
+ },
+ "airStrike": {
+  "source": "air units in Strike Box",
+  "target": "any hex with enemy unit",
+  "roll": "1d6 per unit in hex >= TEC air strike value",
+  "success": "1 step loss",
+  "chainToAdjacentHexOnSuccess": true,
+  "chainRules": [
+   "hex not already used by this strike",
+   "adjacent to last successful hex",
+   "contains enemy unit"
+  ],
+  "x2": {
+   "runs": 2,
+   "appliesTo": "Strike 面印 x2 的空军单位（2.2b / 7.4a）",
+   "requiresExtraPotentialLossRoll": true,
+   "note": "x2 只印在 Strike 面；P-47 与 Typhoon 的 x2 在背面",
+   "refs": [
+    "2.2b",
+    "7.4a"
+   ]
+  },
+  "successValueSource": {
+   "1962_1989": "tec_combat_1962_1989.json",
+   "1945": "tec_combat_1945.json"
+  },
+  "refs": [
+   "7.4",
+   "7.4a",
+   "3.1b"
+  ]
+ },
+ "specialMunitions": {
+  "requiresDeclaration": true,
+  "declareInSpecialMunitionsPhase": true,
+  "order": "wp_first_unless_nato_aggressor",
+  "oneStrikePerMarkerPerType": true,
+  "noExtraEffectForRepeatStrikesSameTurn": true,
+  "cannotTargetEasternMapEdgeEntryAreas": true,
+  "nuclear": {
+   "table": "nuclear.json",
+   "markerPermanent": true,
+   "initial": {
+    "1-2": "none",
+    "3-5": "step",
+    "6": "elim"
+   },
+   "reentry": {
+    "1-3": "none",
+    "4-6": "step"
+   }
+  },
+  "chemical": {
+   "table": "chemical.json",
+   "markerRemovedEachWarTurn": true,
+   "initial": {
+    "1-3": "none",
+    "4-6": "step"
+   },
+   "reentry_nato": {
+    "1-4": "none",
+    "5-6": "step"
+   },
+   "reentry_wp": {
+    "1-5": "none",
+    "6": "step"
+   }
+  },
+  "refs": [
+   "7.5",
+   "7.5a",
+   "7.5b",
+   "7.5c",
+   "7.5d",
+   "7.5e"
+  ]
+ },
+ "landings": {
+  "fromSpecialAssetsBoxOnly": true,
+  "phases": [
+   "landings"
+  ],
+  "ezocNoEffect": true,
+  "cannotLandIntoEnemyHex": true,
+  "airDrop": {
+   "units": [
+    "airborne",
+    "commando"
+   ],
+   "terrainBan": [
+    "Major City",
+    "City",
+    "Mountain"
+   ],
+   "commandoAnyTerrain": true,
+   "maxHexesFromFriendlyNonAirdroppedUnit": 3,
+   "weatherBan": [
+    "Soup"
+   ],
+   "airSuperiorityGated": true
+  },
+  "amphibious": {
+   "units": [
+    "marine",
+    "commando"
+   ],
+   "terrain": "non-city coastal",
+   "cityAllowedIfFriendlyOccupiedOrCommando": true,
+   "weatherNoEffect": true,
+   "airSuperiorityNoEffect": true
+  },
+  "neverReturnsToSpecialAssets": true,
+  "refs": [
+   "7.6",
+   "7.6a",
+   "7.6b",
+   "7.6c",
+   "7.6d",
+   "7.6e"
+  ]
+ },
+ "supply": {
+  "post1945": {
+   "useScsSupplyRules": false,
+   "refs": [
+    "1.2d"
+   ]
+  },
+  "y1945": {
+   "mode": "abbreviated",
+   "traceOnlyAtCombatInstant": true,
+   "noLingeringEffects": true,
+   "effectsLimitedToCrtDrms": true,
+   "ezocBlocks": true,
+   "friendlyNegatesEzoc": true,
+   "traceToFriendlyMapEdge": true,
+   "refs": [
+    "4.3h"
+   ]
+  }
+ },
+ "reinforcement": {
+  "runUpReinforcementsRemainIfNotArrived": true,
+  "whenTension5PlaceRemainingBeforeWar": true,
+  "entryByOOA": {
+   "wp_east_german": "any East German City/Major City",
+   "wp_others": "any Eastern Map Edge Entry Area",
+   "nato_us_canadian": "any POMCUS hex",
+   "nato_british": "any Port hex",
+   "nato_west_german": "any West German City/Major City",
+   "nato_others": "any hex in home country",
+   "mdGroupSameEntryArea": true
+  },
+  "arriveDisabledSameTurn": true,
+  "airUnitsArriveInAvailableBox": true,
+  "refs": [
+   "5.3",
+   "5.3a",
+   "5.3b",
+   "5.3c",
+   "6.2b"
+  ]
+ },
+ "runUp": {
+  "tensionStart": 0,
+  "tensionMax": 5,
+  "warStartsAtLevel5": true,
+  "assemblyFlipReducedToFull": true,
+  "flipCountsAsMoveAndNeedsRoll": true,
+  "refs": [
+   "6.1",
+   "6.2a",
+   "6.3"
+  ]
+ },
+ "victory": {
+  "warTurns": 10,
+  "wpWinsIfNatoCollapses": true,
+  "natoWinsIfNoCollapseByEndOfTurn10": true,
+  "berlinTrigger": "all four Berlin hexes occupied by WP units",
+  "collapseCheck": {
+   "by": "wp",
+   "dice": 1,
+   "successIfRollLteReasonCount": true,
+   "timing": "end of each War Turn"
+  },
+  "reasons": [
+   "NATO nuclear release without WP release",
+   "NATO chemical release without WP release",
+   "Northern Sea Lanes threatened (8.2a)",
+   "Essen 35.31 + Düsseldorf 34.31 + Dortmund 35.29 all WP-occupied",
+   "non-air-mobile exploit-capable WP units on 3+ hexes west of the Rhine"
+  ],
+  "nukedVpHexCountsAsWpOccupied": true,
+  "struckVpHexOccupancy": {
+   "natoNuclearStrike": "该格直接算作 WP 占领（无需幸存单位）",
+   "wpNuclearStrike": "须有 WP 单位幸存才算占领（8.3a）",
+   "chemicalStrike": "化武不改变占领归属（8.3b）",
+   "refs": [
+    "8.3",
+    "8.3a",
+    "8.3b"
+   ]
+  },
+  "refs": [
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.3"
+  ]
+ },
+ "optionals": {
+  "pomcus": {
+   "id": "9.1",
+   "refs": [
+    "9.1"
+   ]
+  }
+ },
+ "aggressorNato": {
+  "natoFirstInEachTurn": true,
+  "natoSpecialMunitionsFirst": true,
+  "noNatoCollapseChecks": true,
+  "refs": [
+   "4.2"
+  ]
+ },
+ "eraSplit": 1945
+}

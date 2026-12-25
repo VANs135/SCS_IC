@@ -1,0 +1,1812 @@
+{
+ "schemaVersion": 1,
+ "scenarioId": "10.4",
+ "workId": "iron-curtain",
+ "name": "Bohemian Rhapsody— 1975 Soviet Offensive",
+ "nameZh": "",
+ "era": 1975,
+ "seriesVersion": "1.8",
+ "firstTurn": 1,
+ "lastTurn": 10,
+ "weather": "Fair",
+ "weatherAutomatic": false,
+ "initiative": "wp",
+ "firstSide": "wp",
+ "units": [
+  {
+   "unitId": "IC5575",
+   "hex": "39.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC6042",
+   "hex": "43.20",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC6043",
+   "hex": "39.25",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5734",
+   "hex": "37.29",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC6045",
+   "hex": "39.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5742",
+   "hex": "35.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5743",
+   "hex": "37.25",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5765",
+   "hex": "16.30",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5802",
+   "hex": "38.21",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5803",
+   "hex": "38.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5804",
+   "hex": "40.23",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5847",
+   "hex": "35.21",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5848",
+   "hex": "31.23",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5849",
+   "hex": "30.24",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5775",
+   "hex": "45.20",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5776",
+   "hex": "44.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5777",
+   "hex": "43.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5850",
+   "hex": "22.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5851",
+   "hex": "19.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5852",
+   "hex": "21.17",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5784",
+   "hex": "29.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5785",
+   "hex": "28.30",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5786",
+   "hex": "28.29",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5817",
+   "hex": "45.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5820",
+   "hex": "46.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5823",
+   "hex": "49.20",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5827",
+   "hex": "35.29",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5828",
+   "hex": "36.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5829",
+   "hex": "37.26",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5856",
+   "hex": "11.20",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5857",
+   "hex": "11.17",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5858",
+   "hex": "16.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5863",
+   "hex": "18.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5864",
+   "hex": "23.33",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5865",
+   "hex": "36.26",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5834",
+   "hex": "18.20",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5831",
+   "hex": "15.26",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5833",
+   "hex": "18.22",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5838",
+   "hex": "45.26",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5840",
+   "hex": "44.24",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5842",
+   "hex": "41.29",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5844",
+   "hex": "26.22",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5845",
+   "hex": "22.23",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5574",
+   "hex": "38.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5711",
+   "hex": "25.17",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5713",
+   "hex": "29.23",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5720",
+   "hex": "20.23",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5586",
+   "hex": "22.21",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5587",
+   "hex": "23.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5588",
+   "hex": "24.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5602",
+   "hex": "45.24",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5610",
+   "hex": "29.26",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5611",
+   "hex": "27.25",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5612",
+   "hex": "28.26",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5628",
+   "hex": "17.25",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5643",
+   "hex": "25.22",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5644",
+   "hex": "24.22",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5645",
+   "hex": "25.25",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5674",
+   "hex": "26.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5675",
+   "hex": "24.31",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5676",
+   "hex": "23.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5577",
+   "hex": "39.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5900",
+   "hex": "26.33",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5902",
+   "hex": "27.32",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5903",
+   "hex": "21.29",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5905",
+   "hex": "17.27",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5907",
+   "hex": "17.30",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5908",
+   "hex": "13.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5912",
+   "hex": "18.30",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5914",
+   "hex": "13.35",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5915",
+   "hex": "19.34",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5965",
+   "hex": "56.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5966",
+   "hex": "56.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5968",
+   "hex": "53.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5962",
+   "hex": "58.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5964",
+   "hex": "56.20",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5935",
+   "hex": "45.22",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5961",
+   "hex": "31.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5957",
+   "hex": "35.28",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5995",
+   "hex": "6.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5996",
+   "hex": "8.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5997",
+   "hex": "4.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5989",
+   "hex": "13.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5991",
+   "hex": "13.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC6079",
+   "hex": "12.2",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5984",
+   "hex": "2.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5985",
+   "hex": "7.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5986",
+   "hex": "4.17",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5987",
+   "hex": "6.20",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5976",
+   "hex": "2.17",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5977",
+   "hex": "2.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5978",
+   "hex": "1.18",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5981",
+   "hex": "1.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5325",
+   "hex": "32.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5332",
+   "hex": "35.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5348",
+   "hex": "38.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5333",
+   "hex": "36.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5335",
+   "hex": "39.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5336",
+   "hex": "30.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5337",
+   "hex": "41.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5339",
+   "hex": "25.6",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5340",
+   "hex": "44.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5350",
+   "hex": "30.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5351",
+   "hex": "44.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5354",
+   "hex": "32.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5356",
+   "hex": "41.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5359",
+   "hex": "23.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5404",
+   "hex": "40.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5422",
+   "hex": "36.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5423",
+   "hex": "31.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5435",
+   "hex": "29.19",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5436",
+   "hex": "31.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5437",
+   "hex": "44.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5453",
+   "hex": "32.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5451",
+   "hex": "42.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5452",
+   "hex": "40.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5459",
+   "hex": "26.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5467",
+   "hex": "23.3",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5468",
+   "hex": "39.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5502",
+   "hex": "39.10",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5517",
+   "hex": "46.12",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5533",
+   "hex": "44.14",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5280",
+   "hex": "30.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5281",
+   "hex": "45.8",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5292",
+   "hex": "38.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5293",
+   "hex": "30.18",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5294",
+   "hex": "45.16",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5295",
+   "hex": "33.15",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC6023",
+   "hex": "35.6",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC6024",
+   "hex": "33.5",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC6027",
+   "hex": "45.2",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC6031",
+   "hex": "47.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC6035",
+   "hex": "45.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5256",
+   "hex": "25.9",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5260",
+   "hex": "21.5",
+   "side": "",
+   "stepLoss": true,
+   "dg": false
+  },
+  {
+   "unitId": "IC5258",
+   "hex": "20.7",
+   "side": "",
+   "stepLoss": true,
+   "dg": false
+  },
+  {
+   "unitId": "IC5266",
+   "hex": "19.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5267",
+   "hex": "17.8",
+   "side": "",
+   "stepLoss": true,
+   "dg": false
+  },
+  {
+   "unitId": "IC5268",
+   "hex": "22.11",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5269",
+   "hex": "25.13",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  },
+  {
+   "unitId": "IC5276",
+   "hex": "4.1",
+   "side": "",
+   "stepLoss": false,
+   "dg": false
+  }
+ ],
+ "reinforcements": [
+  {
+   "turn": 1,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC5869",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 1,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5425",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area C"
+   ]
+  },
+  {
+   "turn": 2,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC5725",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC6004",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5725",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5762",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5576",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5922",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5736",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5909",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5910",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5942",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 2,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5461",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5278",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5277",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area D"
+   ]
+  },
+  {
+   "turn": 2,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5515",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5544",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5339",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5454",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5446",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5403",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 3,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC5963",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5723",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5570",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5712",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5948",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5955",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5580",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5601",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5958",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5917",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5916",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5696",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 3,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5338",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area D"
+   ]
+  },
+  {
+   "turn": 3,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5552",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5555",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5545",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5331",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5456",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5344",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5326",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5466",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5457",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5408",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5449",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5438",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5415",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 4,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC5927",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5939",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5938",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5579",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5627",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 4,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC6025",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC6030",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area B"
+   ]
+  },
+  {
+   "turn": 4,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5547",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5341",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5319",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5440",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5484",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 4,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5275",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area D"
+   ]
+  },
+  {
+   "turn": 5,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC5992",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC6086",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5587",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5602",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5581",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 5,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5550",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5560",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5548",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5447",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5411",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 5,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC6022",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area B"
+   ]
+  },
+  {
+   "turn": 5,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5261",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5265",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area C"
+   ]
+  },
+  {
+   "turn": 6,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC6009",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC6008",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC6018",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5705",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 6,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5298",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5455",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5442",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 6,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5273",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area D"
+   ]
+  },
+  {
+   "turn": 7,
+   "side": "nato",
+   "units": [
+    {
+     "unitId": "IC5982",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5978",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 7,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5284",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 7,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5263",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5240",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area C"
+   ]
+  },
+  {
+   "turn": 8,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5288",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 8,
+   "side": "wp",
+   "units": [
+    {
+     "unitId": "IC5248",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area B"
+   ]
+  }
+ ],
+ "victory": {
+  "type": "victoryReasons",
+  "warTurns": 10,
+  "berlinTriggerHexes": [
+   "39.10",
+   "39.11",
+   "38.9",
+   "38.10"
+  ],
+  "wpWin": "NATO 崩溃（8.2 崩溃判定成功）→ WP 胜",
+  "natoWin": "第 10 回合结束仍未崩溃 → NATO 胜",
+  "collapseRule": "8.1：WP 需占据柏林全部四格且至少取得 1 个 Victory Reason 才可掷崩溃骰；8.2：骰点 ≤ 当前持有 Reason 数即 NATO 崩溃",
+  "ruleRef": [
+   "8.0",
+   "8.1",
+   "8.2",
+   "8.2a"
+  ]
+ },
+ "airStrikes": {
+  "nato": 0,
+  "wp": 0
+ },
+ "setupFromScenario": null,
+ "hexNotInMap": [],
+ "specialBoxes": [
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [],
+   "unitLines": [
+    {
+     "a": 1,
+     "d": 2,
+     "m": 10,
+     "type": "Cmdo Bn",
+     "labels": "10 SF",
+     "unit": "IC5573",
+     "unitName": "US 10 SF Bn"
+    }
+   ],
+   "raw": "1-2-10 Cmdo Bn (10 SF)"
+  },
+  {
+   "box": "Air Units Box",
+   "items": [
+    {
+     "count": 2,
+     "name": "US F-4",
+     "unit": "IC5725",
+     "unitName": "US F-4"
+    },
+    {
+     "count": 1,
+     "name": "US F-111",
+     "unit": "IC5732",
+     "unitName": "US F-111"
+    },
+    {
+     "count": 1,
+     "name": "British Harrier",
+     "unit": "IC6002",
+     "unitName": "UK Harrier"
+    },
+    {
+     "count": 1,
+     "name": "Belgian F-104",
+     "unit": "IC6016",
+     "unitName": "Be F-104"
+    },
+    {
+     "count": 1,
+     "name": "Dutch F-104",
+     "unit": "IC6021",
+     "unitName": "NL F-104"
+    },
+    {
+     "count": 1,
+     "name": "West German F-4",
+     "unit": "IC6011",
+     "unitName": "WG F-4"
+    },
+    {
+     "count": 1,
+     "name": "West German F-104",
+     "unit": "IC6012",
+     "unitName": "WG F-104"
+    },
+    {
+     "count": 1,
+     "name": "Canadian F-104",
+     "unit": "IC6000",
+     "unitName": "Can F-104"
+    }
+   ],
+   "markerItems": [],
+   "unitLines": [],
+   "raw": "2x US F-4 1x US F-111 1x British Harrier 1x Belgian F-104 1x Dutch F-104 1x West German F-4 1x West German F-104 1x Canadian F-104"
+  },
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [
+    {
+     "count": 12,
+     "name": "Nuclear Weapon Markers"
+    },
+    {
+     "count": 5,
+     "name": "Chemical Weapon Markers",
+     "note": "Mechanized Infantry on the attack"
+    }
+   ],
+   "unitLines": [],
+   "raw": "12x Nuclear Weapon Markers 5x Chemical Weapon Markers Mechanized Infantry on the attack."
+  },
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [],
+   "unitLines": [
+    {
+     "a": 4,
+     "d": 6,
+     "m": 6,
+     "type": "Abn Div",
+     "labels": "7 Gd, 98 Gd",
+     "unit": "IC5513",
+     "unitName": "Sov 7 Gd AB Div (2)"
+    },
+    {
+     "a": 2,
+     "d": 2,
+     "m": 7,
+     "type": "Marine Inf Bde",
+     "labels": "336 Gd",
+     "unit": "IC5549",
+     "unitName": "Sov 336 Mar Bde"
+    },
+    {
+     "a": 1,
+     "d": 3,
+     "m": 10,
+     "type": "Cmdo Bde",
+     "labels": "3 Gd",
+     "unit": "IC5543",
+     "unitName": "Sov 3 Gd Cmdo Bde"
+    }
+   ],
+   "raw": "4-6-6 Abn Div (7 Gd, 98 Gd), 2-2-7 Marine Inf Bde (336 Gd), 1-3-10 Cmdo Bde (3 Gd)"
+  },
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [],
+   "unitLines": [
+    {
+     "a": 1,
+     "d": 2,
+     "m": 5,
+     "type": "Abn Bde",
+     "labels": "6",
+     "unit": "IC6056",
+     "unitName": "Pol 6 AB Bde"
+    },
+    {
+     "a": 2,
+     "d": 2,
+     "m": 7,
+     "type": "Marine Inf Bde",
+     "labels": "7",
+     "unit": "IC6055",
+     "unitName": "Pol 7 Mar Bde"
+    }
+   ],
+   "raw": "1-2-5 Abn Bde (6), 2-2-7 Marine Inf Bde (7)"
+  },
+  {
+   "box": "Air Units Box",
+   "items": [
+    {
+     "count": 3,
+     "name": "Soviet MiG-21",
+     "unit": "IC5555",
+     "unitName": "Sov MiG-21"
+    },
+    {
+     "count": 1,
+     "name": "Soviet Su-7",
+     "unit": "IC5559",
+     "unitName": "Sov Su-7"
+    },
+    {
+     "count": 1,
+     "name": "Soviet MiG-17 (Strike)",
+     "unit": "IC5553",
+     "unitName": "Sov MiG-17 Strike"
+    },
+    {
+     "count": 1,
+     "name": "Polish MiG-21",
+     "unit": "IC6052",
+     "unitName": "Pol MiG-21 Super"
+    },
+    {
+     "count": 1,
+     "name": "Polish MiG-17 (Strike)",
+     "unit": "IC5565",
+     "unitName": "Pol MiG-17 Strike"
+    },
+    {
+     "count": 1,
+     "name": "East German MiG-21",
+     "unit": "IC6050",
+     "unitName": "EG MiG-21"
+    },
+    {
+     "count": 1,
+     "name": "Czech MiG-17",
+     "unit": "IC5564",
+     "unitName": "Czech MiG-17"
+    },
+    {
+     "count": 1,
+     "name": "Hungarian MiG-17",
+     "unit": "IC5567",
+     "unitName": "Hun MiG-17"
+    }
+   ],
+   "markerItems": [],
+   "unitLines": [],
+   "raw": "3x Soviet MiG-21 1x Soviet Su-7 1x Soviet MiG-17 (Strike) 1x Polish MiG-21 1x Polish MiG-17 (Strike) 1x East German MiG-21 1x Czech MiG-17 1x Hungarian MiG-17"
+  },
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [
+    {
+     "count": 10,
+     "name": "Nuclear Weapon Markers"
+    },
+    {
+     "count": 10,
+     "name": "Chemical Weapon Markers",
+     "note": "A T-55 in Poland"
+    }
+   ],
+   "unitLines": [],
+   "raw": "10x Nuclear Weapon Markers 10x Chemical Weapon Markers A T-55 in Poland, 1969."
+  }
+ ],
+ "source": {
+  "clause": "IC-10.4",
+  "page_first": 39,
+  "page_last": 42
+ }
+}

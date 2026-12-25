@@ -1,0 +1,694 @@
+{
+ "schema": "ic-pomcus/1",
+ "workId": "iron-curtain",
+ "ref": "IC-9.1",
+ "title": "Historical POMCUS",
+ "note": "可选规则（9.1）：US/CA 点名增援改在清单所列 POMCUS 格入场；未列单位仍按 5.3b。1945 无 POMCUS 站点（9.1：Use the map symbol as desired for Reinforcements, but there are no specific units assigned to any given location）→ 1945 不设条目。",
+ "eras": {
+  "1962": {
+   "scenarios": [
+    "10_3"
+   ],
+   "entries": [
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "23.30",
+     "place": "Kaiserslautern",
+     "formation": "4 US Inf Div",
+     "printed": "Turn 3 Kaiserslautern (23.30): 4 US Inf Div (1-2-8 Inf Bn (1/12, 2/47))",
+     "units": [
+      "IC5654"
+     ],
+     "scenario": "10_3",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "23.27",
+     "place": "Mannheim",
+     "formation": "1 US Inf Div",
+     "printed": "Turn 4 Mannheim (23.27): 1 US Inf Div (1-2-8 Inf Bn (1/5, 2/26, 1/28))",
+     "units": [
+      "IC5621"
+     ],
+     "scenario": "10_3",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "43.30",
+     "place": "Emmen",
+     "formation": "2 US Inf Div",
+     "printed": "Turn 5 Emmen (43.30): 2 US Inf Div (1-2-8 Inf Bn (2/1, 2/9, 1/11, 2/23, 1/87))",
+     "units": [
+      "IC5633"
+     ],
+     "scenario": "10_3",
+     "status": "ok"
+    },
+    {
+     "turn": 6,
+     "printTurn": 6,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "2 US Arm Div",
+     "printed": "Turn 6 Mönchengladbach (34.32): 2 US Arm Div (5-5-9 Arm Bde (CCA), 3-3-9 Arm Bde (CCB, CCC))",
+     "units": [
+      "IC5597",
+      "IC5598"
+     ],
+     "scenario": "10_3",
+     "status": "ok"
+    }
+   ]
+  },
+  "1975": {
+   "scenarios": [
+    "10_4"
+   ],
+   "entries": [
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "",
+     "printed": "Turn 3 Mönchengladbach (34.32): 5-4-9 US Arm Cav Rgt (3)",
+     "units": [
+      "IC5712"
+     ],
+     "scenario": "10_4",
+     "status": "ok"
+    },
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "23.27",
+     "place": "Mannheim",
+     "formation": "1 US Inf Div",
+     "printed": "Turn 3 Mannheim (23.27): 1 US Inf Div (4-4-8 Mech Inf Bde (1), 5-3-8 Arm Bde (2))",
+     "units": [
+      "IC5580",
+      "IC5601"
+     ],
+     "scenario": "10_4",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "2 US Arm Div",
+     "printed": "Turn 4 Mönchengladbach (34.32): 2 US Arm Div (6-4-8 Arm Bde (1), 5-3-8 Arm Bde (2))",
+     "units": [
+      "IC5579",
+      "IC5627"
+     ],
+     "scenario": "10_4",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "33.35",
+     "place": "Maastricht",
+     "formation": "1 US Cav Div",
+     "printed": "Turn 5 Maastricht (33.35): 1 US Cav Div (6-4-8 Arm Bde (1), 4-4-8 Mech Inf Bde (2), 3-3-8 Arm Bde (3))",
+     "units": [
+      "IC5587",
+      "IC5602",
+      "IC5581"
+     ],
+     "scenario": "10_4",
+     "status": "ok"
+    }
+   ]
+  },
+  "1983": {
+   "scenarios": [
+    "10_5",
+    "10_6"
+   ],
+   "entries": [
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "",
+     "printed": "Turn 3 Mönchengladbach (34.32): 5-4-9 US Arm Cav Rgt (3), 8-8-[10] US Attack Helo Bde (6)",
+     "units": [
+      "IC5712",
+      "IC5719"
+     ],
+     "scenario": "10_5",
+     "status": "ok"
+    },
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "23.27",
+     "place": "Mannheim",
+     "formation": "1 US Inf Div",
+     "printed": "Turn 3 Mannheim (23.27): 1 US Inf Div (4-4-8 Mech Inf Bde (1), 5-3-8 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5580",
+      "IC5601",
+      "IC5585"
+     ],
+     "scenario": "10_5",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "2 US Arm Div",
+     "printed": "Turn 4 Mönchengladbach (34.32): 2 US Arm Div (6-4-8 Arm Bde (1), 5-3-8 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5579",
+      "IC5627",
+      "IC5632"
+     ],
+     "scenario": "10_5",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "23.30",
+     "place": "Kaiserslautern",
+     "formation": "4 US Inf Div",
+     "printed": "Turn 4 Kaiserslautern (23.30): 4 US Inf Div (5-4-8 Mech Inf Bde (1), 5-3-8 Arm Bde (2), 4-4-8 Mech Inf Bde (3), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5628",
+      "IC5644",
+      "IC5588",
+      "IC5664"
+     ],
+     "scenario": "10_5",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "33.35",
+     "place": "Maastricht",
+     "formation": "1 US Cav Div",
+     "printed": "Turn 5 Maastricht (33.35): 1 US Cav Div (6-4-8 Arm Bde (1), 4-4-8 Mech Inf Bde (2), 3-3-8 Arm Bde (3), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5587",
+      "IC5602",
+      "IC5581",
+      "IC5668"
+     ],
+     "scenario": "10_5",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "43.30",
+     "place": "Emmen",
+     "formation": "5 US Inf Div",
+     "printed": "Turn 5 Emmen (43.30): 5 US Inf Div (6-5-9 Arm Bde (1), 7-6-9 Mech Inf Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5665",
+      "IC5666",
+      "IC5690"
+     ],
+     "scenario": "10_5",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "22.30",
+     "place": "Pirmasens",
+     "formation": "",
+     "printed": "Turn 5 Pirmasens (22.30): 7-5-9 US Arm Bde (194), 4-4-8 US Mech Inf Bde (197)",
+     "units": [
+      "IC5593",
+      "IC5667"
+     ],
+     "scenario": "10_5",
+     "status": "ok"
+    },
+    {
+     "turn": 7,
+     "printTurn": 7,
+     "hex": "16.30",
+     "place": "Lahr",
+     "formation": "",
+     "printed": "Turn 7 Lahr (16.30): 4-6-9 Can Mech Inf Bde (5), 5-6-9 Can Mech Inf Bde (1)",
+     "units": [],
+     "scenario": "10_5",
+     "status": "gap"
+    },
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "",
+     "printed": "Turn 3 Mönchengladbach (34.32): 5-4-9 US Arm Cav Rgt (3), 8-8-[10] US Attack Helo Bde (6)",
+     "units": [
+      "IC5712",
+      "IC5719"
+     ],
+     "scenario": "10_6",
+     "status": "ok"
+    },
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "23.27",
+     "place": "Mannheim",
+     "formation": "1 US Inf Div",
+     "printed": "Turn 3 Mannheim (23.27): 1 US Inf Div (4-4-8 Mech Inf Bde (1), 5-3-8 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5580",
+      "IC5601",
+      "IC5585"
+     ],
+     "scenario": "10_6",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "2 US Arm Div",
+     "printed": "Turn 4 Mönchengladbach (34.32): 2 US Arm Div (6-4-8 Arm Bde (1), 5-3-8 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5579",
+      "IC5627",
+      "IC5632"
+     ],
+     "scenario": "10_6",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "23.30",
+     "place": "Kaiserslautern",
+     "formation": "4 US Inf Div",
+     "printed": "Turn 4 Kaiserslautern (23.30): 4 US Inf Div (5-4-8 Mech Inf Bde (1), 5-3-8 Arm Bde (2), 4-4-8 Mech Inf Bde (3), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5628",
+      "IC5644",
+      "IC5588",
+      "IC5664"
+     ],
+     "scenario": "10_6",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "33.35",
+     "place": "Maastricht",
+     "formation": "1 US Cav Div",
+     "printed": "Turn 5 Maastricht (33.35): 1 US Cav Div (6-4-8 Arm Bde (1), 4-4-8 Mech Inf Bde (2), 3-3-8 Arm Bde (3), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5587",
+      "IC5602",
+      "IC5581",
+      "IC5668"
+     ],
+     "scenario": "10_6",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "43.30",
+     "place": "Emmen",
+     "formation": "5 US Inf Div",
+     "printed": "Turn 5 Emmen (43.30): 5 US Inf Div (6-5-9 Arm Bde (1), 7-6-9 Mech Inf Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5665",
+      "IC5666",
+      "IC5690"
+     ],
+     "scenario": "10_6",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "22.30",
+     "place": "Pirmasens",
+     "formation": "",
+     "printed": "Turn 5 Pirmasens (22.30): 7-5-9 US Arm Bde (194), 4-4-8 US Mech Inf Bde (197)",
+     "units": [
+      "IC5593",
+      "IC5667"
+     ],
+     "scenario": "10_6",
+     "status": "ok"
+    },
+    {
+     "turn": 7,
+     "printTurn": 7,
+     "hex": "16.30",
+     "place": "Lahr",
+     "formation": "",
+     "printed": "Turn 7 Lahr (16.30): 4-6-9 Can Mech Inf Bde (5), 5-6-9 Can Mech Inf Bde (1)",
+     "units": [],
+     "scenario": "10_6",
+     "status": "gap"
+    }
+   ]
+  },
+  "1989": {
+   "scenarios": [
+    "10_7",
+    "10_8"
+   ],
+   "entries": [
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "",
+     "printed": "Turn 3 Mönchengladbach (34.32): 9-9-9 Arm Cav Rgt (3), 8-8-[10] Attack Helo Bde (6)",
+     "units": [
+      "IC5715",
+      "IC5719"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "23.27",
+     "place": "Mannheim",
+     "formation": "1 US Inf Div",
+     "printed": "Turn 3 Mannheim (23.27): 1 Inf Div (7-6-9 Mech Inf Bde (1), 6-5-9 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5629",
+      "IC5630",
+      "IC5585"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "2 US Arm Div",
+     "printed": "Turn 4 Mönchengladbach (34.32): 2 Arm Div (6-6-9 Arm Bde (1), 7-7-9 Mech Inf Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5583",
+      "IC5604",
+      "IC5632"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "23.30",
+     "place": "Kaiserslautern",
+     "formation": "4 US Inf Div",
+     "printed": "Turn 4 Kaiserslautern (23.30): 4 Inf Div (8-6-9 Mech Inf Bde (1), 7-5-9 Arm Bde (2), 5-5-9 Mech Inf Bde (3), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5661",
+      "IC5593",
+      "IC5595",
+      "IC5664"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "33.35",
+     "place": "Maastricht",
+     "formation": "1 US Cav Div",
+     "printed": "Turn 5 Maastricht (33.35): 1 Cav Div (7-7-9 Mech Inf Bde (1), 6-6-9 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5582",
+      "IC5688",
+      "IC5668"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "43.30",
+     "place": "Emmen",
+     "formation": "5 US Inf Div",
+     "printed": "Turn 5 Emmen (43.30): 5 Inf Div (6-5-9 Arm Bde (1), 7-6-9 Mech Inf Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5665",
+      "IC5666",
+      "IC5690"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "22.30",
+     "place": "Pirmasens",
+     "formation": "",
+     "printed": "Turn 5 Pirmasens (22.30): 7-5-9 Arm Bde (194), 4-4-8 Mech Inf Bde (197)",
+     "units": [
+      "IC5662",
+      "IC5580"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 7,
+     "printTurn": 7,
+     "hex": "16.30",
+     "place": "Lahr",
+     "formation": "",
+     "printed": "Turn 7 Lahr (16.30): 4-6-9 Can Mech Inf Bde (5), 5-6-9 Can Mech Inf Bde (1)",
+     "units": [
+      "IC5764",
+      "IC5766"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 8,
+     "printTurn": 9,
+     "hex": "33.35",
+     "place": "Maastricht",
+     "formation": "1 US Cav Div",
+     "printed": "Turn 9 Maastricht (33.35): 1 Cav Div (6-6-8 Arm Bde (155))",
+     "note": "印面回合号为 Turn 9；1989 OOA/10.7-10.8 增援表在 war 回合 8 → 按 OOA 回合对齐",
+     "units": [
+      "IC5584"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 8,
+     "printTurn": 9,
+     "hex": "43.30",
+     "place": "Emmen",
+     "formation": "5 US Inf Div",
+     "printed": "Turn 9 Emmen (43.30): 5 Inf Div (4-4-8 Mech Inf Bde (256))",
+     "note": "印面回合号为 Turn 9；1989 OOA/10.7-10.8 增援表在 war 回合 8 → 按 OOA 回合对齐",
+     "units": [
+      "IC5667"
+     ],
+     "scenario": "10_7",
+     "status": "ok"
+    },
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "",
+     "printed": "Turn 3 Mönchengladbach (34.32): 9-9-9 Arm Cav Rgt (3), 8-8-[10] Attack Helo Bde (6)",
+     "units": [
+      "IC5715",
+      "IC5719"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    },
+    {
+     "turn": 3,
+     "printTurn": 3,
+     "hex": "23.27",
+     "place": "Mannheim",
+     "formation": "1 US Inf Div",
+     "printed": "Turn 3 Mannheim (23.27): 1 Inf Div (7-6-9 Mech Inf Bde (1), 6-5-9 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5629",
+      "IC5630",
+      "IC5585"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "34.32",
+     "place": "Mönchengladbach",
+     "formation": "2 US Arm Div",
+     "printed": "Turn 4 Mönchengladbach (34.32): 2 Arm Div (6-6-9 Arm Bde (1), 7-7-9 Mech Inf Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5583",
+      "IC5604",
+      "IC5632"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    },
+    {
+     "turn": 4,
+     "printTurn": 4,
+     "hex": "23.30",
+     "place": "Kaiserslautern",
+     "formation": "4 US Inf Div",
+     "printed": "Turn 4 Kaiserslautern (23.30): 4 Inf Div (8-6-9 Mech Inf Bde (1), 7-5-9 Arm Bde (2), 5-5-9 Mech Inf Bde (3), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5661",
+      "IC5593",
+      "IC5595",
+      "IC5664"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "33.35",
+     "place": "Maastricht",
+     "formation": "1 US Cav Div",
+     "printed": "Turn 5 Maastricht (33.35): 1 Cav Div (7-7-9 Mech Inf Bde (1), 6-6-9 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5582",
+      "IC5688",
+      "IC5668"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "43.30",
+     "place": "Emmen",
+     "formation": "5 US Inf Div",
+     "printed": "Turn 5 Emmen (43.30): 5 Inf Div (6-5-9 Arm Bde (1), 7-6-9 Mech Inf Bde (2), 4-4-[10] Attack Helo Bde (4))",
+     "units": [
+      "IC5665",
+      "IC5666",
+      "IC5690"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    },
+    {
+     "turn": 5,
+     "printTurn": 5,
+     "hex": "22.30",
+     "place": "Pirmasens",
+     "formation": "",
+     "printed": "Turn 5 Pirmasens (22.30): 7-5-9 Arm Bde (194), 4-4-8 Mech Inf Bde (197)",
+     "units": [
+      "IC5662",
+      "IC5580"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    },
+    {
+     "turn": 7,
+     "printTurn": 7,
+     "hex": "16.30",
+     "place": "Lahr",
+     "formation": "",
+     "printed": "Turn 7 Lahr (16.30): 4-6-9 Can Mech Inf Bde (5), 5-6-9 Can Mech Inf Bde (1)",
+     "units": [
+      "IC5764",
+      "IC5766"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    },
+    {
+     "turn": 8,
+     "printTurn": 9,
+     "hex": "33.35",
+     "place": "Maastricht",
+     "formation": "1 US Cav Div",
+     "printed": "Turn 9 Maastricht (33.35): 1 Cav Div (6-6-8 Arm Bde (155))",
+     "note": "印面回合号为 Turn 9；1989 OOA/10.7-10.8 增援表在 war 回合 8 → 按 OOA 回合对齐",
+     "units": [
+      "IC5584"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    },
+    {
+     "turn": 8,
+     "printTurn": 9,
+     "hex": "43.30",
+     "place": "Emmen",
+     "formation": "5 US Inf Div",
+     "printed": "Turn 9 Emmen (43.30): 5 Inf Div (4-4-8 Mech Inf Bde (256))",
+     "note": "印面回合号为 Turn 9；1989 OOA/10.7-10.8 增援表在 war 回合 8 → 按 OOA 回合对齐",
+     "units": [
+      "IC5667"
+     ],
+     "scenario": "10_8",
+     "status": "ok"
+    }
+   ]
+  }
+ },
+ "gaps": [
+  {
+   "era": "1983",
+   "scenario": "10_5",
+   "turn": 7,
+   "printTurn": 7,
+   "hex": "16.30",
+   "place": "Lahr",
+   "printed": "Turn 7 Lahr (16.30): 4-6-9 Can Mech Inf Bde (5), 5-6-9 Can Mech Inf Bde (1)",
+   "reason": "10.5/10.6 的 OOA 增援表止于 Turn 6，无该两枚 Can 旅的增援条目（10.5/10.6 增援表内也没有 war Turn 7 批次）"
+  },
+  {
+   "era": "1983",
+   "scenario": "10_6",
+   "turn": 7,
+   "printTurn": 7,
+   "hex": "16.30",
+   "place": "Lahr",
+   "printed": "Turn 7 Lahr (16.30): 4-6-9 Can Mech Inf Bde (5), 5-6-9 Can Mech Inf Bde (1)",
+   "reason": "10.5/10.6 的 OOA 增援表止于 Turn 6，无该两枚 Can 旅的增援条目（10.5/10.6 增援表内也没有 war Turn 7 批次）"
+  }
+ ]
+}

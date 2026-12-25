@@ -90,6 +90,25 @@ func reinforce(turn_no: int) -> Array:
 	return back
 
 
+## 5.3c：Air units always arrive in the Player Display's Available Box and nowhere
+## else. 增援空军按回合直接落 Available Box（新开一个实例 iid：<unit>#A<n>）。
+func arrive(side: String, unit_ids: Array) -> Array:
+	var ids: Array = []
+	for raw in unit_ids:
+		var uid := str(raw)
+		if uid == "":
+			continue
+		var n := 0
+		for u in units:
+			if base_of(str(u.get("iid", ""))) == uid:
+				n += 1
+		var iid := "%s#A%d" % [uid, n + 1]
+		units.append({"iid": iid, "unit": uid, "side": side,
+			"box": BOX_AVAILABLE, "face": "front", "return_turn": 0})
+		ids.append(iid)
+	return ids
+
+
 func snapshot() -> Dictionary:
 	return {"units": units.duplicate(true), "weather": weather, "sup_idx": sup_idx,
 		"turn": turn, "assigned": assigned.duplicate(), "stage": stage,

@@ -2737,9 +2737,16 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 	# Occupancy changes only by our own placements during this batch. Keep the
 	# snapshot local so undo, movement and subsequent batches see fresh stacks.
 	var pool := _entry_pool(area_ids, extra_hexes)
+	# 作品层可以逐枚指定入场格（IC 5.3b：按国别/兵种给池）；没给就照本组的 pool 走。
+	var unit_pools := batch_unit_pools(side, batch, pool)
+	var all_hexes: Array = pool.duplicate()
+	for uid in unit_pools:
+		for hx in (unit_pools[uid] as Array):
+			if not all_hexes.has(hx):
+				all_hexes.append(hx)
 	var counts := {}
 	var blocked := {}
-	for hx in pool:
+	for hx in all_hexes:
 		counts[hx] = 0
 	for other in unit_state:
 		var pos: String = unit_state[other]["hex"]
@@ -2753,7 +2760,8 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 		var uid := str(u.get("unitId", ""))
 		if uid == "" or not unit_defs.has(uid) or unit_state.has(uid):
 			continue
-		var hx := _entry_hex(side, uid, pool, counts, blocked)
+		var cand: Array = unit_pools.get(uid, pool)
+		var hx := _entry_hex(side, uid, cand, counts, blocked)
 		if hx == "":
 			left.append(u)
 			continue
@@ -2867,7 +2875,8 @@ func _batch_at(index: int) -> Dictionary:
 	return due_reinforcements[index]
 
 
-## 本组可入场的格：入场区的全部格（一区多格时都算），加印表点名格。
+## 本组可入场的格：入场区的全部格（一区多格时都算），加印表点名格，
+## 再加作品层逐枚入场池（IC 5.3b）并进来的格——选中哪一枚就按它的池判。
 func reinforcement_entry_hexes(index: int) -> Array:
 	var b := _batch_at(index)
 	var out: Array = []
@@ -2880,6 +2889,11 @@ func reinforcement_entry_hexes(index: int) -> Array:
 	for hx in b.get("hexes", []):
 		if hexes.has(hx) and not out.has(hx):
 			out.append(hx)
+	var ups := batch_unit_pools(str(b.get("side", "")), b, out.duplicate())
+	for uid in ups:
+		for hx in (ups[uid] as Array):
+			if hexes.has(hx) and not out.has(hx):
+				out.append(hx)
 	return out
 
 
@@ -2896,6 +2910,9 @@ func can_place_reinforcement(index: int, hx: String, uid: String) -> Dictionary:
 		return {"ok": false, "reason": "该单位不在这组"}
 	if not reinforcement_entry_hexes(index).has(hx):
 		return {"ok": false, "reason": "不在本组入场格"}
+	var ups := batch_unit_pools(str(b.get("side", "")), b, [])
+	if ups.has(uid) and not (ups[uid] as Array).has(hx):
+		return {"ok": false, "reason": "不在该单位的入场格"}
 	if not hexes.has(hx):
 		return {"ok": false, "reason": "格不在图上"}
 	if not enemy_units_at(hx, str(b.get("side", ""))).is_empty():
@@ -3179,6 +3196,24 @@ func _entry_pool(areas: Array, extra_hexes: Array) -> Array:
 		if hexes.has(hx) and not pool.has(hx):
 			pool.append(hx)
 	return pool
+
+
+## 作品层逐枚入场池（IC 5.3b：按国别/兵种给「这一枚」能进的格）。
+## 钩子签名：profile.reinforcement_unit_pool(state, side, unit_entry, batch, base_pool, memo) -> Array
+## 返回空数组 = 这一枚照用本组入场格；memo 在「一批」内共享（IC：MD Group 整组同一入场区）。
+func batch_unit_pools(side: String, batch: Dictionary, base_pool: Array) -> Dictionary:
+	var out := {}
+	if profile == null or not profile.has_method("reinforcement_unit_pool"):
+		return out
+	var memo := {}
+	for u in batch.get("units", []):
+		var uid := str(u.get("unitId", ""))
+		if uid == "" or not unit_defs.has(uid) or unit_state.has(uid):
+			continue
+		var p = profile.reinforcement_unit_pool(self, side, u, batch, base_pool, memo)
+		if p is Array and not (p as Array).is_empty():
+			out[uid] = p
+	return out
 
 
 func _entry_hex(side: String, uid: String, candidates: Array, counts: Dictionary, blocked: Dictionary) -> String:

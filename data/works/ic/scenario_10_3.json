@@ -1007,18 +1007,38 @@
    "side": "nato",
    "period": "runup",
    "periodTurn": 1,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5948",
-     "stepLoss": false
-    },
+     "stepLoss": false,
+     "nation": "nl",
+     "class": "infantry",
+     "group": ""
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 1,
+   "side": "nato",
+   "period": "runup",
+   "periodTurn": 1,
+   "formation": "1 NL Div",
+   "units": [
     {
      "unitId": "IC5929",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "nl",
+     "class": "armor",
+     "group": "1 NL Div"
     },
     {
      "unitId": "IC5937",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "nl",
+     "class": "mech_infantry",
+     "group": "1 NL Div"
     }
    ],
    "source": "reinforcements.json"
@@ -1028,26 +1048,35 @@
    "side": "wp",
    "period": "runup",
    "periodTurn": 1,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5434",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area D"
-   ]
+   "areas": [
+    "D"
+   ],
+   "location": "Entry Area D"
   },
   {
    "turn": 2,
    "side": "nato",
    "period": "runup",
    "periodTurn": 2,
+   "formation": "Jyske Danish Div",
    "units": [
     {
      "unitId": "IC5963",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "dk",
+     "class": "infantry",
+     "group": "Jyske Danish Div"
     }
    ],
    "source": "reinforcements.json"
@@ -1057,41 +1086,531 @@
    "side": "wp",
    "period": "runup",
    "periodTurn": 2,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5308",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area D"
-   ]
+   "areas": [
+    "D"
+   ],
+   "location": "Entry Area D"
   },
   {
    "turn": 3,
    "side": "wp",
    "period": "runup",
    "periodTurn": 3,
+   "formation": "",
    "units": [
     {
      "unitId": "IC6025",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "armor",
+     "group": ""
     },
     {
      "unitId": "IC6030",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "mech_infantry",
+     "group": ""
     },
     {
      "unitId": "IC5251",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area B"
-   ]
+   "areas": [
+    "B"
+   ],
+   "location": "Entry Area B"
   },
+  {
+   "turn": 5,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 2,
+   "formation": "3 UK Div",
+   "units": [
+    {
+     "unitId": "IC5735",
+     "stepLoss": false,
+     "nation": "uk",
+     "class": "infantry",
+     "group": "3 UK Div"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 5,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 2,
+   "formation": "5 NL Div",
+   "units": [
+    {
+     "unitId": "IC5942",
+     "stepLoss": false,
+     "nation": "nl",
+     "class": "infantry",
+     "group": "5 NL Div"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 5,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 2,
+   "formation": "",
+   "units": [
+    {
+     "unitId": "IC5278",
+     "stepLoss": false,
+     "nation": "hu",
+     "class": "armor",
+     "group": ""
+    },
+    {
+     "unitId": "IC5254",
+     "stepLoss": false,
+     "nation": "hu",
+     "class": "mech_infantry",
+     "group": ""
+    }
+   ],
+   "source": "reinforcements.json",
+   "areas": [
+    "D"
+   ],
+   "location": "Entry Area D"
+  },
+  {
+   "turn": 5,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 2,
+   "formation": "Baltic MD Group",
+   "units": [
+    {
+     "unitId": "IC5318",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Baltic MD Group"
+    },
+    {
+     "unitId": "IC5425",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Baltic MD Group"
+    },
+    {
+     "unitId": "IC5403",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Baltic MD Group"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 6,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 3,
+   "formation": "",
+   "units": [
+    {
+     "unitId": "IC5931",
+     "stepLoss": false,
+     "nation": "nl",
+     "class": "infantry",
+     "group": ""
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 6,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 3,
+   "formation": "4 US Inf Div",
+   "units": [
+    {
+     "unitId": "IC5654",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": "4 US Inf Div"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 6,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 3,
+   "formation": "8 Fr Div",
+   "units": [
+    {
+     "unitId": "IC5913",
+     "stepLoss": false,
+     "nation": "fr",
+     "class": "armor",
+     "group": "8 Fr Div"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 6,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 3,
+   "formation": "",
+   "units": [
+    {
+     "unitId": "IC5241",
+     "stepLoss": false,
+     "nation": "cz",
+     "class": "mech_infantry",
+     "group": ""
+    }
+   ],
+   "source": "reinforcements.json",
+   "areas": [
+    "C"
+   ],
+   "location": "Entry Area C"
+  },
+  {
+   "turn": 6,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 3,
+   "formation": "Belorussian MD Group",
+   "units": [
+    {
+     "unitId": "IC5313",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Belorussian MD Group"
+    },
+    {
+     "unitId": "IC5321",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Belorussian MD Group"
+    },
+    {
+     "unitId": "IC5413",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Belorussian MD Group"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 6,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 3,
+   "formation": "Carpathian MD Group",
+   "units": [
+    {
+     "unitId": "IC5312",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Carpathian MD Group"
+    },
+    {
+     "unitId": "IC5438",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Carpathian MD Group"
+    },
+    {
+     "unitId": "IC5407",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Carpathian MD Group"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 7,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 4,
+   "formation": "1 US Inf Div",
+   "units": [
+    {
+     "unitId": "IC5621",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": "1 US Inf Div"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 7,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 4,
+   "formation": "",
+   "units": [
+    {
+     "unitId": "IC5253",
+     "stepLoss": false,
+     "nation": "hu",
+     "class": "mech_infantry",
+     "group": ""
+    }
+   ],
+   "source": "reinforcements.json",
+   "areas": [
+    "D"
+   ],
+   "location": "Entry Area D"
+  },
+  {
+   "turn": 7,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 4,
+   "formation": "Kiev MD Group",
+   "units": [
+    {
+     "unitId": "IC5306",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Kiev MD Group"
+    },
+    {
+     "unitId": "IC5418",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Kiev MD Group"
+    },
+    {
+     "unitId": "IC5398",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Kiev MD Group"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 8,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 5,
+   "formation": "2 US Inf Div",
+   "units": [
+    {
+     "unitId": "IC5633",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": "2 US Inf Div"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 8,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 5,
+   "formation": "",
+   "units": [
+    {
+     "unitId": "IC5244",
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "mech_infantry",
+     "group": ""
+    }
+   ],
+   "source": "reinforcements.json",
+   "areas": [
+    "B"
+   ],
+   "location": "Entry Area B"
+  },
+  {
+   "turn": 8,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 5,
+   "formation": "",
+   "units": [
+    {
+     "unitId": "IC5261",
+     "stepLoss": false,
+     "nation": "cz",
+     "class": "armor",
+     "group": ""
+    },
+    {
+     "unitId": "IC5232",
+     "stepLoss": false,
+     "nation": "cz",
+     "class": "mech_infantry",
+     "group": ""
+    }
+   ],
+   "source": "reinforcements.json",
+   "areas": [
+    "C"
+   ],
+   "location": "Entry Area C"
+  },
+  {
+   "turn": 8,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 5,
+   "formation": "Odessa MD Group",
+   "units": [
+    {
+     "unitId": "IC5411",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Odessa MD Group"
+    },
+    {
+     "unitId": "IC5397",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Odessa MD Group"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 9,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 6,
+   "formation": "2 US Arm Div",
+   "units": [
+    {
+     "unitId": "IC5597",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "armor",
+     "group": "2 US Arm Div"
+    },
+    {
+     "unitId": "IC5598",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "armor",
+     "group": "2 US Arm Div"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 9,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 6,
+   "formation": "",
+   "units": [
+    {
+     "unitId": "IC5273",
+     "stepLoss": false,
+     "nation": "hu",
+     "class": "mech_infantry",
+     "group": ""
+    }
+   ],
+   "source": "reinforcements.json",
+   "areas": [
+    "D"
+   ],
+   "location": "Entry Area D"
+  },
+  {
+   "turn": 9,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 6,
+   "formation": "Moscow MD Group",
+   "units": [
+    {
+     "unitId": "IC5298",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Moscow MD Group"
+    },
+    {
+     "unitId": "IC5406",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Moscow MD Group"
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 10,
+   "side": "wp",
+   "period": "war",
+   "periodTurn": 7,
+   "formation": "",
+   "units": [
+    {
+     "unitId": "IC5284",
+     "stepLoss": false,
+     "nation": "eg",
+     "class": "mech_infantry",
+     "group": ""
+    }
+   ],
+   "source": "reinforcements.json"
+  }
+ ],
+ "specialReinforcements": [
   {
    "turn": 5,
    "side": "nato",
@@ -1099,36 +1618,25 @@
    "periodTurn": 2,
    "units": [
     {
-     "unitId": "IC6009",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC6010",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC6017",
-     "stepLoss": false
-    },
-    {
      "unitId": "IC5576",
-     "stepLoss": false
+     "class": "special_forces",
+     "nation": "uk",
+     "group": "",
+     "name": "UK 22 SAS Btn"
     },
     {
      "unitId": "IC5700",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5735",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5942",
-     "stepLoss": false
+     "class": "airborne",
+     "nation": "us",
+     "group": "101 US Abn Div",
+     "name": "US 2/187/101 AB Bn"
     },
     {
      "unitId": "IC5691",
-     "stepLoss": false
+     "class": "airborne",
+     "nation": "us",
+     "group": "82 US Abn Div",
+     "name": "US 1/187/82 AB Bn"
     }
    ],
    "source": "reinforcements.json"
@@ -1141,307 +1649,78 @@
    "units": [
     {
      "unitId": "IC5507",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5318",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5425",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5403",
-     "stepLoss": false
+     "class": "airborne",
+     "nation": "su",
+     "group": "",
+     "name": "Sov 103 Gd AB Div (1)"
     }
    ],
    "source": "reinforcements.json"
+  }
+ ],
+ "airReinforcements": [
+  {
+   "turn": 5,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 2,
+   "unit": "IC6009",
+   "name": "Fr Mirage III",
+   "nation": "fr"
   },
   {
    "turn": 5,
-   "side": "wp",
+   "side": "nato",
    "period": "war",
    "periodTurn": 2,
-   "units": [
-    {
-     "unitId": "IC5278",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5254",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area D"
-   ]
+   "unit": "IC6010",
+   "name": "Fr Mystere IV",
+   "nation": "fr"
+  },
+  {
+   "turn": 5,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 2,
+   "unit": "IC6017",
+   "name": "It F-84F",
+   "nation": "it"
   },
   {
    "turn": 6,
    "side": "nato",
    "period": "war",
    "periodTurn": 3,
-   "units": [
-    {
-     "unitId": "IC5728",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5931",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5654",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5913",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
+   "unit": "IC5728",
+   "name": "US F-84F",
+   "nation": "us"
   },
   {
    "turn": 6,
    "side": "wp",
    "period": "war",
    "periodTurn": 3,
-   "units": [
-    {
-     "unitId": "IC5554",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5550",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5313",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5321",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5413",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5312",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5438",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5407",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
+   "unit": "IC5554",
+   "name": "Sov MiG-19",
+   "nation": "su"
   },
   {
    "turn": 6,
    "side": "wp",
    "period": "war",
    "periodTurn": 3,
-   "units": [
-    {
-     "unitId": "IC5241",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area C"
-   ]
-  },
-  {
-   "turn": 7,
-   "side": "nato",
-   "period": "war",
-   "periodTurn": 4,
-   "units": [
-    {
-     "unitId": "IC5621",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 7,
-   "side": "wp",
-   "period": "war",
-   "periodTurn": 4,
-   "units": [
-    {
-     "unitId": "IC5306",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5418",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5398",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 7,
-   "side": "wp",
-   "period": "war",
-   "periodTurn": 4,
-   "units": [
-    {
-     "unitId": "IC5253",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area D"
-   ]
-  },
-  {
-   "turn": 8,
-   "side": "nato",
-   "period": "war",
-   "periodTurn": 5,
-   "units": [
-    {
-     "unitId": "IC5633",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
+   "unit": "IC5550",
+   "name": "Sov IL-28",
+   "nation": "su"
   },
   {
    "turn": 8,
    "side": "wp",
    "period": "war",
    "periodTurn": 5,
-   "units": [
-    {
-     "unitId": "IC5552",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5411",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5397",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 8,
-   "side": "wp",
-   "period": "war",
-   "periodTurn": 5,
-   "units": [
-    {
-     "unitId": "IC5244",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area B"
-   ]
-  },
-  {
-   "turn": 8,
-   "side": "wp",
-   "period": "war",
-   "periodTurn": 5,
-   "units": [
-    {
-     "unitId": "IC5261",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5232",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area C"
-   ]
-  },
-  {
-   "turn": 9,
-   "side": "nato",
-   "period": "war",
-   "periodTurn": 6,
-   "units": [
-    {
-     "unitId": "IC5597",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5598",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 9,
-   "side": "wp",
-   "period": "war",
-   "periodTurn": 6,
-   "units": [
-    {
-     "unitId": "IC5298",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5406",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 9,
-   "side": "wp",
-   "period": "war",
-   "periodTurn": 6,
-   "units": [
-    {
-     "unitId": "IC5273",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area D"
-   ]
-  },
-  {
-   "turn": 10,
-   "side": "wp",
-   "period": "war",
-   "periodTurn": 7,
-   "units": [
-    {
-     "unitId": "IC5284",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
+   "unit": "IC5552",
+   "name": "Sov MiG-17 Super",
+   "nation": "su"
   }
  ],
  "runUp": {},

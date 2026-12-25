@@ -66,6 +66,31 @@ func setup(state) -> void:
 		})
 
 
+## 2.3b：玩家对本回合 Special Assets 候选选「进 Special Assets Box」时，直入本方盒内
+## （Preparation 早段 / Run-Up 增援时，当回合即可登陆）。只收 7.6 可登陆兵种。
+## 已经上图或已经落地的单位不收（7.6d 永不回盒）。
+func add_to_box(state, side: String, iid: String, name: String = "") -> Dictionary:
+	if state == null or not pool.has(side):
+		return {}
+	if state.unit_state.has(iid) or bool(landed.get(iid, false)):
+		return {}
+	for e in pool_for(side):
+		if str(e.get("iid", "")) == iid:
+			return e
+	var def: Dictionary = state.unit_def(iid)
+	if def.is_empty():
+		return {}
+	var cls := str(def.get("class", "")).to_lower()
+	var kinds := _kinds_for(cls)
+	if kinds.is_empty():
+		return {}
+	var e2 := {"iid": iid, "unit": str(def.get("id", iid)),
+		"name": name if name != "" else str(def.get("name", iid)),
+		"cls": cls, "air": bool(kinds.get("air", false)), "amp": bool(kinds.get("amp", false))}
+	pool[side].append(e2)
+	return e2
+
+
 func begin_turn(turn_no: int) -> void:
 	turn = turn_no
 	air_dropped = {}

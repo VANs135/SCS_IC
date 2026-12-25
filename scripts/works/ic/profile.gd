@@ -27,6 +27,11 @@ var landings: RefCounted
 var runup: RefCounted
 var tem: Dictionary = {}
 var crt_box: Dictionary = {}
+## 9.1 Historical POMCUS（可选）：pomcus.json 的内容 + 是否启用 + (uid → 指定 POMCUS 格) 缓存。
+var pomcus: Dictionary = {}
+var pomcus_enabled := false
+var _pomcus_era := ""
+var _pomcus_by_unit: Dictionary = {}
 ## Run-Up vs War mode and the four map tracks (work state, snapshotted).
 var mode := "war"
 var tension := 0
@@ -57,6 +62,7 @@ func _init() -> void:
 	runup.rules = rules
 	tem = rules._read(data_dir, "tec.json")
 	crt_box = rules._read(data_dir, "crt.json")
+	pomcus = rules._read(data_dir, "pomcus.json")
 
 
 func era() -> int:
@@ -222,6 +228,10 @@ func on_turn_begin(state) -> void:
 	var back: Array = airwar.reinforce(war_turn)
 	if not back.is_empty():
 		state.log_event("空战：Recovery 归队 %d 架（%s）" % [back.size(), ", ".join(back)])
+	# 1.4：Air & Special Asset Reinforcements 阶段（Weather 之后、Air War 之前，双方）。
+	# 5.3c：空军增援直入 Available Box；2.3b：Special Assets 候选进盒或转回合末普通增援。
+	for sd in side_ids():
+		_run_arrivals(state, str(sd), "war", war_turn)
 	airwar.begin_turn(war_turn)
 	munitions.begin_turn(war_turn, aggressor_nato())
 	landings.begin_turn(war_turn)
@@ -442,6 +452,261 @@ func landing_do(state, side: String, iid: String, hx: String, kind: String) -> D
 	return landings.land(state, side, iid, hx, kind, landing_ctx())
 
 
+# ---------------------------------------------------------------- 5.3 entry / 2.3b / 5.3c
+## 5.3b「All Others—Any hex within their home country」：nation 代号 → 地图 country 名。
+const HOME_COUNTRY := {
+	"fr": "France", "nl": "Netherlands", "be": "Belgium", "lu": "Luxembourg",
+	"dk": "Denmark", "it": "Italy", "au": "Austria", "ca": "Canada",
+	"uk": "United Kingdom", "us": "United States", "wg": "West Germany",
+	"eg": "East Germany",
+}
+## 2.3b：Special Assets 候选的二选一预设（uid → "box" / "regular"）；没预设按印面进盒。
+var special_choice: Dictionary = {}
+## 已到期的 Special Assets 增援账（日志/测试用）。
+var special_arrived: Array = []
+## 已经处理过增援到达的（period|turn|side）键——同一时点重复进钩子不会重复发。
+var arrival_done: Dictionary = {}
+
+
+## 5.3b*：「若该格最后进入的是敌军，此时不能用作增援入场」——control 记最后进入方；
+## 从没被进入过的格（control 空）不受这条限制。
+func _entry_last_ok(state, side: String, hx: String) -> bool:
+	var c: String = state.control_of(hx)
+	return c == "" or c == side
+
+
+func _ic_city_hexes(state, side: String, country: String) -> Array:
+	var out: Array = []
+	for k in state.hexes:
+		var hx := str(k)
+		var h: Dictionary = state.hexes[hx]
+		if not bool(h.get("playable", true)) or str(h.get("country", "")) != country:
+			continue
+		var settle := str(h.get("settle", "")) if h.get("settle") != null else ""
+		if settle == "":
+			continue
+		if _entry_last_ok(state, side, hx):
+			out.append(hx)
+	return out
+
+
+func _ic_flag_hexes(state, side: String, flag: String) -> Array:
+	var out: Array = []
+	for k in state.hexes:
+		var hx := str(k)
+		var h: Dictionary = state.hexes[hx]
+		if int(h.get(flag, 0) or 0) != 1 or not bool(h.get("playable", true)):
+			continue
+		if _entry_last_ok(state, side, hx):
+			out.append(hx)
+	return out
+
+
+func _ic_country_hexes(state, side: String, country: String) -> Array:
+	var out: Array = []
+	if country == "":
+		return out
+	for k in state.hexes:
+		var hx := str(k)
+		var h: Dictionary = state.hexes[hx]
+		if not bool(h.get("playable", true)) or str(h.get("country", "")) != country:
+			continue
+		if _entry_last_ok(state, side, hx):
+			out.append(hx)
+	return out
+
+
+## 东缘 Entry Area 的格；letter 空串 = 全部华约区（A–D）。
+func _ic_wp_area_hexes(state, side: String, letter: String) -> Array:
+	var out: Array = []
+	var ring: Array = state.entry_area_ring()
+	for a in ring:
+		var lt := str(a)
+		if letter != "" and lt != letter:
+			continue
+		var rec: Dictionary = state.entry_areas.get(lt, {})
+		if str(rec.get("side", "")) != "wp":
+			continue
+		for hx in state.entry_area_hexes(lt):
+			var h := str(hx)
+			if state.hexes.has(h) and not out.has(h) and _entry_last_ok(state, side, h):
+				out.append(h)
+	return out
+
+
+## 5.3b「Military District Group Entry」：整组这一回合必须用同一个 Entry Area。
+## memo 在「一批」内共享（同一批里同名 group 用同一区）；取环序第一个有可用格的区。
+func _ic_md_group_pool(state, side: String, group: String, memo: Dictionary) -> Array:
+	var k := "md|" + group
+	if memo.has(k):
+		return memo[k]
+	var picked: Array = []
+	for a in state.entry_area_ring():
+		var lt := str(a)
+		var rec: Dictionary = state.entry_areas.get(lt, {})
+		if str(rec.get("side", "")) != "wp":
+			continue
+		var hx := _ic_wp_area_hexes(state, side, lt)
+		if not hx.is_empty():
+			picked = hx
+			break
+	memo[k] = picked
+	return picked
+
+
+## 5.3b 入场类别池：按国别给「这一枚」能进的格。
+## 华约：东德 → 东德 City/Major City；其余 → 任意东缘 Entry Area。
+## 北约：US/CA → POMCUS；UK → Port；WG → 西德 City/Major City；其他 → 本国任意格。
+func _entry_category_hexes(state, side: String, nation: String) -> Array:
+	if side == "wp":
+		if nation == "eg":
+			return _ic_city_hexes(state, side, "East Germany")
+		return _ic_wp_area_hexes(state, side, "")
+	match nation:
+		"us", "ca":
+			return _ic_flag_hexes(state, side, "pomcus")
+		"uk":
+			return _ic_flag_hexes(state, side, "port")
+		"wg":
+			return _ic_city_hexes(state, side, "West Germany")
+	return _ic_country_hexes(state, side, str(HOME_COUNTRY.get(nation, "")))
+
+
+## L1 钩子（game_state.batch_unit_pools）：只在 5.3a 没点名地点时生效。
+## 返回空数组 = 这一枚照用本组入场格（印面点名 / 或本作不认识的情形）。
+func reinforcement_unit_pool(state, side: String, unit: Dictionary, batch: Dictionary,
+		base_pool: Array, memo: Dictionary) -> Array:
+	if state == null:
+		return []
+	if not base_pool.is_empty() or not (batch.get("hexes", []) as Array).is_empty() \
+			or not (batch.get("areas", []) as Array).is_empty():
+		return []  # 5.3a：印面点名了具体地点/入场区，照印面，不走 5.3b
+	var nation := str(unit.get("nation", "")).to_lower()
+	# 9.1 Historical POMCUS（可选）：启用后，该年代清单点名的 US/CA 增援改用清单里的格。
+	if pomcus_enabled and side == "nato" and (nation == "us" or nation == "ca"):
+		var pm := _pomcus_hexes()
+		var uuid := str(unit.get("unitId", ""))
+		if pm.has(uuid):
+			var phx := str(pm[uuid])
+			if state.hexes.has(phx) and _entry_last_ok(state, side, phx):
+				return [phx]
+	var group := str(unit.get("group", ""))
+	if side == "wp" and nation != "eg" and group.ends_with("MD Group"):
+		return _ic_md_group_pool(state, side, group, memo)
+	return _entry_category_hexes(state, side, nation)
+
+
+## 9.1：开关（默认关；开 = 用印面 9.1 的历史 POMCUS 分配）。
+func set_pomcus_enabled(on: bool) -> void:
+	pomcus_enabled = on
+
+
+## 9.1：当前剧本年代里被点名的单位 → 指定 POMCUS 格。
+func _pomcus_hexes() -> Dictionary:
+	var key := str(era())
+	if _pomcus_era == key:
+		return _pomcus_by_unit
+	_pomcus_era = key
+	_pomcus_by_unit = {}
+	var eras: Dictionary = pomcus.get("eras", {}) if pomcus is Dictionary else {}
+	var rec = eras.get(key, {})
+	if not (rec is Dictionary):
+		return _pomcus_by_unit
+	for e in rec.get("entries", []):
+		if not (e is Dictionary):
+			continue
+		var hx := str(e.get("hex", ""))
+		for uid in e.get("units", []):
+			_pomcus_by_unit[str(uid)] = hx
+	return _pomcus_by_unit
+
+
+## 2.3b：玩家对某个 Special Assets 候选的预设（"box" / "regular"）；别的值=清掉预设。
+func set_special_choice(uid: String, choice: String) -> void:
+	if choice != "box" and choice != "regular":
+		special_choice.erase(uid)
+	else:
+		special_choice[uid] = choice
+
+
+## 2.3b：一个到期的 Special Assets 批 —— 进盒（当回合可用）或转普通增援（回合末按 5.3b 进场）。
+func _apply_special_batch(state, b: Dictionary) -> void:
+	var side := str(b.get("side", ""))
+	var to_box: Array = []
+	var regular: Array = []
+	for u in b.get("units", []):
+		var uid := str(u.get("unitId", ""))
+		if uid == "" or state.unit_state.has(uid):
+			continue
+		var entry := {"unitId": uid, "stepLoss": false,
+			"nation": str(u.get("nation", "")), "class": str(u.get("class", "")),
+			"group": str(u.get("group", ""))}
+		var choice := str(special_choice.get(uid, "box"))
+		if choice == "regular":
+			regular.append(entry)
+			continue
+		var e: Dictionary = landings.add_to_box(state, side, uid, str(u.get("name", "")))
+		if e.is_empty():
+			regular.append(entry)  # 兜底：领不进盒的单位走普通增援
+		else:
+			to_box.append(uid)
+	if not to_box.is_empty():
+		special_arrived.append({"side": side, "turn": int(state.turn), "box": to_box})
+		state.log_event("2.3b：%s 选 Special Assets Box — %d 个单位直入盒（当回合即可登陆）" % [
+			side_name(side), to_box.size()])
+	if not regular.is_empty():
+		state.due_reinforcements.append({
+			"turn": int(state.turn), "side": side,
+			"period": str(b.get("period", "war")), "periodTurn": int(b.get("periodTurn", 0)),
+			"formation": "2.3b 普通增援", "units": regular, "source": "2.3b"})
+		special_arrived.append({"side": side, "turn": int(state.turn), "regular": regular.size()})
+		state.log_event("2.3b：%s 选普通增援 — %d 个单位回合末按 5.3b 进场（永久失去登陆能力）" % [
+			side_name(side), regular.size()])
+
+
+## 5.3c：某一方在给定 (period, turn) 的空军增援 → 直接进 Available Box。
+func _arrive_air(state, side: String, period: String, turn_no: int) -> int:
+	var got := 0
+	for a in scenario.get("airReinforcements", []):
+		if str(a.get("side", "")) != side or str(a.get("period", "")) != period \
+				or int(a.get("periodTurn", 0)) != turn_no:
+			continue
+		var ids: Array = airwar.arrive(side, [str(a.get("unit", ""))])
+		if not ids.is_empty():
+			got += 1
+			state.log_event("5.3c：%s 空军增援 %s 到 Available Box" % [
+				side_name(side), str(a.get("name", a.get("unit", "")))])
+	return got
+
+
+func _due_special_batches(side: String, period: String, turn_no: int) -> Array:
+	var out: Array = []
+	for b in scenario.get("specialReinforcements", []):
+		if str(b.get("side", "")) != side or str(b.get("period", "")) != period:
+			continue
+		if int(b.get("periodTurn", 0)) != turn_no:
+			continue
+		out.append(b)
+	return out
+
+
+## 1.4 Air & Special Asset Reinforcement：某一方在给定 (period, turn) 的全部增援到达
+## （5.3c 空军 → Available Box；2.3b Special Assets → 进盒或转普通增援）。
+## 同一 (period, turn, side) 只处理一次：重复进钩子（读档重放等）不会重复发增援。
+func _run_arrivals(state, side: String, period: String, turn_no: int) -> void:
+	var key := "%s|%d|%s" % [period, turn_no, side]
+	if bool(arrival_done.get(key, false)):
+		return
+	arrival_done[key] = true
+	_arrive_air(state, side, period, turn_no)
+	var before: int = state.due_reinforcements.size()
+	for b in _due_special_batches(side, period, turn_no):
+		_apply_special_batch(state, b)
+	# Run-Up：普通增援（含 2.3b 选了普通增援的）在 R3 勘误后的增援相位当场进场。
+	if period == "runup" and state.due_reinforcements.size() > before:
+		state.place_due_reinforcements(side)
+
+
 # ---------------------------------------------------------------- Run Up (6.0–6.3)
 func runup_module() -> RefCounted:
 	return runup
@@ -509,12 +774,16 @@ func war_turn_cap() -> int:
 	return int(airwar.war_turn_cap())
 
 
-func on_phase_begin(_state, _side: String, _phase_id: String) -> void:
+func on_phase_begin(state, side: String, phase_id: String) -> void:
 	# Forced-loss protection is combat-scoped; drop it once a new phase begins.
 	_loss_plan.clear()
 	# 6.0e：每一个 Run-Up 移动阶段都从「还没开堆」重来。
-	if mode == "runup" and _phase_id == "movement":
-		runup.begin_phase(_state)
+	if mode == "runup" and phase_id == "movement":
+		runup.begin_phase(state)
+	# 1.3 Run-Up：每方的 Reinforcements（both types，2.3b & 5.3）在该方 reinforcement 相位
+	# （R3 勘误后排在 Movement 之前）。空军 → Available Box；Special Assets → 2.3b 二选一。
+	if mode == "runup" and phase_id == "reinforcement" and state != null:
+		_run_arrivals(state, side, "runup", runup_turn)
 
 
 func on_player_turn_end(state, side: String) -> void:
@@ -592,6 +861,8 @@ func capture_work_state() -> Dictionary:
 	return {"mode": mode, "tension": tension, "air_sup_idx": air_sup_idx,
 			"weather_state": weather_state, "runup_turn": runup_turn, "war_turn": war_turn,
 			"last_turn": int(scenario.get("lastTurn", 0)) if scenario is Dictionary else 0,
+			"special_choice": special_choice.duplicate(), "special_arrived": special_arrived.duplicate(true),
+			"arrival_done": arrival_done.duplicate(), "pomcus_enabled": pomcus_enabled,
 			"airwar": airwar.snapshot(), "munitions": munitions.snapshot(),
 			"landings": landings.snapshot(), "runup": runup.snapshot()}
 
@@ -603,6 +874,13 @@ func restore_work_state(s: Dictionary) -> void:
 	weather_state = str(s.get("weather_state", "Fair"))
 	runup_turn = int(s.get("runup_turn", 0))
 	war_turn = int(s.get("war_turn", 1))
+	special_choice = (s.get("special_choice", {}) as Dictionary).duplicate() \
+		if s.get("special_choice") is Dictionary else {}
+	special_arrived = (s.get("special_arrived", []) as Array).duplicate(true) \
+		if s.get("special_arrived") is Array else []
+	arrival_done = (s.get("arrival_done", {}) as Dictionary).duplicate() \
+		if s.get("arrival_done") is Dictionary else {}
+	pomcus_enabled = bool(s.get("pomcus_enabled", false))
 	# 6.3 开战会把末回合改成 epoch + 战争回合数；撤回跨开战的那一步时一并还原。
 	if s.has("last_turn") and scenario is Dictionary:
 		scenario["lastTurn"] = int(s.get("last_turn", scenario.get("lastTurn", 0)))

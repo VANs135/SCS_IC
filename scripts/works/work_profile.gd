@@ -161,6 +161,13 @@ func reinforcement_window() -> bool:
 	return false
 
 
+## 逐枚入场池（IC 5.3b：按国别/兵种给「这一枚」能进的格）。
+## 返回空数组 = 这一枚照用本组入场格；memo 在「一批」内共享（同组同区约束用）。
+func reinforcement_unit_pool(_state, _side: String, _unit: Dictionary, _batch: Dictionary,
+		_base_pool: Array, _memo: Dictionary) -> Array:
+	return []
+
+
 ## 有些作品（AFB）的“增援”阶段没有地面增援组，但仍要停下掷空袭骰 / 做
 ## 补充兵与空袭拆分。内核自动跳过增援前先问作品层，不能只看有没有入场组。
 func reinforcement_hold_required(_state, _side: String) -> bool:

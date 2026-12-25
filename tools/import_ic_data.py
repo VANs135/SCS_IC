@@ -12,7 +12,7 @@ Output:
 Discipline: no fabricated data. Gaps (missing edge columns, misjudged cities)
 are reported, not papered over with neighbouring-work values.
 """
-import json, sys, io, math, shutil
+import json, sys, io, math, shutil, re
 from pathlib import Path
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
@@ -55,6 +55,9 @@ X0, Y0, A0, B0 = grid["X0"], grid["Y0"], grid["A0"], grid["B0"]
 hexsrc = load(TERR / "map_hexes.json")
 edges = load(TERR / "map_edges_v2.json")["items"]
 items = hexsrc["items"]
+# 5.3b / 3.1f：每格国别（快照 country_assign.json，编辑器目检辅助数据；空串=快照没标到）。
+COUNTRY_SRC = load(TERR / "country_assign.json")
+COUNTRY_OF = COUNTRY_SRC.get("items", {})
 
 # IC edge code scheme: 1=NE 2=E 3=SE 4=SW 5=W 6=NW.
 # Engine HexGrid DIRECTIONS = [N, NE, SE, S, SW, NW]; in map-mode the slot names
@@ -196,6 +199,7 @@ for it in items:
         "natural": natural,
         "settle": settle,
         "city_name": it.get("city"),
+        "country": str(COUNTRY_OF.get(k, "")),
         "entry_letter": it.get("entry_letter"),
         "poi": int(it.get("poi", 0) or 0),
         "port": int(it.get("port", 0) or 0),
@@ -235,6 +239,13 @@ meta = {
         "edges": "map_edges_v2.json (snapshot ic-edges-2.7+patch)",
         "version": hexsrc.get("version"),
         "edge_version": load(TERR / "map_edges_v2.json").get("version"),
+    },
+    "country_db": {
+        "source": "country_assign.json (snapshot, schema %s)" % COUNTRY_SRC.get("schema"),
+        "note": COUNTRY_SRC.get("note", ""),
+        "unlabeled": COUNTRY_SRC.get("unlabeled", []),
+        "labeled": len(COUNTRY_OF),
+        "known_gaps": "比利时（A27–30/B32–35 一带）在快照里被标成 West Germany；be 的 5.3b「本国任意格」入场池因此查不到 Belgium 格（待地图库国别修正后重导）。",
     },
     "known_gaps": [
         "B=0（东缘）/B=35（西缘）两列快照时未入库，影响 30.0/13.35/19.35/36.35/41.35 等剧本引用格",
@@ -390,33 +401,103 @@ def war_turn_base(scen_id):
     return mx
 
 
+# ---------------------------------------------------------------- 5.3 entry categories
+# 7.6b/c：能进 Special Assets Box 的登陆兵种（空降 / 陆战 / 突击队）。
+LANDING_CLASSES = ("airborne", "marine", "special_forces")
+_ENTRY_AREA_RE = re.compile(r"^\s*entry\s+area\s+([A-Za-z])\s*$", re.I)
+# 5.3a 的「33.35 or Port」＝ 点名格或任一 Port 格（port==1，来自地图快照）。
+PORT_HEXES = sorted([k for k, h in hexes.items() if int(h.get("port", 0) or 0) == 1])
+
+
+def parse_location(loc):
+    """5.3a 印面 location → (areas, hexes)。None/空 → 没点名（走 5.3b）。"""
+    areas, hx = [], []
+    if not loc:
+        return areas, hx
+    s = str(loc).strip()
+    m = _ENTRY_AREA_RE.match(s)
+    if m:
+        areas.append(m.group(1).upper())
+        return areas, hx
+    if s.lower().endswith(" or port"):
+        first = s[: -len(" or port")].strip()
+        if first:
+            hx.append(first)
+        for p in PORT_HEXES:
+            if p not in hx:
+                hx.append(p)
+        return areas, hx
+    hx.append(s)
+    return areas, hx
+
+
 def build_reinf(scen_id, war_base):
+    """把 OOA 增援拆成三股：
+
+    ground  (5.3a/5.3b)  : 印面点名 location 的批次带 areas/hexes；没点名的两者都空，
+                           由作品层按 unit.nation / group 给入场池。
+    special (2.3b)       : OOA 列在 Special Assets 的登陆单位（kind=special、无 location、
+                           class∈空降/陆战/突击队）——玩家二选一，不进普通地面批。
+    air     (5.3c)       : 空军单位到回合进 Available Box，不是地面增援。
+    """
     bs = by_scen.get(scen_id)
+    ground, special, air = {}, {}, []
     if not bs:
-        return []
-    batches = {}
+        return [], [], []
     for side, sd in bs.get("sides", {}).items():
         for e in sd.get("entries", []):
             uid = e.get("unit")
             if not uid:
                 continue
+            u = umap.get(uid) or {}
             mode, tn = parse_turn(e.get("turn", "1"))
             # engine turn model：Run-Up 回合 = 回合号 1..war_base（印面 "Run Up N" 原样落 N），
             # 战争回合 N 名义落在 war_base + N；开战时 6.3 会按 periodTurn 重新落到 epoch + N。
             eng_turn = tn if mode == "runup" else war_base + tn
+            cls = str(u.get("class", "")).lower()
+            typ = str(u.get("type", "")).lower()
             loc = e.get("location")
-            # 6.2b：OOA 印面把 Run-Up 增援写成 "Run Up N"，其余为战争回合增援。
-            # 引擎按 period/periodTurn 记两套序号（开战时战争回合从 1 重排，见 6.3）。
-            key = (mode, tn, side, loc or "")
-            b = batches.setdefault(key, {"turn": eng_turn, "side": side,
-                                         "period": mode, "periodTurn": tn,
-                                         "units": [], "source": "reinforcements.json"})
-            if loc:
+            grp = str(e.get("group") or "")
+            if cls == "air" or typ == "air" or e.get("kind") == "air":
+                air.append({"turn": eng_turn, "side": side, "period": mode,
+                            "periodTurn": tn, "unit": uid,
+                            "name": u.get("name", ""), "nation": u.get("nation", "")})
+                continue
+            if e.get("kind") == "special" and not loc and cls in LANDING_CLASSES:
+                key = (mode, tn, side)
+                b = special.setdefault(key, {"turn": eng_turn, "side": side,
+                                             "period": mode, "periodTurn": tn,
+                                             "units": [], "source": "reinforcements.json"})
+                b["units"].append({"unitId": uid, "class": cls,
+                                   "nation": u.get("nation", ""), "group": grp,
+                                   "name": u.get("name", "")})
+                continue
+            key = (mode, tn, side, str(loc or ""), grp)
+            b = ground.setdefault(key, {"turn": eng_turn, "side": side,
+                                        "period": mode, "periodTurn": tn,
+                                        "formation": grp,
+                                        "units": [], "source": "reinforcements.json"})
+            areas, hx = parse_location(loc)
+            if areas:
+                b.setdefault("areas", [])
+                for a in areas:
+                    if a not in b["areas"]:
+                        b["areas"].append(a)
+            if hx:
                 b.setdefault("hexes", [])
-                if loc not in b["hexes"]:
-                    b["hexes"].append(loc)
-            b["units"].append({"unitId": uid, "stepLoss": False})
-    return sorted(batches.values(), key=lambda b: (b["turn"], b["side"]))
+                for h in hx:
+                    if h not in b["hexes"]:
+                        b["hexes"].append(h)
+            if loc:
+                b["location"] = str(loc)
+            b["units"].append({"unitId": uid, "stepLoss": False,
+                               "nation": u.get("nation", ""), "class": cls,
+                               "group": grp})
+    ground_list = sorted(ground.values(),
+                         key=lambda b: (b["turn"], b["side"], str(b.get("formation", ""))))
+    special_list = sorted(special.values(), key=lambda b: (b["turn"], b["side"]))
+    air_list = sorted(air, key=lambda a: (a["turn"], a["side"]))
+    return ground_list, special_list, air_list
 
 
 # 4.3e：只有 10.1 / 10.2 的 Run-Up 有数值差异（双倍 MA / 续掷骰结束值），逐本按原文，
@@ -594,6 +675,7 @@ for sid in scen_ids:
     weather = "Fair"
     miss = sorted({u["hex"] for u in units_setup if u["hex"] and u["hex"] not in hexes})
     hex_not_in_map[sid] = miss
+    ground_reinf, special_reinf, air_reinf = build_reinf(sid, war_base)
     out = {
         "schemaVersion": 1, "scenarioId": sid, "workId": "iron-curtain",
         "name": s.get("title", ""), "nameZh": s.get("title_zh", ""),
@@ -602,7 +684,9 @@ for sid in scen_ids:
         "weather": weather, "weatherAutomatic": False,
         "initiative": first_side, "firstSide": first_side,
         "units": units_setup,
-        "reinforcements": build_reinf(sid, war_base),
+        "reinforcements": ground_reinf,
+        "specialReinforcements": special_reinf,
+        "airReinforcements": air_reinf,
         "runUp": build_runup(sid),
         "victory": build_victory(s),
         "airStrikes": {"nato": 0, "wp": 0},
@@ -616,8 +700,9 @@ for sid in scen_ids:
         "source": s.get("source", {}),
     }
     dump(OUT / ("scenario_%s.json" % sid.replace(".", "_")), out)
-    log("SCEN %s era=%s setup=%d reinf=%d miss=%s air=%d" % (
-        sid, era, len(units_setup), len(out["reinforcements"]), miss, len(air_units)))
+    log("SCEN %s era=%s setup=%d reinf=%d special=%d airReinf=%d miss=%s air=%d" % (
+        sid, era, len(units_setup), len(out["reinforcements"]), len(special_reinf),
+        len(air_reinf), miss, len(air_units)))
 
 # ---------------------------------------------------------------- work.json
 work = {

@@ -1308,262 +1308,370 @@
    "side": "nato",
    "period": "runup",
    "periodTurn": 1,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5036",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "uk",
+     "class": "infantry",
+     "group": ""
     },
     {
      "unitId": "IC5043",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "ca",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
    "hexes": [
     "36.35"
-   ]
+   ],
+   "location": "36.35"
   },
   {
    "turn": 1,
    "side": "wp",
    "period": "runup",
    "periodTurn": 1,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5156",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area A"
-   ]
+   "areas": [
+    "A"
+   ],
+   "location": "Entry Area A"
   },
   {
    "turn": 2,
    "side": "nato",
    "period": "runup",
    "periodTurn": 2,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5038",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "uk",
+     "class": "infantry",
+     "group": ""
     },
     {
      "unitId": "IC5051",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "armor",
+     "group": ""
     },
     {
      "unitId": "IC5052",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "infantry",
+     "group": ""
     },
     {
      "unitId": "IC5048",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "nz",
+     "class": "mech_infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
    "hexes": [
     "1.15"
-   ]
+   ],
+   "location": "1.15"
   },
   {
    "turn": 2,
    "side": "wp",
    "period": "runup",
    "periodTurn": 2,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5095",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "cavalry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area A"
-   ]
+   "areas": [
+    "A"
+   ],
+   "location": "Entry Area A"
   },
   {
    "turn": 3,
    "side": "nato",
    "period": "runup",
    "periodTurn": 3,
+   "formation": "",
    "units": [
     {
      "unitId": "IC4996",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
    "hexes": [
     "33.35"
-   ]
+   ],
+   "location": "33.35"
   },
   {
    "turn": 4,
    "side": "nato",
    "period": "runup",
    "periodTurn": 4,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5009",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
     },
     {
      "unitId": "IC5046",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "in",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
    "hexes": [
     "1.15"
-   ]
+   ],
+   "location": "1.15"
   },
   {
    "turn": 5,
    "side": "nato",
    "period": "runup",
    "periodTurn": 5,
+   "formation": "",
    "units": [
     {
      "unitId": "IC4978",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
     },
     {
      "unitId": "IC5008",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
    "hexes": [
-    "33.35 or Port"
-   ]
+    "33.35",
+    "44.24",
+    "46.20",
+    "46.28",
+    "47.18",
+    "47.25",
+    "47.26",
+    "50.19",
+    "57.11",
+    "58.22"
+   ],
+   "location": "33.35 or Port"
   },
   {
    "turn": 8,
    "side": "wp",
    "period": "war",
    "periodTurn": 3,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5164",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area A"
-   ]
+   "areas": [
+    "A"
+   ],
+   "location": "Entry Area A"
   },
   {
    "turn": 8,
    "side": "wp",
    "period": "war",
    "periodTurn": 3,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5097",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "airborne",
+     "group": ""
     },
     {
      "unitId": "IC5130",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area C"
-   ]
+   "areas": [
+    "C"
+   ],
+   "location": "Entry Area C"
   },
   {
    "turn": 8,
    "side": "wp",
    "period": "war",
    "periodTurn": 3,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5131",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     },
     {
      "unitId": "IC5173",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area D"
-   ]
+   "areas": [
+    "D"
+   ],
+   "location": "Entry Area D"
   },
   {
    "turn": 9,
    "side": "wp",
    "period": "war",
    "periodTurn": 4,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5084",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area A"
-   ]
+   "areas": [
+    "A"
+   ],
+   "location": "Entry Area A"
   },
   {
    "turn": 9,
    "side": "wp",
    "period": "war",
    "periodTurn": 4,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5118",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area C"
-   ]
+   "areas": [
+    "C"
+   ],
+   "location": "Entry Area C"
   },
   {
    "turn": 9,
    "side": "wp",
    "period": "war",
    "periodTurn": 4,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5134",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     },
     {
      "unitId": "IC5179",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area D"
-   ]
+   "areas": [
+    "D"
+   ],
+   "location": "Entry Area D"
   },
   {
    "turn": 10,
    "side": "wp",
    "period": "war",
    "periodTurn": 5,
+   "formation": "",
    "units": [
     {
      "unitId": "IC5165",
-     "stepLoss": false
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area A"
-   ]
+   "areas": [
+    "A"
+   ],
+   "location": "Entry Area A"
   }
  ],
+ "specialReinforcements": [],
+ "airReinforcements": [],
  "runUp": {
   "nato": {
    "continuationEndsOn": [

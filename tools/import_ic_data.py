@@ -281,7 +281,11 @@ def normalize_unit(u):
     o["range"] = _i(u.get("range")) if u.get("range") is not None else 0
     # engine reads back_attack/back_defense/back_movement for the reduced face.
     back = u.get("back")
-    if isinstance(back, dict) and o["steps"] >= 2:
+    if str(o.get("class", "")).lower() == "air":
+        # 空军双面机（2.2a/2.2b）：背面是另一种任务角色，图在 back_image，
+        # 角色/全天气/x2 在 air_faces；不能按陆军减损面清掉。
+        o["back_image"] = u.get("back_image")
+    elif isinstance(back, dict) and o["steps"] >= 2:
         o["back_attack"] = _i(back.get("attack"))
         o["back_defense"] = _i(back.get("defense"))
         o["back_movement"] = _i(back.get("movement"))
@@ -416,8 +420,100 @@ def build_victory(s):
             "collapseRule": v.get("collapseRule"), "ruleRef": v.get("ruleRef", [])}
 
 
+# ---------------------------------------------------------------- special boxes (air / special assets)
+# Snapshot parser 漏链的 3 条，均见剧本正文 clause，units.json 有同名同侧单位——按原文补链，不臆造。
+BOX_LINK_PATCH = {
+    "10.1": [
+        {"block": 1, "clause": "IC-10.1",
+         "unitLine": {"a": 4, "d": 8, "m": 5, "type": "Abn Div", "labels": "82",
+                      "unit": "IC5024", "unitName": "US 82 AB Div"}},
+        {"block": 2, "clause": "IC-10.1",
+         "item": {"count": 1, "name": "British Spitfire", "unit": "IC5066",
+                  "unitName": "UK Spitfire"}},
+    ],
+    "10.7": [
+        {"block": 5, "clause": "IC-10.7",
+         "unitLine": {"a": 1, "d": 2, "m": 5, "type": "Abn Bde", "labels": "6",
+                      "unit": "IC6056", "unitName": "Pol 6 AB Bde"}},
+    ],
+}
+
+
+def annotate_special_boxes(sid, blocks, umap):
+    """给每个 specialBoxes 块定 side，展开空军实例，汇总核化标记与特种资产单位。"""
+    patched = 0
+    for p in BOX_LINK_PATCH.get(sid, []):
+        b = blocks[p["block"]]
+        if "unitLine" in p:
+            uid = p["unitLine"]["unit"]
+            if not any(ln.get("unit") == uid for ln in b.get("unitLines", [])):
+                ln = dict(p["unitLine"])
+                ln["linkedFromClause"] = p["clause"]
+                b.setdefault("unitLines", []).append(ln)
+                patched += 1
+        if "item" in p:
+            uid = p["item"]["unit"]
+            if not any(it.get("unit") == uid for it in b.get("items", [])):
+                it = dict(p["item"])
+                it["linkedFromClause"] = p["clause"]
+                b.setdefault("items", []).append(it)
+                patched += 1
+    last = ""
+    for i, b in enumerate(blocks):
+        side = ""
+        for coll in ("items", "unitLines"):
+            for ln in b.get(coll, []):
+                u = umap.get(ln.get("unit")) or {}
+                if u.get("side") in ("nato", "wp"):
+                    side = u["side"]
+                    break
+            if side:
+                break
+        if not side:
+            side = last  # 只含 markerItems 的块跟随最近一个已知侧别块
+        b["side"] = side
+        if side:
+            last = side
+        for coll in ("items", "unitLines"):
+            for ln in b.get(coll, []):
+                u = umap.get(ln.get("unit")) or {}
+                if u.get("side") in ("nato", "wp") and u["side"] != side:
+                    log("WARN %s block %d side mismatch %s (%s != %s)" % (
+                        sid, i, ln.get("unit"), u["side"], side))
+    air = []
+    markers = {"nato": {"nuclear": 0, "chemical": 0}, "wp": {"nuclear": 0, "chemical": 0}}
+    sa_units = []
+    for i, b in enumerate(blocks):
+        side = b.get("side", "")
+        if side not in ("nato", "wp"):
+            log("WARN %s block %d has no side" % (sid, i))
+            continue
+        if b.get("box") == "Air Units Box":
+            for it in b.get("items", []):
+                uid = str(it.get("unit", ""))
+                if not uid:
+                    continue
+                for k in range(max(1, int(it.get("count", 1) or 1))):
+                    air.append({"iid": "%s#%d" % (uid, k + 1), "unit": uid, "side": side})
+        for m in b.get("markerItems", []):
+            nm = str(m.get("name", "")).lower()
+            kind = "nuclear" if "nuclear" in nm else ("chemical" if "chemical" in nm else "")
+            if kind:
+                markers[side][kind] += int(m.get("count", 0) or 0)
+            else:
+                log("WARN %s unknown markerItem %s" % (sid, m.get("name")))
+        for ln in b.get("unitLines", []):
+            uid = str(ln.get("unit", ""))
+            if uid:
+                sa_units.append({"unit": uid, "side": side, "type": ln.get("type", ""),
+                                 "name": ln.get("unitName", "")})
+    return blocks, air, markers, sa_units, patched
+
+
+umap = {u["id"]: u for u in units}
 scen_ids = ["10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8"]
 setup_cache = {}
+special_cache = {}
 hex_not_in_map = {}
 for sid in scen_ids:
     s = load(DB / "scenarios" / ("scenario_%s.json" % sid))
@@ -429,6 +525,22 @@ for sid in scen_ids:
     else:
         units_setup = build_units_setup(s)
         setup_cache[sid] = units_setup
+    sb_raw = s.get("specialBoxes", [])
+    boxes_from = ""
+    if sb_raw:
+        sb, air_units, special_markers, special_units, patched = annotate_special_boxes(sid, sb_raw, umap)
+        special_cache[sid] = (sb, air_units, special_markers, special_units)
+        log("BOXES %s blocks=%d air=%d markers=%s sa=%d patched=%d" % (
+            sid, len(sb), len(air_units), special_markers, len(special_units), patched))
+    elif inherit and inherit in special_cache:
+        sb, air_units, special_markers, special_units = json.loads(json.dumps(special_cache[inherit]))
+        boxes_from = inherit
+        log("BOXES %s inherited from %s air=%d sa=%d" % (sid, inherit, len(air_units), len(special_units)))
+    else:
+        sb, air_units = [], []
+        special_markers = {"nato": {"nuclear": 0, "chemical": 0}, "wp": {"nuclear": 0, "chemical": 0}}
+        special_units = []
+        log("BOXES %s none" % sid)
     era = s.get("era") or idx.get(sid, {}).get("era") or 1962
     first_side = s.get("firstSide") or ("nato" if era == 1945 else "wp")
     if era == 1945:
@@ -452,11 +564,16 @@ for sid in scen_ids:
         "airStrikes": {"nato": 0, "wp": 0},
         "setupFromScenario": inherit,
         "hexNotInMap": miss,
-        "specialBoxes": s.get("specialBoxes", []),
+        "specialBoxes": sb,
+        "specialBoxesFrom": boxes_from,
+        "airUnits": air_units,
+        "specialMarkers": special_markers,
+        "specialUnits": special_units,
         "source": s.get("source", {}),
     }
     dump(OUT / ("scenario_%s.json" % sid.replace(".", "_")), out)
-    log("SCEN %s era=%s setup=%d reinf=%d miss=%s" % (sid, era, len(units_setup), len(out["reinforcements"]), miss))
+    log("SCEN %s era=%s setup=%d reinf=%d miss=%s air=%d" % (
+        sid, era, len(units_setup), len(out["reinforcements"]), miss, len(air_units)))
 
 # ---------------------------------------------------------------- work.json
 work = {
@@ -472,8 +589,9 @@ work = {
         "profile": "res://scripts/works/ic/profile.gd",
         "rules": "res://scripts/works/ic/rules.gd",
         "tables": "res://scripts/works/ic/tables.gd",
+        "airwar": "res://scripts/works/ic/airwar.gd",
     },
-    "notes": "IC 专规集接入：双年代 TEM/TEC/CRT、四轨、Run-Up 张力轨、地形/道路年份/渡口/柏林/禁入国、堆叠2+直升机、空移、突袭需exploit、天气Fair/Soup、1945简式补给(CRT DRM)、1962三段骰CRT、VP城市/崩溃判定。空战任务盒/核化/化学/登陆执行器与Run-Up续掷骰UI为后续缺口（数据已入库）。",
+    "notes": "IC 专规集接入：双年代 TEM/TEC/CRT、四轨、Run-Up 张力轨、地形/道路年份/渡口/柏林/禁入国、堆叠2+直升机、空移、突袭需exploit、天气Fair/Soup、1945简式补给(CRT DRM)、1962三段骰CRT、VP城市/崩溃判定、空战7.3+地面打击7.4规则引擎(airwar)。核化/化学、登陆、Run-Up续掷骰、入场类别与空战界面为后续缺口（数据已入库）。",
 }
 dump(OUT / "work.json", work)
 

@@ -1426,7 +1426,8 @@
      "unitName": "WG 25/1FJ AB Bde (1)"
     }
    ],
-   "raw": "2-3-5 Abn Bde (25, 26)"
+   "raw": "2-3-5 Abn Bde (25, 26)",
+   "side": "nato"
   },
   {
    "box": "Special Assets Box",
@@ -1443,7 +1444,8 @@
      "unitName": "US 1/504/8 AB Btn"
     }
    ],
-   "raw": "1-2-5 Abn Bn (1/504, 1/505)"
+   "raw": "1-2-5 Abn Bn (1/504, 1/505)",
+   "side": "nato"
   },
   {
    "box": "Air Units Box",
@@ -1505,7 +1507,8 @@
    ],
    "markerItems": [],
    "unitLines": [],
-   "raw": "1x US F-102 2x US F-100 1x US F-105 1x British Javelin 1x British Canberra 1x West German F-104 1x Canadian F-104 1x Bel F-84 1x NL F-84"
+   "raw": "1x US F-102 2x US F-100 1x US F-105 1x British Javelin 1x British Canberra 1x West German F-104 1x Canadian F-104 1x Bel F-84 1x NL F-84",
+   "side": "nato"
   },
   {
    "box": "Special Assets Box",
@@ -1521,7 +1524,8 @@
     }
    ],
    "unitLines": [],
-   "raw": "15x Nuclear Weapon Markers 3x Chemical Weapon Markers"
+   "raw": "15x Nuclear Weapon Markers 3x Chemical Weapon Markers",
+   "side": "nato"
   },
   {
    "box": "Special Assets Box",
@@ -1547,7 +1551,8 @@
      "unitName": "Sov 336 Mar Bde"
     }
    ],
-   "raw": "2-5-5 Abn Div (7 Gd, 98 Gd), 2-2-7 Marine Inf Bde (336 Gd)"
+   "raw": "2-5-5 Abn Div (7 Gd, 98 Gd), 2-2-7 Marine Inf Bde (336 Gd)",
+   "side": "wp"
   },
   {
    "box": "Special Assets Box",
@@ -1564,7 +1569,8 @@
      "unitName": "Pol 6 AB Bde"
     }
    ],
-   "raw": "1-2-5 Abn Bde (6)"
+   "raw": "1-2-5 Abn Bde (6)",
+   "side": "wp"
   },
   {
    "box": "Special Assets Box",
@@ -1581,7 +1587,8 @@
      "unitName": "Czech 22 AB Bde"
     }
    ],
-   "raw": "1-2-5 Abn Bde (22)"
+   "raw": "1-2-5 Abn Bde (22)",
+   "side": "wp"
   },
   {
    "box": "Air Units Box",
@@ -1631,7 +1638,8 @@
    ],
    "markerItems": [],
    "unitLines": [],
-   "raw": "1x Soviet MiG-15 2x Soviet MiG-17 (Superiority) 3x Soviet MiF-17 (Strike) 1x Polish MiG-17 (Superiority) 1x Polish MiG-17 (Strike) 1x East German MiG-17 1x Czech MiG-17"
+   "raw": "1x Soviet MiG-15 2x Soviet MiG-17 (Superiority) 3x Soviet MiF-17 (Strike) 1x Polish MiG-17 (Superiority) 1x Polish MiG-17 (Strike) 1x East German MiG-17 1x Czech MiG-17",
+   "side": "wp"
   },
   {
    "box": "Special Assets Box",
@@ -1648,7 +1656,159 @@
     }
    ],
    "unitLines": [],
-   "raw": "3x Nuclear Weapon Markers 7x Chemical Weapon Markers Berlin face off, 1962. Re-loading a T-55."
+   "raw": "3x Nuclear Weapon Markers 7x Chemical Weapon Markers Berlin face off, 1962. Re-loading a T-55.",
+   "side": "wp"
+  }
+ ],
+ "specialBoxesFrom": "",
+ "airUnits": [
+  {
+   "iid": "IC5730#1",
+   "unit": "IC5730",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5729#1",
+   "unit": "IC5729",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5729#2",
+   "unit": "IC5729",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5731#1",
+   "unit": "IC5731",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6003#1",
+   "unit": "IC6003",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6001#1",
+   "unit": "IC6001",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6012#1",
+   "unit": "IC6012",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6000#1",
+   "unit": "IC6000",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6015#1",
+   "unit": "IC6015",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6020#1",
+   "unit": "IC6020",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5551#1",
+   "unit": "IC5551",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5552#1",
+   "unit": "IC5552",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5552#2",
+   "unit": "IC5552",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5553#1",
+   "unit": "IC5553",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5553#2",
+   "unit": "IC5553",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5553#3",
+   "unit": "IC5553",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5568#1",
+   "unit": "IC5568",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5565#1",
+   "unit": "IC5565",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5566#1",
+   "unit": "IC5566",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5564#1",
+   "unit": "IC5564",
+   "side": "wp"
+  }
+ ],
+ "specialMarkers": {
+  "nato": {
+   "nuclear": 15,
+   "chemical": 3
+  },
+  "wp": {
+   "nuclear": 3,
+   "chemical": 7
+  }
+ },
+ "specialUnits": [
+  {
+   "unit": "IC5861",
+   "side": "nato",
+   "type": "Abn Bde",
+   "name": "WG 25/1FJ AB Bde (1)"
+  },
+  {
+   "unit": "IC5672",
+   "side": "nato",
+   "type": "Abn Bn",
+   "name": "US 1/504/8 AB Btn"
+  },
+  {
+   "unit": "IC5505",
+   "side": "wp",
+   "type": "Abn Div",
+   "name": "Sov 7 Gd AB Div (1)"
+  },
+  {
+   "unit": "IC5549",
+   "side": "wp",
+   "type": "Marine Inf Bde",
+   "name": "Sov 336 Mar Bde"
+  },
+  {
+   "unit": "IC6056",
+   "side": "wp",
+   "type": "Abn Bde",
+   "name": "Pol 6 AB Bde"
+  },
+  {
+   "unit": "IC5231",
+   "side": "wp",
+   "type": "Abn Bde",
+   "name": "Czech 22 AB Bde"
   }
  ],
  "source": {

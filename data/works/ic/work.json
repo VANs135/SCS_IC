@@ -23,7 +23,8 @@
  "modules": {
   "profile": "res://scripts/works/ic/profile.gd",
   "rules": "res://scripts/works/ic/rules.gd",
-  "tables": "res://scripts/works/ic/tables.gd"
+  "tables": "res://scripts/works/ic/tables.gd",
+  "airwar": "res://scripts/works/ic/airwar.gd"
  },
- "notes": "IC 专规集接入：双年代 TEM/TEC/CRT、四轨、Run-Up 张力轨、地形/道路年份/渡口/柏林/禁入国、堆叠2+直升机、空移、突袭需exploit、天气Fair/Soup、1945简式补给(CRT DRM)、1962三段骰CRT、VP城市/崩溃判定。空战任务盒/核化/化学/登陆执行器与Run-Up续掷骰UI为后续缺口（数据已入库）。"
+ "notes": "IC 专规集接入：双年代 TEM/TEC/CRT、四轨、Run-Up 张力轨、地形/道路年份/渡口/柏林/禁入国、堆叠2+直升机、空移、突袭需exploit、天气Fair/Soup、1945简式补给(CRT DRM)、1962三段骰CRT、VP城市/崩溃判定、空战7.3+地面打击7.4规则引擎(airwar)。核化/化学、登陆、Run-Up续掷骰、入场类别与空战界面为后续缺口（数据已入库）。"
 }

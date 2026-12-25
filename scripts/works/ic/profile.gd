@@ -15,8 +15,10 @@ const STACK_LIMIT := 2
 const HexGridScript = preload("res://scripts/core/hexgrid.gd")
 const IcTablesScript = preload("res://scripts/works/ic/tables.gd")
 const IcRulesScript = preload("res://scripts/works/ic/rules.gd")
+const IcAirWarScript = preload("res://scripts/works/ic/airwar.gd")
 
 var rules: IcRules
+var airwar: RefCounted
 var tem: Dictionary = {}
 var crt_box: Dictionary = {}
 ## Run-Up vs War mode and the four map tracks (work state, snapshotted).
@@ -39,6 +41,8 @@ func _init() -> void:
 			if FileAccess.file_exists(data_dir + "map.json") else ""
 	rules = IcRulesScript.new()
 	rules.load_all(data_dir)
+	airwar = IcAirWarScript.new()
+	airwar.rules = rules
 	tem = rules._read(data_dir, "tec.json")
 	crt_box = rules._read(data_dir, "crt.json")
 
@@ -157,6 +161,72 @@ func on_scenario_start(state) -> void:
 	mode = "runup" if era() <= era_split() else "war"
 	if state != null:
 		state.weather = "clear"
+	# 7.3 / 2.3: air units start in their side's Available Box (from scenario airUnits).
+	airwar.setup(scenario)
+	weather_state = airwar.weather
+	air_sup_idx = airwar.sup_idx
+
+
+## 1.4 / 3.2 / 7.3e / 2.3b: at the start of every War Turn the Weather Phase
+## rolls one die, recovering air units return, and both sides may assign anew.
+func on_turn_begin(state) -> void:
+	if mode != "war":
+		return
+	var w: Dictionary = airwar.roll_weather(state)
+	weather_state = str(w.get("weather", "Fair"))
+	state.log_event("战争回合 %d 天气：%s（骰 %d）" % [
+		war_turn, "Soup 浓汤" if weather_state == "Soup" else "Fair 晴朗", int(w.get("roll", 0))])
+	var back: Array = airwar.reinforce(war_turn)
+	if not back.is_empty():
+		state.log_event("空战：Recovery 归队 %d 架（%s）" % [back.size(), ", ".join(back)])
+	airwar.begin_turn(war_turn)
+
+
+# ---------------------------------------------------------------- air war (7.3) / ground strike (7.4)
+func air_assign(state, iid: String, box: String) -> Dictionary:
+	return airwar.assign(state, iid, box)
+
+
+func air_confirm(side: String) -> Dictionary:
+	return airwar.confirm_assignment(side)
+
+
+func air_resolve_superiority(state) -> Dictionary:
+	var r: Dictionary = airwar.resolve_superiority(state)
+	if bool(r.get("ok", false)):
+		air_sup_idx = airwar.sup_idx
+		var d: Dictionary = r.get("detail", {})
+		state.log_event("空优等级：NATO 2d6=%d + DRM=%d → %d → %s" % [
+			int(d.get("roll", 0)), int(d.get("drm", 0)), int(d.get("modified", 0)),
+			str(d.get("level", ""))])
+	return r
+
+
+func air_potential_loss_check(state) -> Array:
+	var checks: Array = airwar.potential_loss_check(state)
+	for c in checks:
+		if bool(c.get("failed", false)):
+			state.log_event("潜在损失：%s %s 掷 %d < %d → 进入 Potential Loss 盒" % [
+				side_name(str(c.get("side", ""))), str(c.get("iid", "")),
+				int(c.get("roll", 0)), int(c.get("value", 0))])
+	return checks
+
+
+func air_resolve_losses(state) -> Array:
+	var out: Array = airwar.resolve_losses(state)
+	for d in out:
+		var iid := str(d.get("iid", ""))
+		match str(d.get("result", "")):
+			"destroyed":
+				state.log_event("空损结算：%s 被消灭（骰 %d）" % [iid, int(d.get("roll", 0))])
+			"recovery":
+				state.log_event("空损结算：%s 恢复，%d 回合后归队（第 %d 战争回合）" % [
+					iid, int(d.get("delay", 0)), int(d.get("return_turn", 0))])
+			"recovery_past_end":
+				state.log_event("空损结算：%s 恢复期超出最后一回合，永久消灭" % iid)
+			_:
+				state.log_event("空损结算：%s 无事，回 Available（骰 %d）" % [iid, int(d.get("roll", 0))])
+	return out
 
 
 func on_phase_begin(_state, _side: String, _phase_id: String) -> void:
@@ -219,7 +289,8 @@ func _collapse_check(state) -> void:
 # ---------------------------------------------------------------- work state snapshot
 func capture_work_state() -> Dictionary:
 	return {"mode": mode, "tension": tension, "air_sup_idx": air_sup_idx,
-			"weather_state": weather_state, "runup_turn": runup_turn, "war_turn": war_turn}
+			"weather_state": weather_state, "runup_turn": runup_turn, "war_turn": war_turn,
+			"airwar": airwar.snapshot()}
 
 
 func restore_work_state(s: Dictionary) -> void:
@@ -229,6 +300,10 @@ func restore_work_state(s: Dictionary) -> void:
 	weather_state = str(s.get("weather_state", "Fair"))
 	runup_turn = int(s.get("runup_turn", 0))
 	war_turn = int(s.get("war_turn", 1))
+	if s.has("airwar"):
+		airwar.restore(s.get("airwar", {}) as Dictionary)
+		air_sup_idx = airwar.sup_idx
+		weather_state = airwar.weather
 
 
 # ---------------------------------------------------------------- hex notation

@@ -1900,7 +1900,432 @@
  },
  "setupFromScenario": "10.7",
  "hexNotInMap": [],
- "specialBoxes": [],
+ "specialBoxes": [
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [],
+   "unitLines": [
+    {
+     "a": 1,
+     "d": 2,
+     "m": 10,
+     "type": "Cmdo Bn",
+     "labels": "10 SF",
+     "unit": "IC5573",
+     "unitName": "US 10 SF Bn"
+    }
+   ],
+   "raw": "1-2-10 Cmdo Bn (10 SF)",
+   "side": "nato"
+  },
+  {
+   "box": "Air Units Box",
+   "items": [
+    {
+     "count": 1,
+     "name": "US F-15",
+     "unit": "IC5726",
+     "unitName": "US F-15"
+    },
+    {
+     "count": 2,
+     "name": "US F-16",
+     "unit": "IC5727",
+     "unitName": "US F-16"
+    },
+    {
+     "count": 1,
+     "name": "US F-111",
+     "unit": "IC5732",
+     "unitName": "US F-111"
+    },
+    {
+     "count": 1,
+     "name": "British Tornado (Strike)",
+     "unit": "IC6006",
+     "unitName": "UK Tornado (Strike)"
+    },
+    {
+     "count": 1,
+     "name": "Belgian F-16",
+     "unit": "IC6014",
+     "unitName": "Be F-16"
+    },
+    {
+     "count": 1,
+     "name": "Dutch F-16",
+     "unit": "IC6019",
+     "unitName": "NL F-16"
+    },
+    {
+     "count": 1,
+     "name": "West German F-4",
+     "unit": "IC6011",
+     "unitName": "WG F-4"
+    },
+    {
+     "count": 1,
+     "name": "West German Tornado",
+     "unit": "IC6013",
+     "unitName": "WG Tornado"
+    },
+    {
+     "count": 1,
+     "name": "Canadian CF-18",
+     "unit": "IC5999",
+     "unitName": "Can CF-18"
+    }
+   ],
+   "markerItems": [],
+   "unitLines": [],
+   "raw": "1x US F-15 2x US F-16 1x US F-111 1x British Tornado (Strike) 1x Belgian F-16 1x Dutch F-16 1x West German F-4 1x West German Tornado 1x Canadian CF-18",
+   "side": "nato"
+  },
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [
+    {
+     "count": 12,
+     "name": "Nuclear Weapon Markers"
+    }
+   ],
+   "unitLines": [],
+   "raw": "12x Nuclear Weapon Markers 5x Chemical Weapon Markers US M1’s, 1985.",
+   "side": "nato"
+  },
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [],
+   "unitLines": [
+    {
+     "a": 4,
+     "d": 6,
+     "m": 6,
+     "type": "Abn Div",
+     "labels": "7 Gd, 98 Gd",
+     "unit": "IC5513",
+     "unitName": "Sov 7 Gd AB Div (2)"
+    },
+    {
+     "a": 2,
+     "d": 2,
+     "m": 7,
+     "type": "Marine Inf Bde",
+     "labels": "336 Gd",
+     "unit": "IC5549",
+     "unitName": "Sov 336 Mar Bde"
+    },
+    {
+     "a": 1,
+     "d": 3,
+     "m": 10,
+     "type": "Cmdo Bde",
+     "labels": "3 Gd",
+     "unit": "IC5543",
+     "unitName": "Sov 3 Gd Cmdo Bde"
+    }
+   ],
+   "raw": "4-6-6 Abn Div (7 Gd, 98 Gd), 2-2-7 Marine Inf Bde (336 Gd), 1-3-10 Cmdo Bde (3 Gd)",
+   "side": "wp"
+  },
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [],
+   "unitLines": [
+    {
+     "a": 1,
+     "d": 2,
+     "m": 10,
+     "type": "Cmdo Rgt",
+     "labels": "40 WS",
+     "unit": "IC5279",
+     "unitName": "EG 40 WS Rgt"
+    }
+   ],
+   "raw": "1-2-10 Cmdo Rgt (40 WS)",
+   "side": "wp"
+  },
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [],
+   "unitLines": [
+    {
+     "a": 2,
+     "d": 2,
+     "m": 7,
+     "type": "Marine Inf Bde",
+     "labels": "7",
+     "unit": "IC6055",
+     "unitName": "Pol 7 Mar Bde"
+    },
+    {
+     "a": 1,
+     "d": 2,
+     "m": 5,
+     "type": "Abn Bde",
+     "labels": "6",
+     "unit": "IC6056",
+     "unitName": "Pol 6 AB Bde",
+     "linkedFromClause": "IC-10.7"
+    }
+   ],
+   "raw": "1-2-5 Abn Bde (6) 2-2-7 Marine Inf Bde (7)",
+   "side": "wp"
+  },
+  {
+   "box": "Air Units Box",
+   "items": [
+    {
+     "count": 1,
+     "name": "Soviet Su-27",
+     "unit": "IC5563",
+     "unitName": "Sov Su-27"
+    },
+    {
+     "count": 2,
+     "name": "Soviet MiG-29",
+     "unit": "IC5558",
+     "unitName": "Sov MiG-29"
+    },
+    {
+     "count": 1,
+     "name": "Soviet MiG-27",
+     "unit": "IC5557",
+     "unitName": "Sov MiG-27"
+    },
+    {
+     "count": 1,
+     "name": "Soviet Su-24",
+     "unit": "IC5561",
+     "unitName": "Sov Su-24"
+    },
+    {
+     "count": 1,
+     "name": "Soviet Su-25",
+     "unit": "IC5562",
+     "unitName": "Sov Su-25"
+    },
+    {
+     "count": 1,
+     "name": "Polish MiG-21",
+     "unit": "IC6052",
+     "unitName": "Pol MiG-21 Super"
+    },
+    {
+     "count": 1,
+     "name": "Polish MiG-23",
+     "unit": "IC6053",
+     "unitName": "Pol MiG-23 Strike"
+    },
+    {
+     "count": 1,
+     "name": "East German MiG-21",
+     "unit": "IC6050",
+     "unitName": "EG MiG-21"
+    },
+    {
+     "count": 1,
+     "name": "Czech MiG-21",
+     "unit": "IC6049",
+     "unitName": "Czech MiG-21"
+    },
+    {
+     "count": 1,
+     "name": "Hungarian MiG-21",
+     "unit": "IC6051",
+     "unitName": "Hun MiG-21"
+    }
+   ],
+   "markerItems": [],
+   "unitLines": [],
+   "raw": "1x Soviet Su-27 2x Soviet MiG-29 1x Soviet MiG-27 1x Soviet Su-24 1x Soviet Su-25 1x Polish MiG-21 1x Polish MiG-23 1x East German MiG-21 1x Czech MiG-21 1x Hungarian MiG-21",
+   "side": "wp"
+  },
+  {
+   "box": "Special Assets Box",
+   "items": [],
+   "markerItems": [
+    {
+     "count": 18,
+     "name": "Nuclear Weapon Markers"
+    },
+    {
+     "count": 10,
+     "name": "Chemical Weapon Markers"
+    }
+   ],
+   "unitLines": [],
+   "raw": "18x Nuclear Weapon Markers 10x Chemical Weapon Markers",
+   "side": "wp"
+  }
+ ],
+ "specialBoxesFrom": "10.7",
+ "airUnits": [
+  {
+   "iid": "IC5726#1",
+   "unit": "IC5726",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5727#1",
+   "unit": "IC5727",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5727#2",
+   "unit": "IC5727",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5732#1",
+   "unit": "IC5732",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6006#1",
+   "unit": "IC6006",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6014#1",
+   "unit": "IC6014",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6019#1",
+   "unit": "IC6019",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6011#1",
+   "unit": "IC6011",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6013#1",
+   "unit": "IC6013",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5999#1",
+   "unit": "IC5999",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5563#1",
+   "unit": "IC5563",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5558#1",
+   "unit": "IC5558",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5558#2",
+   "unit": "IC5558",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5557#1",
+   "unit": "IC5557",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5561#1",
+   "unit": "IC5561",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5562#1",
+   "unit": "IC5562",
+   "side": "wp"
+  },
+  {
+   "iid": "IC6052#1",
+   "unit": "IC6052",
+   "side": "wp"
+  },
+  {
+   "iid": "IC6053#1",
+   "unit": "IC6053",
+   "side": "wp"
+  },
+  {
+   "iid": "IC6050#1",
+   "unit": "IC6050",
+   "side": "wp"
+  },
+  {
+   "iid": "IC6049#1",
+   "unit": "IC6049",
+   "side": "wp"
+  },
+  {
+   "iid": "IC6051#1",
+   "unit": "IC6051",
+   "side": "wp"
+  }
+ ],
+ "specialMarkers": {
+  "nato": {
+   "nuclear": 12,
+   "chemical": 0
+  },
+  "wp": {
+   "nuclear": 18,
+   "chemical": 10
+  }
+ },
+ "specialUnits": [
+  {
+   "unit": "IC5573",
+   "side": "nato",
+   "type": "Cmdo Bn",
+   "name": "US 10 SF Bn"
+  },
+  {
+   "unit": "IC5513",
+   "side": "wp",
+   "type": "Abn Div",
+   "name": "Sov 7 Gd AB Div (2)"
+  },
+  {
+   "unit": "IC5549",
+   "side": "wp",
+   "type": "Marine Inf Bde",
+   "name": "Sov 336 Mar Bde"
+  },
+  {
+   "unit": "IC5543",
+   "side": "wp",
+   "type": "Cmdo Bde",
+   "name": "Sov 3 Gd Cmdo Bde"
+  },
+  {
+   "unit": "IC5279",
+   "side": "wp",
+   "type": "Cmdo Rgt",
+   "name": "EG 40 WS Rgt"
+  },
+  {
+   "unit": "IC6055",
+   "side": "wp",
+   "type": "Marine Inf Bde",
+   "name": "Pol 7 Mar Bde"
+  },
+  {
+   "unit": "IC6056",
+   "side": "wp",
+   "type": "Abn Bde",
+   "name": "Pol 6 AB Bde"
+  }
+ ],
  "source": {
   "clause": "IC-10.8",
   "page_first": 49,

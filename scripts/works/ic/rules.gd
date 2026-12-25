@@ -79,6 +79,38 @@ func air_sup_level(idx: int) -> Dictionary:
 	return levels[idx] if idx >= 0 and idx < levels.size() else {}
 
 
+## 7.3e: this side's Potential Loss Value at the air superiority level idx.
+func potential_loss_value(idx: int, side: String) -> int:
+	var pl = air_sup_level(idx).get("potentialLoss", {})
+	return int(pl.get(side, 0)) if pl is Dictionary else 0
+
+
+## 3.2 weather table: 1-2 Soup, 3-6 Fair.
+func weather_for(roll: int) -> String:
+	for row in tracks.get("weather", {}).get("table", []):
+		if _in_range(row.get("roll"), roll):
+			return str(row.get("weather", "Fair"))
+	return "Fair"
+
+
+## 7.3e Loss Resolution Table (air_loss.json): destroyed / recovery / no_effect.
+func air_loss_result(roll: int) -> String:
+	for row in air_loss.get("rows", []):
+		if _in_range(row.get("roll"), roll):
+			var r := str(row.get("result", "")).to_lower()
+			if r.contains("destroy"):
+				return "destroyed"
+			if r.contains("recovery"):
+				return "recovery"
+			return "no_effect"
+	return "no_effect"
+
+
+## 7.4: TEC Air Strike Success Value of the target hex's in-hex terrain.
+func airstrike_success(era: int, terrain_names: Array) -> int:
+	return IcTables.airstrike_success(combat_tec(era), terrain_names)
+
+
 static func _in_range(spec, roll: int) -> bool:
 	if spec == null:
 		return false

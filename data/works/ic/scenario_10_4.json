@@ -1594,7 +1594,8 @@
      "unitName": "US 10 SF Bn"
     }
    ],
-   "raw": "1-2-10 Cmdo Bn (10 SF)"
+   "raw": "1-2-10 Cmdo Bn (10 SF)",
+   "side": "nato"
   },
   {
    "box": "Air Units Box",
@@ -1650,7 +1651,8 @@
    ],
    "markerItems": [],
    "unitLines": [],
-   "raw": "2x US F-4 1x US F-111 1x British Harrier 1x Belgian F-104 1x Dutch F-104 1x West German F-4 1x West German F-104 1x Canadian F-104"
+   "raw": "2x US F-4 1x US F-111 1x British Harrier 1x Belgian F-104 1x Dutch F-104 1x West German F-4 1x West German F-104 1x Canadian F-104",
+   "side": "nato"
   },
   {
    "box": "Special Assets Box",
@@ -1667,7 +1669,8 @@
     }
    ],
    "unitLines": [],
-   "raw": "12x Nuclear Weapon Markers 5x Chemical Weapon Markers Mechanized Infantry on the attack."
+   "raw": "12x Nuclear Weapon Markers 5x Chemical Weapon Markers Mechanized Infantry on the attack.",
+   "side": "nato"
   },
   {
    "box": "Special Assets Box",
@@ -1702,7 +1705,8 @@
      "unitName": "Sov 3 Gd Cmdo Bde"
     }
    ],
-   "raw": "4-6-6 Abn Div (7 Gd, 98 Gd), 2-2-7 Marine Inf Bde (336 Gd), 1-3-10 Cmdo Bde (3 Gd)"
+   "raw": "4-6-6 Abn Div (7 Gd, 98 Gd), 2-2-7 Marine Inf Bde (336 Gd), 1-3-10 Cmdo Bde (3 Gd)",
+   "side": "wp"
   },
   {
    "box": "Special Assets Box",
@@ -1728,7 +1732,8 @@
      "unitName": "Pol 7 Mar Bde"
     }
    ],
-   "raw": "1-2-5 Abn Bde (6), 2-2-7 Marine Inf Bde (7)"
+   "raw": "1-2-5 Abn Bde (6), 2-2-7 Marine Inf Bde (7)",
+   "side": "wp"
   },
   {
    "box": "Air Units Box",
@@ -1784,7 +1789,8 @@
    ],
    "markerItems": [],
    "unitLines": [],
-   "raw": "3x Soviet MiG-21 1x Soviet Su-7 1x Soviet MiG-17 (Strike) 1x Polish MiG-21 1x Polish MiG-17 (Strike) 1x East German MiG-21 1x Czech MiG-17 1x Hungarian MiG-17"
+   "raw": "3x Soviet MiG-21 1x Soviet Su-7 1x Soviet MiG-17 (Strike) 1x Polish MiG-21 1x Polish MiG-17 (Strike) 1x East German MiG-21 1x Czech MiG-17 1x Hungarian MiG-17",
+   "side": "wp"
   },
   {
    "box": "Special Assets Box",
@@ -1801,7 +1807,154 @@
     }
    ],
    "unitLines": [],
-   "raw": "10x Nuclear Weapon Markers 10x Chemical Weapon Markers A T-55 in Poland, 1969."
+   "raw": "10x Nuclear Weapon Markers 10x Chemical Weapon Markers A T-55 in Poland, 1969.",
+   "side": "wp"
+  }
+ ],
+ "specialBoxesFrom": "",
+ "airUnits": [
+  {
+   "iid": "IC5725#1",
+   "unit": "IC5725",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5725#2",
+   "unit": "IC5725",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5732#1",
+   "unit": "IC5732",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6002#1",
+   "unit": "IC6002",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6016#1",
+   "unit": "IC6016",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6021#1",
+   "unit": "IC6021",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6011#1",
+   "unit": "IC6011",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6012#1",
+   "unit": "IC6012",
+   "side": "nato"
+  },
+  {
+   "iid": "IC6000#1",
+   "unit": "IC6000",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5555#1",
+   "unit": "IC5555",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5555#2",
+   "unit": "IC5555",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5555#3",
+   "unit": "IC5555",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5559#1",
+   "unit": "IC5559",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5553#1",
+   "unit": "IC5553",
+   "side": "wp"
+  },
+  {
+   "iid": "IC6052#1",
+   "unit": "IC6052",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5565#1",
+   "unit": "IC5565",
+   "side": "wp"
+  },
+  {
+   "iid": "IC6050#1",
+   "unit": "IC6050",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5564#1",
+   "unit": "IC5564",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5567#1",
+   "unit": "IC5567",
+   "side": "wp"
+  }
+ ],
+ "specialMarkers": {
+  "nato": {
+   "nuclear": 12,
+   "chemical": 5
+  },
+  "wp": {
+   "nuclear": 10,
+   "chemical": 10
+  }
+ },
+ "specialUnits": [
+  {
+   "unit": "IC5573",
+   "side": "nato",
+   "type": "Cmdo Bn",
+   "name": "US 10 SF Bn"
+  },
+  {
+   "unit": "IC5513",
+   "side": "wp",
+   "type": "Abn Div",
+   "name": "Sov 7 Gd AB Div (2)"
+  },
+  {
+   "unit": "IC5549",
+   "side": "wp",
+   "type": "Marine Inf Bde",
+   "name": "Sov 336 Mar Bde"
+  },
+  {
+   "unit": "IC5543",
+   "side": "wp",
+   "type": "Cmdo Bde",
+   "name": "Sov 3 Gd Cmdo Bde"
+  },
+  {
+   "unit": "IC6056",
+   "side": "wp",
+   "type": "Abn Bde",
+   "name": "Pol 6 AB Bde"
+  },
+  {
+   "unit": "IC6055",
+   "side": "wp",
+   "type": "Marine Inf Bde",
+   "name": "Pol 7 Mar Bde"
   }
  ],
  "source": {

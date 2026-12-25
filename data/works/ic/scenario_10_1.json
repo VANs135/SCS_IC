@@ -1621,7 +1621,8 @@
      "unitName": "UK 6 AB Div"
     }
    ],
-   "raw": "4-8-5 Abn Div (6)"
+   "raw": "4-8-5 Abn Div (6)",
+   "side": "nato"
   },
   {
    "box": "Special Assets Box",
@@ -1636,9 +1637,20 @@
      "labels": "13, 17",
      "unit": "IC5019",
      "unitName": "US 13 AB Div"
+    },
+    {
+     "a": 4,
+     "d": 8,
+     "m": 5,
+     "type": "Abn Div",
+     "labels": "82",
+     "unit": "IC5024",
+     "unitName": "US 82 AB Div",
+     "linkedFromClause": "IC-10.1"
     }
    ],
-   "raw": "3-7-5 Abn Div (13, 17), 4-8-5 Abn Div (82) Other Units:"
+   "raw": "3-7-5 Abn Div (13, 17), 4-8-5 Abn Div (82) Other Units:",
+   "side": "nato"
   },
   {
    "box": "Air Units Box",
@@ -1667,11 +1679,19 @@
      "note": "No Nuclear or Chemical Weapon Markers",
      "unit": "IC5067",
      "unitName": "UK Typhoon"
+    },
+    {
+     "count": 1,
+     "name": "British Spitfire",
+     "unit": "IC5066",
+     "unitName": "UK Spitfire",
+     "linkedFromClause": "IC-10.1"
     }
    ],
    "markerItems": [],
    "unitLines": [],
-   "raw": "4x US P-47 1x US A-20 1x US B-26 1x British Spitﬁre 2x British Typhoon No Nuclear or Chemical Weapon Markers"
+   "raw": "4x US P-47 1x US A-20 1x US B-26 1x British Spitﬁre 2x British Typhoon No Nuclear or Chemical Weapon Markers",
+   "side": "nato"
   },
   {
    "box": "Air Units Box",
@@ -1710,7 +1730,131 @@
    ],
    "markerItems": [],
    "unitLines": [],
-   "raw": "2x Soviet Yak-3 2x Soviet Yak-9 1x Soviet La-7 3x Soviet IL-2 1x Soviet Pe-2 No Nuclear or Chemical Weapon Markers"
+   "raw": "2x Soviet Yak-3 2x Soviet Yak-9 1x Soviet La-7 3x Soviet IL-2 1x Soviet Pe-2 No Nuclear or Chemical Weapon Markers",
+   "side": "wp"
+  }
+ ],
+ "specialBoxesFrom": "",
+ "airUnits": [
+  {
+   "iid": "IC5063#1",
+   "unit": "IC5063",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5063#2",
+   "unit": "IC5063",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5063#3",
+   "unit": "IC5063",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5063#4",
+   "unit": "IC5063",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5064#1",
+   "unit": "IC5064",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5065#1",
+   "unit": "IC5065",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5067#1",
+   "unit": "IC5067",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5067#2",
+   "unit": "IC5067",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5066#1",
+   "unit": "IC5066",
+   "side": "nato"
+  },
+  {
+   "iid": "IC5225#1",
+   "unit": "IC5225",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5225#2",
+   "unit": "IC5225",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5226#1",
+   "unit": "IC5226",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5226#2",
+   "unit": "IC5226",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5227#1",
+   "unit": "IC5227",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5228#1",
+   "unit": "IC5228",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5228#2",
+   "unit": "IC5228",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5228#3",
+   "unit": "IC5228",
+   "side": "wp"
+  },
+  {
+   "iid": "IC5229#1",
+   "unit": "IC5229",
+   "side": "wp"
+  }
+ ],
+ "specialMarkers": {
+  "nato": {
+   "nuclear": 0,
+   "chemical": 0
+  },
+  "wp": {
+   "nuclear": 0,
+   "chemical": 0
+  }
+ },
+ "specialUnits": [
+  {
+   "unit": "IC5040",
+   "side": "nato",
+   "type": "Abn Div",
+   "name": "UK 6 AB Div"
+  },
+  {
+   "unit": "IC5019",
+   "side": "nato",
+   "type": "Abn Div",
+   "name": "US 13 AB Div"
+  },
+  {
+   "unit": "IC5024",
+   "side": "nato",
+   "type": "Abn Div",
+   "name": "US 82 AB Div"
   }
  ],
  "source": {

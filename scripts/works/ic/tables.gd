@@ -65,6 +65,20 @@ static func no_retreat_terrain(tec: Dictionary, terrain_names: Array) -> bool:
 	return false
 
 
+## 7.4 / 3.1b(c): target-hex Air Strike Success Value. If more than one value
+## applies in a hex, use the one most difficult to score a hit (the highest).
+## 0 = no listed in-hex value applies (the hex is not strikeable; see airwar).
+static func airstrike_success(tec: Dictionary, terrain_names: Array) -> int:
+	var best := 0
+	for t in terrain_names:
+		var r := _combat_row(tec, str(t))
+		var raw := str(r.get("airstrike_success", "-")).strip_edges()
+		if raw == "" or raw == "-" or not raw.is_valid_int():
+			continue
+		best = maxi(best, int(raw))
+	return best
+
+
 ## Early-era CRT: defender terrain shifts one column LEFT (toward lower odds).
 ## Engine columns run low->high odds, so left = -1. Applied once per combat.
 static func combat_shift_left(tec: Dictionary, terrain_names: Array) -> int:

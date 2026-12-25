@@ -391,10 +391,13 @@ func strike_targets(state) -> Array:
 	return strike_continue_hexes(state)
 
 
-func strike_continue_hexes(state) -> Array:
-	if strike.is_empty() or not bool(strike.get("can_continue", false)):
-		return []
+## 7.4 step 3 fresh-hex test for the current hex: adjacent, not yet used by this
+## Strike, and holds at least one enemy unit. Does not look at `can_continue`
+## (the caller decides whether continuing is still on the table).
+func _fresh_adjacent_enemy_hexes(state) -> Array:
 	var out: Array = []
+	if strike.is_empty():
+		return out
 	var cur := str(strike.get("hex", ""))
 	var side := str(strike.get("side", ""))
 	var visited: Dictionary = strike.get("visited", {})
@@ -408,6 +411,12 @@ func strike_continue_hexes(state) -> Array:
 		if not out.has(nk):
 			out.append(nk)
 	return out
+
+
+func strike_continue_hexes(state) -> Array:
+	if strike.is_empty() or not bool(strike.get("can_continue", false)):
+		return []
+	return _fresh_adjacent_enemy_hexes(state)
 
 
 ## Resolve one target hex (7.4 step 2): one die per enemy unit in the hex
@@ -448,28 +457,19 @@ func strike_hex(state, hx: String) -> Dictionary:
 		results.append(rec)
 	strike["hex"] = hx
 	(strike["visited"] as Dictionary)[hx] = true
-	strike["can_continue"] = hits > 0
+	# 7.4 step 4: the Strike continues only while a fresh adjacent enemy hex exists.
+	# "Runs out of fresh hexes" ends the Strike exactly like a miss does (unit ->
+	# Available; x2 run 1 -> await the second-strike decision).
+	var fresh: Array = _fresh_adjacent_enemy_hexes(state) if hits > 0 else []
+	strike["can_continue"] = not fresh.is_empty()
 	strike["last"] = results
-	if hits == 0:
+	if not bool(strike["can_continue"]):
 		_end_run()
 	var finished := strike.is_empty()
 	return {"ok": true, "hex": hx, "need": need, "results": results, "hits": hits,
 		"can_continue": (not finished) and bool(strike.get("can_continue", false)),
 		"finished": finished, "await_second": bool(strike.get("await_second", false)),
 		"continue_hexes": strike_continue_hexes(state)}
-
-
-## Player stops a successful run early (7.4 step 4: "or the Phase ends").
-func strike_stop(state) -> Dictionary:
-	if strike.is_empty():
-		return {"ok": false, "error": "no_active_strike"}
-	if bool(strike.get("await_second", false)):
-		return strike_finish(state)
-	if not bool(strike.get("can_continue", false)) and str(strike.get("hex", "")) == "":
-		return {"ok": false, "error": "not_started"}
-	_end_run()
-	return {"ok": true, "finished": strike.is_empty(),
-		"await_second": bool(strike.get("await_second", false))}
 
 
 ## 7.4a: x2 Unit's second strike. First re-roll Potential Loss with this

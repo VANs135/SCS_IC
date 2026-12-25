@@ -2355,8 +2355,11 @@ func _auto_skip_reinforcement() -> void:
 			and bool(profile.reinforcement_hold_required(self, active_side)):
 		return
 	var seq := phase_sequence(active_side)
-	if seq.size() > 1:
-		phase = seq[1]
+	# 增援不一定是第一段（1.4 IC 战争回合把增援放在玩家回合末）：只有它后面还有
+	# 阶段时才自动跳走；增援就是最后一段时不越过 end_phase 的收尾，留给正常流程换手。
+	var idx := seq.find(phase)
+	if idx >= 0 and idx < seq.size() - 1:
+		phase = seq[idx + 1]
 		begin_phase()
 
 

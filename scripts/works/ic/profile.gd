@@ -280,16 +280,6 @@ func air_strike_hex(state, hx: String) -> Dictionary:
 	return r
 
 
-func air_strike_stop(state) -> Dictionary:
-	var r: Dictionary = airwar.strike_stop(state)
-	if bool(r.get("ok", false)):
-		if bool(r.get("await_second", false)):
-			state.log_event("空袭第一次结束：该机为 x2，待确认是否二次出击")
-		else:
-			state.log_event("空袭结束（玩家停止续击）")
-	return r
-
-
 func air_strike_second(state) -> Dictionary:
 	var r: Dictionary = airwar.strike_second(state)
 	if bool(r.get("ok", false)):
@@ -312,6 +302,17 @@ func air_strike_finish(state) -> Dictionary:
 
 func air_strike_cancel(_state) -> Dictionary:
 	return airwar.strike_cancel()
+
+
+## 7.4 / 3.1b(c)：某格的空袭成功值（0 = 该格没有可用的空袭成功值，不可打击）。
+## 给 L1（AI 选目标）用的能力钩子，值与 `airwar.strike_hex` 取同一张 TEC。
+func air_strike_value(state, hx: String) -> int:
+	return int(rules.airstrike_success(era(), state.terrain_names(hx)))
+
+
+## 7.3e / 7.4a：当前空优档下某方的潜在损失值（2d6 小于它 = 失败）。
+func air_potential_loss_value(side: String) -> int:
+	return int(rules.potential_loss_value(air_sup_idx, side))
 
 
 func on_phase_begin(_state, _side: String, _phase_id: String) -> void:

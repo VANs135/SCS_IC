@@ -1989,6 +1989,11 @@
     {
      "count": 12,
      "name": "Nuclear Weapon Markers"
+    },
+    {
+     "count": 5,
+     "name": "Chemical Weapon Markers",
+     "linkedFromClause": "IC-10.7"
     }
    ],
    "unitLines": [],
@@ -2275,7 +2280,7 @@
  "specialMarkers": {
   "nato": {
    "nuclear": 12,
-   "chemical": 0
+   "chemical": 5
   },
   "wp": {
    "nuclear": 18,

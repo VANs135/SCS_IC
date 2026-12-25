@@ -8753,6 +8753,7 @@ func _ai_turn() -> void:
 	var guard := 0
 	var wait_key := ""
 	var wait_refreshed := false
+	var stop_why := ""
 	while not state.game_over and state.active_side == ai_side and guard < 600:
 		if not state.bridge_pending().is_empty():
 			await get_tree().process_frame
@@ -8786,9 +8787,17 @@ func _ai_turn() -> void:
 			await _ai_walk(str(pm.get("uid", "")), str(pm.get("to", "")))
 		if not bool(r.get("acted", false)):
 			var rseq := state.reinforcement_seq
+			var phase_before := int(state.phase)
+			var side_before := str(state.active_side)
 			state.end_phase()
 			if state.reinforcement_seq != rseq:
 				_toast(_reinf_text())
+			if int(state.phase) == phase_before and str(state.active_side) == side_before:
+				# 阶段被规则层拦住（如空战四步没走完 / 空袭未收尾）：AI 停手交回玩家，
+				# 不能反复 end_phase 空转到 guard 上限（默认 600 圈）。
+				stop_why = state.notice if state.notice != "" else "当前阶段还有待处理事项"
+				state.notice = ""
+				break
 		_refresh()
 		if ai_delay > 0.0:
 			await get_tree().create_timer(ai_delay).timeout
@@ -8802,6 +8811,8 @@ func _ai_turn() -> void:
 		_show_game_over()
 		return
 	var rep: String = ai.report()
+	if stop_why != "":
+		rep = ("%s · %s" % [rep, stop_why]) if rep != "" else stop_why
 	_ai_last_report = rep
 	_refresh_ai_chip()
 	if rep != "":
@@ -13960,6 +13971,7 @@ var airbox_actions: HBoxContainer
 var airbox_list: VBoxContainer
 var airbox_side := ""
 var airbox_sig := ""
+var airbox_ctx := ""
 
 
 func _airbox_mod():
@@ -13977,16 +13989,27 @@ func _airbox_on() -> bool:
 		or state.phase == GameState.Phase.GROUND_STRIKES)
 
 
+## 窗口尺寸跟设计视口走（896×414；同 air_window 的 `size.y - top - 32` 口径）：
+## 固定 584 高会伸到屏外，下半块名册点不到。
+func _airbox_fit() -> void:
+	if airbox_window == null:
+		return
+	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
+	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
+	airbox_window.size = Vector2(minf(398.0, maxf(260.0, vw - 20.0)),
+		clampf(vh - airbox_window.position.y - 32.0, 190.0, 584.0))
+
+
 func _build_airbox_window() -> void:
 	airbox_window = PanelContainer.new()
 	airbox_window.position = Vector2(10, 52)
-	airbox_window.size = Vector2(398, 584)
 	airbox_window.add_theme_stylebox_override("panel", _style(
 		Color(0.066, 0.072, 0.084, 0.97), Color(0.34, 0.38, 0.48, 1.0), 8))
 	airbox_window.visible = false
 	# 盖在堆叠面板之上（两者同在左上角），否则会留下看得见点不到的透明兄弟控件。
 	airbox_window.z_index = 30
 	add_child(airbox_window)
+	_airbox_fit()
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 8)
 	margin.add_theme_constant_override("margin_right", 8)
@@ -14094,7 +14117,7 @@ func _airbox_err(err: String) -> void:
 		"not_continue_target": text = "只能续击相邻的、本次未打过的敌格"
 		"await_second_strike": text = "先确认 x2 第二击（或放弃）"
 		"no_active_strike": text = "当前没有进行中的空袭"
-		"not_started": text = "还没选目标格"
+		"already_struck": text = "本次出击已经开火，只能继续打完或按 x2 流程收尾"
 		"no_second_strike": text = "当前不需要第二击确认"
 		"no_airstrike_value": text = "该格没有空袭成功值（如 Ocean），不可打击"
 	_toast(text)
@@ -14178,14 +14201,12 @@ func _airbox_strike_start(iid: String) -> void:
 	_refresh()
 
 
-func _airbox_strike_stop() -> void:
-	if not state.profile.has_method("air_strike_stop"):
-		return
-	var r: Dictionary = state.profile.air_strike_stop(state)
-	if not bool(r.get("ok", false)):
-		_airbox_err(str(r.get("error", "")))
-		return
-	_refresh()
+func _airbox_loss_text(loss: Dictionary) -> String:
+	match str(loss.get("result", "")):
+		"destroyed": return "进 Potential Loss 盒 → 消灭"
+		"recovery_past_end": return "进 Potential Loss 盒 → 恢复超出最后一回合，消灭"
+		"recovery": return "进 Potential Loss 盒 → 恢复，第 %d 战争回合归队" % int(loss.get("return_turn", 0))
+	return "进 Potential Loss 盒 → 无事，回 Available"
 
 
 func _airbox_strike_second() -> void:
@@ -14198,9 +14219,8 @@ func _airbox_strike_second() -> void:
 	if bool(r.get("passed", false)):
 		_toast("第二击检定通过（2d6=%d ≥ %d）：点高亮敌格打第二次" % [int(r.get("roll", 0)), int(r.get("value", 0))])
 	else:
-		var loss: Dictionary = r.get("loss", {})
-		_toast("第二击检定失败（2d6=%d < %d）：进 Potential Loss 盒 → %s" % [
-			int(r.get("roll", 0)), int(r.get("value", 0)), str(loss.get("result", ""))])
+		_toast("第二击检定失败（2d6=%d < %d）：%s" % [
+			int(r.get("roll", 0)), int(r.get("value", 0)), _airbox_loss_text(r.get("loss", {}))])
 	_refresh()
 
 
@@ -14234,7 +14254,7 @@ func _airbox_strike_click(hx: String) -> bool:
 	if mod.strike_targets(state).has(hx):
 		_airbox_strike_hex(hx)
 	else:
-		_toast("不是可打击的目标格：点高亮敌格，或在空战窗结束出击")
+		_toast("不是可打击的目标格：点高亮的敌格")
 	return true
 
 
@@ -14262,9 +14282,18 @@ func _refresh_airbox_window() -> void:
 		if airbox_window != null:
 			airbox_window.visible = false
 		airbox_sig = ""
+		airbox_ctx = ""
 		return
 	airbox_window.visible = true
+	_airbox_fit()
 	var sides: Array = state.profile.side_ids() if state.profile != null else []
+	# 换阶段（airWar → groundStrikes）或换手时，页签跟到行动方：热座里刚在对方页签
+	# 确认过指派时，进入地面打击不该停在对方名册上（那会让行动方的 Strike 盒点不了）。
+	var ctx := "%s|%s" % [state.phase_key(), str(state.active_side)]
+	if ctx != airbox_ctx:
+		airbox_ctx = ctx
+		if sides.has(str(state.active_side)):
+			airbox_side = str(state.active_side)
 	if not sides.has(airbox_side):
 		airbox_side = str(state.active_side) if sides.has(str(state.active_side)) else (
 			str(sides[0]) if not sides.is_empty() else "")
@@ -14359,11 +14388,10 @@ func _fill_airbox_window(mod) -> void:
 					xb.pressed.connect(_airbox_strike_cancel)
 					airbox_actions.add_child(xb)
 				else:
-					info = "%s 第 %d 次出击：已打 %s（%s）。可续击相邻敌格 %d 个。" % [_airbox_unit_name(iid),
-						int(st.get("run", 1)), cur, "命中可续击" if bool(st.get("can_continue", false)) else "未命中", nxt.size()]
-					var fb := _airbox_btn("结束出击（不再续击）", true)
-					fb.pressed.connect(_airbox_strike_finish)
-					airbox_actions.add_child(fb)
+					# 7.4 第 3 步：本格命中后必须续击相邻的未打过敌格，没有「提前停」；
+					# 无可续格时规则层已自动收尾（airwar._end_run），不会停在这里。
+					info = "%s 第 %d 次出击：已打 %s（命中）。7.4 第 3 步必须续击相邻的未打过敌格（%d 个高亮），点其中一格。" % [
+						_airbox_unit_name(iid), int(st.get("run", 1)), cur, nxt.size()]
 	airbox_info.text = info
 	# ---- 五盒名册（只画当前查看的一方）
 	var assign_stage: bool = in_air_phase and stage == "assign"

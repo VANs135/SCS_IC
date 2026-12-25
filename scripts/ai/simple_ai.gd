@@ -207,6 +207,14 @@ func step() -> Dictionary:
 		if not dropped.is_empty():
 			return dropped
 		return {"acted": false}
+	if ph == GameState.Phase.AIR_WAR:
+		if scoped:
+			return {"acted": false}
+		return _step_air_war()
+	if ph == GameState.Phase.GROUND_STRIKES:
+		if scoped:
+			return {"acted": false}
+		return _step_ground_strike()
 	if ph == GameState.Phase.ROAD_MARCH:
 		# 只走道路行军的合法范围，普通移动阶段另排一次队。
 		var acted := _step_move()
@@ -244,6 +252,127 @@ func _label(key: String) -> String:
 		"overrun": return "突袭"
 		"move": return "移动"
 	return key
+
+
+# ------------------------------------------------------------------ 盒式空战 / 地面打击 (7.3 / 7.4)
+## 作品层登记了 `air_war_module()` 才走这些分支（L1 不写作品名）。
+func _ai_air_module():
+	if state == null or state.profile == null:
+		return null
+	if not state.profile.has_method("air_war_active") or not bool(state.profile.air_war_active()):
+		return null
+	if not state.profile.has_method("air_war_module"):
+		return null
+	return state.profile.air_war_module()
+
+
+## 7.3 空战：一次一步 —— 我方指派并确认 → 等对方确认 → 掷空优 → 潜在损失检定 → 损失结算。
+## 对方（玩家）在空战窗里自己指派/确认；没确认前返回 waiting，让外壳逐帧等而不空转。
+func _step_air_war() -> Dictionary:
+	var mod = _ai_air_module()
+	if mod == null:
+		return {"acted": false}
+	var stage := str(mod.stage)
+	if stage == "assign":
+		if not bool(mod.assigned.get(side, false)):
+			var placed := 0
+			for raw in mod.units_in(side, "available"):
+				var iid := str(raw)
+				for box in ["superiority", "strike"]:
+					if not bool(mod.can_assign(state, iid, box)):
+						continue
+					var ar: Dictionary = state.profile.air_assign(state, iid, box)
+					if bool(ar.get("ok", false)):
+						placed += 1
+					break
+			var cr: Dictionary = state.profile.air_confirm(side)
+			if bool(cr.get("ok", false)):
+				counts["air"] = int(counts.get("air", 0)) + placed
+				log_lines.append("空战：指派 %d 架并确认" % placed)
+			return {"acted": true}
+		if not bool(mod.assigned.get(state.other_side(side), false)):
+			return {"waiting": true}
+		stage = str(mod.stage)
+	if stage == "superiority":
+		var r: Dictionary = state.profile.air_resolve_superiority(state)
+		if bool(r.get("ok", false)):
+			log_lines.append("空战：空优 %s" % str(r.get("detail", {}).get("level", "")))
+			return {"acted": true}
+		return {"acted": false}
+	if stage == "losses":
+		var checks: Array = state.profile.air_potential_loss_check(state)
+		log_lines.append("空战：潜在损失检定 %d 架" % checks.size())
+		return {"acted": true}
+	if stage == "resolve":
+		var out: Array = state.profile.air_resolve_losses(state)
+		log_lines.append("空战：损失结算 %d 架" % out.size())
+		return {"acted": true}
+	return {"acted": false}
+
+
+## 7.4 地面打击：Strike 盒的机起飞 → 每步挑敌格（本格敌单位多、空袭成功值低的优先）→
+## 无可续格由规则层自动收尾；x2 待确认时按潜在损失值决定打不打第二击（≤7 才试）。
+func _step_ground_strike() -> Dictionary:
+	var mod = _ai_air_module()
+	if mod == null:
+		return {"acted": false}
+	if bool(mod.strike_active()):
+		var st: Dictionary = mod.strike
+		if bool(st.get("await_second", false)):
+			var pl := 99
+			if state.profile.has_method("air_potential_loss_value"):
+				pl = int(state.profile.air_potential_loss_value(side))
+			if pl <= 7:
+				var sr: Dictionary = state.profile.air_strike_second(state)
+				log_lines.append("空战：x2 第二击检定%s" % ("通过" if bool(sr.get("passed", false)) else "失败"))
+				return {"acted": true}
+			state.profile.air_strike_finish(state)
+			return {"acted": true}
+		var hx := _ai_air_strike_pick(mod)
+		if hx == "":
+			state.profile.air_strike_finish(state)
+			return {"acted": true}
+		var hr: Dictionary = state.profile.air_strike_hex(state, hx)
+		if bool(hr.get("ok", false)):
+			counts["air"] = int(counts.get("air", 0)) + int(hr.get("hits", 0))
+			log_lines.append("空战：空袭 %s 命中 %d" % [hx, int(hr.get("hits", 0))])
+			return {"acted": true}
+		return {"acted": false}
+	for raw in mod.striker_ids(side):
+		var iid := str(raw)
+		if not _ai_strike_ready(mod, iid):
+			continue
+		var rs: Dictionary = state.profile.air_strike_start(state, iid)
+		if bool(rs.get("ok", false)):
+			log_lines.append("空战：%s 出击" % iid)
+			return {"acted": true}
+	return {"acted": false}
+
+
+func _ai_strike_ready(mod, iid: String) -> bool:
+	var face := str(mod.unit_face(iid))
+	if str(mod.face_role(state, iid, face)) != "strike":
+		return false
+	if str(mod.weather) == "Soup" and not bool(mod.face_all_weather(state, iid, face)):
+		return false
+	return true
+
+
+func _ai_air_strike_pick(mod) -> String:
+	var best := ""
+	var best_score := -1.0
+	var has_val: bool = state.profile.has_method("air_strike_value")
+	for raw in mod.strike_targets(state):
+		var hx := str(raw)
+		var need: int = int(state.profile.air_strike_value(state, hx)) if has_val else 4
+		if need <= 0:
+			continue
+		var n := state.enemy_units_at(hx, side).size()
+		var score := float(n) * 10.0 - float(need) * 0.1
+		if score > best_score:
+			best_score = score
+			best = hx
+	return best
 
 
 # ------------------------------------------------------------------ reinforcement

@@ -90,6 +90,23 @@ func _run_logic() -> void:
 	check("10.3 war turn starts at 1", gs.profile.war_turn, 1)
 	check("10.3 weather rolled on turn begin", str(gs.profile.airwar.weather) in ["Fair", "Soup"], true)
 
+	# ---------- 修复回归：增援排在玩家回合最后一段时，_auto_skip_reinforcement 不许跳回 seq[1]
+	var g3 = GameState.new()
+	g3.load_work("iron-curtain", "10.3", 424242)
+	g3.phase = GameState.Phase.REINFORCEMENT
+	check("10.3 reinforcement is the last phase", g3.profile.phase_order("wp").back(), "reinforcement")
+	g3._auto_skip_reinforcement()
+	check("auto-skip keeps last-phase reinforcement", g3.phase_key(), "reinforcement")
+
+	# ---------- 修复回归：10.7 北约 Special Assets Box 的化学武器标记 5 枚（原文 12 核 + 5 化）
+	var g7 = GameState.new()
+	g7.load_work("iron-curtain", "10.7", 424242)
+	var sm: Dictionary = g7.scenario.get("specialMarkers", {})
+	check("10.7 nato nuclear markers", int(sm.get("nato", {}).get("nuclear", 0)), 12)
+	check("10.7 nato chemical markers", int(sm.get("nato", {}).get("chemical", 0)), 5)
+	check("10.7 wp nuclear markers", int(sm.get("wp", {}).get("nuclear", 0)), 18)
+	check("10.7 wp chemical markers", int(sm.get("wp", {}).get("chemical", 0)), 10)
+
 	# ---------- 10.1（1945 Run-Up）：只有两段，顺序 reinforcement → movement
 	var g1 = GameState.new()
 	g1.load_work("iron-curtain", "10.1", 424242)
@@ -142,6 +159,17 @@ func _run_ui() -> void:
 	check_true("app: actions row has confirm for viewed side", app.airbox_actions.get_child_count() == 1)
 	# 当前查看方默认 = 行动方 wp
 	check("app: default viewed side", app.airbox_side, "wp")
+	# 修复回归（P1）：窗口必须落在设计视口（896×414）以内，不能伸到屏外
+	app.size = Vector2(896, 414)
+	app.position = Vector2.ZERO
+	app._airbox_fit()
+	var win_rect: Rect2 = app.airbox_window.get_global_rect()
+	check_true("layout: window inside 896x414 design viewport",
+		win_rect.position.y + win_rect.size.y <= 414.0 and win_rect.position.x + win_rect.size.x <= 896.0)
+	check_true("layout: window tall enough to show the roster", win_rect.size.y >= 190.0)
+	app.size = Vector2(896, 896)
+	app.position = Vector2.ZERO
+	app._airbox_fit()
 
 	# ---------- 7.3b 指派（UI 回调）
 	var wp_av: Array = mod.units_in("wp", "available")
@@ -189,6 +217,7 @@ func _run_ui() -> void:
 	app._on_action("end")
 	check("end: airWar → groundStrikes", gs.phase_key(), "groundStrikes")
 	check("end: still wp to move", gs.active_side, "wp")
+	check("tab: follows the active side when the phase changes", app.airbox_side, gs.active_side)
 	await process_frame
 	check("ground: window stays visible", app.airbox_window.visible, true)
 	check_true("ground: info mentions 7.4", app.airbox_info.text.contains("7.4"))
@@ -241,26 +270,29 @@ func _run_ui() -> void:
 	var hx := str(targets[0])
 	check("strike: target click swallowed", app._airbox_strike_click(hx), true)
 	check_true("strike: hex 0 struck", str(mod.strike.get("hex", "")) == hx or not mod.strike_active())
-	if mod.strike_active():
-		if bool(mod.strike.get("await_second", false)):
-			# x2 第一击结束：确认或放弃
-			check_true("strike: actions show x2 confirm pair", app.airbox_actions.get_child_count() == 2)
-			app._airbox_strike_finish()
-			check_true("strike: x2 declined → plane back to available", mod.unit_box(striker) == "available")
-		else:
-			# 续击分支：只能打相邻未打过的敌格
-			var nxt: Array = mod.strike_targets(gs)
-			check_true("strike: continue targets exclude struck hex", not nxt.has(hx))
-			for t in nxt:
-				check("strike: continue target adjacent", HexGrid.distance(hx, str(t)), 1)
-			app._airbox_strike_finish()
-			check_true("strike: stop → plane leaves Strike box", mod.unit_box(striker) != "strike")
-	check_true("strike: no active strike after resolution", not mod.strike_active() or bool(mod.strike.get("can_continue", false)))
+	# 7.4 第 3–4 步：命中后必须续击高亮的相邻未打敌格（没有「提前停」按钮）；
+	# 无可续格时规则层自动收尾（x2 第一击 → await_second，否则回 Available）。
+	var steps := 0
+	while mod.strike_active() and not bool(mod.strike.get("await_second", false)) and steps < 30:
+		steps += 1
+		var cur := str(mod.strike.get("hex", ""))
+		var nxt: Array = mod.strike_targets(gs)
+		check_true("strike: continue targets non-empty while active", nxt.size() > 0)
+		check_true("strike: continue targets exclude struck hex", not nxt.has(cur))
+		for t in nxt:
+			check("strike: continue target adjacent", HexGrid.distance(cur, str(t)), 1)
+		check("strike: old hex click swallowed", app._airbox_strike_click(cur), true)
+		check("strike: old hex not re-struck", str(mod.strike.get("hex", "")), cur)
+		check("strike: continue click swallowed", app._airbox_strike_click(str(nxt[0])), true)
+	if mod.strike_active() and bool(mod.strike.get("await_second", false)):
+		# x2 第一击结束：确认或放弃
+		check_true("strike: actions show x2 confirm pair", app.airbox_actions.get_child_count() == 2)
+		app._airbox_strike_finish()
+		check_true("strike: x2 declined → plane back to available", mod.unit_box(striker) == "available")
+	check_true("strike: run ended by the rules (no voluntary stop)", not mod.strike_active())
+	check_true("strike: finished plane left the Strike box", mod.unit_box(striker) != "strike")
 
 	# ---------- 阶段不再被拦（空袭收尾后）
-	if mod.strike_active():
-		while mod.strike_active():
-			app._airbox_strike_finish()
 	gs.end_phase()
 	check("ground: end → movement", gs.phase_key(), "movement")
 

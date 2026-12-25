@@ -549,11 +549,10 @@ func _test_ground_strike() -> void:
 	check("B h3 hits", int(r.get("hits", 0)), 1)
 	check("B w3 step loss", gs.is_step_lost(w3), true)
 	check("B no fresh hexes", r.get("continue_hexes", []), [])
-	check("B still in strike box until ended", aw.unit_box("IC6001#1"), "strike")
-	r = aw.strike_stop(gs)
-	_ok("B stop", r)
-	check("B stop finished", bool(r.get("finished", false)), true)
-	check("B stop available", aw.unit_box("IC6001#1"), "available")
+	check("B no fresh hexes → can_continue false (7.4 step 4)", bool(r.get("can_continue", true)), false)
+	check("B auto finished", bool(r.get("finished", false)), true)
+	check_true("B strike cleared", not aw.strike_active())
+	check("B auto back to available", aw.unit_box("IC6001#1"), "available")
 	# --- Case C: guards
 	aw.weather = "Soup"
 	_err("C soup non-W cannot fly", aw.strike_start(gs, "IC6015#1"), "soup_no_fly")
@@ -573,8 +572,6 @@ func _test_ground_strike() -> void:
 	check("C ocean consumes no die", gs.cursor, 0)
 	check("C ocean unit untouched", gs.is_step_lost(w_o), false)
 	check("C ocean run still fresh", str(aw.strike.get("hex", "x")), "")
-	r = aw.strike_stop(gs)
-	_err("C stop before any hex", r, "not_started")
 	r = aw.strike_finish(gs)
 	_ok("C finish", r)
 	check("C finished", bool(r.get("finished", false)), true)
@@ -640,7 +637,7 @@ func _test_x2_second_strike() -> void:
 	check("x1 finished", bool(r.get("finished", false)), true)
 	check("x1 unit destroyed", aw.unit_box("IC5562#1"), "destroyed")
 	check_true("x1 strike cleared", not aw.strike_active())
-	# --- Case 2: first run hits, stop -> second strike passes -> fresh run -> available
+	# --- Case 2: first run hits and has no fresh hex → auto await second → passes → fresh run → available
 	var gs2 := _prep_107()
 	var p2 = gs2.profile
 	var aw2 = p2.airwar
@@ -658,9 +655,11 @@ func _test_x2_second_strike() -> void:
 	check("x2 first run hits", int(r.get("hits", 0)), 1)
 	check("x2 n2 step loss", gs2.is_step_lost(n2), true)
 	check_true("x2 n2 alive", gs2.is_alive(n2))
-	r = aw2.strike_stop(gs2)
-	_ok("x2 stop run 1", r)
-	check("x2 stop awaits second", bool(r.get("await_second", false)), true)
+	# 7.4 step 4: no fresh adjacent enemy hex → the run ends by itself and the x2
+	# unit asks whether to take the second strike (7.4a).
+	check("x2 first run no fresh hex", r.get("continue_hexes", []), [])
+	check("x2 first run no continue", bool(r.get("can_continue", true)), false)
+	check("x2 run 1 awaits second", bool(r.get("await_second", false)), true)
 	check("x2 still strike box", aw2.unit_box("IC5562#1"), "strike")
 	# 2d6 = 11 >= 10 -> passes; second run starts from scratch (may hit h1 again)
 	_dice(gs2, [5, 6])
@@ -676,10 +675,8 @@ func _test_x2_second_strike() -> void:
 	_ok("x2 second run hit", r)
 	check("x2 second run hits", int(r.get("hits", 0)), 1)
 	check("x2 n2 eliminated", gs2.is_alive(n2), false)
-	check("x2 second run still counts run 2", int(aw2.strike.get("run", 0)), 2)
-	r = aw2.strike_stop(gs2)
-	_ok("x2 stop run 2", r)
-	check("x2 done finished", bool(r.get("finished", false)), true)
+	# second run also has no fresh hex → runs out and the x2 unit is THEN finished (7.4a).
+	check("x2 second run auto finished", bool(r.get("finished", false)), true)
 	check("x2 no await", bool(r.get("await_second", true)), false)
 	check("x2 available after second run", aw2.unit_box("IC5562#1"), "available")
 	check_true("x2 strike cleared", not aw2.strike_active())

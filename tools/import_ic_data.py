@@ -438,10 +438,25 @@ BOX_LINK_PATCH = {
     ],
 }
 
+# Snapshot parser 漏解析的 markerItems：10.7 北约 Special Assets Box 的 raw 文本是
+# "12x Nuclear Weapon Markers 5x Chemical Weapon Markers"（同 IC-10.7 原文），快照只落了核 12。
+MARKER_PATCH = {
+    "10.7": [
+        {"block": 2, "clause": "IC-10.7", "name": "Chemical Weapon Markers", "count": 5},
+    ],
+}
+
 
 def annotate_special_boxes(sid, blocks, umap):
     """给每个 specialBoxes 块定 side，展开空军实例，汇总核化标记与特种资产单位。"""
     patched = 0
+    for p in MARKER_PATCH.get(sid, []):
+        b = blocks[p["block"]]
+        if not any(str(m.get("name", "")).lower() == p["name"].lower()
+                   for m in b.get("markerItems", [])):
+            b.setdefault("markerItems", []).append(
+                {"count": p["count"], "name": p["name"], "linkedFromClause": p["clause"]})
+            patched += 1
     for p in BOX_LINK_PATCH.get(sid, []):
         b = blocks[p["block"]]
         if "unitLine" in p:

@@ -76,7 +76,7 @@ func _run_logic() -> void:
 	gs.load_work("iron-curtain", "10.3", 424242)
 	check("10.3 active side is wp", gs.active_side, "wp")
 	check("10.3 wp order", gs.profile.phase_order("wp"),
-		["airWar", "groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
+		["airWar", "specialMunitions", "groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
 	check("10.3 nato order", gs.profile.phase_order("nato"),
 		["groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
 	check("10.3 opens in airWar", gs.phase_key(), "airWar")
@@ -213,9 +213,66 @@ func _run_ui() -> void:
 	check("losses: stage → done", str(mod.stage), "done")
 	check("done: no action buttons left", app.airbox_actions.get_child_count(), 0)
 
-	# ---------- 结束空战 → Ground Strikes
+	# ---------- 结束空战 → 特种弹药（1.4：空战后、地面打击前）→ Ground Strikes
 	app._on_action("end")
-	check("end: airWar → groundStrikes", gs.phase_key(), "groundStrikes")
+	check("end: airWar → specialMunitions", gs.phase_key(), "specialMunitions")
+	check("end: still wp to move", gs.active_side, "wp")
+	await process_frame
+	app._refresh()
+	check("special: spec window visible", app.spec_window.visible, true)
+	check("special: airbox window hidden", app.airbox_window.visible, false)
+	var smod = gs.profile.special_module()
+	check("special: wp slot current", str(smod.cur_side()), "wp")
+	check("special: wp/ nato marker inventory drawn", app.spec_window.visible, true)
+	# 释放化武 → 瞄准 → 点盘面空格落标记
+	app._spec_release("chemical")
+	check("special: wp chem released", smod.is_released("wp", "chemical"), true)
+	app._spec_aim("chemical")
+	check("special: aim on", app.spec_aim_kind, "chemical")
+	var aim_hex := ""
+	for k in gs.hexes:
+		var hh: Dictionary = gs.hexes[str(k)]
+		if bool(hh.get("playable", false)) and (hh.get("entry_letter") == null or str(hh.get("entry_letter")) == "") \
+				and gs.hex_units(str(k)).is_empty():
+			aim_hex = str(k)
+			break
+	check_true("special: aim hex found", aim_hex != "")
+	check("special: aim click consumed", app._spec_hex_click(aim_hex), true)
+	check("special: chem marker placed", smod.chem.has(aim_hex), true)
+	check("special: wp chem left 6", int(smod.left["wp"]["chemical"]), 6)
+	app._spec_aim("chemical")
+	check("special: aim toggled off", app.spec_aim_kind, "")
+	# 非瞄准状态下点格不消费
+	check("special: click not consumed without aim", app._spec_hex_click(aim_hex), false)
+	# 东缘入场带格不可瞄准（规则层 / 窗口错误提示）
+	var stripe_hex := ""
+	for k in gs.hexes:
+		var el = gs.hexes[str(k)].get("entry_letter")
+		if el != null and str(el) != "":
+			stripe_hex = str(k)
+			break
+	check_true("special: stripe hex found", stripe_hex != "")
+	app._spec_aim("chemical")
+	check("special: stripe click swallowed", app._spec_hex_click(stripe_hex), true)
+	check("special: stripe strike placed nothing", smod.chem.has(stripe_hex), false)
+	check("special: wp chem left still 6", int(smod.left["wp"]["chemical"]), 6)
+	app._spec_aim("chemical")
+	check_true("special: wp finish", bool(gs.profile.special_finish_side(gs, "wp").get("ok", false)))
+	check("special: cur nato", str(smod.cur_side()), "nato")
+	app._refresh()
+	check("special: nato slot buttons redrawn", app.spec_actions.get_child_count() >= 4, true)
+	gs.notice = ""
+	gs.end_phase()
+	check("special: end blocked until nato slot done", gs.phase_key(), "specialMunitions")
+	check_true("special: block notice set", gs.notice != "")
+	gs.notice = ""
+	app._spec_finish()
+	check("special: stage done after nato finish", str(smod.stage), "done")
+	await process_frame
+	app._refresh()
+	check("special: spec window hidden when done", app.spec_window.visible, false)
+	app._on_action("end")
+	check("end: specialMunitions → groundStrikes", gs.phase_key(), "groundStrikes")
 	check("end: still wp to move", gs.active_side, "wp")
 	check("tab: follows the active side when the phase changes", app.airbox_side, gs.active_side)
 	await process_frame
@@ -295,6 +352,36 @@ func _run_ui() -> void:
 	# ---------- 阶段不再被拦（空袭收尾后）
 	gs.end_phase()
 	check("ground: end → movement", gs.phase_key(), "movement")
+
+	# ---------- PVE：AI 那一方的特种弹药时段自动收尾（10.3 先手 wp 是玩家，nato 是 AI）。
+	# 阶段归先手方，AI 回合不会覆盖它，若不自动收尾人类玩家得替 AI 点【完成】才能过闸门。
+	var app2 = packed.instantiate()
+	app2.work_id = "iron-curtain"
+	app2.scenario_id = "10.3"
+	app2.game_mode = "PVE"
+	app2.player_side = "wp"
+	app2.game_seed = 20261225
+	root.add_child(app2)
+	await process_frame
+	await process_frame
+	var gs2 = app2.state
+	check("pve: ai side is nato", app2.ai_side, "nato")
+	gs2.phase = GameState.Phase.SPECIAL_MUNITIONS
+	app2._refresh()
+	await process_frame
+	await process_frame
+	var smod2 = gs2.profile.special_module()
+	check("pve: human slot stays open", str(smod2.cur_side()), "wp")
+	check("pve: ai slot not finished yet", bool(smod2.done.get("nato", false)), false)
+	gs2.profile.special_finish_side(gs2, "wp")
+	app2._refresh()
+	await process_frame
+	await process_frame
+	await process_frame
+	check("pve: ai slot auto-finished", bool(smod2.done.get("nato", false)), true)
+	check("pve: stage done without human clicking", str(smod2.stage), "done")
+	app2.queue_free()
+	await process_frame
 
 	app.queue_free()
 	await process_frame

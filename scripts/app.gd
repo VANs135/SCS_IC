@@ -629,6 +629,7 @@ func _ready() -> void:
 	_build_track_window()
 	_build_bridge_window()
 	_build_airbox_window()
+	_build_spec_window()
 
 	state = GameState.new()
 	_air_split_closed.clear()
@@ -7549,6 +7550,8 @@ func _on_hex_clicked(hx: String) -> void:
 	# 7.4：地面打击阶段，盘面点击只服务空袭目标格。
 	if _airbox_strike_click(hx):
 		return
+	if _spec_hex_click(hx):
+		return
 	if _marching:
 		# 行进途中再点一格：这一段走完落位后接着走过去。
 		if hx != _march_dest and _reachable_all.has(hx):
@@ -10890,6 +10893,7 @@ func _refresh() -> void:
 	_refresh_air_split_window()
 	_refresh_air_window()
 	_refresh_airbox_window()
+	_refresh_spec_window()
 	# 防空 pending 会挂起进攻方的撤回键，并把顶栏交给防守方；放在空气窗之后统一刷新。
 	_refresh_toggles()
 	if phase_chip_label != null:
@@ -14447,3 +14451,288 @@ func _fill_airbox_window(mod) -> void:
 			names.append(_airbox_unit_name(str(raw)))
 		airbox_list.add_child(_airbox_cell("Destroyed 已消灭 · %d：%s" % [dead.size(), "、".join(names)],
 			Color(0.80, 0.56, 0.50), 9))
+
+
+# ================================================================ 特种弹药窗 (7.5)
+var spec_window: PanelContainer
+var spec_title: Label
+var spec_info: Label
+var spec_actions: HBoxContainer
+var spec_list: VBoxContainer
+var spec_sig := ""
+var spec_aim_kind := ""
+var spec_ai_key := ""
+
+
+func _spec_mod():
+	if state == null or state.profile == null:
+		return null
+	if state.phase != GameState.Phase.SPECIAL_MUNITIONS:
+		return null
+	if not state.profile.has_method("special_module"):
+		return null
+	return state.profile.special_module()
+
+
+func _spec_fit() -> void:
+	if spec_window == null:
+		return
+	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
+	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
+	spec_window.size = Vector2(minf(398.0, maxf(260.0, vw - 20.0)),
+		clampf(vh - spec_window.position.y - 32.0, 190.0, 520.0))
+
+
+func _build_spec_window() -> void:
+	spec_window = PanelContainer.new()
+	spec_window.position = Vector2(10, 52)
+	spec_window.add_theme_stylebox_override("panel", _style(
+		Color(0.066, 0.072, 0.084, 0.97), Color(0.52, 0.36, 0.30, 1.0), 8))
+	spec_window.visible = false
+	# 盖在 airbox / 堆叠面板之上（同在左上角 10,52）。
+	spec_window.z_index = 31
+	add_child(spec_window)
+	_spec_fit()
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	spec_window.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	margin.add_child(box)
+	spec_title = Label.new()
+	spec_title.add_theme_font_size_override("font_size", 11)
+	spec_title.add_theme_color_override("font_color", Color(0.96, 0.78, 0.58))
+	box.add_child(spec_title)
+	spec_info = Label.new()
+	spec_info.custom_minimum_size.x = 240
+	spec_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spec_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spec_info.add_theme_font_size_override("font_size", 9)
+	spec_info.add_theme_color_override("font_color", Color(0.86, 0.84, 0.74))
+	box.add_child(spec_info)
+	spec_actions = HBoxContainer.new()
+	spec_actions.add_theme_constant_override("separation", 4)
+	box.add_child(spec_actions)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	spec_list = VBoxContainer.new()
+	spec_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spec_list.add_theme_constant_override("separation", 2)
+	scroll.add_child(spec_list)
+
+
+func _spec_btn(text_value: String, primary: bool = false, width: float = 0.0) -> Button:
+	var b := Button.new()
+	b.text = text_value
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(width, 22)
+	b.add_theme_font_size_override("font_size", 9)
+	_choice_button(b, primary)
+	if width <= 0.0:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
+
+
+func _spec_err(err: String) -> void:
+	var text := err
+	match err:
+		"not_special_phase": text = "现在不是特种弹药阶段"
+		"not_your_slot": text = "现在不是这一方的特种弹药时段"
+		"bad_kind": text = "未知弹药类型"
+		"already_released": text = "该类武器本局已经释放过（7.5a：释放永久有效）"
+		"not_released": text = "还没宣布释放该类武器（7.5a：先【释放】，再用【打击】）"
+		"no_marker": text = "Special Assets 盒中该类标记已用尽"
+		"bad_hex": text = "不是地图格"
+		"entry_stripe": text = "东缘 Entry Area Stripe 格不可被特种弹药瞄准（7.5a；普通空袭不受此限）"
+	_toast(text)
+	_refresh()
+
+
+func _spec_release(kind: String) -> void:
+	var mod = _spec_mod()
+	if mod == null:
+		return
+	var r: Dictionary = state.profile.special_release(state, str(mod.cur_side()), kind)
+	if not bool(r.get("ok", false)):
+		_spec_err(str(r.get("error", "")))
+		return
+	_toast("%s 宣布释放%s武器（7.5a：释放后永久可用）" % [state.side_name(str(r.get("side", ""))),
+		"核" if kind == "nuclear" else "化学"])
+	_refresh()
+
+
+func _spec_aim(kind: String) -> void:
+	if _spec_mod() == null:
+		return
+	# 再点一次同一颗＝取消瞄准。
+	spec_aim_kind = "" if spec_aim_kind == kind else kind
+	if spec_aim_kind != "":
+		_toast("点地图上目标格执行%s（东缘 Entry Area Stripe 格不可瞄准）" % ("核打击" if kind == "nuclear" else "化武打击"))
+	_refresh()
+
+
+## PVE：AI 那一方的特种弹药时段自动收尾（简单 AI 不释放核/化武）。
+func _spec_ai_autofinish() -> void:
+	if state == null or int(state.phase) != int(GameState.Phase.SPECIAL_MUNITIONS):
+		return
+	var mod = _spec_mod()
+	if mod == null or str(mod.stage) != "active":
+		return
+	var cur := str(mod.cur_side())
+	if cur == "" or cur != ai_side:
+		return
+	state.profile.special_finish_side(state, cur)
+	_refresh()
+
+
+func _spec_finish() -> void:
+	var mod = _spec_mod()
+	if mod == null:
+		return
+	var cur := str(mod.cur_side())
+	var r: Dictionary = state.profile.special_finish_side(state, cur)
+	if not bool(r.get("ok", false)):
+		_spec_err(str(r.get("error", "")))
+		return
+	spec_aim_kind = ""
+	if bool(r.get("done", false)):
+		_toast("特种弹药阶段完成：点【结束阶段】继续")
+	else:
+		_toast("%s 时段收尾，轮到 %s" % [state.side_name(cur), state.side_name(str(r.get("next", "")))])
+	_refresh()
+
+
+## 7.5a–c：特种弹药瞄准中点盘面 = 对那格打击；true = 这次点击已消费。
+func _spec_hex_click(hx: String) -> bool:
+	var mod = _spec_mod()
+	if mod == null or spec_aim_kind == "" or str(mod.stage) != "active":
+		return false
+	var side := str(mod.cur_side())
+	var r: Dictionary = state.profile.special_strike(state, side, spec_aim_kind, hx)
+	if not bool(r.get("ok", false)):
+		_spec_err(str(r.get("error", "")))
+		return true
+	_show_spec_result(r)
+	if int(mod.left[side][spec_aim_kind]) <= 0:
+		spec_aim_kind = ""
+	_refresh()
+	return true
+
+
+func _show_spec_result(r: Dictionary) -> void:
+	var kind := str(r.get("kind", ""))
+	var kn := "核打击" if kind == "nuclear" else "化武打击"
+	var hx := str(r.get("hex", ""))
+	if bool(r.get("repeat", false)):
+		_show_result_card("%s %s" % [kn, hx],
+			["同回合内同类型对同格的重复打击：无额外效果（仍消耗 1 枚标记）"], [], 2.4)
+		return
+	var lines: Array = []
+	for e in r.get("results", []):
+		var res := str(e.get("result", ""))
+		var tail := "无损失"
+		if res == "elim":
+			tail = "直接消灭"
+		elif res == "step":
+			tail = "一步损失%s" % ("" if bool(e.get("alive", true)) else " → 消灭")
+		lines.append("%s：骰 %d → %s" % [str(e.get("name", "")), int(e.get("roll", 0)), tail])
+	if lines.is_empty():
+		lines.append("目标格内没有单位")
+	lines.append("剩余%s标记：%d 枚" % ["核" if kind == "nuclear" else "化学", int(r.get("left", 0))])
+	_show_result_card("%s %s" % [kn, hx], lines, [], 3.2)
+
+
+func _refresh_spec_window() -> void:
+	var mod = _spec_mod()
+	if spec_window == null or mod == null or str(mod.stage) != "active":
+		if spec_window != null:
+			spec_window.visible = false
+		spec_sig = ""
+		spec_aim_kind = ""
+		return
+	spec_window.visible = true
+	_spec_fit()
+	# PVE：轮到 AI 那一方的时段时自动收尾（简单 AI 本就不释放核/化武），
+	# 否则人类玩家要替 AI 点【完成】才能过阶段闸门（阶段归先手方，AI 回合不覆盖）。
+	var cur_side := str(mod.cur_side())
+	if _is_pve() and cur_side != "" and cur_side == ai_side:
+		var akey := "%d|%d|%s" % [int(mod.turn), int(mod.slot), cur_side]
+		if akey != spec_ai_key:
+			spec_ai_key = akey
+			call_deferred("_spec_ai_autofinish")
+	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s" % [state.phase_key(), str(mod.stage),
+		int(mod.turn), str(mod.order), int(mod.slot), str(mod.done), str(mod.left),
+		str(mod.released), "%s|%d" % [spec_aim_kind, mod.nuke.size()], str(mod.chem.size())]
+	if sig == spec_sig:
+		return
+	spec_sig = sig
+	_fill_spec_window(mod)
+
+
+func _fill_spec_window(mod) -> void:
+	for c in spec_actions.get_children():
+		spec_actions.remove_child(c)
+		c.queue_free()
+	for c in spec_list.get_children():
+		spec_list.remove_child(c)
+		c.queue_free()
+	var cur := str(mod.cur_side())
+	spec_title.text = "特种弹药 · 第 %d 战争回合（7.5）" % int(mod.turn)
+	var order_cn: Array = []
+	for s in mod.order:
+		order_cn.append(state.side_name(str(s)))
+	var info := "顺序：%s（4.2 北约侵略方时北约先）。" % " → ".join(order_cn)
+	info += "\n当前时段：%s。" % state.side_name(cur)
+	info += "\n核/化必须先【释放】才能【打击】（7.5a，释放永久有效）；每枚标记 1 次打击；同回合同类型重复打同格无额外效果。"
+	info += "\n东缘 Entry Area Stripe 格不可瞄准；Chem 标记每战争回合结束移除，Nuke 永久。"
+	if spec_aim_kind != "":
+		info += "\n▶ 瞄准中（%s）：点地图上目标格打击；再点按钮取消。" % ("核打击" if spec_aim_kind == "nuclear" else "化武打击")
+	spec_info.text = info
+	var side := cur
+	var rel: Dictionary = mod.released[side]
+	var lf: Dictionary = mod.left[side]
+	var rn := _spec_btn("已释放核武" if bool(rel["nuclear"]) else "释放核武", not bool(rel["nuclear"]))
+	rn.disabled = bool(rel["nuclear"])
+	rn.pressed.connect(_spec_release.bind("nuclear"))
+	spec_actions.add_child(rn)
+	var rc := _spec_btn("已释放化武" if bool(rel["chemical"]) else "释放化武", not bool(rel["chemical"]))
+	rc.disabled = bool(rel["chemical"])
+	rc.pressed.connect(_spec_release.bind("chemical"))
+	spec_actions.add_child(rc)
+	var bn := _spec_btn("核打击…" if spec_aim_kind != "nuclear" else "核打击（瞄准中·点此取消）", spec_aim_kind == "nuclear")
+	bn.disabled = not bool(rel["nuclear"]) or int(lf["nuclear"]) <= 0
+	bn.pressed.connect(_spec_aim.bind("nuclear"))
+	spec_actions.add_child(bn)
+	var bc := _spec_btn("化武打击…" if spec_aim_kind != "chemical" else "化武打击（瞄准中·点此取消）", spec_aim_kind == "chemical")
+	bc.disabled = not bool(rel["chemical"]) or int(lf["chemical"]) <= 0
+	bc.pressed.connect(_spec_aim.bind("chemical"))
+	spec_actions.add_child(bc)
+	var fb := _spec_btn("完成%s时段" % state.side_name(side), true)
+	fb.pressed.connect(_spec_finish)
+	spec_actions.add_child(fb)
+	# ---- 库存 / 已放标记
+	for s in ["nato", "wp"]:
+		var l: Dictionary = mod.left[s]
+		var rl: Dictionary = mod.released[s]
+		spec_list.add_child(_airbox_cell("%s：核标记 余 %d（%s）· 化学标记 余 %d（%s）" % [
+			state.side_name(s), int(l["nuclear"]), "已释放" if bool(rl["nuclear"]) else "未释放",
+			int(l["chemical"]), "已释放" if bool(rl["chemical"]) else "未释放"],
+			Color(0.86, 0.82, 0.66), 9))
+	var nkeys: Array = mod.nuke.keys()
+	nkeys.sort()
+	for hx in nkeys:
+		var e: Dictionary = mod.nuke[hx]
+		spec_list.add_child(_airbox_cell("Nuke 标记 %s · 由 %s 投放%s" % [str(hx), state.side_name(str(e.get("by", ""))),
+			"（8.3：该格算 WP 占领）" if bool(e.get("nato", false)) else "（8.3a：须有 WP 单位幸存才算 WP 占领）"],
+			Color(0.92, 0.62, 0.46), 9))
+	var ckeys: Array = mod.chem.keys()
+	ckeys.sort()
+	for hx in ckeys:
+		var ce: Dictionary = mod.chem[hx]
+		spec_list.add_child(_airbox_cell("Chem 标记 %s · 由 %s 投放（回合末移除）" % [str(hx),
+			state.side_name(str(ce.get("by", "")))], Color(0.78, 0.82, 0.52), 9))

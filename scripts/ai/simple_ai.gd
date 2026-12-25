@@ -215,6 +215,10 @@ func step() -> Dictionary:
 		if scoped:
 			return {"acted": false}
 		return _step_ground_strike()
+	if ph == GameState.Phase.SPECIAL_MUNITIONS:
+		if scoped:
+			return {"acted": false}
+		return _step_special_munitions()
 	if ph == GameState.Phase.ROAD_MARCH:
 		# 只走道路行军的合法范围，普通移动阶段另排一次队。
 		var acted := _step_move()
@@ -264,6 +268,32 @@ func _ai_air_module():
 	if not state.profile.has_method("air_war_module"):
 		return null
 	return state.profile.air_war_module()
+
+
+# ------------------------------------------------------------------ 特种弹药 (7.5)
+## 作品层登记了 `special_module()` 才走这个分支（L1 不写作品名）。
+func _ai_special_module():
+	if state == null or state.profile == null:
+		return null
+	if state.phase != GameState.Phase.SPECIAL_MUNITIONS:
+		return null
+	if not state.profile.has_method("special_module"):
+		return null
+	return state.profile.special_module()
+
+
+## 7.5：简单 AI 不主动宣布释放核/化武（释放即白送对方 8.2 崩溃理由），
+## 轮到自己时段就收尾；对方时段返回 waiting，让玩家在窗口里自己操作。
+func _step_special_munitions() -> Dictionary:
+	var mod = _ai_special_module()
+	if mod == null:
+		return {"acted": false}
+	if str(mod.stage) != "active":
+		return {"acted": false}
+	if str(mod.cur_side()) != side:
+		return {"waiting": true}
+	var r: Dictionary = state.profile.special_finish_side(state, side)
+	return {"acted": bool(r.get("ok", false))}
 
 
 ## 7.3 空战：一次一步 —— 我方指派并确认 → 等对方确认 → 掷空优 → 潜在损失检定 → 损失结算。

@@ -16,9 +16,11 @@ const HexGridScript = preload("res://scripts/core/hexgrid.gd")
 const IcTablesScript = preload("res://scripts/works/ic/tables.gd")
 const IcRulesScript = preload("res://scripts/works/ic/rules.gd")
 const IcAirWarScript = preload("res://scripts/works/ic/airwar.gd")
+const IcMunitionsScript = preload("res://scripts/works/ic/munitions.gd")
 
 var rules: IcRules
 var airwar: RefCounted
+var munitions: RefCounted
 var tem: Dictionary = {}
 var crt_box: Dictionary = {}
 ## Run-Up vs War mode and the four map tracks (work state, snapshotted).
@@ -43,6 +45,8 @@ func _init() -> void:
 	rules.load_all(data_dir)
 	airwar = IcAirWarScript.new()
 	airwar.rules = rules
+	munitions = IcMunitionsScript.new()
+	munitions.rules = rules
 	tem = rules._read(data_dir, "tec.json")
 	crt_box = rules._read(data_dir, "crt.json")
 
@@ -124,6 +128,7 @@ func phase_order(side: String) -> Array:
 	var seq: Array = []
 	if side == _first_side():
 		seq.append("airWar")
+		seq.append("specialMunitions")  # 1.4：空战之后、先手方 Landings/Ground Strikes 之前
 	seq.append_array(["groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
 	return seq
 
@@ -143,8 +148,11 @@ func phase_label(id: String) -> String:
 func phase_end_block(state) -> String:
 	if state.phase == state.Phase.AIR_WAR and airwar.stage != airwar.STAGE_DONE:
 		return "空战未完成：指派 → 空优 → 潜在损失检定 → 损失结算"
+	if state.phase == state.Phase.SPECIAL_MUNITIONS and munitions.stage != "done":
+		var cur: String = str(munitions.cur_side())
+		return "特种弹药阶段未完成：%s 还没收尾（释放 / 核化打击后点【完成本方】）" % side_name(cur)
 	if state.phase == state.Phase.GROUND_STRIKES and airwar.strike_active():
-		return "空袭进行中：点盘面高亮目标格继续，或在空袭窗点【结束出击】"
+		return "空袭进行中：点盘面高亮目标格继续（x2 需先确认或放弃第二击）"
 	return ""
 
 
@@ -183,6 +191,8 @@ func on_scenario_start(state) -> void:
 	airwar.setup(scenario)
 	weather_state = airwar.weather
 	air_sup_idx = airwar.sup_idx
+	# 7.5: Nuke / Chem marker inventory from the scenario's Special Assets Boxes.
+	munitions.setup(scenario)
 
 
 ## 1.4 / 3.2 / 7.3e / 2.3b: at the start of every War Turn the Weather Phase
@@ -198,6 +208,7 @@ func on_turn_begin(state) -> void:
 	if not back.is_empty():
 		state.log_event("空战：Recovery 归队 %d 架（%s）" % [back.size(), ", ".join(back)])
 	airwar.begin_turn(war_turn)
+	munitions.begin_turn(war_turn, aggressor_nato())
 
 
 # ---------------------------------------------------------------- air war (7.3) / ground strike (7.4)
@@ -315,6 +326,75 @@ func air_potential_loss_value(side: String) -> int:
 	return int(rules.potential_loss_value(air_sup_idx, side))
 
 
+# ---------------------------------------------------------------- special munitions (7.5)
+## 4.2：NATO 当侵略方（先手回合属于 NATO：10.6 / 10.8）时，特种弹药 NATO 先、WP 后，
+## 且无 NATO 崩溃检定（剧本 victory.type 不是 victoryReasons → _collapse_check 自然跳过）。
+func aggressor_nato() -> bool:
+	return _first_side() == "nato"
+
+
+func special_module() -> RefCounted:
+	return munitions
+
+
+func special_release(state, side: String, kind: String) -> Dictionary:
+	var r: Dictionary = munitions.release(side, kind)
+	if bool(r.get("ok", false)):
+		state.log_event("%s 宣布释放%s武器（7.5a）" % [side_name(side),
+			"核" if kind == "nuclear" else "化学"])
+	return r
+
+
+func special_strike(state, side: String, kind: String, hx: String) -> Dictionary:
+	var r: Dictionary = munitions.strike(state, side, kind, hx)
+	if bool(r.get("ok", false)):
+		var kn := "核" if kind == "nuclear" else "化学"
+		if bool(r.get("repeat", false)):
+			state.log_event("%s %s打击 %s：同回合重复，无额外效果（仍耗 1 枚）" % [side_name(side), kn, hx])
+		else:
+			var parts: Array = []
+			for e in r.get("results", []):
+				parts.append("%s 骰 %d → %s" % [str(e.get("name", "")), int(e.get("roll", 0)),
+					"消灭" if str(e.get("result", "")) == "elim" else (
+					"一步损失" if str(e.get("result", "")) == "step" else "无损失")])
+			state.log_event("%s %s打击 %s：%s（余 %d 枚）" % [side_name(side), kn, hx,
+				"；".join(parts) if not parts.is_empty() else "格内无单位", int(r.get("left", 0))])
+	return r
+
+
+func special_finish_side(state, side: String) -> Dictionary:
+	var r: Dictionary = munitions.finish_side(side)
+	if bool(r.get("ok", false)):
+		state.log_event("%s 特种弹药时段收尾%s" % [side_name(side),
+			"" if bool(r.get("done", false)) else "（轮到 %s）" % side_name(str(r.get("next", "")))])
+	return r
+
+
+## 7.5d：入格掷骰（移动 / 战后推进 / 撤退 / 增援放置都走这里）。
+func special_enter(state, uid: String, hx: String) -> void:
+	var out: Array = munitions.enter_hex(state, uid, hx)
+	for e in out:
+		state.log_event("7.5d %s 进入 %s（%s 标记）骰 %d → %s" % [
+			state.unit_name(uid), hx, "核" if str(e.get("kind", "")) == "nuclear" else "化学",
+			int(e.get("roll", 0)), "一步损失" if str(e.get("result", "")) == "step" else "无损失"])
+
+
+func on_unit_arrived(state, uid: String, to_hx: String) -> void:
+	special_enter(state, uid, to_hx)
+
+
+func on_unit_advanced(state, uid: String, _from_hx: String, to_hx: String) -> void:
+	special_enter(state, uid, to_hx)
+
+
+func on_retreat_hop(state, uid: String, _from_hx: String, hop: String) -> void:
+	special_enter(state, uid, hop)
+
+
+func on_unit_placed(state, uid: String, hx: String) -> void:
+	special_enter(state, uid, hx)
+
+
 func on_phase_begin(_state, _side: String, _phase_id: String) -> void:
 	# Forced-loss protection is combat-scoped; drop it once a new phase begins.
 	_loss_plan.clear()
@@ -332,9 +412,12 @@ func on_player_turn_end(state, side: String) -> void:
 			if tension >= 5:
 				_outbreak(state)
 	else:
-		# War: NATO collapse check at end of each war turn (after second side).
+		# War: 1.4 Turn End 顺序：NATO Collapse Check（8.2）→ Chem 标记移除（7.5d）。
 		if side == _second_side():
 			_collapse_check(state)
+			var chem_n: int = munitions.remove_chem()
+			if chem_n > 0:
+				state.log_event("7.5d 回合结束：移除 %d 枚 Chem 标记（Nuke 永久保留）" % chem_n)
 			war_turn += 1
 
 
@@ -360,10 +443,11 @@ func _collapse_check(state) -> void:
 		return
 	var berlin: Array = v.get("berlinTriggerHexes", [])
 	var berlin_held := not berlin.is_empty()
+	# 8.3 只把 8.2 的理由格算作核袭占领；柏林四格仍按控制权（8.1 触发条件）。
 	for hx in berlin:
 		if state.control_of(hx) != "wp":
 			berlin_held = false
-	var reasons := rules.collapse_reason_count(state, berlin)
+	var reasons := rules.collapse_reason_count(state, berlin, munitions)
 	# 8.1: need Berlin four hexes + at least one Victory Reason to roll.
 	if not berlin_held or reasons < 1:
 		return
@@ -379,7 +463,7 @@ func _collapse_check(state) -> void:
 func capture_work_state() -> Dictionary:
 	return {"mode": mode, "tension": tension, "air_sup_idx": air_sup_idx,
 			"weather_state": weather_state, "runup_turn": runup_turn, "war_turn": war_turn,
-			"airwar": airwar.snapshot()}
+			"airwar": airwar.snapshot(), "munitions": munitions.snapshot()}
 
 
 func restore_work_state(s: Dictionary) -> void:
@@ -393,6 +477,8 @@ func restore_work_state(s: Dictionary) -> void:
 		airwar.restore(s.get("airwar", {}) as Dictionary)
 		air_sup_idx = airwar.sup_idx
 		weather_state = airwar.weather
+	if s.has("munitions"):
+		munitions.restore(s.get("munitions", {}) as Dictionary)
 
 
 # ---------------------------------------------------------------- hex notation
@@ -676,7 +762,12 @@ func compute_vp(state) -> Dictionary:
 	for hx in berlin:
 		if state.control_of(hx) == "wp":
 			bheld += 1
-	var reasons := rules.collapse_reason_count(state, berlin)
+	var reason_items: Array = rules.collapse_reasons(state, berlin, munitions)
+	var reasons := 0
+	for item in reason_items:
+		details.append("%s %s" % ["✔" if bool(item.get("ok", false)) else "✘", str(item.get("label", ""))])
+		if bool(item.get("ok", false)):
+			reasons += 1
 	details.append("柏林 %d/%d" % [bheld, berlin.size()])
 	details.append("崩溃理由 %d" % reasons)
 	return {"vp": reasons, "details": details}

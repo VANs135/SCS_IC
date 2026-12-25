@@ -107,9 +107,23 @@ func _run() -> void:
 	check("ai has no more air step when done", bool(ai.step().get("acted", false)), false)
 	check_true("wp still has strikers", not aw.striker_ids("wp").is_empty())
 
-	# ---------- 结束空战 → groundStrikes
+	# ---------- 结束空战 → specialMunitions（1.4：空战后、地面打击前）→ groundStrikes
 	gs.end_phase()
-	check("end airWar → groundStrikes", gs.phase_key(), "groundStrikes")
+	check("end airWar → specialMunitions", gs.phase_key(), "specialMunitions")
+	# AI 先手（wp）：收尾自己的特种弹药时段（简单 AI 不释放核/化武），再等玩家（nato）时段
+	var smod = gs.profile.special_module()
+	var s1: Dictionary = ai.step()
+	check_true("ai finishes wp special slot", bool(s1.get("acted", false)))
+	check("wp special slot done", bool(smod.done.get("wp", false)), true)
+	check("ai released no WMD", smod.is_released("wp", "nuclear") or smod.is_released("wp", "chemical"), false)
+	var s2: Dictionary = ai.step()
+	check("ai waits on player special slot", bool(s2.get("waiting", false)), true)
+	var fin: Dictionary = gs.profile.special_finish_side(gs, "nato")
+	check_true("player finishes nato slot", bool(fin.get("ok", false)))
+	check("ai no action once special done", bool(ai.step().get("acted", true)), false)
+	gs.notice = ""
+	gs.end_phase()
+	check("specialMunitions → groundStrikes", gs.phase_key(), "groundStrikes")
 
 	# ---------- 7.4 地面打击：脚本骰全 6 → 每格都命中 → 续击到无可续格（自动收尾）
 	gs.dice = [6]; gs.cursor = 0

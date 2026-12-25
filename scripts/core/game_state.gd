@@ -28,7 +28,7 @@ const DEFAULT_STACK_LIMIT := 0
 
 enum Phase { REINFORCEMENT, PRE_BARRAGE, ROAD_MARCH, AIR_DROP, MOVEMENT,
 	BARRAGE, COMBAT, EXPLOITATION, SUPPLY, DG_REMOVAL, CLEANUP, REORGANIZATION,
-	AIR_WAR, GROUND_STRIKES }
+	AIR_WAR, GROUND_STRIKES, SPECIAL_MUNITIONS }
 
 const PHASE_BY_ID := {
 	"reinforcement": Phase.REINFORCEMENT,
@@ -46,6 +46,7 @@ const PHASE_BY_ID := {
 	"reorganization": Phase.REORGANIZATION,
 	"airWar": Phase.AIR_WAR,
 	"groundStrikes": Phase.GROUND_STRIKES,
+	"specialMunitions": Phase.SPECIAL_MUNITIONS,
 }
 const PHASE_TO_ID := {
 	Phase.REINFORCEMENT: "reinforcement",
@@ -62,6 +63,7 @@ const PHASE_TO_ID := {
 	Phase.REORGANIZATION: "reorganization",
 	Phase.AIR_WAR: "airWar",
 	Phase.GROUND_STRIKES: "groundStrikes",
+	Phase.SPECIAL_MUNITIONS: "specialMunitions",
 }
 
 var profile: WorkProfile
@@ -3196,6 +3198,8 @@ func _place_unit(uid: String, hx: String, step_loss: bool) -> void:
 	for i in range(eliminated.size() - 1, -1, -1):
 		if str(eliminated[i].get("id", "")) == uid:
 			eliminated.remove_at(i)
+	if profile != null and profile.has_method("on_unit_placed"):
+		profile.on_unit_placed(self, uid, hx)
 
 
 func _begin_turn() -> void:

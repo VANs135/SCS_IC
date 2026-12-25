@@ -111,6 +111,38 @@ func airstrike_success(era: int, terrain_names: Array) -> int:
 	return IcTables.airstrike_success(combat_tec(era), terrain_names)
 
 
+# ---------------------------------------------------------------- special munitions tables (7.5b / 7.5c)
+## 7.5b / 7.5d: Nuclear Weapons Table — initial strike 1-2 none / 3-5 step / 6 elim;
+## entry 1-3 none / 4-6 step. Values read from nuclear.json.
+func nuclear_strike_result(roll: int) -> String:
+	return _munitions_table_result(nuclear, "strike", roll)
+
+
+func nuclear_entry_result(roll: int) -> String:
+	return _munitions_table_result(nuclear, "entry", roll)
+
+
+## 7.5c: Chemical Weapons Table — strike 1-3 none / 4-6 step; entry by side.
+func chemical_strike_result(roll: int) -> String:
+	return _munitions_table_result(chemical, "strike", roll)
+
+
+func chemical_entry_result(roll: int, side: String) -> String:
+	return _munitions_table_result(chemical, "entry_nato" if side == "nato" else "entry_wp", roll)
+
+
+func _munitions_table_result(src: Dictionary, col: String, roll: int) -> String:
+	for row in src.get("rows", []):
+		if _in_range(row.get("one_die"), roll):
+			var v := str(row.get(col, "-")).strip_edges().to_lower()
+			if v.begins_with("elim"):
+				return "elim"
+			if v.begins_with("step"):
+				return "step"
+			return "none"
+	return "none"
+
+
 static func _in_range(spec, roll: int) -> bool:
 	if spec == null:
 		return false
@@ -167,43 +199,108 @@ func drm_1945(defender_oos: bool, attacker_oos: String) -> int:
 
 
 # ---------------------------------------------------------------- collapse reasons
-## Geographic NATO-collapse reasons (8.2). Strategic reasons (nuclear/chem release,
-## sea lanes) depend on the special-munitions executor and are staged separately.
-func collapse_reason_count(state, berlin_hexes: Array) -> int:
+# 8.2 的五个 Victory Reasons：战略 3 项（核释放 / 化释放 / Northern Sea Lanes）
+# + 地理 2 项（鲁尔三城 / 莱茵河以西 ≥3 格）。战略项与 8.3 核袭占格要看特种弹药
+# 状态（mun = IcMunitions 模块；传 null 时战略项按“未获得”算、8.3 不生效）。
+const RUHR_HEXES := ["35.31", "34.31", "35.29"]
+const BORNHOLM_HEXES := ["53.5"]
+const COPENHAGEN_HEX := "57.11"
+const NORTH_SEA_PORTS := ["44.24", "47.24", "46.28", "58.22", "48.20", "50.19", "47.18", "47.26"]
+
+
+## 8.3 / 8.3a / 8.3b：某格在 8.2 理由里算不算「WP 占领」。
+func wp_held_hex(state, hx: String, mun = null) -> bool:
+	if mun != null:
+		var nk: Dictionary = mun.nuke_at(hx)
+		if not nk.is_empty():
+			# 8.3：NATO 核袭过的格直接算 WP 占领（不需要幸存单位）。
+			if bool(nk.get("nato", false)):
+				return true
+			# 8.3a：WP 自己核袭的格，须有 WP 单位此刻幸存于该格才算占领。
+			return not state.hex_units_side(hx, "wp").is_empty()
+		# 8.3b：化学打击不改变归属，Chem 标记不参与判定。
+	return state.control_of(hx) == "wp"
+
+
+## 8.2 逐条理由（id / 中文标签 / 是否成立），崩溃检定、VP 读数与测试共用。
+func collapse_reasons(state, _berlin_hexes: Array, mun = null) -> Array:
+	var out: Array = []
+	var nato_n: bool = mun != null and mun.is_released("nato", "nuclear")
+	var wp_n: bool = mun != null and mun.is_released("wp", "nuclear")
+	out.append({"id": "natoNuclearRelease", "label": "NATO 核释放而华约未核释放",
+		"ok": nato_n and not wp_n})
+	var nato_c: bool = mun != null and mun.is_released("nato", "chemical")
+	var wp_c: bool = mun != null and mun.is_released("wp", "chemical")
+	out.append({"id": "natoChemicalRelease", "label": "NATO 化释放而华约未化释放",
+		"ok": nato_c and not wp_c})
+	out.append({"id": "northernSeaLanes", "label": "Northern Sea Lanes 受威胁（8.2a）",
+		"ok": _sea_lanes_threatened(state, mun)})
+	var ruhr_ok := true
+	for hx in RUHR_HEXES:
+		if not wp_held_hex(state, str(hx), mun):
+			ruhr_ok = false
+	out.append({"id": "ruhr", "label": "埃森 + 杜塞尔多夫 + 多特蒙德 全为 WP 占领", "ok": ruhr_ok})
+	out.append({"id": "westOfRhine", "label": "莱茵河以西 ≥3 格被 WP 非空移进击单位占据",
+		"ok": _west_of_rhine_hexes(state) >= 3})
+	return out
+
+
+func collapse_reason_count(state, berlin_hexes: Array, mun = null) -> int:
 	var n := 0
-	# Ruhr: Essen 35.31 + Dusseldorf 34.31 + Dortmund 35.29 all WP-occupied
-	var ruhr := ["35.31", "34.31", "35.29"]
-	var all_ruhr := true
-	for hx in ruhr:
-		if state.control_of(hx) != "wp":
-			all_ruhr = false
-	if all_ruhr:
-		n += 1
-	# 3+ hexes west of the Rhine held by non-air-mobile exploit-capable WP units
-	var west_count := 0
+	for r in collapse_reasons(state, berlin_hexes, mun):
+		if bool(r.get("ok", false)):
+			n += 1
+	return n
+
+
+## 8.2a Northern Sea Lanes Threatened：Bornholm 岛（53.5）在 WP 手（岛上无 NATO、
+## ≥1 WP）+ Copenhagen（只算 57.11）被 WP 占 + 北岸 8 港占任意 6 个。
+func _sea_lanes_threatened(state, mun) -> bool:
+	var has_wp := false
+	var has_nato := false
+	for hx in BORNHOLM_HEXES:
+		if not state.hex_units_side(str(hx), "wp").is_empty():
+			has_wp = true
+		if not state.hex_units_side(str(hx), "nato").is_empty():
+			has_nato = true
+	if has_nato or not has_wp:
+		return false
+	if not wp_held_hex(state, COPENHAGEN_HEX, mun):
+		return false
+	var held := 0
+	for hx in NORTH_SEA_PORTS:
+		if wp_held_hex(state, str(hx), mun):
+			held += 1
+	return held >= 6
+
+
+## 8.2 第 5 条：非空移、可进击的 WP 单位所占的莱茵河以西「格」数（按格计，不按单位计）。
+func _west_of_rhine_hexes(state) -> int:
+	var seen := {}
 	for uid in state.unit_state:
+		if bool((state.unit_state[uid] as Dictionary).get("eliminated", false)):
+			continue
 		var d: Dictionary = state.unit_def(uid)
 		if str(d.get("side", "")) != "wp":
 			continue
 		if bool(d.get("air_mobile", false)) or not bool(d.get("exploit", false)):
 			continue
-		var hx: String = str(state.unit_state[uid].get("hex", ""))
+		var hx: String = str((state.unit_state[uid] as Dictionary).get("hex", ""))
+		if hx == "" or seen.has(hx):
+			continue
 		if _west_of_rhine(hx, state):
-			west_count += 1
-	if west_count >= 3:
-		n += 1
-	return n
+			seen[hx] = true
+	return seen.size()
 
 
-## Rhine runs roughly along B=29..31 column band; "west of Rhine" = smaller B
-## (larger column index westward). Approximate by the printed river hexsides:
-## a hex is west if it is on the west bank side. Data-driven refinement staged.
+## 莱茵河走向近似：地图快照的 major_river 格边是碎片（不能连续割出西岸），
+## 沿用 B 列带近似（B 列自东向西编号：B=1 东缘、B=35 西缘 → B ≥ 30 算西岸）。
+## 精度限度：鲁尔三城（B=29..31）可能被判成“河西”，待地图库河网补全后再收紧。
 func _west_of_rhine(hx: String, state) -> bool:
 	if not state.hexes.has(hx):
 		return false
 	var h: Dictionary = state.hexes[hx]
 	var b := int(h.get("B", 99))
-	# Rhine corridor approx B>=29 west bank; conservative threshold.
 	return b >= 30
 
 

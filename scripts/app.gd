@@ -631,6 +631,7 @@ func _ready() -> void:
 	_build_airbox_window()
 	_build_spec_window()
 	_build_land_window()
+	_build_runup_window()
 
 	state = GameState.new()
 	_air_split_closed.clear()
@@ -10904,6 +10905,7 @@ func _refresh() -> void:
 	_refresh_airbox_window()
 	_refresh_spec_window()
 	_refresh_land_window()
+	_refresh_runup_window()
 	# 防空 pending 会挂起进攻方的撤回键，并把顶栏交给防守方；放在空气窗之后统一刷新。
 	_refresh_toggles()
 	if phase_chip_label != null:
@@ -14918,3 +14920,192 @@ func _land_kinds_of(e) -> Array:
 	if bool(e.get("amp", false)):
 		out.append("amp")
 	return out
+
+
+# ---------------------------------------------------------------- Run Up（6.0–6.2）
+var runup_window: PanelContainer
+var runup_title: Label
+var runup_info: Label
+var runup_list: VBoxContainer
+var runup_sig := ""
+
+
+func _runup_mod():
+	if state == null or state.profile == null:
+		return null
+	if not state.profile.has_method("runup_module"):
+		return null
+	if str(state.profile.get("mode")) != "runup":
+		return null
+	return state.profile.runup_module()
+
+
+## 6.0e：Run-Up 移动阶段才开这块面板（增援/整备/续掷骰都在这里）。
+func _runup_visible() -> bool:
+	var mod = _runup_mod()
+	if mod == null:
+		return false
+	return state.phase == GameState.Phase.MOVEMENT
+
+
+func _runup_fit() -> void:
+	if runup_window == null:
+		return
+	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
+	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
+	runup_window.size = Vector2(minf(398.0, maxf(260.0, vw - 20.0)),
+		clampf(vh - runup_window.position.y - 32.0, 190.0, 520.0))
+
+
+func _build_runup_window() -> void:
+	runup_window = PanelContainer.new()
+	runup_window.position = Vector2(10, 52)
+	runup_window.add_theme_stylebox_override("panel", _style(
+		Color(0.060, 0.078, 0.090, 0.97), Color(0.72, 0.56, 0.34, 1.0), 8))
+	runup_window.visible = false
+	runup_window.z_index = 31
+	add_child(runup_window)
+	_runup_fit()
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	runup_window.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	margin.add_child(box)
+	runup_title = Label.new()
+	runup_title.add_theme_font_size_override("font_size", 11)
+	runup_title.add_theme_color_override("font_color", Color(0.98, 0.84, 0.62))
+	box.add_child(runup_title)
+	runup_info = Label.new()
+	runup_info.custom_minimum_size.x = 240
+	runup_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	runup_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	runup_info.add_theme_font_size_override("font_size", 9)
+	runup_info.add_theme_color_override("font_color", Color(0.84, 0.86, 0.78))
+	box.add_child(runup_info)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	runup_list = VBoxContainer.new()
+	runup_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	runup_list.add_theme_constant_override("separation", 2)
+	scroll.add_child(runup_list)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 3)
+	box.add_child(bar)
+	var roll_btn := _spec_btn("掷续掷骰（6.0f）", true, 0.0)
+	roll_btn.pressed.connect(_runup_roll)
+	bar.add_child(roll_btn)
+	var end_btn := _spec_btn("宣布结束", false, 78.0)
+	end_btn.pressed.connect(_runup_end)
+	bar.add_child(end_btn)
+
+
+func _runup_roll() -> void:
+	if _runup_mod() == null:
+		return
+	var r: Dictionary = state.profile.runup_finish_stack(state)
+	if not bool(r.get("ok", false)):
+		_toast(str(r.get("reason", "现在不能掷续掷骰")))
+	else:
+		_toast("续掷骰 %d：%s" % [int(r.get("roll", 0)),
+			"移动阶段结束" if bool(r.get("ended", false)) else "可再动任一堆或宣布结束"])
+	_refresh()
+
+
+func _runup_end() -> void:
+	if _runup_mod() == null:
+		return
+	var r: Dictionary = state.profile.runup_declare_done(state)
+	if not bool(r.get("ok", false)):
+		_toast(str(r.get("reason", "现在不能结束")))
+	_refresh()
+
+
+func _runup_assemble(hx: String) -> void:
+	if _runup_mod() == null:
+		return
+	var r: Dictionary = state.profile.runup_assemble(state, hx)
+	if bool(r.get("ok", false)):
+		_toast("%s：%d 个减损单位翻回满员（算作本堆移动，须掷续掷骰）" % [hx, (r.get("flipped", []) as Array).size()])
+	else:
+		_toast(str(r.get("reason", "这一堆不能整备")))
+	_refresh()
+
+
+func _refresh_runup_window() -> void:
+	if runup_window == null:
+		return
+	var mod = _runup_mod()
+	if mod == null or not _runup_visible():
+		runup_window.visible = false
+		runup_sig = ""
+		return
+	runup_window.visible = true
+	_runup_fit()
+	var sig := "%s|%s|%s|%s|%d|%d" % [state.phase_key(), str(state.active_side),
+		str(mod.open_hex), str(mod.pending_roll), int(mod.openings.size()), int(mod.assembled.size())]
+	if sig == runup_sig:
+		return
+	runup_sig = sig
+	_fill_runup_window(mod)
+
+
+func _fill_runup_window(mod) -> void:
+	for c in runup_list.get_children():
+		runup_list.remove_child(c)
+		c.queue_free()
+	var side := str(state.active_side)
+	runup_title.text = "Run-Up · %s（6.0）" % state.side_name(side)
+	var info := "张力档 %d/5；本回合为 Run-Up 第 %d 回合。逐堆移动：每堆动完掷一次续掷骰（6.0e/f）。" % [
+		int(state.profile.tension), int(state.profile.runup_turn)]
+	info += "\nRun-Up 期间没有 ZOC（6.0d），不能越过铁幕国界（6.0c）。"
+	if not bool(mod.has_curtain_data()):
+		info += "（边界数据未入库，暂不拦越界——待核）"
+	var st := "未开堆"
+	if bool(mod.pending_roll):
+		st = "整备 %s 完成，待掷续掷骰" % str(mod.open_hex)
+	elif str(mod.open_hex) != "":
+		st = "正在动 %s 这一堆（动完先掷续掷骰）" % str(mod.open_hex)
+	elif bool(mod.done):
+		st = "本阶段已结束"
+	info += "\n▶ %s" % st
+	if str(mod.open_hex) != "":
+		info += "；已动单位 %d 个。" % int(mod.openings.size())
+	runup_info.text = info
+	# 6.2a：本方还有减损单位的格（可整备），一格一行。
+	var rows: Array = []
+	for raw in state.unit_state:
+		var uid := str(raw)
+		if state.unit_side(uid) != side or not state.is_alive(uid) or not state.is_step_lost(uid):
+			continue
+		var hx := str(state.unit_state[uid].get("hex", ""))
+		if hx == "":
+			continue
+		var hit: int = rows.find_custom(func(row): return str(row.get("hex", "")) == hx)
+		if hit >= 0:
+			rows[hit]["n"] = int(rows[hit]["n"]) + 1
+			continue
+		rows.append({"hex": hx, "n": 1})
+	if rows.is_empty():
+		runup_list.add_child(_airbox_cell("本方没有减损单位可整备（6.2a）", Color(0.72, 0.72, 0.66), 9))
+		return
+	rows.sort_custom(func(a, b): return str(a["hex"]) < str(b["hex"]))
+	for row in rows:
+		var hx := str(row["hex"])
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 3)
+		runup_list.add_child(line)
+		var lbl := _airbox_cell("%s · %d 个减损" % [hx, int(row["n"])], Color(0.88, 0.90, 0.80), 9)
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(lbl)
+		var b := _spec_btn("整备…", str(mod.open_hex) == hx or str(mod.open_hex) == "", 62.0)
+		b.disabled = bool(mod.done) or bool(mod.pending_roll) \
+			or (str(mod.open_hex) != "" and str(mod.open_hex) != hx)
+		b.pressed.connect(_runup_assemble.bind(hx))
+		line.add_child(b)
+

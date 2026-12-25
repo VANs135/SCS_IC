@@ -1306,6 +1306,8 @@
   {
    "turn": 1,
    "side": "nato",
+   "period": "runup",
+   "periodTurn": 1,
    "units": [
     {
      "unitId": "IC5036",
@@ -1324,6 +1326,8 @@
   {
    "turn": 1,
    "side": "wp",
+   "period": "runup",
+   "periodTurn": 1,
    "units": [
     {
      "unitId": "IC5156",
@@ -1338,6 +1342,8 @@
   {
    "turn": 2,
    "side": "nato",
+   "period": "runup",
+   "periodTurn": 2,
    "units": [
     {
      "unitId": "IC5038",
@@ -1364,6 +1370,8 @@
   {
    "turn": 2,
    "side": "wp",
+   "period": "runup",
+   "periodTurn": 2,
    "units": [
     {
      "unitId": "IC5095",
@@ -1378,6 +1386,8 @@
   {
    "turn": 3,
    "side": "nato",
+   "period": "runup",
+   "periodTurn": 3,
    "units": [
     {
      "unitId": "IC4996",
@@ -1392,6 +1402,8 @@
   {
    "turn": 4,
    "side": "nato",
+   "period": "runup",
+   "periodTurn": 4,
    "units": [
     {
      "unitId": "IC5009",
@@ -1410,6 +1422,8 @@
   {
    "turn": 5,
    "side": "nato",
+   "period": "runup",
+   "periodTurn": 5,
    "units": [
     {
      "unitId": "IC4978",
@@ -1428,6 +1442,8 @@
   {
    "turn": 8,
    "side": "wp",
+   "period": "war",
+   "periodTurn": 3,
    "units": [
     {
      "unitId": "IC5164",
@@ -1442,6 +1458,8 @@
   {
    "turn": 8,
    "side": "wp",
+   "period": "war",
+   "periodTurn": 3,
    "units": [
     {
      "unitId": "IC5097",
@@ -1460,6 +1478,8 @@
   {
    "turn": 8,
    "side": "wp",
+   "period": "war",
+   "periodTurn": 3,
    "units": [
     {
      "unitId": "IC5131",
@@ -1478,6 +1498,8 @@
   {
    "turn": 9,
    "side": "wp",
+   "period": "war",
+   "periodTurn": 4,
    "units": [
     {
      "unitId": "IC5084",
@@ -1492,6 +1514,8 @@
   {
    "turn": 9,
    "side": "wp",
+   "period": "war",
+   "periodTurn": 4,
    "units": [
     {
      "unitId": "IC5118",
@@ -1506,6 +1530,8 @@
   {
    "turn": 9,
    "side": "wp",
+   "period": "war",
+   "periodTurn": 4,
    "units": [
     {
      "unitId": "IC5134",
@@ -1524,6 +1550,8 @@
   {
    "turn": 10,
    "side": "wp",
+   "period": "war",
+   "periodTurn": 5,
    "units": [
     {
      "unitId": "IC5165",
@@ -1536,6 +1564,15 @@
    ]
   }
  ],
+ "runUp": {
+  "nato": {
+   "doubleMa": true
+  },
+  "refs": [
+   "4.3e",
+   "IC-10.1"
+  ]
+ },
  "victory": {
   "locations": [
    {

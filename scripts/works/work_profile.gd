@@ -710,6 +710,22 @@ func movement_stack_limit(_state, _hx: String) -> int:
 	return -1
 
 
+## 额外禁动原因（比 move_block_reason 更早、按单位判；IC 6.0e 的逐堆移动用它）。
+## 返回空串表示不额外限制。
+func extra_movement_block(_state, _uid: String) -> String:
+	return ""
+
+
+## 是否整体关闭 ZOC（IC 6.0d：Run-Up 期间完全没有控制区）。
+func suppresses_all_zoc(_state) -> bool:
+	return false
+
+
+## 是否压住某批增援不着场（IC 6.2b：Run-Up 期间战争回合增援不入场）。
+func reinforcement_batch_hold(_state, _batch: Dictionary) -> bool:
+	return false
+
+
 func on_player_turn_end(_state, _side: String) -> void:
 	pass
 

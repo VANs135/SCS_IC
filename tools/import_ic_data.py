@@ -394,8 +394,11 @@ def build_reinf(scen_id):
             else:
                 eng_turn = tn if mode == "war" else tn
             loc = e.get("location")
-            key = (eng_turn, side, loc or "")
+            # 6.2b：OOA 印面把 Run-Up 增援写成 "Run Up N"，其余为战争回合增援。
+            # 引擎按 period/periodTurn 记两套序号（开战时战争回合从 1 重排，见 6.3）。
+            key = (mode, tn, side, loc or "")
             b = batches.setdefault(key, {"turn": eng_turn, "side": side,
+                                         "period": mode, "periodTurn": tn,
                                          "units": [], "source": "reinforcements.json"})
             if loc:
                 b.setdefault("hexes", [])
@@ -403,6 +406,23 @@ def build_reinf(scen_id):
                     b["hexes"].append(loc)
             b["units"].append({"unitId": uid, "stepLoss": False})
     return sorted(batches.values(), key=lambda b: (b["turn"], b["side"]))
+
+
+# 4.3e：1945 两本只有 Run-Up 差异，其余（双倍 MA / 续掷骰结束值）逐本按原文，
+# 不写进作品层（profile 层不出现剧本号）。
+RUNUP_PATCH = {
+    "10.1": {"nato": {"doubleMa": True}, "refs": ["4.3e", "IC-10.1"]},
+    "10.2": {"nato": {"continuationEndsOn": [1, 2, 3]}, "refs": ["4.3e", "IC-10.2"]},
+}
+
+
+def build_runup(scen_id, era):
+    if era != 1945:
+        return {}
+    patch = RUNUP_PATCH.get(scen_id)
+    if not patch:
+        return {}
+    return json.loads(json.dumps(patch))
 
 
 def build_victory(s):
@@ -575,6 +595,7 @@ for sid in scen_ids:
         "initiative": first_side, "firstSide": first_side,
         "units": units_setup,
         "reinforcements": build_reinf(sid),
+        "runUp": build_runup(sid, era),
         "victory": build_victory(s),
         "airStrikes": {"nato": 0, "wp": 0},
         "setupFromScenario": inherit,

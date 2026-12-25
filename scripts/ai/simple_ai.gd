@@ -225,6 +225,9 @@ func step() -> Dictionary:
 		if scoped:
 			return {"acted": false}
 		return _step_landings()
+	if ph == GameState.Phase.MOVEMENT and _runup_module() != null:
+		# 6.0e：Run-Up 只能逐堆移动并掷续掷骰，不能按整方自由走。
+		return _step_runup()
 	if ph == GameState.Phase.ROAD_MARCH:
 		# 只走道路行军的合法范围，普通移动阶段另排一次队。
 		var acted := _step_move()
@@ -287,6 +290,138 @@ func _ai_landing_module():
 	if not state.profile.has_method("landing_module"):
 		return null
 	return state.profile.landing_module()
+
+
+## 作品层登记了 `runup_module()` 且当前处在 Run-Up 才走这个分支（L1 不写作品名）。
+func _runup_module():
+	if state == null or state.profile == null:
+		return null
+	if not state.profile.has_method("runup_module"):
+		return null
+	if str(state.profile.get("mode")) != "runup":
+		return null
+	return state.profile.runup_module()
+
+
+## 6.0e / 6.2a / 6.0f：Run-Up 移动阶段 = 逐堆移动 + 每堆掷一次续掷骰。
+## 先做整备（把减损堆翻满员，最值钱），再选一堆走一步；一堆走不动了就掷骰，
+## 骰子结束阶段由 profile 记账；没有可动的堆就宣布结束。
+func _step_runup() -> Dictionary:
+	var mod = _runup_module()
+	if mod == null or bool(mod.done):
+		return {"acted": false}
+	# 6.0f：这一堆还没掷续掷骰，先把骰子掷了再谈别的。
+	if bool(mod.pending_roll):
+		var rolled: Dictionary = state.profile.runup_finish_stack(state)
+		return {"acted": bool(rolled.get("ok", false)), "runup_roll": true}
+	var open_hx := str(mod.open_hex)
+	if open_hx != "":
+		# 6.0e：这一堆还能走就继续走；走不动了就掷续掷骰（6.0f）。
+		if _runup_move_stack(mod, open_hx):
+			counts["runup"] = int(counts.get("runup", 0)) + 1
+			return {"acted": true}
+		var done_roll: Dictionary = state.profile.runup_finish_stack(state)
+		return {"acted": bool(done_roll.get("ok", false)), "runup_roll": true}
+	var asm := _runup_assembly_hex(mod)
+	if asm != "":
+		var a: Dictionary = state.profile.runup_assemble(state, asm)
+		if bool(a.get("ok", false)):
+			counts["runup"] = int(counts.get("runup", 0)) + 1
+			log_lines.append("整备 %s：%d 个减损单位翻回满员" % [asm, (a.get("flipped", []) as Array).size()])
+			return {"acted": true, "runup_assembly": asm}
+	for hx in _runup_candidate_stacks():
+		if _runup_move_stack(mod, str(hx)):
+			counts["runup"] = int(counts.get("runup", 0)) + 1
+			return {"acted": true}
+	# 没有任何能动的堆（都动完 / 都走不动）：宣布结束本阶段。
+	state.profile.runup_declare_done(state)
+	return {"acted": false}
+
+
+## 只在这一堆的成员范围内走一步；返回是否真的动了。
+func _runup_move_stack(mod, hx: String) -> bool:
+	var ids := _runup_stack_ids(mod, hx)
+	if ids.is_empty():
+		return false
+	var keep: Dictionary = unit_scope.duplicate()
+	set_unit_scope(ids)
+	_queue_phase = -1
+	var moved := _step_move()
+	set_unit_scope(keep.keys())
+	_queue_phase = -1
+	return moved
+
+
+## 一个 Run-Up 堆的成员：已经开过堆的单位按原格归堆（6.0g），其余的按现格。
+func _runup_stack_ids(mod, hx: String) -> Array:
+	var out: Array = []
+	if state == null or hx == "":
+		return out
+	for raw in state.unit_state:
+		var uid := str(raw)
+		if state.unit_side(uid) != side or not state.is_alive(uid):
+			continue
+		if str(mod.stack_of(state, uid)) == hx:
+			out.append(uid)
+	return out
+
+
+## 6.2a：一个还能动、且有减损单位的本方格（离目标最近的先整备）。
+func _runup_assembly_hex(mod) -> String:
+	var targets := _move_targets()
+	var hexes: Array = []
+	for raw in state.unit_state:
+		var uid := str(raw)
+		if state.unit_side(uid) != side or not state.is_alive(uid) or not state.is_step_lost(uid):
+			continue
+		var hx := str(state.unit_state[uid].get("hex", ""))
+		if hx == "" or hexes.has(hx):
+			continue
+		if str(state.movement_block_reason(uid)) != "":
+			continue
+		if str(mod.open_hex) != "" and str(mod.open_hex) != hx:
+			continue
+		hexes.append(hx)
+	if hexes.is_empty():
+		return ""
+	hexes.sort_custom(func(a, b):
+		return float(HexGrid.distance(str(a), _nearest(str(a), targets))) \
+			< float(HexGrid.distance(str(b), _nearest(str(b), targets))))
+	return str(hexes[0])
+
+
+## 候选堆：能动的本方格，按离目标距离升序（同距取堆更大），逐堆尝试。
+func _runup_candidate_stacks() -> Array:
+	var targets := _move_targets()
+	var scored: Array = []
+	var done := {}
+	for raw in state.unit_state:
+		var uid := str(raw)
+		if state.unit_side(uid) != side or not state.is_alive(uid):
+			continue
+		var hx := str(state.unit_state[uid].get("hex", ""))
+		if hx == "" or done.has(hx):
+			continue
+		if str(state.movement_block_reason(uid)) != "":
+			continue
+		done[hx] = true
+		var d := 0.0
+		if not targets.is_empty():
+			var goal := _nearest(hx, targets)
+			d = float(HexGrid.distance(hx, goal)) if goal != "" else 0.0
+		scored.append({"hex": hx, "d": d, "n": state.hex_units(hx).size()})
+	if scored.is_empty():
+		return []
+	scored.sort_custom(func(a, b):
+		if a["d"] != b["d"]:
+			return float(a["d"]) < float(b["d"])
+		if a["n"] != b["n"]:
+			return int(a["n"]) > int(b["n"])
+		return str(a["hex"]) < str(b["hex"]))
+	var out: Array = []
+	for row in scored:
+		out.append(str(row["hex"]))
+	return out
 
 
 ## 7.6：简单 AI 每次落地一个盒内单位（先两栖——不受天气/空优限制，再空降），

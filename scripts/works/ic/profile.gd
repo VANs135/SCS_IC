@@ -18,11 +18,13 @@ const IcRulesScript = preload("res://scripts/works/ic/rules.gd")
 const IcAirWarScript = preload("res://scripts/works/ic/airwar.gd")
 const IcMunitionsScript = preload("res://scripts/works/ic/munitions.gd")
 const IcLandingsScript = preload("res://scripts/works/ic/landings.gd")
+const IcRunUpScript = preload("res://scripts/works/ic/runup.gd")
 
 var rules: IcRules
 var airwar: RefCounted
 var munitions: RefCounted
 var landings: RefCounted
+var runup: RefCounted
 var tem: Dictionary = {}
 var crt_box: Dictionary = {}
 ## Run-Up vs War mode and the four map tracks (work state, snapshotted).
@@ -30,7 +32,7 @@ var mode := "war"
 var tension := 0
 var air_sup_idx := 2
 var weather_state := "Fair"
-var runup_turn := 0
+var runup_turn := 1
 var war_turn := 0
 ## Forced per-unit loss protection for the 1962 three-roll CRT (combat only).
 var _loss_plan: Dictionary = {}
@@ -51,6 +53,8 @@ func _init() -> void:
 	munitions.rules = rules
 	landings = IcLandingsScript.new()
 	landings.rules = rules
+	runup = IcRunUpScript.new()
+	runup.rules = rules
 	tem = rules._read(data_dir, "tec.json")
 	crt_box = rules._read(data_dir, "crt.json")
 
@@ -152,6 +156,9 @@ func phase_label(id: String) -> String:
 func phase_end_block(state) -> String:
 	if state.phase == state.Phase.AIR_WAR and airwar.stage != airwar.STAGE_DONE:
 		return "空战未完成：指派 → 空优 → 潜在损失检定 → 损失结算"
+	if mode == "runup" and state.phase == state.Phase.MOVEMENT \
+			and (runup.open_hex != "" or runup.pending_roll):
+		return "6.0f：这一堆动完要先掷续掷骰（或先宣布结束本阶段）"
 	if state.phase == state.Phase.SPECIAL_MUNITIONS and munitions.stage != "done":
 		var cur: String = str(munitions.cur_side())
 		return "特种弹药阶段未完成：%s 还没收尾（释放 / 核化打击后点【完成本方】）" % side_name(cur)
@@ -170,9 +177,8 @@ func has_weather() -> bool:
 
 
 func time_label(state) -> String:
-	var t := int(state.turn) if state != null else 1
 	if mode == "runup":
-		return "Run-Up %d · 张力 %d" % [t, tension]
+		return "Run-Up %d · 张力 %d" % [runup_turn, tension]
 	var cap: int = int(airwar.war_turn_cap())
 	if cap > 0:
 		return "战争回合 %d/%d" % [war_turn, cap]
@@ -185,7 +191,8 @@ func on_scenario_start(state) -> void:
 	tension = 0
 	air_sup_idx = 2
 	weather_state = "Fair"
-	runup_turn = 0
+	# 1.3：Run-Up 回合从第 1 回合起（张力从 0 起，6.1）。
+	runup_turn = 1
 	war_turn = 1
 	# Early-era scenarios open in Run-Up (tension 0); 1962+ open at war.
 	mode = "runup" if era() <= era_split() else "war"
@@ -199,6 +206,8 @@ func on_scenario_start(state) -> void:
 	munitions.setup(scenario)
 	# 2.3b / 7.6: the box also holds the landing units (Airborne / Marine / Commando).
 	landings.setup(state)
+	# 4.3e / 6.0e: the scenario's Run Up parameters (double MA, continuation die).
+	runup.setup(state)
 
 
 ## 1.4 / 3.2 / 7.3e / 2.3b: at the start of every War Turn the Weather Phase
@@ -433,22 +442,98 @@ func landing_do(state, side: String, iid: String, hx: String, kind: String) -> D
 	return landings.land(state, side, iid, hx, kind, landing_ctx())
 
 
+# ---------------------------------------------------------------- Run Up (6.0–6.3)
+func runup_module() -> RefCounted:
+	return runup
+
+
+## 6.0e / 4.3e：Run-Up 期间逐堆移动（同一堆之外的单位禁动），并给 1945 剧本
+## 的 MA 覆写留出口。战争回合一律不拦。
+func extra_movement_block(state, uid: String) -> String:
+	if mode != "runup" or state.phase != state.Phase.MOVEMENT:
+		return ""
+	if str(state.unit_side(uid)) != str(state.active_side):
+		return ""
+	return runup.block_reason(state, uid)
+
+
+## 6.0d：Run-Up 期间完全没有 ZOC（开战第一个战争回合一开场就恢复正常）。
+func suppresses_all_zoc(_state) -> bool:
+	return mode == "runup"
+
+
+## 4.3e：10.1 的西方盟军 Run-Up 每次移动双倍 MA（数据驱动，不写剧本号）。
+func movement_allowance(state, uid: String, value: float) -> float:
+	if mode != "runup":
+		return value
+	return runup.movement_allowance(state, uid, value)
+
+
+## 6.2b：Run-Up 期间战争回合的增援不入场，等开战时按 6.3 重排。
+func reinforcement_batch_hold(_state, batch: Dictionary) -> bool:
+	if mode != "runup":
+		return false
+	return str(batch.get("period", "war")) == "war"
+
+
+## 6.0c：不得越过构成铁幕的格边（边界数据未入库时只在 Run-Up 不拦，见 docs 待核）。
+func move_step_allowed(state, _uid: String, from_hx: String, to_hx: String) -> bool:
+	if mode != "runup":
+		return true
+	return not runup.crosses_curtain(state, from_hx, to_hx)
+
+
+## 6.0g：单位在 Run-Up 里可多次移动；开堆在第一次移动落地前记（path[0] 是起格）。
+func on_unit_path_entered(state, uid: String, path: Array) -> void:
+	if mode == "runup" and state.phase == state.Phase.MOVEMENT:
+		runup.note_move(state, uid, path)
+
+
+func runup_finish_stack(state) -> Dictionary:
+	var r: Dictionary = runup.finish_stack(state)
+	if bool(r.get("ok", false)) and not bool(r.get("ended", false)):
+		state.log_event("6.0f：可继续动同一堆或任意己方堆，也可宣布结束")
+	return r
+
+
+func runup_assemble(state, hx: String) -> Dictionary:
+	return runup.assemble(state, hx)
+
+
+func runup_declare_done(state) -> Dictionary:
+	if runup.done:
+		return {"ok": false, "reason": "本阶段已结束"}
+	runup.declare_done(state)
+	return {"ok": true}
+
+
+## 10 个战争回合（1.2a）；空战模块按 tracks 数据给出上限。
+func war_turn_cap() -> int:
+	return int(airwar.war_turn_cap())
+
+
 func on_phase_begin(_state, _side: String, _phase_id: String) -> void:
 	# Forced-loss protection is combat-scoped; drop it once a new phase begins.
 	_loss_plan.clear()
+	# 6.0e：每一个 Run-Up 移动阶段都从「还没开堆」重来。
+	if mode == "runup" and _phase_id == "movement":
+		runup.begin_phase(_state)
 
 
 func on_player_turn_end(state, side: String) -> void:
 	if mode == "runup":
 		# Tension roll at the end of each Run-Up turn (after the second side).
 		if side == _second_side():
-			runup_turn += 1
+			# 6.1：每个 Run-Up 回合末按当前张力档掷 1 骰；进到第 5 档就跳过 Run Up
+			# Turn End（不推进回合标记），立刻执行 6.3。
 			var roll: int = state.roll_d6()
 			var before := tension
 			tension = rules.tension_next(tension, roll)
-			state._log("Run-Up %d 结束：张力骰 %d，%d→%d" % [runup_turn, roll, before, tension])
+			state.log_event("Run-Up %d 结束：张力骰 %d，%d→%d" % [runup_turn, roll, before, tension])
 			if tension >= 5:
 				_outbreak(state)
+			else:
+				runup_turn += 1
 	else:
 		# War: 1.4 Turn End 顺序：NATO Collapse Check（8.2）→ Chem 标记移除（7.5d）。
 		if side == _second_side():
@@ -468,11 +553,15 @@ func _second_side() -> String:
 
 
 func _outbreak(state) -> void:
+	var r: Dictionary = runup.outbreak(state)
 	mode = "war"
 	war_turn = 1
-	state._log("张力达到 5：放置剩余 Run-Up 增援，开始第一个战争回合。")
-	# Remaining Run-Up reinforcements release is handled by the data batches;
-	# precise placement-before-war is a staged executor nuance.
+	state.log_event("张力达到 5（6.1）：执行 6.3 — 剩余 Run-Up 增援落地 %d 个（%d 批）、"
+		% [int(r.get("placed", 0)), int(r.get("groups", 0))]
+		+ "战争增援重排 %d 批、回合标记重置为战争回合 1（末回合 %d）" % [
+			int(r.get("retimed", 0)), int(r.get("lastTurn", 0))])
+	# 6.3 之后 7.0 全部生效：空战/特种弹药/登陆/天气从第一个战争回合起按 1.4 跑。
+	state.scenario["mode"] = "war"
 
 
 func _collapse_check(state) -> void:
@@ -502,7 +591,7 @@ func capture_work_state() -> Dictionary:
 	return {"mode": mode, "tension": tension, "air_sup_idx": air_sup_idx,
 			"weather_state": weather_state, "runup_turn": runup_turn, "war_turn": war_turn,
 			"airwar": airwar.snapshot(), "munitions": munitions.snapshot(),
-			"landings": landings.snapshot()}
+			"landings": landings.snapshot(), "runup": runup.snapshot()}
 
 
 func restore_work_state(s: Dictionary) -> void:
@@ -520,6 +609,8 @@ func restore_work_state(s: Dictionary) -> void:
 		munitions.restore(s.get("munitions", {}) as Dictionary)
 	if s.has("landings"):
 		landings.restore(s.get("landings", {}) as Dictionary)
+	if s.has("runup"):
+		runup.restore(s.get("runup", {}) as Dictionary)
 
 
 # ---------------------------------------------------------------- hex notation

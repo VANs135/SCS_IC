@@ -1815,6 +1815,11 @@ func movement_block_reason(uid: String) -> String:
 		return "no_ma"
 	if float(st.get("mp_spent", 0.0)) >= ma - 0.001:
 		return "mp_spent"
+	# 作品层的额外禁动（IC 6.0e 逐堆移动、6.0c 不得越过铁幕格边等）。
+	if profile != null and profile.has_method("extra_movement_block"):
+		var extra := str(profile.extra_movement_block(self, uid))
+		if extra != "":
+			return extra
 	return ""
 
 
@@ -2663,6 +2668,11 @@ func place_due_reinforcements(side: String) -> int:
 		if str(batch.get("side", "")) != side or int(batch.get("turn", 1)) > turn:
 			still_due.append(batch)
 			continue
+		# 作品层可以把某些批次压住（IC 6.2b：Run-Up 期间战争回合的增援不着场）。
+		if profile != null and profile.has_method("reinforcement_batch_hold") \
+				and bool(profile.reinforcement_batch_hold(self, batch)):
+			still_due.append(batch)
+			continue
 		if bool(batch.get("optional", false)) and int(batch.get("entered", 0)) == 0:
 			_log("%s 放弃增援 %s" % [side_name(side), str(batch.get("formation", ""))])
 			continue
@@ -2682,8 +2692,16 @@ func place_due_reinforcements(side: String) -> int:
 			rest["units"] = r["left"]
 			still_due.append(rest)
 	due_reinforcements = still_due
-	pending_reinforcements = still_due.filter(
-		func(b): return str(b.get("side", "")) == side and int(b.get("turn", 1)) <= turn)
+	# 作品层压住的批次不算「等着玩家手动放」：IC 6.2b 的战争增援在 Run-Up 里
+	# 只是还没到，不能每回合弹一次「有增援未能入场」。
+	pending_reinforcements = []
+	for b in still_due:
+		if str(b.get("side", "")) != side or int(b.get("turn", 1)) > turn:
+			continue
+		if profile != null and profile.has_method("reinforcement_batch_hold") \
+				and bool(profile.reinforcement_batch_hold(self, b)):
+			continue
+		pending_reinforcements.append(b)
 	if placed > 0:
 		invalidate_zoc()
 		_record_placed(side, placed, labels, area_labels, hex_labels)
@@ -3820,6 +3838,10 @@ func sync_zoc_cache_for_repaint() -> void:
 
 
 func has_zoc(uid: String) -> bool:
+	# 作品层可以整体关掉控制区（IC 6.0d：Run-Up 期间完全没有 ZOC）。
+	if profile != null and profile.has_method("suppresses_all_zoc") \
+			and bool(profile.suppresses_all_zoc(self)):
+		return false
 	var need := series.zoc_requires_printed_attack() if series != null else 1
 	var dg_ok: bool = not is_dg(uid) or profile.dg_has_zoc()
 	var oos_ok: bool = not is_oos(uid) or series.oos_has_zoc()

@@ -1015,6 +1015,41 @@
      "nation": "wg",
      "class": "infantry",
      "group": ""
+    },
+    {
+     "unitId": "IC5870",
+     "stepLoss": false,
+     "nation": "wg",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5871",
+     "stepLoss": false,
+     "nation": "wg",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5872",
+     "stepLoss": false,
+     "nation": "wg",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5873",
+     "stepLoss": false,
+     "nation": "wg",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5874",
+     "stepLoss": false,
+     "nation": "wg",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json"
@@ -1049,6 +1084,13 @@
    "units": [
     {
      "unitId": "IC5461",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5501",
      "stepLoss": false,
      "nation": "su",
      "class": "mech_infantry",
@@ -1091,6 +1133,13 @@
      "nation": "su",
      "class": "armor",
      "group": ""
+    },
+    {
+     "unitId": "IC5342",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
@@ -1107,7 +1156,21 @@
    "formation": "1 NL Div",
    "units": [
     {
+     "unitId": "IC5926",
+     "stepLoss": false,
+     "nation": "nl",
+     "class": "mech_infantry",
+     "group": "1 NL Div"
+    },
+    {
      "unitId": "IC5927",
+     "stepLoss": false,
+     "nation": "nl",
+     "class": "mech_infantry",
+     "group": "1 NL Div"
+    },
+    {
+     "unitId": "IC5928",
      "stepLoss": false,
      "nation": "nl",
      "class": "mech_infantry",
@@ -1155,6 +1218,13 @@
      "group": ""
     },
     {
+     "unitId": "IC6026",
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "armor",
+     "group": ""
+    },
+    {
      "unitId": "IC6030",
      "stepLoss": false,
      "nation": "pl",
@@ -1177,6 +1247,20 @@
    "units": [
     {
      "unitId": "IC5992",
+     "stepLoss": false,
+     "nation": "au",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5993",
+     "stepLoss": false,
+     "nation": "au",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5998",
      "stepLoss": false,
      "nation": "au",
      "class": "infantry",
@@ -1229,6 +1313,20 @@
      "nation": "uk",
      "class": "infantry",
      "group": "3 UK Div"
+    },
+    {
+     "unitId": "IC5737",
+     "stepLoss": false,
+     "nation": "uk",
+     "class": "infantry",
+     "group": "3 UK Div"
+    },
+    {
+     "unitId": "IC5738",
+     "stepLoss": false,
+     "nation": "uk",
+     "class": "infantry",
+     "group": "3 UK Div"
     }
    ],
    "source": "reinforcements.json"
@@ -1242,6 +1340,13 @@
    "units": [
     {
      "unitId": "IC5909",
+     "stepLoss": false,
+     "nation": "fr",
+     "class": "mech_infantry",
+     "group": "4 Fr Div"
+    },
+    {
+     "unitId": "IC5911",
      "stepLoss": false,
      "nation": "fr",
      "class": "mech_infantry",
@@ -1266,6 +1371,20 @@
    "units": [
     {
      "unitId": "IC5942",
+     "stepLoss": false,
+     "nation": "nl",
+     "class": "infantry",
+     "group": "5 NL Div"
+    },
+    {
+     "unitId": "IC5944",
+     "stepLoss": false,
+     "nation": "nl",
+     "class": "infantry",
+     "group": "5 NL Div"
+    },
+    {
+     "unitId": "IC5946",
      "stepLoss": false,
      "nation": "nl",
      "class": "infantry",
@@ -1310,7 +1429,14 @@
    "formation": "Baltic MD Group",
    "units": [
     {
-     "unitId": "IC5339",
+     "unitId": "IC5346",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Baltic MD Group"
+    },
+    {
+     "unitId": "IC5353",
      "stepLoss": false,
      "nation": "su",
      "class": "armor",
@@ -1331,7 +1457,21 @@
      "group": "Baltic MD Group"
     },
     {
+     "unitId": "IC5402",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Baltic MD Group"
+    },
+    {
      "unitId": "IC5403",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Baltic MD Group"
+    },
+    {
+     "unitId": "IC5464",
      "stepLoss": false,
      "nation": "su",
      "class": "mech_infantry",
@@ -1461,7 +1601,56 @@
      "group": "Belorussian MD Group"
     },
     {
+     "unitId": "IC5334",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Belorussian MD Group"
+    },
+    {
+     "unitId": "IC5345",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Belorussian MD Group"
+    },
+    {
+     "unitId": "IC5357",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Belorussian MD Group"
+    },
+    {
+     "unitId": "IC5358",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Belorussian MD Group"
+    },
+    {
+     "unitId": "IC5360",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Belorussian MD Group"
+    },
+    {
+     "unitId": "IC5361",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Belorussian MD Group"
+    },
+    {
      "unitId": "IC5456",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Belorussian MD Group"
+    },
+    {
+     "unitId": "IC5458",
      "stepLoss": false,
      "nation": "su",
      "class": "mech_infantry",
@@ -1532,6 +1721,13 @@
      "nation": "su",
      "class": "mech_infantry",
      "group": "Carpathian MD Group"
+    },
+    {
+     "unitId": "IC5420",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Carpathian MD Group"
     }
    ],
    "source": "reinforcements.json"
@@ -1596,6 +1792,27 @@
      "group": "Kiev MD Group"
     },
     {
+     "unitId": "IC5343",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Kiev MD Group"
+    },
+    {
+     "unitId": "IC5347",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Kiev MD Group"
+    },
+    {
+     "unitId": "IC5349",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "armor",
+     "group": "Kiev MD Group"
+    },
+    {
      "unitId": "IC5319",
      "stepLoss": false,
      "nation": "su",
@@ -1604,6 +1821,27 @@
     },
     {
      "unitId": "IC5440",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Kiev MD Group"
+    },
+    {
+     "unitId": "IC5441",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Kiev MD Group"
+    },
+    {
+     "unitId": "IC5443",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Kiev MD Group"
+    },
+    {
+     "unitId": "IC5445",
      "stepLoss": false,
      "nation": "su",
      "class": "mech_infantry",
@@ -1663,6 +1901,34 @@
      "nation": "pl",
      "class": "mech_infantry",
      "group": ""
+    },
+    {
+     "unitId": "IC6028",
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "mech_infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC6029",
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "mech_infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC6032",
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "mech_infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC6036",
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "mech_infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
@@ -1680,6 +1946,13 @@
    "units": [
     {
      "unitId": "IC5261",
+     "stepLoss": false,
+     "nation": "cz",
+     "class": "armor",
+     "group": ""
+    },
+    {
+     "unitId": "IC5262",
      "stepLoss": false,
      "nation": "cz",
      "class": "armor",
@@ -1714,7 +1987,35 @@
      "group": "Odessa MD Group"
     },
     {
+     "unitId": "IC5448",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Odessa MD Group"
+    },
+    {
+     "unitId": "IC5489",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Odessa MD Group"
+    },
+    {
      "unitId": "IC5411",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Odessa MD Group"
+    },
+    {
+     "unitId": "IC5414",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "mech_infantry",
+     "group": "Odessa MD Group"
+    },
+    {
+     "unitId": "IC5419",
      "stepLoss": false,
      "nation": "su",
      "class": "mech_infantry",
@@ -1736,6 +2037,20 @@
      "nation": "us",
      "class": "air_assault",
      "group": "101 US Abn Div"
+    },
+    {
+     "unitId": "IC5706",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "air_assault",
+     "group": "101 US Abn Div"
+    },
+    {
+     "unitId": "IC5707",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "air_assault",
+     "group": "101 US Abn Div"
     }
    ],
    "source": "reinforcements.json"
@@ -1749,6 +2064,13 @@
    "units": [
     {
      "unitId": "IC5273",
+     "stepLoss": false,
+     "nation": "hu",
+     "class": "mech_infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5274",
      "stepLoss": false,
      "nation": "hu",
      "class": "mech_infantry",
@@ -1805,6 +2127,20 @@
      "nation": "eg",
      "class": "mech_infantry",
      "group": ""
+    },
+    {
+     "unitId": "IC5285",
+     "stepLoss": false,
+     "nation": "eg",
+     "class": "mech_infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5286",
+     "stepLoss": false,
+     "nation": "eg",
+     "class": "mech_infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json"
@@ -1824,7 +2160,28 @@
      "group": ""
     },
     {
+     "unitId": "IC5264",
+     "stepLoss": false,
+     "nation": "cz",
+     "class": "armor",
+     "group": ""
+    },
+    {
      "unitId": "IC5240",
+     "stepLoss": false,
+     "nation": "cz",
+     "class": "mech_infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5241",
+     "stepLoss": false,
+     "nation": "cz",
+     "class": "mech_infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5242",
      "stepLoss": false,
      "nation": "cz",
      "class": "mech_infantry",
@@ -1863,6 +2220,13 @@
    "units": [
     {
      "unitId": "IC5248",
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "mech_infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5249",
      "stepLoss": false,
      "nation": "pl",
      "class": "mech_infantry",
@@ -1921,6 +2285,13 @@
      "name": "Sov 103 Gd AB Div (2)"
     },
     {
+     "unitId": "IC5516",
+     "class": "airborne",
+     "nation": "su",
+     "group": "",
+     "name": "Sov 106 Gd AB Div (2)"
+    },
+    {
      "unitId": "IC5544",
      "class": "special_forces",
      "nation": "su",
@@ -1944,11 +2315,32 @@
      "name": "US 1 Rgr Bn"
     },
     {
+     "unitId": "IC5571",
+     "class": "special_forces",
+     "nation": "us",
+     "group": "",
+     "name": "US 2 Rgr Bn"
+    },
+    {
      "unitId": "IC5696",
      "class": "airborne",
      "nation": "us",
      "group": "82 US Abn Div",
      "name": "US 1/82 AB Bde"
+    },
+    {
+     "unitId": "IC5697",
+     "class": "airborne",
+     "nation": "us",
+     "group": "82 US Abn Div",
+     "name": "US 2/82 AB Bde"
+    },
+    {
+     "unitId": "IC5698",
+     "class": "airborne",
+     "nation": "us",
+     "group": "82 US Abn Div",
+     "name": "US 3/82 AB Bde"
     }
    ],
    "source": "reinforcements.json"
@@ -1965,6 +2357,13 @@
      "nation": "su",
      "group": "",
      "name": "Sov 5 Cmdo Bde"
+    },
+    {
+     "unitId": "IC5546",
+     "class": "special_forces",
+     "nation": "su",
+     "group": "",
+     "name": "Sov 8 Cmdo Bde"
     }
    ],
    "source": "reinforcements.json"
@@ -2047,6 +2446,15 @@
    "unit": "IC6018",
    "name": "It F-104",
    "nation": "it"
+  },
+  {
+   "turn": 9,
+   "side": "nato",
+   "period": "war",
+   "periodTurn": 2,
+   "unit": "IC5725",
+   "name": "US F-4",
+   "nation": "us"
   },
   {
    "turn": 9,

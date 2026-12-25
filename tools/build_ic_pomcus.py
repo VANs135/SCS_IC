@@ -5,6 +5,7 @@
 本表照 IC-9.1 印面逐条转录，再把每条的 unit 与 data/works/ic/scenario_*.json
 （OOA 增援表）按「年代 + 战争回合 + 编队番号」对齐，填 units（ID 列表）。
 对齐不上（或数量不一致）的条目只登记进 gaps，不臆造 unit。
+每条印刷条目只出 1 条 entry（同年代的两个剧本共用一份 units，记在 scenarios 里），gaps 同。
 
 用法：python tools/build_ic_pomcus.py
 """
@@ -103,9 +104,16 @@ def us_ca_units(batch):
 
 
 def resolve_era(era_label, spec):
+    """每条印刷条目只出 1 条 entry（同年代多剧本时合并，记在 scenarios 里）。
+
+    10.5/10.6、10.7/10.8 的 OOA 增援表同构，同一个点名的 units 在两个剧本一致。
+    逐剧本各抄一份会让 entries / gaps 翻倍（同一条印刷条目计两次）。
+    """
     entries = []
     gaps = []
-    for scen_id in spec["scenarios"]:
+    scens = spec["scenarios"]
+    pools_by_scen = {}
+    for scen_id in scens:
         sc = json.loads((IC / f"scenario_{scen_id}.json").read_text(encoding="utf-8"))
         pools = {}
         for b in sc.get("reinforcements", []):
@@ -113,28 +121,40 @@ def resolve_era(era_label, spec):
                 continue
             tn = int(b.get("periodTurn", 0))
             pools.setdefault((tn, str(b.get("formation", ""))), []).append(us_ca_units(b))
-        for e in spec["entries"]:
-            key = (int(e["turn"]), str(e.get("formation", "")))
-            cands = pools.get(key, [])
-            hit = None
+        pools_by_scen[scen_id] = pools
+    for e in spec["entries"]:
+        key = (int(e["turn"]), str(e.get("formation", "")))
+        hits = {}
+        for scen_id in scens:
+            cands = pools_by_scen[scen_id].get(key, [])
             print(f"  [{era_label}/{scen_id}] turn {e['turn']} {e['place']} ({e['hex']}) "
                   f"formation={e.get('formation')!r} → {len(cands)} 批: {cands}")
             # 同 (回合, 编队) 可能有多批（另一批不带 US/CA 单位时为空列表），取唯一非空的一批
             nonempty = [c for c in cands if c]
             if len(nonempty) == 1:
-                hit = nonempty[0]
+                hits[scen_id] = nonempty[0]
             elif len(nonempty) > 1:
                 print(f"    ! 多批都可选 {nonempty} → 登记待核")
-            entries.append(dict(e, units=hit or [], scenario=scen_id,
-                                status="ok" if hit else "gap"))
-            if not hit:
-                gaps.append(dict(era=era_label, scenario=scen_id, turn=int(e["turn"]),
-                                 printTurn=int(e.get("printTurn", e["turn"])),
-                                 hex=e["hex"], place=e["place"],
-                                 printed=e["printed"],
-                                 reason="10.5/10.6 的 OOA 增援表止于 Turn 6，无该两枚 Can 旅的增援条目（10.5/10.6 增援表内也没有 war Turn 7 批次）"
-                                 if spec["scenarios"] == ["10_5", "10_6"]
-                                 else "未能在该年代增援表里按（回合, 编队）唯一定位"))
+                hits[scen_id] = None
+            else:
+                hits[scen_id] = None
+        lists = [hits[s] for s in scens]
+        ok_scens = [s for s in scens if hits[s]]
+        distinct = {json.dumps(x, sort_keys=True) for x in lists if x}
+        ok = all(x is not None for x in lists) and len(distinct) == 1
+        if len(distinct) > 1:
+            print(f"    ! 同一条目各剧本对上的 units 不一致 {hits} → 登记待核")
+        units = lists[0] if ok else []
+        entries.append(dict(e, units=units, scenarios=scens if ok else ok_scens,
+                            status="ok" if ok else "gap"))
+        if not ok:
+            gaps.append(dict(era=era_label, scenarios=scens, turn=int(e["turn"]),
+                             printTurn=int(e.get("printTurn", e["turn"])),
+                             hex=e["hex"], place=e["place"],
+                             printed=e["printed"],
+                             reason="10.5/10.6 的 OOA 增援表止于 Turn 6，无该两枚 Can 旅的增援条目（10.5/10.6 增援表内也没有 war Turn 7 批次）"
+                             if scens == ["10_5", "10_6"]
+                             else "未能在该年代增援表里按（回合, 编队）唯一定位"))
     return entries, gaps
 
 

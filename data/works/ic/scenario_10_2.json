@@ -1381,6 +1381,13 @@
      "group": ""
     },
     {
+     "unitId": "IC5053",
+     "stepLoss": false,
+     "nation": "pl",
+     "class": "infantry",
+     "group": ""
+    },
+    {
      "unitId": "IC5048",
      "stepLoss": false,
      "nation": "nz",
@@ -1428,6 +1435,13 @@
      "nation": "us",
      "class": "infantry",
      "group": ""
+    },
+    {
+     "unitId": "IC5000",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
@@ -1456,6 +1470,13 @@
      "nation": "in",
      "class": "infantry",
      "group": ""
+    },
+    {
+     "unitId": "IC5047",
+     "stepLoss": false,
+     "nation": "in",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
@@ -1479,7 +1500,42 @@
      "group": ""
     },
     {
+     "unitId": "IC4980",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC4981",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC4982",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC4992",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
+    },
+    {
      "unitId": "IC5008",
+     "stepLoss": false,
+     "nation": "us",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5010",
      "stepLoss": false,
      "nation": "us",
      "class": "infantry",
@@ -1514,6 +1570,48 @@
      "nation": "su",
      "class": "infantry",
      "group": ""
+    },
+    {
+     "unitId": "IC5172",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5180",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5182",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5199",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5204",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5214",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
@@ -1531,6 +1629,13 @@
    "units": [
     {
      "unitId": "IC5097",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "airborne",
+     "group": ""
+    },
+    {
+     "unitId": "IC5099",
      "stepLoss": false,
      "nation": "su",
      "class": "airborne",
@@ -1570,6 +1675,13 @@
      "nation": "su",
      "class": "infantry",
      "group": ""
+    },
+    {
+     "unitId": "IC5187",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
@@ -1591,6 +1703,20 @@
      "nation": "su",
      "class": "infantry",
      "group": ""
+    },
+    {
+     "unitId": "IC5115",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5137",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
@@ -1608,6 +1734,20 @@
    "units": [
     {
      "unitId": "IC5118",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5132",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5141",
      "stepLoss": false,
      "nation": "su",
      "class": "infantry",
@@ -1640,6 +1780,13 @@
      "nation": "su",
      "class": "infantry",
      "group": ""
+    },
+    {
+     "unitId": "IC5211",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
     }
    ],
    "source": "reinforcements.json",
@@ -1657,6 +1804,62 @@
    "units": [
     {
      "unitId": "IC5165",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5168",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5178",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5181",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5195",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5196",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5202",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5208",
+     "stepLoss": false,
+     "nation": "su",
+     "class": "infantry",
+     "group": ""
+    },
+    {
+     "unitId": "IC5220",
      "stepLoss": false,
      "nation": "su",
      "class": "infantry",

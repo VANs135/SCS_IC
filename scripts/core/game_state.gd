@@ -2733,10 +2733,9 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 	var area_ids: Array = batch.get("areas", []).duplicate()
 	if area_ids.is_empty() and str(batch.get("entry_area", "")) != "":
 		area_ids = [str(batch.get("entry_area", ""))]
-	var extra_hexes: Array = batch.get("hexes", []).duplicate()
 	# Occupancy changes only by our own placements during this batch. Keep the
 	# snapshot local so undo, movement and subsequent batches see fresh stacks.
-	var pool := _entry_pool(area_ids, extra_hexes)
+	var pool := _batch_base_pool(batch)
 	# 作品层可以逐枚指定入场格（IC 5.3b：按国别/兵种给池）；没给就照本组的 pool 走。
 	var unit_pools := batch_unit_pools(side, batch, pool)
 	var all_hexes: Array = pool.duplicate()
@@ -2882,13 +2881,7 @@ func reinforcement_entry_hexes(index: int) -> Array:
 	var out: Array = []
 	if b.is_empty():
 		return out
-	for letter in b.get("areas", []):
-		for hx in entry_area_hexes(str(letter)):
-			if hexes.has(hx) and not out.has(hx):
-				out.append(hx)
-	for hx in b.get("hexes", []):
-		if hexes.has(hx) and not out.has(hx):
-			out.append(hx)
+	out = _batch_base_pool(b)
 	var ups := batch_unit_pools(str(b.get("side", "")), b, out.duplicate())
 	for uid in ups:
 		for hx in (ups[uid] as Array):
@@ -2910,7 +2903,7 @@ func can_place_reinforcement(index: int, hx: String, uid: String) -> Dictionary:
 		return {"ok": false, "reason": "该单位不在这组"}
 	if not reinforcement_entry_hexes(index).has(hx):
 		return {"ok": false, "reason": "不在本组入场格"}
-	var ups := batch_unit_pools(str(b.get("side", "")), b, [])
+	var ups := batch_unit_pools(str(b.get("side", "")), b, _batch_base_pool(b))
 	if ups.has(uid) and not (ups[uid] as Array).has(hx):
 		return {"ok": false, "reason": "不在该单位的入场格"}
 	if not hexes.has(hx):
@@ -3184,6 +3177,16 @@ func _open_reinforcement() -> void:
 				side_name(active_side), reinforcement_choices.size()])
 			return
 	place_due_reinforcements(active_side)
+
+
+## 一批增援的底池（入场区 + 印表点名格）。_place_batch / reinforcement_entry_hexes /
+## can_place_reinforcement 共用同一个算法，传给作品层 reinforcement_unit_pool 的
+## base_pool 才是同一个值（钩子只按「base_pool 是否为空」判断有没有被点名）。
+func _batch_base_pool(batch: Dictionary) -> Array:
+	var area_ids: Array = batch.get("areas", []).duplicate()
+	if area_ids.is_empty() and str(batch.get("entry_area", "")) != "":
+		area_ids = [str(batch.get("entry_area", ""))]
+	return _entry_pool(area_ids, batch.get("hexes", []).duplicate())
 
 
 func _entry_pool(areas: Array, extra_hexes: Array) -> Array:

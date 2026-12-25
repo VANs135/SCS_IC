@@ -197,6 +197,11 @@ func on_scenario_start(state) -> void:
 	tension = 0
 	air_sup_idx = 2
 	weather_state = "Fair"
+	# 批次 5 的运行态（2.3b 二选一 / 到达账 / 9.1 开关）不跨局残留：同一 profile 重开新局时清零。
+	special_choice.clear()
+	special_arrived.clear()
+	arrival_done.clear()
+	pomcus_enabled = false
 	# 1.3：Run-Up 回合从第 1 回合起（张力从 0 起，6.1）。
 	runup_turn = 1
 	war_turn = 1

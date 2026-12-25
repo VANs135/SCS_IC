@@ -107,7 +107,14 @@ func _test_data_streams() -> void:
 			nato_sp = batch
 		else:
 			wp_sp = batch
-	check("10.3 nato special batch has 3 units", (nato_sp.get("units", []) as Array).size(), 3)
+	check("10.3 nato special batch has 11 units (22 SAS + 101 Abn 5 bn + 82 Abn 5 bn)",
+		(nato_sp.get("units", []) as Array).size(), 11)
+	var nato_sp_ids: Array = []
+	for u in nato_sp.get("units", []):
+		nato_sp_ids.append(str(u.get("unitId", "")))
+	var nato_sp_expect := ["IC5576", "IC5700", "IC5701", "IC5702", "IC5703", "IC5704",
+		"IC5691", "IC5692", "IC5693", "IC5694", "IC5695"]
+	check("10.3 nato special batch expands every multi-labelled battalion", nato_sp_ids, nato_sp_expect)
 	check("10.3 wp special batch is the 103 Gd AB Div (IC5507)",
 		str(((wp_sp.get("units", []) as Array)[0] as Dictionary).get("unitId", "")), "IC5507")
 	var leak := 0
@@ -116,6 +123,24 @@ func _test_data_streams() -> void:
 			if ids.has(str(u.get("unitId", ""))):
 				leak += 1
 	check("no special-asset unit leaks into the ground batches", leak, 0)
+	# 地面多番号行按番号逐个展开（10.3 1962 war T4 1 US Inf Div：1/5、2/26、1/28 三营都在）
+	var inf1 := {}
+	for batch in a.scenario.get("reinforcements", []):
+		if str(batch.get("side", "")) == "nato" and str(batch.get("period", "")) == "war" \
+				and int(batch.get("periodTurn", 0)) == 4 and str(batch.get("formation", "")) == "1 US Inf Div":
+			inf1 = batch
+	var inf1_ids: Array = []
+	for u in inf1.get("units", []):
+		inf1_ids.append(str(u.get("unitId", "")))
+	check("5.3 multi-label ground row expands to every battalion (1 US Inf Div T4)", inf1_ids,
+		["IC5621", "IC5624", "IC5625"])
+	# OOA count=2 的空军行按架数入流（10.3 war T3 nato F-84F ×2）
+	var f84 := 0
+	for x in a.scenario.get("airReinforcements", []):
+		if str(x.get("unit", "")) == "IC5728" and str(x.get("period", "")) == "war" \
+				and int(x.get("periodTurn", 0)) == 3 and str(x.get("side", "")) == "nato":
+			f84 += 1
+	check("5.3c air row with count=2 yields 2 arrivals (IC5728, war T3 nato)", f84, 2)
 	# 5.3a "33.35 or Port"（1945）
 	var b := _load("10.1")
 	var orport := {}
@@ -383,6 +408,13 @@ func _test_air_arrivals() -> void:
 				wp_avail += 1
 	check("5.3c 2 WP air reinforcements arrive on war turn 3", wp_air, 2)
 	check("5.3c WP air arrivals are in the Available Box", wp_avail, 2)
+	var f84_ok := 0
+	for u in prof.airwar.units:
+		var iid4 := str(u.get("iid", ""))
+		if iid4.begins_with("IC5728#A") and str(u.get("side", "")) == "nato" \
+				and str(u.get("box", "")) == str(prof.airwar.BOX_AVAILABLE):
+			f84_ok += 1
+	check("5.3c count=2 air row brings both airframes (IC5728 → #A1, #A2)", f84_ok, 2)
 	# 5.3c 也不会把同一架飞机在一个回合重复发两遍
 	prof.on_turn_begin(a)  # war_turn 仍是 3
 	var again := 0
@@ -561,6 +593,21 @@ func _test_pomcus_option() -> void:
 	check("9.1 toggle survives the work-state snapshot", prof.pomcus_enabled, true)
 
 
+# ---------------------------------------------------------------- 同一 profile 开新局：批次 5 运行态清零
+func _test_scenario_start_reset() -> void:
+	var a := _load("10.3")
+	var prof = a.profile
+	prof.set_pomcus_enabled(true)
+	prof.special_choice["IC5507"] = "regular"
+	prof.special_arrived.append("IC5507")
+	prof.arrival_done["war|3|nato"] = true
+	prof.on_scenario_start(a)
+	check("on_scenario_start clears the 9.1 toggle", prof.pomcus_enabled, false)
+	check("on_scenario_start clears 2.3b choices", prof.special_choice.size(), 0)
+	check("on_scenario_start clears special_arrived", prof.special_arrived.size(), 0)
+	check("on_scenario_start clears arrival_done", prof.arrival_done.size(), 0)
+
+
 func _init() -> void:
 	_test_data_streams()
 	_test_categories()
@@ -572,5 +619,6 @@ func _init() -> void:
 	_test_runup_arrivals()
 	_test_arrival_timing_shape()
 	_test_pomcus_option()
+	_test_scenario_start_reset()
 	print("IC ENTRY  pass=%d fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)

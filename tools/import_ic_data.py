@@ -431,6 +431,107 @@ def parse_location(loc):
     return areas, hx
 
 
+# ---------------------------------------------------------------- 多番号行展开（5.3 / 2.3b）
+# OOA 一行 "9-6-9 Arm Div (40 Gd, 1)" = 括号里每个番号各是一枚算子（units.json 里各番号
+# 都是独立算子）。源表每行只记一个代表单位 `unit`、`labels` 列全部番号；源表的 `members`
+# 有错配（10.1 印度师配成美军师、'1' 配成 13 Gd 等），不能照抄。这里按「同国 + 同兵种 +
+# 同三值」的候选集现算兄弟单位：
+#   1) 锚替换：拿代表单位名里出现的那个番号做锚，换成其余番号，按归一化名字查同组单位；
+#   2) 回退：代表单位名不含任何番号（源表代表单位选错）时，按词元匹配同组单位。
+# 解不出（不唯一 / 查无）只落代表单位并写日志，不臆造。
+_EXPAND_IDX = None
+
+
+def _unit_norm(s):
+    s = str(s).lower().replace("\u2013", "-").replace("\u2014", "-")
+    return re.sub(r"[\s\-]+", "", s)
+
+
+def _unit_strip_variant(name):
+    return re.sub(r"\s*\(\d+\)\s*$", "", str(name)).strip()
+
+
+def _unit_replace_label(name, anchor, label):
+    m = re.search(r"\s*\(\d+\)\s*$", str(name))
+    base, suffix = (str(name)[:m.start()], m.group(0)) if m else (str(name), "")
+    pat = r"(?i)" + r"[\s\-]*".join(re.escape(c) for c in anchor if not c.isspace() and c != "-")
+    hit = re.search(pat, base)
+    if not hit:
+        return None
+    return base[:hit.start()] + label + base[hit.end():] + suffix
+
+
+def _unit_tok_match(label, name):
+    lt = [t.lower() for t in str(label).split()]
+    nt = [t.lower() for t in re.split(r"[\s/]+", _unit_strip_variant(name)) if t]
+    n = len(lt)
+    return any(nt[i:i + n] == lt for i in range(len(nt) - n + 1))
+
+
+def _expand_index():
+    global _EXPAND_IDX
+    if _EXPAND_IDX is None:
+        d = {}
+        for x in units:
+            key = (x.get("nation"), x.get("class"), x.get("attack"), x.get("defense"), x.get("movement"))
+            d.setdefault(key, []).append(x)
+        _EXPAND_IDX = d
+    return _EXPAND_IDX
+
+
+def expand_unit_ids(e):
+    """源表一行 → 实际到达的 unit id 列表。单番号行原样返回 [unit]；多番号行按 labels
+    展开成兄弟单位（顺序 = labels 顺序）；解不出时只返回代表单位。"""
+    uid = e.get("unit")
+    labels = e.get("labels") or []
+    if not uid:
+        return []
+    if len(labels) <= 1:
+        return [uid]
+    u0 = umap.get(uid) or {}
+    key = (u0.get("nation"), u0.get("class"), u0.get("attack"), u0.get("defense"), u0.get("movement"))
+    cands = _expand_index().get(key, [])
+    by_full = {}
+    for c in cands:
+        by_full.setdefault(_unit_norm(c["name"]), []).append(c)
+    for anchor in labels:
+        if _unit_norm(anchor) not in _unit_norm(u0.get("name", "")):
+            continue
+        out, ok, used = [], True, set()
+        for l in labels:
+            if l == anchor:
+                cid = uid
+            else:
+                cand_name = _unit_replace_label(u0.get("name", ""), anchor, l)
+                if cand_name is None:
+                    ok = False
+                    break
+                hits = by_full.get(_unit_norm(cand_name), [])
+                if not hits:
+                    hits = [c for c in cands
+                            if _unit_norm(_unit_strip_variant(c["name"])) == _unit_norm(_unit_strip_variant(cand_name))]
+                if len(hits) != 1:
+                    ok = False
+                    break
+                cid = hits[0]["id"]
+            if cid in used:
+                ok = False
+                break
+            used.add(cid)
+            out.append(cid)
+        if ok:
+            return out
+    out = []
+    for l in labels:
+        hits = [c for c in cands if _unit_tok_match(l, c["name"])]
+        if len(hits) != 1:
+            return [uid]
+        out.append(hits[0]["id"])
+    if len(set(out)) != len(labels):
+        return [uid]
+    return out
+
+
 def build_reinf(scen_id, war_base):
     """把 OOA 增援拆成三股：
 
@@ -444,6 +545,8 @@ def build_reinf(scen_id, war_base):
     ground, special, air = {}, {}, []
     if not bs:
         return [], [], []
+    n_multi = n_expanded = n_air_count = 0
+    unresolved = []
     for side, sd in bs.get("sides", {}).items():
         for e in sd.get("entries", []):
             uid = e.get("unit")
@@ -458,19 +561,35 @@ def build_reinf(scen_id, war_base):
             typ = str(u.get("type", "")).lower()
             loc = e.get("location")
             grp = str(e.get("group") or "")
+            labels = e.get("labels") or []
+            ids = expand_unit_ids(e)
+            if len(labels) > 1:
+                n_multi += 1
+                if ids == [uid]:
+                    unresolved.append("%s/%s/%s %s %s" % (side, e.get("turn"), uid, labels, e.get("raw")))
+                else:
+                    n_expanded += 1
             if cls == "air" or typ == "air" or e.get("kind") == "air":
-                air.append({"turn": eng_turn, "side": side, "period": mode,
-                            "periodTurn": tn, "unit": uid,
-                            "name": u.get("name", ""), "nation": u.get("nation", "")})
+                # 5.3c：同一行可能印 "2x US F-84"（count>1）→ 逐架生成，每架独立到 Available Box。
+                cnt = max(1, int(e.get("count") or 1))
+                for _ in range(cnt):
+                    air.append({"turn": eng_turn, "side": side, "period": mode,
+                                "periodTurn": tn, "unit": uid,
+                                "name": u.get("name", ""), "nation": u.get("nation", "")})
+                if cnt > 1:
+                    n_air_count += cnt - 1
                 continue
             if e.get("kind") == "special" and not loc and cls in LANDING_CLASSES:
                 key = (mode, tn, side)
                 b = special.setdefault(key, {"turn": eng_turn, "side": side,
                                              "period": mode, "periodTurn": tn,
                                              "units": [], "source": "reinforcements.json"})
-                b["units"].append({"unitId": uid, "class": cls,
-                                   "nation": u.get("nation", ""), "group": grp,
-                                   "name": u.get("name", "")})
+                for cid in ids:
+                    cu = umap.get(cid) or {}
+                    b["units"].append({"unitId": cid,
+                                       "class": str(cu.get("class", cls)).lower(),
+                                       "nation": cu.get("nation", u.get("nation", "")), "group": grp,
+                                       "name": cu.get("name", "")})
                 continue
             key = (mode, tn, side, str(loc or ""), grp)
             b = ground.setdefault(key, {"turn": eng_turn, "side": side,
@@ -490,13 +609,20 @@ def build_reinf(scen_id, war_base):
                         b["hexes"].append(h)
             if loc:
                 b["location"] = str(loc)
-            b["units"].append({"unitId": uid, "stepLoss": False,
-                               "nation": u.get("nation", ""), "class": cls,
-                               "group": grp})
+            for cid in ids:
+                cu = umap.get(cid) or u
+                b["units"].append({"unitId": cid, "stepLoss": False,
+                                   "nation": cu.get("nation", u.get("nation", "")),
+                                   "class": str(cu.get("class", cls)).lower(),
+                                   "group": grp})
     ground_list = sorted(ground.values(),
                          key=lambda b: (b["turn"], b["side"], str(b.get("formation", ""))))
     special_list = sorted(special.values(), key=lambda b: (b["turn"], b["side"]))
     air_list = sorted(air, key=lambda a: (a["turn"], a["side"]))
+    log("REINF %s multiRows=%d expanded=%d unresolved=%d airExtra=%d" % (
+        scen_id, n_multi, n_expanded, len(unresolved), n_air_count))
+    for row in unresolved:
+        log("REINF-UNRESOLVED %s %s" % (scen_id, row))
     return ground_list, special_list, air_list
 
 

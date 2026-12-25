@@ -630,6 +630,7 @@ func _ready() -> void:
 	_build_bridge_window()
 	_build_airbox_window()
 	_build_spec_window()
+	_build_land_window()
 
 	state = GameState.new()
 	_air_split_closed.clear()
@@ -7552,6 +7553,8 @@ func _on_hex_clicked(hx: String) -> void:
 		return
 	if _spec_hex_click(hx):
 		return
+	if _land_hex_click(hx):
+		return
 	if _marching:
 		# 行进途中再点一格：这一段走完落位后接着走过去。
 		if hx != _march_dest and _reachable_all.has(hx):
@@ -10795,6 +10798,12 @@ func _refresh() -> void:
 			var struck_hex := str(strikemod.strike.get("hex", ""))
 			if struck_hex != "":
 				board.highlights[struck_hex] = Color(0.95, 0.72, 0.24, 0.42)
+	# 7.6b/c 登陆：选中盒内单位后，可落格全部高亮。
+	if state.phase == GameState.Phase.LANDINGS and land_pick_iid != "" and not state.setup_active:
+		var lmod = _land_mod()
+		if lmod != null:
+			for hx in state.profile.landing_eligible(state, str(state.active_side), land_pick_iid, land_pick_kind):
+				board.highlights[str(hx)] = Color(0.35, 0.74, 0.96, 0.34)
 	if _standing_pick_uid != "" and state.phase not in [GameState.Phase.MOVEMENT, GameState.Phase.EXPLOITATION]:
 		_standing_pick_uid = ""
 		_standing_pick_hexes = []
@@ -10894,6 +10903,7 @@ func _refresh() -> void:
 	_refresh_air_window()
 	_refresh_airbox_window()
 	_refresh_spec_window()
+	_refresh_land_window()
 	# 防空 pending 会挂起进攻方的撤回键，并把顶栏交给防守方；放在空气窗之后统一刷新。
 	_refresh_toggles()
 	if phase_chip_label != null:
@@ -14736,3 +14746,175 @@ func _fill_spec_window(mod) -> void:
 		var ce: Dictionary = mod.chem[hx]
 		spec_list.add_child(_airbox_cell("Chem 标记 %s · 由 %s 投放（回合末移除）" % [str(hx),
 			state.side_name(str(ce.get("by", "")))], Color(0.78, 0.82, 0.52), 9))
+
+
+# ================================================================ 登陆窗 (7.6)
+var land_window: PanelContainer
+var land_title: Label
+var land_info: Label
+var land_list: VBoxContainer
+var land_sig := ""
+var land_pick_iid := ""
+var land_pick_kind := ""
+
+
+func _land_mod():
+	if state == null or state.profile == null:
+		return null
+	if state.phase != GameState.Phase.LANDINGS:
+		return null
+	if not state.profile.has_method("landing_module"):
+		return null
+	return state.profile.landing_module()
+
+
+func _land_fit() -> void:
+	if land_window == null:
+		return
+	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
+	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
+	land_window.size = Vector2(minf(398.0, maxf(260.0, vw - 20.0)),
+		clampf(vh - land_window.position.y - 32.0, 190.0, 520.0))
+
+
+func _build_land_window() -> void:
+	land_window = PanelContainer.new()
+	land_window.position = Vector2(10, 52)
+	land_window.add_theme_stylebox_override("panel", _style(
+		Color(0.060, 0.078, 0.090, 0.97), Color(0.34, 0.56, 0.72, 1.0), 8))
+	land_window.visible = false
+	land_window.z_index = 31
+	add_child(land_window)
+	_land_fit()
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	land_window.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	margin.add_child(box)
+	land_title = Label.new()
+	land_title.add_theme_font_size_override("font_size", 11)
+	land_title.add_theme_color_override("font_color", Color(0.62, 0.86, 0.98))
+	box.add_child(land_title)
+	land_info = Label.new()
+	land_info.custom_minimum_size.x = 240
+	land_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	land_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	land_info.add_theme_font_size_override("font_size", 9)
+	land_info.add_theme_color_override("font_color", Color(0.84, 0.86, 0.78))
+	box.add_child(land_info)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	land_list = VBoxContainer.new()
+	land_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	land_list.add_theme_constant_override("separation", 2)
+	scroll.add_child(land_list)
+
+
+func _land_err(err: String) -> void:
+	_toast(err if err != "" else "不能在这里登陆")
+	_refresh()
+
+
+## 选中盒内单位 + 登陆方式；同键再点＝取消。
+func _land_pick(iid: String, kind: String) -> void:
+	if _land_mod() == null:
+		return
+	if land_pick_iid == iid and land_pick_kind == kind:
+		land_pick_iid = ""
+		land_pick_kind = ""
+		_toast("已取消选中")
+	else:
+		land_pick_iid = iid
+		land_pick_kind = kind
+		var nm := state.unit_name(iid)
+		_toast("选中 %s（%s）：点地图高亮格落位" % [nm, "空降" if kind == "air" else "两栖登陆"])
+	_refresh()
+
+
+## 7.6：选中单位后点盘面 = 在该格登陆；true = 这次点击已消费。
+func _land_hex_click(hx: String) -> bool:
+	var mod = _land_mod()
+	if mod == null or land_pick_iid == "" or land_pick_kind == "":
+		return false
+	var side := str(state.active_side)
+	var r: Dictionary = state.profile.landing_do(state, side, land_pick_iid, hx, land_pick_kind)
+	if not bool(r.get("ok", false)):
+		_land_err(str(r.get("error", "")))
+		return true
+	_toast("%s 于 %s %s完成" % [str(r.get("name", land_pick_iid)), hx,
+		"空降" if land_pick_kind == "air" else "两栖登陆"])
+	land_pick_iid = ""
+	land_pick_kind = ""
+	_refresh()
+	return true
+
+
+func _refresh_land_window() -> void:
+	var mod = _land_mod()
+	if land_window == null or mod == null:
+		if land_window != null:
+			land_window.visible = false
+		land_sig = ""
+		return
+	land_window.visible = true
+	_land_fit()
+	var sig := "%s|%s|%d|%s" % [state.phase_key(), str(state.active_side),
+		mod.pool_for(str(state.active_side)).size(), "%s|%s" % [land_pick_iid, land_pick_kind]]
+	if str(state.active_side) != "":
+		sig += "|%d" % int(mod.turn)
+	if sig == land_sig:
+		return
+	land_sig = sig
+	_fill_land_window(mod)
+
+
+func _fill_land_window(mod) -> void:
+	for c in land_list.get_children():
+		land_list.remove_child(c)
+		c.queue_free()
+	var side := str(state.active_side)
+	var pool: Array = mod.pool_for(side)
+	land_title.text = "登陆 · %s（7.6）" % state.side_name(side)
+	var ctx: Dictionary = state.profile.landing_ctx()
+	var info := "本阶段可用 Special Assets Box 内单位登陆（7.6a）；EZOC 无效；落地后永久失去登陆能力（7.6d）。"
+	info += "\n天气 %s%s；空优档 %s。" % [str(ctx.get("weather", "Fair")),
+		"（Soup：不得空降）" if str(ctx.get("weather", "Fair")) == "Soup" else "",
+		state.profile.rules.air_sup_level(int(ctx.get("sup_idx", 0))).get("level", "?")]
+	if land_pick_iid != "":
+		info += "\n▶ 已选 %s（%s）：点地图高亮格落位；再点该单位取消。" % [state.unit_name(land_pick_iid),
+			"空降" if land_pick_kind == "air" else "两栖登陆"]
+	land_info.text = info
+	if pool.is_empty():
+		land_list.add_child(_airbox_cell("盒内已无登陆单位（都上地图了）", Color(0.72, 0.72, 0.66), 9))
+		return
+	for e in pool:
+		var iid := str(e.get("iid", ""))
+		var kinds := _land_kinds_of(e)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3)
+		land_list.add_child(row)
+		var lbl := _airbox_cell("%s（%s）" % [str(e.get("name", iid)),
+			"空降" if kinds == ["air"] else ("陆战" if kinds == ["amp"] else "空降/陆战")],
+			Color(0.88, 0.90, 0.80), 9)
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(lbl)
+		for kind in kinds:
+			var b := _spec_btn("空降…" if kind == "air" else "两栖…",
+				land_pick_iid == iid and land_pick_kind == kind, 62.0)
+			b.pressed.connect(_land_pick.bind(iid, kind))
+			row.add_child(b)
+
+
+func _land_kinds_of(e) -> Array:
+	var out: Array = []
+	if bool(e.get("air", false)):
+		out.append("air")
+	if bool(e.get("amp", false)):
+		out.append("amp")
+	return out

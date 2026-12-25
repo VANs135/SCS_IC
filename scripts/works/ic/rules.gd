@@ -85,6 +85,15 @@ func potential_loss_value(idx: int, side: String) -> int:
 	return int(pl.get(side, 0)) if pl is Dictionary else 0
 
 
+## 7.6b: classes this side may air drop at Air Superiority Level idx (airDrop row).
+func airdrop_classes(idx: int, side: String) -> Array:
+	var ad = air_sup_level(idx).get("airDrop", {})
+	if not (ad is Dictionary):
+		return []
+	var arr = ad.get(side, [])
+	return arr if arr is Array else []
+
+
 ## 3.2 weather table: 1-2 Soup, 3-6 Fair.
 func weather_for(roll: int) -> String:
 	for row in tracks.get("weather", {}).get("table", []):

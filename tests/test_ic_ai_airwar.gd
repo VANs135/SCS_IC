@@ -123,7 +123,22 @@ func _run() -> void:
 	check("ai no action once special done", bool(ai.step().get("acted", true)), false)
 	gs.notice = ""
 	gs.end_phase()
-	check("specialMunitions → groundStrikes", gs.phase_key(), "groundStrikes")
+	check("specialMunitions → landings", gs.phase_key(), "landings")
+	# 7.6 AI：能落就落（先两栖，不受天气/空优限制），落不下就搁置让阶段自然结束。
+	var lmod = gs.profile.landing_module()
+	var pool_before: int = lmod.pool_for("wp").size()
+	var land_steps := 0
+	while land_steps < 40:
+		land_steps += 1
+		var lr: Dictionary = ai.step()
+		if not bool(lr.get("acted", false)):
+			break
+	var pool_after: int = lmod.pool_for("wp").size()
+	check("ai landing count matches the pool", int(ai.counts.get("landing", 0)), pool_before - pool_after)
+	check("ai stops when the box yields nothing legal", bool(ai.step().get("acted", true)), false)
+	gs.notice = ""
+	gs.end_phase()
+	check("landings → groundStrikes", gs.phase_key(), "groundStrikes")
 
 	# ---------- 7.4 地面打击：脚本骰全 6 → 每格都命中 → 续击到无可续格（自动收尾）
 	gs.dice = [6]; gs.cursor = 0

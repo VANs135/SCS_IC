@@ -76,9 +76,9 @@ func _run_logic() -> void:
 	gs.load_work("iron-curtain", "10.3", 424242)
 	check("10.3 active side is wp", gs.active_side, "wp")
 	check("10.3 wp order", gs.profile.phase_order("wp"),
-		["airWar", "specialMunitions", "groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
+		["airWar", "specialMunitions", "landings", "groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
 	check("10.3 nato order", gs.profile.phase_order("nato"),
-		["groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
+		["landings", "groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
 	check("10.3 opens in airWar", gs.phase_key(), "airWar")
 	check("10.3 airWar label", gs.phase_name(), "空战")
 	check("groundStrikes label", gs.profile.phase_label("groundStrikes"), "地面打击")
@@ -272,7 +272,13 @@ func _run_ui() -> void:
 	app._refresh()
 	check("special: spec window hidden when done", app.spec_window.visible, false)
 	app._on_action("end")
-	check("end: specialMunitions → groundStrikes", gs.phase_key(), "groundStrikes")
+	check("end: specialMunitions → landings", gs.phase_key(), "landings")
+	await process_frame
+	app._refresh()
+	check("landings: land window visible", app.land_window.visible, true)
+	check("landings: airbox window hidden", app.airbox_window.visible, false)
+	app._on_action("end")
+	check("end: landings → groundStrikes", gs.phase_key(), "groundStrikes")
 	check("end: still wp to move", gs.active_side, "wp")
 	check("tab: follows the active side when the phase changes", app.airbox_side, gs.active_side)
 	await process_frame

@@ -17,10 +17,12 @@ const IcTablesScript = preload("res://scripts/works/ic/tables.gd")
 const IcRulesScript = preload("res://scripts/works/ic/rules.gd")
 const IcAirWarScript = preload("res://scripts/works/ic/airwar.gd")
 const IcMunitionsScript = preload("res://scripts/works/ic/munitions.gd")
+const IcLandingsScript = preload("res://scripts/works/ic/landings.gd")
 
 var rules: IcRules
 var airwar: RefCounted
 var munitions: RefCounted
+var landings: RefCounted
 var tem: Dictionary = {}
 var crt_box: Dictionary = {}
 ## Run-Up vs War mode and the four map tracks (work state, snapshotted).
@@ -47,6 +49,8 @@ func _init() -> void:
 	airwar.rules = rules
 	munitions = IcMunitionsScript.new()
 	munitions.rules = rules
+	landings = IcLandingsScript.new()
+	landings.rules = rules
 	tem = rules._read(data_dir, "tec.json")
 	crt_box = rules._read(data_dir, "crt.json")
 
@@ -129,7 +133,7 @@ func phase_order(side: String) -> Array:
 	if side == _first_side():
 		seq.append("airWar")
 		seq.append("specialMunitions")  # 1.4：空战之后、先手方 Landings/Ground Strikes 之前
-	seq.append_array(["groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
+	seq.append_array(["landings", "groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
 	return seq
 
 
@@ -193,6 +197,8 @@ func on_scenario_start(state) -> void:
 	air_sup_idx = airwar.sup_idx
 	# 7.5: Nuke / Chem marker inventory from the scenario's Special Assets Boxes.
 	munitions.setup(scenario)
+	# 2.3b / 7.6: the box also holds the landing units (Airborne / Marine / Commando).
+	landings.setup(state)
 
 
 ## 1.4 / 3.2 / 7.3e / 2.3b: at the start of every War Turn the Weather Phase
@@ -209,6 +215,7 @@ func on_turn_begin(state) -> void:
 		state.log_event("空战：Recovery 归队 %d 架（%s）" % [back.size(), ", ".join(back)])
 	airwar.begin_turn(war_turn)
 	munitions.begin_turn(war_turn, aggressor_nato())
+	landings.begin_turn(war_turn)
 
 
 # ---------------------------------------------------------------- air war (7.3) / ground strike (7.4)
@@ -395,6 +402,37 @@ func on_unit_placed(state, uid: String, hx: String) -> void:
 	special_enter(state, uid, hx)
 
 
+# ---------------------------------------------------------------- landings (7.6)
+func landing_module() -> RefCounted:
+	return landings
+
+
+## 7.6b needs the current Weather (Soup bans air drops) and the Air Superiority
+## Level (its airDrop row lists allowed classes).
+func landing_ctx() -> Dictionary:
+	return {"weather": weather_state, "sup_idx": air_sup_idx}
+
+
+func landing_pool(side: String) -> Array:
+	return landings.pool_for(side)
+
+
+func landing_kinds(state, iid: String) -> Dictionary:
+	return landings.kinds_of(state, iid)
+
+
+func landing_can(state, side: String, iid: String, hx: String, kind: String) -> Dictionary:
+	return landings.can_land(state, side, iid, hx, kind, landing_ctx())
+
+
+func landing_eligible(state, side: String, iid: String, kind: String) -> Array:
+	return landings.eligible_hexes(state, side, iid, kind, landing_ctx())
+
+
+func landing_do(state, side: String, iid: String, hx: String, kind: String) -> Dictionary:
+	return landings.land(state, side, iid, hx, kind, landing_ctx())
+
+
 func on_phase_begin(_state, _side: String, _phase_id: String) -> void:
 	# Forced-loss protection is combat-scoped; drop it once a new phase begins.
 	_loss_plan.clear()
@@ -463,7 +501,8 @@ func _collapse_check(state) -> void:
 func capture_work_state() -> Dictionary:
 	return {"mode": mode, "tension": tension, "air_sup_idx": air_sup_idx,
 			"weather_state": weather_state, "runup_turn": runup_turn, "war_turn": war_turn,
-			"airwar": airwar.snapshot(), "munitions": munitions.snapshot()}
+			"airwar": airwar.snapshot(), "munitions": munitions.snapshot(),
+			"landings": landings.snapshot()}
 
 
 func restore_work_state(s: Dictionary) -> void:
@@ -479,6 +518,8 @@ func restore_work_state(s: Dictionary) -> void:
 		weather_state = airwar.weather
 	if s.has("munitions"):
 		munitions.restore(s.get("munitions", {}) as Dictionary)
+	if s.has("landings"):
+		landings.restore(s.get("landings", {}) as Dictionary)
 
 
 # ---------------------------------------------------------------- hex notation

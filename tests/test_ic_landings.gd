@@ -1,0 +1,435 @@
+extends SceneTree
+
+## Iron Curtain Landings (7.6 / 2.3b) acceptance: Special Assets Box pool, Air Drops
+## (7.6b), Amphibious Landings (7.6c), the never-return rule (7.6d) and Nuke/Chem
+## entry rolls on landing (7.6e).
+## 运行：godot --headless --path . --run res://tests/test_ic_landings.gd（--script 亦可）
+
+const WORK_ID := "iron-curtain"
+
+var fails := 0
+var passes := 0
+
+
+class DiceState extends GameState:
+	var dice: Array = []
+	var cursor := 0
+	func roll_d6() -> int:
+		undo_stack.clear()
+		if not dice.is_empty():
+			var v := int(dice[cursor % dice.size()])
+			cursor += 1
+			return v
+		return super.roll_d6()
+
+
+func check(label: String, got, want) -> void:
+	if got == want:
+		passes += 1
+		print("PASS  ", label)
+	else:
+		fails += 1
+		print("FAIL  ", label, "  got=", got, " want=", want)
+
+
+func check_true(label: String, cond: bool) -> void:
+	check(label, cond, true)
+
+
+func _load(sid: String) -> DiceState:
+	var gs := DiceState.new()
+	var good: bool = gs.load_work(WORK_ID, sid)
+	check_true("load " + sid, good)
+	return gs
+
+
+func _err_has(label: String, r: Dictionary, needle: String) -> void:
+	var e := str(r.get("error", ""))
+	check(label, e.contains(needle), true)
+
+
+func _settle(h: Dictionary) -> String:
+	var v = h.get("settle")
+	if v == null:
+		return "None"
+	var s := str(v)
+	return "None" if s == "" or s == "<null>" else s
+
+
+func _plain(h: Dictionary) -> bool:
+	if not bool(h.get("playable", false)):
+		return false
+	if str(h.get("natural", "")) != "Open":
+		return false
+	if h.get("entry_letter") != null and str(h.get("entry_letter")) != "":
+		return false
+	if _settle(h) != "None":
+		return false
+	return true
+
+
+func _no_enemy(gs: GameState, hx: String, side: String) -> bool:
+	for uid in gs.hex_units(hx):
+		if gs.unit_side(str(uid)) != side:
+			return false
+	return true
+
+
+# ---------------------------------------------------------------- pool / setup
+func _test_pool() -> void:
+	var gs := _load("10.3")
+	var mod = gs.profile.landing_module()
+	check_true("10.3 has a landings module", mod != null)
+	var nato: Array = mod.pool_for("nato")
+	var wp: Array = mod.pool_for("wp")
+	check("10.3 nato box size", nato.size(), 2)
+	check("10.3 wp box size", wp.size(), 4)
+	var by_iid := {}
+	for e in nato + wp:
+		by_iid[str(e.get("iid", ""))] = e
+	check("airborne IC5672 air only", [bool(by_iid["IC5672"]["air"]), bool(by_iid["IC5672"]["amp"])], [true, false])
+	check("marine IC5549 amp only", [bool(by_iid["IC5549"]["air"]), bool(by_iid["IC5549"]["amp"])], [false, true])
+	check_true("IC5672 name kept", str(by_iid["IC5672"]["name"]).contains("1/504"))
+	# 2.3b：盒内单位不在图上、也不在增援表里（因而未被 _place_unit 注册）
+	check("box units are not on the map", gs.unit_state.has("IC5672"), false)
+	# 10.4 的突击队：两种登陆都能干
+	var g4 := _load("10.4")
+	var sf := {}
+	for e in g4.profile.landing_pool("nato"):
+		sf[str(e.get("iid", ""))] = e
+	check("commando IC5573 both kinds", [bool(sf["IC5573"]["air"]), bool(sf["IC5573"]["amp"])], [true, true])
+	# 10.1（1945 Run-Up）：盒里只有空降师，且 Run-Up 没有登陆阶段
+	var g1 := _load("10.1")
+	check("10.1 box holds only airborne", g1.profile.landing_pool("nato").size(), 3)
+	check("10.1 runup has no landings phase", g1.profile.phase_order("wp").has("landings"), false)
+	# 阶段顺序：登陆在 Ground Strikes 之前（1.4）
+	var gw := _load("10.3")
+	var seq: Array = gw.profile.phase_order("wp")
+	check_true("landings before groundStrikes (wp)", seq.find("landings") >= 0
+		and seq.find("landings") + 1 == seq.find("groundStrikes"))
+	var seqn: Array = gw.profile.phase_order("nato")
+	check("nato turn opens with landings", str(seqn[0]), "landings")
+	check("landings label", gw.profile.phase_label("landings"), "登陆")
+
+
+# ---------------------------------------------------------------- 7.6d + basics
+func _test_one_landing() -> void:
+	var gs := _load("10.3")
+	var mod = gs.profile.landing_module()
+	# 找一个海滨空地（陆战队 IC5549 只能两栖）
+	var hx := ""
+	for k in gs.hexes:
+		var kk := str(k)
+		var h: Dictionary = gs.hexes[kk]
+		if not bool(h.get("playable", false)):
+			continue
+		if _settle(h) != "None":
+			continue
+		if not _no_enemy(gs, kk, "wp"):
+			continue
+		if gs.hex_units(kk).size() >= 2:
+			continue
+		if gs.profile.landing_module().is_coastal(gs, kk):
+			hx = kk
+			break
+	check_true("found a coastal hex", hx != "")
+	var r: Dictionary = gs.profile.landing_do(gs, "wp", "IC5549", hx, "amp")
+	check_true("marine amphibious landing ok", bool(r.get("ok", false)))
+	check("landed unit is on the map", gs.hex_units(hx).has("IC5549"), true)
+	check("pool shrinks by one", mod.pool_for("wp").size(), 3)
+	check("landed flag set", bool(mod.landed.get("IC5549", false)), true)
+	check("beach landed recorded", mod.beach_landed.has("IC5549"), true)
+	# 7.6d：落地即永久失去登陆能力（不在盒里，也不能再登陆）
+	var r2: Dictionary = gs.profile.landing_do(gs, "wp", "IC5549", hx, "amp")
+	check_true("7.6d: cannot land twice", not bool(r2.get("ok", false)))
+	_err_has("7.6d message", r2, "永久失去登陆能力")
+	# 7.6d 反面：盒内单位若先以普通增援上了地图（未出池），也不能再登陆，避免重复落子
+	var gb := _load("10.3")
+	var modb = gb.profile.landing_module()
+	var hb := ""
+	for k in gb.hexes:
+		var kk := str(k)
+		if _settle(gb.hexes[kk]) != "None" or not _no_enemy(gb, kk, "nato") \
+				or not gb.hex_units(kk).is_empty():
+			continue
+		hb = kk
+		break
+	check_true("found a hex for the 7.6d reinforcement case", hb != "")
+	gb._place_unit("IC5672", hb, false)
+	check("box still holds the unit (simulated reinforcement)", modb.find("nato", "IC5672").is_empty(), false)
+	var r3: Dictionary = gb.profile.landing_can(gb, "nato", "IC5672", hb, "air")
+	check_true("7.6d: an on-map unit cannot land", not bool(r3.get("ok", false)))
+	_err_has("7.6d on-map message", r3, "已经在地图上")
+
+
+## 7.6a / 7.6c 与兵种限制：用干净棋局验（先头用例已经改动过池子与盘面）。
+func _test_negative_rules() -> void:
+	var gs := _load("10.3")
+	var mod = gs.profile.landing_module()
+	# 7.6a：不能落入含敌单位格
+	var enemy_hx := ""
+	for uid in gs.unit_state:
+		if gs.unit_side(str(uid)) == "nato" and gs.is_alive(str(uid)):
+			enemy_hx = str(gs.unit_state[str(uid)]["hex"])
+			break
+	check_true("found an enemy-occupied hex", enemy_hx != "")
+	var r3: Dictionary = gs.profile.landing_do(gs, "wp", "IC5505", enemy_hx, "air")
+	check_true("7.6a: no landing into an enemy hex", not bool(r3.get("ok", false)))
+	_err_has("7.6a message", r3, "敌军")
+	# 7.6c：内陆格不能两栖
+	var inland := ""
+	for k in gs.hexes:
+		var h: Dictionary = gs.hexes[str(k)]
+		if not bool(h.get("playable", false)):
+			continue
+		if _settle(h) != "None":
+			continue
+		if _no_enemy(gs, str(k), "wp") and gs.hex_units(str(k)).is_empty() \
+				and not mod.is_coastal(gs, str(k)):
+			inland = str(k)
+			break
+	check_true("found an inland hex", inland != "")
+	_err_has("7.6c inland rejected", gs.profile.landing_can(gs, "wp", "IC5549", inland, "amp"), "沿海")
+	# 陆战队不能空降 / 空降师不能两栖
+	_err_has("marine cannot air drop", gs.profile.landing_can(gs, "wp", "IC5549", inland, "air"), "Airborne")
+	_err_has("airborne cannot go amphibious",
+		gs.profile.landing_can(gs, "wp", "IC5505", inland, "amp"), "Marine")
+
+
+# ---------------------------------------------------------------- 7.6b air drop
+func _airdrop_hex(gs: GameState, side: String, maxd: int = 3) -> String:
+	for k in gs.hexes:
+		var kk := str(k)
+		var h: Dictionary = gs.hexes[kk]
+		if not _plain(h):
+			continue
+		if not gs.hex_units(kk).is_empty():
+			continue
+		if not _no_enemy(gs, kk, side):
+			continue
+		for uid in gs.unit_state:
+			var u := str(uid)
+			if gs.unit_side(u) != side or not gs.is_alive(u):
+				continue
+			var ux := str(gs.unit_state[u]["hex"])
+			if ux == "" or ux == kk:
+				continue
+			if HexGrid.distance(ux, kk) <= maxd:
+				return kk
+	return ""
+
+
+func _test_airdrop_rules() -> void:
+	var gs := _load("10.3")
+	# 空优默认 Entirely Contested（idx 2）：NATO 只能空投 Commando，Airborne 不许
+	check("default air superiority index", int(gs.profile.air_sup_idx), 2)
+	# 天气在 load 时随机掷过，这里先钉死 Fair（Soup 的单测放在后面）
+	gs.profile.weather_state = "Fair"
+	var hx := _airdrop_hex(gs, "nato")
+	check_true("found an air drop hex near a friendly", hx != "")
+	_err_has("7.6b: airborne blocked at this air level",
+		gs.profile.landing_can(gs, "nato", "IC5672", hx, "air"), "空优")
+	# NATO Control（idx 3）→ 允许 airborne
+	gs.profile.air_sup_idx = 3
+	check_true("7.6b: airborne allowed at NATO Control",
+		bool(gs.profile.landing_can(gs, "nato", "IC5672", hx, "air").get("ok", false)))
+	# 7.6b 天气：Soup 不能空降
+	gs.profile.weather_state = "Soup"
+	_err_has("7.6b: Soup bans air drop", gs.profile.landing_can(gs, "nato", "IC5672", hx, "air"), "Soup")
+	gs.profile.weather_state = "Fair"
+	# 7.6b 3 格锚点：远处空地（>3 格无友军）不能空降
+	var far := ""
+	for k in gs.hexes:
+		var kk := str(k)
+		if not _plain(gs.hexes[kk]) or not gs.hex_units(kk).is_empty():
+			continue
+		var nearest := 99
+		for uid in gs.unit_state:
+			var u := str(uid)
+			if gs.unit_side(u) != "nato" or not gs.is_alive(u):
+				continue
+			var ux := str(gs.unit_state[u]["hex"])
+			if ux == "":
+				continue
+			nearest = mini(nearest, HexGrid.distance(ux, kk))
+		if nearest > 3:
+			far = kk
+			break
+	check_true("found a hex more than 3 hexes from any NATO unit", far != "")
+	_err_has("7.6b: 3-hex anchor required",
+		gs.profile.landing_can(gs, "nato", "IC5672", far, "air"), "3 格内")
+	# 7.6b 地形：City / Mountain 不许（Commando 例外）——用 10.5 的突击队验例外
+	var g5 := _load("10.5")
+	g5.profile.air_sup_idx = 2  # Entirely Contested: nato 允许 commando
+	g5.profile.weather_state = "Fair"
+	var city := ""
+	for k in g5.hexes:
+		var kk := str(k)
+		var h: Dictionary = g5.hexes[kk]
+		if not bool(h.get("playable", false)):
+			continue
+		if _settle(h) == "None" and str(h.get("natural", "")) != "Mountain":
+			continue
+		if not g5.hex_units(kk).is_empty():
+			continue
+		if not _no_enemy(g5, kk, "nato"):
+			continue
+		var near := false
+		for uid in g5.unit_state:
+			var u := str(uid)
+			if g5.unit_side(u) != "nato" or not g5.is_alive(u):
+				continue
+			var ux := str(g5.unit_state[u]["hex"])
+			if ux != "" and HexGrid.distance(ux, kk) <= 3:
+				near = true
+				break
+		if near:
+			city = kk
+			break
+	check_true("found a City/Mountain hex within 3 of a NATO unit", city != "")
+	var cc: Dictionary = g5.profile.landing_can(g5, "nato", "IC5573", city, "air")
+	check_true("7.6b: Commando may drop into City/Mountain", bool(cc.get("ok", false)))
+	# 同格换空中兵（10.3 的 NATO 伞兵）必须被地形挡
+	var g6 := _load("10.3")
+	g6.profile.air_sup_idx = 3
+	g6.profile.weather_state = "Fair"
+	var air_unit := "IC5672"
+	var terr_err := ""
+	for k in g6.hexes:
+		var kk := str(k)
+		var h: Dictionary = g6.hexes[kk]
+		if not bool(h.get("playable", false)):
+			continue
+		if _settle(h) == "None" and str(h.get("natural", "")) != "Mountain":
+			continue
+		if not g6.hex_units(kk).is_empty() or not _no_enemy(g6, kk, "nato"):
+			continue
+		var near := false
+		for uid in g6.unit_state:
+			var u := str(uid)
+			if g6.unit_side(u) != "nato" or not g6.is_alive(u):
+				continue
+			var ux := str(g6.unit_state[u]["hex"])
+			if ux != "" and HexGrid.distance(ux, kk) <= 3:
+				near = true
+				break
+		if not near:
+			continue
+		var rr: Dictionary = g6.profile.landing_can(g6, "nato", air_unit, kk, "air")
+		if not bool(rr.get("ok", false)) and str(rr.get("error", "")).contains("Major City") \
+				or str(rr.get("error", "")).contains("Mountain"):
+			terr_err = str(rr.get("error", ""))
+			break
+	check_true("7.6b: airborne blocked by City/Mountain", terr_err != "")
+	# 刚空降而来的单位不能当锚点：把落点 3 格内的北约单位全标成刚空降
+	var g7 := _load("10.3")
+	g7.profile.air_sup_idx = 3
+	g7.profile.weather_state = "Fair"
+	var h7 := _airdrop_hex(g7, "nato")
+	check_true("anchor hex found for the air-drop-anchor test", h7 != "")
+	var mod7 = g7.profile.landing_module()
+	for uid in g7.unit_state:
+		var u := str(uid)
+		if g7.unit_side(u) == "nato" and g7.is_alive(u):
+			var ux := str(g7.unit_state[u]["hex"])
+			if ux != "" and HexGrid.distance(ux, h7) <= 3:
+				mod7.air_dropped[u] = true
+	_err_has("7.6b: an air-dropped unit is not an anchor",
+		g7.profile.landing_can(g7, "nato", "IC5672", h7, "air"), "3 格内")
+
+
+# ---------------------------------------------------------------- 7.6c amphibious
+func _test_amphibious_rules() -> void:
+	var gs := _load("10.3")
+	var mod = gs.profile.landing_module()
+	# 城市沿海格：无友军占 + 非 Commando → 拒绝
+	var city_coast := ""
+	var open_coast := ""
+	for k in gs.hexes:
+		var kk := str(k)
+		var h: Dictionary = gs.hexes[kk]
+		if not bool(h.get("playable", false)) or not mod.is_coastal(gs, kk):
+			continue
+		if not gs.hex_units(kk).is_empty() or not _no_enemy(gs, kk, "wp"):
+			continue
+		var settle := _settle(h)
+		if (settle == "City" or settle == "Major City") and city_coast == "":
+			city_coast = kk
+		if settle == "None" and open_coast == "":
+			open_coast = kk
+	check_true("found a city coastal hex", city_coast != "")
+	check_true("found an open coastal hex", open_coast != "")
+	if city_coast != "":
+		_err_has("7.6c: city coast needs friend or commando",
+			gs.profile.landing_can(gs, "wp", "IC5549", city_coast, "amp"), "Commando")
+	# 同一格放一个友军 → 允许
+	gs._place_unit("IC5505", city_coast, false)
+	mod.pool["wp"].erase(mod.find("wp", "IC5505"))
+	check_true("7.6c: friendly-occupied city coast allowed",
+		bool(gs.profile.landing_can(gs, "wp", "IC5549", city_coast, "amp").get("ok", false)))
+	# 堆叠满（2 个计堆叠单位）→ 拒绝
+	if open_coast != "":
+		var moved := 0
+		for uid in gs.unit_state:
+			if moved >= 2:
+				break
+			var u := str(uid)
+			if gs.unit_side(u) != "wp" or not gs.is_alive(u):
+				continue
+			if gs.hex_units(str(gs.unit_state[u]["hex"])).size() != 1:
+				continue
+			gs.unit_state[u]["hex"] = open_coast
+			moved += 1
+		check("two WP units stacked on the beach", gs.hex_units(open_coast).size(), 2)
+		_err_has("7.6a: stacking limit applies",
+			gs.profile.landing_can(gs, "wp", "IC5549", open_coast, "amp"), "堆叠")
+
+
+# ---------------------------------------------------------------- 7.6e + snapshot
+func _test_entry_rolls_and_snapshot() -> void:
+	var gs := _load("10.3")
+	var mod = gs.profile.landing_module()
+	var mun = gs.profile.munitions
+	var hx := ""
+	for k in gs.hexes:
+		var kk := str(k)
+		var h: Dictionary = gs.hexes[kk]
+		if not bool(h.get("playable", false)):
+			continue
+		if _settle(h) != "None":
+			continue
+		if not gs.hex_units(kk).is_empty() or not _no_enemy(gs, kk, "wp"):
+			continue
+		if mod.is_coastal(gs, kk):
+			hx = kk
+			break
+	check_true("coastal hex for the 7.6e test", hx != "")
+	# 放一枚敌投的 Chem 标记（7.5e 会在回合末清，这里直接摆）
+	mun.chem[hx] = {"by": "nato", "serial": 1}
+	gs.dice = [1]
+	gs.cursor = 0
+	var r: Dictionary = gs.profile.landing_do(gs, "wp", "IC5549", hx, "amp")
+	check_true("7.6e: Chem marker does not preclude landing", bool(r.get("ok", false)))
+	check("unit sits on the marked hex", gs.hex_units(hx).has("IC5549"), true)
+	check_true("7.5d entry roll recorded on landing", mun.rolled.size() > 0)
+	check("7.5d roll 1 → no step loss", bool(gs.unit_state["IC5549"].get("step_loss", false)), false)
+	# 快照 / 还原
+	var snap: Dictionary = gs.profile.capture_work_state()
+	var pool_n: int = mod.pool_for("wp").size()
+	var gs2 := _load("10.3")
+	gs2.profile.restore_work_state(snap)
+	check("snapshot keeps the pool size", gs2.profile.landing_module().pool_for("wp").size(), pool_n)
+	check("snapshot keeps the landed flag", bool(gs2.profile.landing_module().landed.get("IC5549", false)), true)
+	check("snapshot keeps beach_landed", gs2.profile.landing_module().beach_landed.has("IC5549"), true)
+
+
+func _init() -> void:
+	_test_pool()
+	_test_one_landing()
+	_test_negative_rules()
+	_test_airdrop_rules()
+	_test_amphibious_rules()
+	_test_entry_rolls_and_snapshot()
+	print("SUMMARY passes=%d fails=%d" % [passes, fails])
+	quit(1 if fails > 0 else 0)
+

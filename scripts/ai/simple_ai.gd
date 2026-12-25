@@ -25,6 +25,8 @@ var _queue: Array = []
 var _queue_idx := 0
 var _queue_phase := -1
 var _tried := {}
+var _land_key := ""
+var _land_tried: Dictionary = {}
 ## 1.6e：已声明的目标要先把本格声明炮兵打完，不能因中途重排目标把已声明炮兵留空。
 var _barrage_lock := ""
 
@@ -219,6 +221,10 @@ func step() -> Dictionary:
 		if scoped:
 			return {"acted": false}
 		return _step_special_munitions()
+	if ph == GameState.Phase.LANDINGS:
+		if scoped:
+			return {"acted": false}
+		return _step_landings()
 	if ph == GameState.Phase.ROAD_MARCH:
 		# 只走道路行军的合法范围，普通移动阶段另排一次队。
 		var acted := _step_move()
@@ -241,7 +247,7 @@ func step() -> Dictionary:
 
 func report() -> String:
 	var parts: Array[String] = []
-	for key in ["barrage", "air", "reinforcement", "combat", "overrun", "move"]:
+	for key in ["barrage", "air", "landing", "reinforcement", "combat", "overrun", "move"]:
 		if int(counts.get(key, 0)) > 0:
 			parts.append("%s %d" % [_label(key), int(counts[key])])
 	return " · ".join(parts)
@@ -251,6 +257,7 @@ func _label(key: String) -> String:
 	match key:
 		"barrage": return "炮击"
 		"air": return "空袭"
+		"landing": return "登陆"
 		"reinforcement": return "增援"
 		"combat": return "战斗"
 		"overrun": return "突袭"
@@ -268,6 +275,75 @@ func _ai_air_module():
 	if not state.profile.has_method("air_war_module"):
 		return null
 	return state.profile.air_war_module()
+
+
+# ------------------------------------------------------------------ 登陆 (7.6)
+## 作品层登记了 `landing_module()` 才走这个分支（L1 不写作品名）。
+func _ai_landing_module():
+	if state == null or state.profile == null:
+		return null
+	if state.phase != GameState.Phase.LANDINGS:
+		return null
+	if not state.profile.has_method("landing_module"):
+		return null
+	return state.profile.landing_module()
+
+
+## 7.6：简单 AI 每次落地一个盒内单位（先两栖——不受天气/空优限制，再空降），
+## 落点取「离最近友军最近」的合法格；没得落就结束阶段（登陆是可选的）。
+func _step_landings() -> Dictionary:
+	var mod = _ai_landing_module()
+	if mod == null:
+		return {"acted": false}
+	var key := "%d|%s|%s" % [int(state.turn), side, state.phase_key()]
+	if key != _land_key:
+		_land_key = key
+		_land_tried = {}
+	for e in mod.pool_for(side):
+		var iid := str(e.get("iid", ""))
+		if _land_tried.has(iid):
+			continue
+		var kinds: Array = []
+		if bool(e.get("amp", false)):
+			kinds.append("amp")
+		if bool(e.get("air", false)):
+			kinds.append("air")
+		for kind in kinds:
+			var hexes: Array = state.profile.landing_eligible(state, side, iid, kind)
+			if hexes.is_empty():
+				continue
+			var hx := _pick_landing_hex(hexes)
+			var r: Dictionary = state.profile.landing_do(state, side, iid, hx, kind)
+			if bool(r.get("ok", false)):
+				counts["landing"] = int(counts.get("landing", 0)) + 1
+				log_lines.append("登陆 %s → %s（%s）" % [state.unit_name(iid), hx,
+					"空降" if kind == "air" else "两栖"])
+				return {"acted": true}
+		_land_tried[iid] = true
+	return {"acted": false}
+
+
+## 落点：离最近友军最近的那格（聚集兵力），并列取先出现的。
+func _pick_landing_hex(hexes: Array) -> String:
+	var best := str(hexes[0])
+	var best_d := 999
+	for hx in hexes:
+		var k := str(hx)
+		var d := 999
+		for uid in state.unit_state:
+			var us: Dictionary = state.unit_state[str(uid)]
+			if bool(us.get("eliminated", false)):
+				continue
+			var ux := str(us.get("hex", ""))
+			if ux == "" or ux == k:
+				continue
+			var dd := HexGrid.distance(ux, k)
+			if dd < d:
+				d = dd
+		if d < best_d:
+			best_d = d
+			best = k
+	return best
 
 
 # ------------------------------------------------------------------ 特种弹药 (7.5)

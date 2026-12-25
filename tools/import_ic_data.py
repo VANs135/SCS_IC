@@ -532,6 +532,16 @@ def expand_unit_ids(e):
     return out
 
 
+# 单番号行映射修正（按算子印面核过）：OOA 摘要把下面两枚旅的 `unit` 绑成了别的算子
+# （`194` → 1/1Arm Arm Bde (2) 或 2/4 Arm Bde (2)；`197` → 255/5 Mech Bde 或 2/1Cav Mech Bde）。
+# 印面：IC5709「194」装甲旅 7-5-9；IC5710「197」机械化步兵旅 4-4-8。
+# 键 = OOA 行的 raw 原文（括号里就是印面番号），只改单番号行的绑定，其他字段照旧。
+REINF_UNIT_FIX = {
+    "7-5-9 US Arm Bde (194)": "IC5709",
+    "4-4-8 US Mech Inf Bde (197)": "IC5710",
+}
+
+
 def build_reinf(scen_id, war_base):
     """把 OOA 增援拆成三股：
 
@@ -545,13 +555,18 @@ def build_reinf(scen_id, war_base):
     ground, special, air = {}, {}, []
     if not bs:
         return [], [], []
-    n_multi = n_expanded = n_air_count = 0
+    n_multi = n_expanded = n_air_count = n_fixed = 0
     unresolved = []
     for side, sd in bs.get("sides", {}).items():
         for e in sd.get("entries", []):
             uid = e.get("unit")
             if not uid:
                 continue
+            fix = REINF_UNIT_FIX.get(str(e.get("raw", "")).strip())
+            if fix and fix in umap and len(e.get("labels") or []) == 1:
+                e = dict(e, unit=fix)
+                uid = fix
+                n_fixed += 1
             u = umap.get(uid) or {}
             mode, tn = parse_turn(e.get("turn", "1"))
             # engine turn model：Run-Up 回合 = 回合号 1..war_base（印面 "Run Up N" 原样落 N），
@@ -619,8 +634,8 @@ def build_reinf(scen_id, war_base):
                          key=lambda b: (b["turn"], b["side"], str(b.get("formation", ""))))
     special_list = sorted(special.values(), key=lambda b: (b["turn"], b["side"]))
     air_list = sorted(air, key=lambda a: (a["turn"], a["side"]))
-    log("REINF %s multiRows=%d expanded=%d unresolved=%d airExtra=%d" % (
-        scen_id, n_multi, n_expanded, len(unresolved), n_air_count))
+    log("REINF %s multiRows=%d expanded=%d unresolved=%d airExtra=%d unitFix=%d" % (
+        scen_id, n_multi, n_expanded, len(unresolved), n_air_count, n_fixed))
     for row in unresolved:
         log("REINF-UNRESOLVED %s %s" % (scen_id, row))
     return ground_list, special_list, air_list

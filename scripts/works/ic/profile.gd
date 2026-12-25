@@ -634,6 +634,31 @@ func set_special_choice(uid: String, choice: String) -> void:
 		special_choice[uid] = choice
 
 
+## 2.3b：某一枚当前预设（未设过 = 默认 "box" 进 Special Assets Box）。
+func special_choice_of(uid: String) -> String:
+	return "regular" if str(special_choice.get(uid, "box")) == "regular" else "box"
+
+
+## 2.3b：本剧本 OOA 列进 Special Assets 的全部候选（按到达先后），给选项窗逐枚二选一。
+## 每项：{side, period, periodTurn, unitId, name, class, choice}。
+func special_candidates() -> Array:
+	var out: Array = []
+	for b in scenario.get("specialReinforcements", []):
+		var side := str(b.get("side", ""))
+		for u in b.get("units", []):
+			var uid := str(u.get("unitId", ""))
+			if uid == "":
+				continue
+			out.append({
+				"side": side, "period": str(b.get("period", "war")),
+				"periodTurn": int(b.get("periodTurn", 0)),
+				"unitId": uid, "name": str(u.get("name", uid)),
+				"class": str(u.get("class", "")),
+				"choice": special_choice_of(uid),
+			})
+	return out
+
+
 ## 2.3b：一个到期的 Special Assets 批 —— 进盒（当回合可用）或转普通增援（回合末按 5.3b 进场）。
 func _apply_special_batch(state, b: Dictionary) -> void:
 	var side := str(b.get("side", ""))

@@ -632,6 +632,7 @@ func _ready() -> void:
 	_build_spec_window()
 	_build_land_window()
 	_build_runup_window()
+	_build_ic_opt_window()
 
 	state = GameState.new()
 	_air_split_closed.clear()
@@ -5716,6 +5717,12 @@ func _build_tools() -> void:
 	toggle_supply = _tool_button("补给范围", 74)
 	toggle_supply.pressed.connect(func(): _toggle_overlay("supply"))
 	h.add_child(toggle_supply)
+
+	# 作品选项（IC 9.1 / 2.3b）：只有带选项钩子的作品才显出来。
+	ic_opt_btn = _tool_button("作品选项", 62)
+	ic_opt_btn.visible = false
+	ic_opt_btn.pressed.connect(_ic_opt_toggle)
+	h.add_child(ic_opt_btn)
 
 	# 撤回常驻右上角右二位置（菜单左侧），底栏只留阶段与图层开关。
 	undo_button = _tool_button("撤回", 50)
@@ -10906,6 +10913,7 @@ func _refresh() -> void:
 	_refresh_spec_window()
 	_refresh_land_window()
 	_refresh_runup_window()
+	_refresh_ic_opt_window()
 	# 防空 pending 会挂起进攻方的撤回键，并把顶栏交给防守方；放在空气窗之后统一刷新。
 	_refresh_toggles()
 	if phase_chip_label != null:
@@ -14920,6 +14928,168 @@ func _land_kinds_of(e) -> Array:
 	if bool(e.get("amp", false)):
 		out.append("amp")
 	return out
+
+
+# ================================================================ 作品选项窗（IC 9.1 / 2.3b）
+var ic_opt_btn: Button
+var ic_opt_window: PanelContainer
+var ic_opt_title: Label
+var ic_opt_info: Label
+var ic_opt_list: VBoxContainer
+var ic_opt_pomcus_btn: Button
+var ic_opt_sig := ""
+
+
+## 带选项钩子的作品（IC profile：special_candidates / set_pomcus_enabled）才出这块面板。
+func _ic_opt_mod():
+	if state == null or state.profile == null:
+		return null
+	if not state.profile.has_method("special_candidates") \
+			or not state.profile.has_method("set_pomcus_enabled"):
+		return null
+	return state.profile
+
+
+func _ic_opt_fit() -> void:
+	if ic_opt_window == null:
+		return
+	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
+	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
+	var w := minf(330.0, maxf(260.0, vw - 20.0))
+	ic_opt_window.size = Vector2(w, clampf(vh - 110.0, 200.0, 460.0))
+	ic_opt_window.position = Vector2(maxf(10.0, vw - w - 14.0), 46.0)
+
+
+func _build_ic_opt_window() -> void:
+	ic_opt_window = PanelContainer.new()
+	ic_opt_window.add_theme_stylebox_override("panel", _style(
+		Color(0.060, 0.078, 0.090, 0.97), Color(0.34, 0.56, 0.72, 1.0), 8))
+	ic_opt_window.visible = false
+	ic_opt_window.z_index = 32
+	add_child(ic_opt_window)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	ic_opt_window.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	margin.add_child(box)
+	ic_opt_title = Label.new()
+	ic_opt_title.add_theme_font_size_override("font_size", 11)
+	ic_opt_title.add_theme_color_override("font_color", Color(0.62, 0.86, 0.98))
+	box.add_child(ic_opt_title)
+	ic_opt_pomcus_btn = _airbox_btn("", false)
+	ic_opt_pomcus_btn.pressed.connect(_ic_opt_toggle_pomcus)
+	box.add_child(ic_opt_pomcus_btn)
+	ic_opt_info = Label.new()
+	ic_opt_info.custom_minimum_size.x = 240
+	ic_opt_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ic_opt_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ic_opt_info.add_theme_font_size_override("font_size", 9)
+	ic_opt_info.add_theme_color_override("font_color", Color(0.84, 0.86, 0.78))
+	box.add_child(ic_opt_info)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	ic_opt_list = VBoxContainer.new()
+	ic_opt_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ic_opt_list.add_theme_constant_override("separation", 2)
+	scroll.add_child(ic_opt_list)
+
+
+func _ic_opt_toggle() -> void:
+	if ic_opt_window == null:
+		return
+	ic_opt_window.visible = not ic_opt_window.visible
+	ic_opt_sig = ""
+	_refresh()
+
+
+## 9.1 可选开关：开 = US/CA 增援按印面 9.1 历史 POMCUS 点名格入场。
+func _ic_opt_toggle_pomcus() -> void:
+	var prof = _ic_opt_mod()
+	if prof == null:
+		return
+	prof.set_pomcus_enabled(not bool(prof.pomcus_enabled))
+	_toast("9.1 历史 POMCUS：%s" % ("开" if bool(prof.pomcus_enabled) else "关"))
+	ic_opt_sig = ""
+	_refresh()
+
+
+## 2.3b 二选一：某一枚候选在「进 Special Assets Box」与「普通增援（5.3b）」之间切换。
+func _ic_opt_toggle_special(uid: String) -> void:
+	var prof = _ic_opt_mod()
+	if prof == null or uid == "":
+		return
+	var nxt := "box" if str(prof.special_choice_of(uid)) == "regular" else "regular"
+	prof.set_special_choice(uid, nxt)
+	_toast("%s：%s" % [state.unit_name(uid),
+		"进 Special Assets Box" if nxt == "box" else "转普通增援（5.3b，失去登陆能力）"])
+	ic_opt_sig = ""
+	_refresh()
+
+
+func _refresh_ic_opt_window() -> void:
+	var prof = _ic_opt_mod()
+	if ic_opt_btn != null:
+		ic_opt_btn.visible = prof != null
+	if ic_opt_window == null:
+		return
+	if prof == null:
+		ic_opt_window.visible = false
+		ic_opt_sig = ""
+		return
+	if ic_opt_btn != null:
+		_paint_toggle(ic_opt_btn, ic_opt_window.visible)
+	if not ic_opt_window.visible:
+		return
+	_ic_opt_fit()
+	var bits: Array = []
+	for it in prof.special_candidates():
+		bits.append("%s:%s" % [str(it.get("unitId", "")), str(it.get("choice", ""))])
+	var sig := "%d|%s|%s|%s" % [int(prof.era()), str(bool(prof.pomcus_enabled)),
+		str(state.phase_key()), ",".join(bits)]
+	if sig == ic_opt_sig:
+		return
+	ic_opt_sig = sig
+	_fill_ic_opt_window(prof)
+
+
+func _fill_ic_opt_window(prof) -> void:
+	ic_opt_title.text = "铁幕选项（9.1 · 2.3b）"
+	var on := bool(prof.pomcus_enabled)
+	ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：%s" % [int(prof.era()), "开" if on else "关"]
+	ic_opt_pomcus_btn.tooltip_text = "可选规则 9.1：开 → US/CA 增援改在印面点名的 POMCUS 格入场"
+	_choice_button(ic_opt_pomcus_btn, on)
+	ic_opt_info.text = "9.1 默认关：开 → US/CA 增援按印面 9.1 点名 POMCUS 格入场，未列单位照 5.3b。\n" \
+		+ "2.3b：OOA 列 Special Assets 的候选逐枚二选一 —— 进盒（到达即入盒，当回合可登陆）" \
+		+ "或普通增援（回合末按 5.3b 进场，永久失去登陆能力）。"
+	for c in ic_opt_list.get_children():
+		ic_opt_list.remove_child(c)
+		c.queue_free()
+	var side_names := {"nato": "北约", "wp": "华约"}
+	for it in prof.special_candidates():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3)
+		ic_opt_list.add_child(row)
+		var choice := str(it.get("choice", "box"))
+		var lbl := _airbox_cell("%s T%d · %s%s" % [
+			str(side_names.get(str(it.get("side", "")), str(it.get("side", "")))),
+			int(it.get("periodTurn", 0)), str(it.get("name", it.get("unitId", ""))),
+			"" if str(it.get("period", "")) == "war" else "（Run-Up）"],
+			Color(0.88, 0.90, 0.80), 9)
+		row.add_child(lbl)
+		var b := _airbox_btn("进盒" if choice == "box" else "普通增援", choice == "box", 74.0)
+		b.tooltip_text = "点一下切换：进 Special Assets Box / 转普通增援（5.3b）"
+		var uid := str(it.get("unitId", ""))
+		b.pressed.connect(func(): _ic_opt_toggle_special(uid))
+		row.add_child(b)
+	if ic_opt_list.get_child_count() == 0:
+		ic_opt_list.add_child(_airbox_cell("本剧本 OOA 没有列进 Special Assets 的候选单位（2.3b）。",
+			Color(0.72, 0.72, 0.66), 9))
 
 
 # ---------------------------------------------------------------- Run Up（6.0–6.2）

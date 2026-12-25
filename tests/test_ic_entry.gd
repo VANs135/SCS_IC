@@ -608,6 +608,54 @@ func _test_scenario_start_reset() -> void:
 	check("on_scenario_start clears arrival_done", prof.arrival_done.size(), 0)
 
 
+# ---------------------------------------------------------------- 单番号行映射修正（印面 194 / 197）
+func _test_single_label_fix() -> void:
+	# 10.5/10.6（1983）：war T5 的 194/197 → IC5709 / IC5710（印面 7-5-9 装甲旅 / 4-4-8 机步旅）
+	var a := _load("10.5")
+	var ids := _ground_ids(a)
+	check_true("10.5 war T5 carries 194 via IC5709", ids.has("IC5709"))
+	check_true("10.5 war T5 carries 197 via IC5710", ids.has("IC5710"))
+	check("10.5 no longer references IC5593 (194 was mis-bound)", ids.has("IC5593"), false)
+	check("10.5 no longer references IC5667 (197 was mis-bound)", ids.has("IC5667"), false)
+	var t5 := {}
+	for b in a.scenario.get("reinforcements", []):
+		if str(b.get("side", "")) == "nato" and int(b.get("periodTurn", 0)) == 5 \
+				and str(b.get("formation", "")) == "":
+			t5 = b
+	var t5_ids: Array = []
+	for u in t5.get("units", []):
+		t5_ids.append(str(u.get("unitId", "")))
+	check_true("10.5 war T5 batch holds both 194 and 197", t5_ids.has("IC5709") and t5_ids.has("IC5710"))
+	a.profile.set_pomcus_enabled(true)
+	check("9.1 on (1983): IC5709 (194) → Pirmasens 22.30",
+		str(a.profile._pomcus_hexes().get("IC5709", "")), "22.30")
+	check("9.1 on (1983): IC5710 (197) → Pirmasens 22.30",
+		str(a.profile._pomcus_hexes().get("IC5710", "")), "22.30")
+	# 10.7/10.8（1989）同两行同样改绑；256 那行仍归 5 US Inf Div 的 IC5667
+	var c := _load("10.7")
+	var cids := _ground_ids(c)
+	check_true("10.7 war T5 carries 194 via IC5709", cids.has("IC5709"))
+	check_true("10.7 war T5 carries 197 via IC5710", cids.has("IC5710"))
+	check("10.7 no longer references IC5662 (194 was mis-bound)", cids.has("IC5662"), false)
+	check("10.7 no longer references IC5580 (197 was mis-bound)", cids.has("IC5580"), false)
+	var b256 := {}
+	for b in c.scenario.get("reinforcements", []):
+		if str(b.get("side", "")) == "nato" and int(b.get("periodTurn", 0)) == 8 \
+				and str(b.get("formation", "")) == "5 US Inf Div":
+			b256 = b
+	var ids256: Array = []
+	for u in b256.get("units", []):
+		ids256.append(str(u.get("unitId", "")))
+	check("10.7 war T8 5 US Inf Div keeps the 256 brigade on IC5667", ids256, ["IC5667"])
+	c.profile.set_pomcus_enabled(true)
+	check("9.1 on (1989): IC5709 → Pirmasens 22.30",
+		str(c.profile._pomcus_hexes().get("IC5709", "")), "22.30")
+	check("9.1 on (1989): IC5710 → Pirmasens 22.30",
+		str(c.profile._pomcus_hexes().get("IC5710", "")), "22.30")
+	check("9.1 on (1989): IC5667 (256) still → Emmen 43.30",
+		str(c.profile._pomcus_hexes().get("IC5667", "")), "43.30")
+
+
 func _init() -> void:
 	_test_data_streams()
 	_test_categories()
@@ -619,6 +667,7 @@ func _init() -> void:
 	_test_runup_arrivals()
 	_test_arrival_timing_shape()
 	_test_pomcus_option()
+	_test_single_label_fix()
 	_test_scenario_start_reset()
 	print("IC ENTRY  pass=%d fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)

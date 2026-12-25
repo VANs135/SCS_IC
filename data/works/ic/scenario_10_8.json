@@ -2262,17 +2262,17 @@
      "group": ""
     },
     {
-     "unitId": "IC5662",
+     "unitId": "IC5709",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": ""
     },
     {
-     "unitId": "IC5580",
+     "unitId": "IC5710",
      "stepLoss": false,
      "nation": "us",
-     "class": "mech_infantry",
+     "class": "armor",
      "group": ""
     }
    ],

@@ -48,6 +48,10 @@ func _run() -> void:
 	var gs := DiceState.new()
 	check_true("load 10.3", gs.load_work(WORK_ID, "10.3", 1))
 	var p = gs.profile
+	# 6.0 / 1.2a：10.3 也从 Run-Up 开局；本用例验战争回合的空战/地面打击 AI，先切 war 重开回合一。
+	p.mode = "war"
+	p.war_turn = 1
+	gs._begin_turn()
 	var aw = p.airwar
 	check("starts in airWar", gs.phase_key(), "airWar")
 	check("active side wp", gs.active_side, "wp")

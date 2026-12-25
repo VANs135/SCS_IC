@@ -375,7 +375,22 @@ def build_units_setup(s):
     return out
 
 
-def build_reinf(scen_id):
+def war_turn_base(scen_id):
+    """1.2a / 6.2b：所有剧本都从 Run-Up 开局（6.0），战争回合 1 排在 Run-Up 之后。
+    名义 Run-Up 长度 = 该剧本 OOA 里印的最大 "Run Up N" 回合号（没有 Run-Up 增援为 0）。"""
+    bs = by_scen.get(scen_id) or {}
+    mx = 0
+    for side, sd in bs.get("sides", {}).items():
+        for e in sd.get("entries", []):
+            if not e.get("unit"):
+                continue
+            mode, tn = parse_turn(e.get("turn", "1"))
+            if mode == "runup" and tn > mx:
+                mx = tn
+    return mx
+
+
+def build_reinf(scen_id, war_base):
     bs = by_scen.get(scen_id)
     if not bs:
         return []
@@ -386,13 +401,9 @@ def build_reinf(scen_id):
             if not uid:
                 continue
             mode, tn = parse_turn(e.get("turn", "1"))
-            # engine turn model: run-up turns 1..5 nominal, war turns 6..15.
-            # 1962+ scenarios start at war -> war turn N maps to engine turn N.
-            era = idx.get(scen_id, {}).get("era")
-            if era == 1945:
-                eng_turn = tn if mode == "runup" else 5 + tn
-            else:
-                eng_turn = tn if mode == "war" else tn
+            # engine turn model：Run-Up 回合 = 回合号 1..war_base（印面 "Run Up N" 原样落 N），
+            # 战争回合 N 名义落在 war_base + N；开战时 6.3 会按 periodTurn 重新落到 epoch + N。
+            eng_turn = tn if mode == "runup" else war_base + tn
             loc = e.get("location")
             # 6.2b：OOA 印面把 Run-Up 增援写成 "Run Up N"，其余为战争回合增援。
             # 引擎按 period/periodTurn 记两套序号（开战时战争回合从 1 重排，见 6.3）。
@@ -408,17 +419,15 @@ def build_reinf(scen_id):
     return sorted(batches.values(), key=lambda b: (b["turn"], b["side"]))
 
 
-# 4.3e：1945 两本只有 Run-Up 差异，其余（双倍 MA / 续掷骰结束值）逐本按原文，
-# 不写进作品层（profile 层不出现剧本号）。
+# 4.3e：只有 10.1 / 10.2 的 Run-Up 有数值差异（双倍 MA / 续掷骰结束值），逐本按原文，
+# 不写进作品层（profile 层不出现剧本号）；其余剧本走 6.0f 默认值。
 RUNUP_PATCH = {
     "10.1": {"nato": {"doubleMa": True}, "refs": ["4.3e", "IC-10.1"]},
     "10.2": {"nato": {"continuationEndsOn": [1, 2, 3]}, "refs": ["4.3e", "IC-10.2"]},
 }
 
 
-def build_runup(scen_id, era):
-    if era != 1945:
-        return {}
+def build_runup(scen_id):
     patch = RUNUP_PATCH.get(scen_id)
     if not patch:
         return {}
@@ -578,12 +587,11 @@ for sid in scen_ids:
         log("BOXES %s none" % sid)
     era = s.get("era") or idx.get(sid, {}).get("era") or 1962
     first_side = s.get("firstSide") or ("nato" if era == 1945 else "wp")
-    if era == 1945:
-        first_turn, last_turn = 1, 15  # 5 run-up (nominal) + 10 war
-        weather = "Fair"
-    else:
-        first_turn, last_turn = 1, 10
-        weather = "Fair"
+    # 1.2a / 6.0：所有剧本都从 Run-Up 开局（回合 1）；名义末回合 = 名义 Run-Up 长度 + 战争回合数。
+    war_base = war_turn_base(sid)
+    war_turns = int((s.get("victory") or {}).get("warTurns") or 10)
+    first_turn, last_turn = 1, war_base + war_turns
+    weather = "Fair"
     miss = sorted({u["hex"] for u in units_setup if u["hex"] and u["hex"] not in hexes})
     hex_not_in_map[sid] = miss
     out = {
@@ -594,8 +602,8 @@ for sid in scen_ids:
         "weather": weather, "weatherAutomatic": False,
         "initiative": first_side, "firstSide": first_side,
         "units": units_setup,
-        "reinforcements": build_reinf(sid),
-        "runUp": build_runup(sid, era),
+        "reinforcements": build_reinf(sid, war_base),
+        "runUp": build_runup(sid),
         "victory": build_victory(s),
         "airStrikes": {"nato": 0, "wp": 0},
         "setupFromScenario": inherit,

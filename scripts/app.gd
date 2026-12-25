@@ -14927,6 +14927,7 @@ var runup_window: PanelContainer
 var runup_title: Label
 var runup_info: Label
 var runup_list: VBoxContainer
+var runup_end_btn: Button
 var runup_sig := ""
 
 
@@ -15000,9 +15001,9 @@ func _build_runup_window() -> void:
 	var roll_btn := _spec_btn("掷续掷骰（6.0f）", true, 0.0)
 	roll_btn.pressed.connect(_runup_roll)
 	bar.add_child(roll_btn)
-	var end_btn := _spec_btn("宣布结束", false, 78.0)
-	end_btn.pressed.connect(_runup_end)
-	bar.add_child(end_btn)
+	runup_end_btn = _spec_btn("宣布结束", false, 78.0)
+	runup_end_btn.pressed.connect(_runup_end)
+	bar.add_child(runup_end_btn)
 
 
 func _runup_roll() -> void:
@@ -15011,10 +15012,16 @@ func _runup_roll() -> void:
 	var r: Dictionary = state.profile.runup_finish_stack(state)
 	if not bool(r.get("ok", false)):
 		_toast(str(r.get("reason", "现在不能掷续掷骰")))
+		_refresh()
+		return
+	var ended := bool(r.get("ended", false))
+	_toast("续掷骰 %d：%s" % [int(r.get("roll", 0)),
+		"移动阶段结束" if ended else "可再动任一堆或宣布结束"])
+	if ended:
+		# 6.0f：骰 1 → 本方的 Movement Phase 完成，直接过段（不再让玩家再点一次结束阶段）。
+		_on_action("end")
 	else:
-		_toast("续掷骰 %d：%s" % [int(r.get("roll", 0)),
-			"移动阶段结束" if bool(r.get("ended", false)) else "可再动任一堆或宣布结束"])
-	_refresh()
+		_refresh()
 
 
 func _runup_end() -> void:
@@ -15023,7 +15030,10 @@ func _runup_end() -> void:
 	var r: Dictionary = state.profile.runup_declare_done(state)
 	if not bool(r.get("ok", false)):
 		_toast(str(r.get("reason", "现在不能结束")))
-	_refresh()
+		_refresh()
+		return
+	# 6.0f：宣布结束 → 本方移动阶段到此为止。
+	_on_action("end")
 
 
 func _runup_assemble(hx: String) -> void:
@@ -15047,8 +15057,8 @@ func _refresh_runup_window() -> void:
 		return
 	runup_window.visible = true
 	_runup_fit()
-	var sig := "%s|%s|%s|%s|%d|%d" % [state.phase_key(), str(state.active_side),
-		str(mod.open_hex), str(mod.pending_roll), int(mod.openings.size()), int(mod.assembled.size())]
+	var sig := "%s|%s|%s|%s|%s|%d|%d" % [state.phase_key(), str(state.active_side),
+		str(mod.open_hex), str(mod.pending_roll), str(mod.done), int(mod.openings.size()), int(mod.assembled.size())]
 	if sig == runup_sig:
 		return
 	runup_sig = sig
@@ -15077,6 +15087,9 @@ func _fill_runup_window(mod) -> void:
 	if str(mod.open_hex) != "":
 		info += "；已动单位 %d 个。" % int(mod.openings.size())
 	runup_info.text = info
+	if runup_end_btn != null:
+		# 6.0f：一堆动完还没掷续掷骰（或这堆还在动）时不能宣布结束。
+		runup_end_btn.disabled = bool(mod.done) or bool(mod.pending_roll) or str(mod.open_hex) != ""
 	# 6.2a：本方还有减损单位的格（可整备），一格一行。
 	var rows: Array = []
 	for raw in state.unit_state:

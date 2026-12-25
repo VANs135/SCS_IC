@@ -158,7 +158,7 @@ func phase_end_block(state) -> String:
 		return "空战未完成：指派 → 空优 → 潜在损失检定 → 损失结算"
 	if mode == "runup" and state.phase == state.Phase.MOVEMENT \
 			and (runup.open_hex != "" or runup.pending_roll):
-		return "6.0f：这一堆动完要先掷续掷骰（或先宣布结束本阶段）"
+		return "6.0f：这一堆动完要先掷续掷骰"
 	if state.phase == state.Phase.SPECIAL_MUNITIONS and munitions.stage != "done":
 		var cur: String = str(munitions.cur_side())
 		return "特种弹药阶段未完成：%s 还没收尾（释放 / 核化打击后点【完成本方】）" % side_name(cur)
@@ -194,8 +194,8 @@ func on_scenario_start(state) -> void:
 	# 1.3：Run-Up 回合从第 1 回合起（张力从 0 起，6.1）。
 	runup_turn = 1
 	war_turn = 1
-	# Early-era scenarios open in Run-Up (tension 0); 1962+ open at war.
-	mode = "runup" if era() <= era_split() else "war"
+	# 6.0 / 1.2a：所有剧本都从 Run-Up 开局（张力 0）；开战（6.3）时才切到 war。
+	mode = "runup"
 	if state != null:
 		state.weather = "clear"
 	# 7.3 / 2.3: air units start in their side's Available Box (from scenario airUnits).
@@ -501,10 +501,7 @@ func runup_assemble(state, hx: String) -> Dictionary:
 
 
 func runup_declare_done(state) -> Dictionary:
-	if runup.done:
-		return {"ok": false, "reason": "本阶段已结束"}
-	runup.declare_done(state)
-	return {"ok": true}
+	return runup.declare_done(state)
 
 
 ## 10 个战争回合（1.2a）；空战模块按 tracks 数据给出上限。
@@ -534,6 +531,11 @@ func on_player_turn_end(state, side: String) -> void:
 				_outbreak(state)
 			else:
 				runup_turn += 1
+				# 1.2a：Run-Up 回合数可变、战争回合固定 —— 还没开战时末回合跟着 Run-Up 往后挪
+				# （下一回合起至少还能再打 war_turn_cap() 个），否则 Run-Up 拖过名义长度，
+				# 会在 _end_player_turn 的末回合判定里被提前终局。开战后 outbreak() 会重设。
+				scenario["lastTurn"] = max(int(scenario.get("lastTurn", 0)),
+					int(state.turn) + 1 + war_turn_cap())
 	else:
 		# War: 1.4 Turn End 顺序：NATO Collapse Check（8.2）→ Chem 标记移除（7.5d）。
 		if side == _second_side():
@@ -561,7 +563,6 @@ func _outbreak(state) -> void:
 		+ "战争增援重排 %d 批、回合标记重置为战争回合 1（末回合 %d）" % [
 			int(r.get("retimed", 0)), int(r.get("lastTurn", 0))])
 	# 6.3 之后 7.0 全部生效：空战/特种弹药/登陆/天气从第一个战争回合起按 1.4 跑。
-	state.scenario["mode"] = "war"
 
 
 func _collapse_check(state) -> void:
@@ -590,6 +591,7 @@ func _collapse_check(state) -> void:
 func capture_work_state() -> Dictionary:
 	return {"mode": mode, "tension": tension, "air_sup_idx": air_sup_idx,
 			"weather_state": weather_state, "runup_turn": runup_turn, "war_turn": war_turn,
+			"last_turn": int(scenario.get("lastTurn", 0)) if scenario is Dictionary else 0,
 			"airwar": airwar.snapshot(), "munitions": munitions.snapshot(),
 			"landings": landings.snapshot(), "runup": runup.snapshot()}
 
@@ -601,6 +603,9 @@ func restore_work_state(s: Dictionary) -> void:
 	weather_state = str(s.get("weather_state", "Fair"))
 	runup_turn = int(s.get("runup_turn", 0))
 	war_turn = int(s.get("war_turn", 1))
+	# 6.3 开战会把末回合改成 epoch + 战争回合数；撤回跨开战的那一步时一并还原。
+	if s.has("last_turn") and scenario is Dictionary:
+		scenario["lastTurn"] = int(s.get("last_turn", scenario.get("lastTurn", 0)))
 	if s.has("airwar"):
 		airwar.restore(s.get("airwar", {}) as Dictionary)
 		air_sup_idx = airwar.sup_idx

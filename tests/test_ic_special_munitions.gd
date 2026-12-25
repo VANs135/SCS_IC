@@ -55,8 +55,10 @@ func _dice(gs: DiceState, arr: Array) -> void:
 
 
 ## Scripted weather roll (4..6 = Fair) + War Turn begin (airWar + specialMunitions 重置).
+## 6.0 / 1.2a：1962+ 剧本也从 Run-Up 开局；7.5 特种弹药只在战争回合生效，这里显式切 war。
 func _fair_turn(gs: DiceState, turn_no: int = 1) -> void:
 	_dice(gs, [5])
+	gs.profile.mode = "war"
 	gs.profile.war_turn = turn_no
 	gs.profile.on_turn_begin(gs)
 
@@ -183,10 +185,14 @@ func _test_inventory_and_order() -> void:
 	check("10.3 nato chem", int(mod.left["nato"]["chemical"]), 3)
 	check("10.3 wp nuke", int(mod.left["wp"]["nuclear"]), 3)
 	check("10.3 wp chem", int(mod.left["wp"]["chemical"]), 7)
-	# 10.3 是战争剧本：load 即进入第 1 战争回合（on_turn_begin 已把特种弹药时段置 active）
-	check("loaded at war turn 1", int(mod.turn), 1)
-	check("stage active at load", str(mod.stage), "active")
-	check("wp first at load", str(mod.cur_side()), "wp")
+	# 6.0 / 1.2a：10.3 也从 Run-Up 开局 → 7.5 特种弹药只在战争回合生效，切 war 后才置 active。
+	check("not active during the run-up", str(mod.stage) != "active", true)
+	check("10.3 run-up opens with the two-phase order", gs.profile.phase_order("wp"), ["reinforcement", "movement"])
+	_fair_turn(gs, 1)
+	check("war turn 1 begins", int(mod.turn), 1)
+	check("stage active after the war turn begins", str(mod.stage), "active")
+	check("wp first (1.4)", str(mod.cur_side()), "wp")
+	check("order", mod.order, ["wp", "nato"])
 	# 1.4：先手方回合顺序 airWar → specialMunitions → groundStrikes …
 	var seq_wp: Array = gs.profile.phase_order("wp")
 	var aw_i := seq_wp.find("airWar")
@@ -196,10 +202,6 @@ func _test_inventory_and_order() -> void:
 	check_true("specialMunitions before groundStrikes", sm_i < gs_i)
 	check("nato order has no specialMunitions", gs.profile.phase_order("nato").has("specialMunitions"), false)
 	check("aggressor_nato 10.3", gs.profile.aggressor_nato(), false)
-	_fair_turn(gs, 1)
-	check("stage active", str(mod.stage), "active")
-	check("wp first (1.4)", str(mod.cur_side()), "wp")
-	check("order", mod.order, ["wp", "nato"])
 	# 10.3: 10 turn war scenario, lastTurn=10
 	# 10.6: NATO aggressor → NATO first in special munitions (4.2)
 	var gs6 := _load("10_6")

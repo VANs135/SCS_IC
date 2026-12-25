@@ -7,7 +7,7 @@
  "era": 1983,
  "seriesVersion": "1.8",
  "firstTurn": 1,
- "lastTurn": 10,
+ "lastTurn": 18,
  "weather": "Fair",
  "weatherAutomatic": false,
  "initiative": "wp",
@@ -1166,6 +1166,164 @@
   },
   {
    "turn": 2,
+   "side": "wp",
+   "period": "runup",
+   "periodTurn": 2,
+   "units": [
+    {
+     "unitId": "IC5494",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area D"
+   ]
+  },
+  {
+   "turn": 3,
+   "side": "nato",
+   "period": "runup",
+   "periodTurn": 3,
+   "units": [
+    {
+     "unitId": "IC5967",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5963",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 3,
+   "side": "wp",
+   "period": "runup",
+   "periodTurn": 3,
+   "units": [
+    {
+     "unitId": "IC5366",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area D"
+   ]
+  },
+  {
+   "turn": 4,
+   "side": "nato",
+   "period": "runup",
+   "periodTurn": 4,
+   "units": [
+    {
+     "unitId": "IC5954",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 4,
+   "side": "wp",
+   "period": "runup",
+   "periodTurn": 4,
+   "units": [
+    {
+     "unitId": "IC6025",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC6030",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json",
+   "hexes": [
+    "Entry Area B"
+   ]
+  },
+  {
+   "turn": 5,
+   "side": "nato",
+   "period": "runup",
+   "periodTurn": 5,
+   "units": [
+    {
+     "unitId": "IC5930",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5927",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5938",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 6,
+   "side": "nato",
+   "period": "runup",
+   "periodTurn": 6,
+   "units": [
+    {
+     "unitId": "IC5992",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC6086",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 7,
+   "side": "nato",
+   "period": "runup",
+   "periodTurn": 7,
+   "units": [
+    {
+     "unitId": "IC6009",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC6008",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC6018",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 8,
+   "side": "nato",
+   "period": "runup",
+   "periodTurn": 8,
+   "units": [
+    {
+     "unitId": "IC5982",
+     "stepLoss": false
+    },
+    {
+     "unitId": "IC5978",
+     "stepLoss": false
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 10,
    "side": "nato",
    "period": "war",
    "periodTurn": 2,
@@ -1226,23 +1384,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 2,
-   "side": "wp",
-   "period": "runup",
-   "periodTurn": 2,
-   "units": [
-    {
-     "unitId": "IC5494",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area D"
-   ]
-  },
-  {
-   "turn": 2,
+   "turn": 10,
    "side": "wp",
    "period": "war",
    "periodTurn": 2,
@@ -1287,7 +1429,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 2,
+   "turn": 10,
    "side": "wp",
    "period": "war",
    "periodTurn": 2,
@@ -1307,24 +1449,7 @@
    ]
   },
   {
-   "turn": 3,
-   "side": "nato",
-   "period": "runup",
-   "periodTurn": 3,
-   "units": [
-    {
-     "unitId": "IC5967",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5963",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 3,
+   "turn": 11,
    "side": "nato",
    "period": "war",
    "periodTurn": 3,
@@ -1393,23 +1518,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 3,
-   "side": "wp",
-   "period": "runup",
-   "periodTurn": 3,
-   "units": [
-    {
-     "unitId": "IC5366",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area D"
-   ]
-  },
-  {
-   "turn": 3,
+   "turn": 11,
    "side": "wp",
    "period": "war",
    "periodTurn": 3,
@@ -1478,20 +1587,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 4,
-   "side": "nato",
-   "period": "runup",
-   "periodTurn": 4,
-   "units": [
-    {
-     "unitId": "IC5954",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 4,
+   "turn": 12,
    "side": "nato",
    "period": "war",
    "periodTurn": 4,
@@ -1536,27 +1632,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 4,
-   "side": "wp",
-   "period": "runup",
-   "periodTurn": 4,
-   "units": [
-    {
-     "unitId": "IC6025",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC6030",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json",
-   "hexes": [
-    "Entry Area B"
-   ]
-  },
-  {
-   "turn": 4,
+   "turn": 12,
    "side": "wp",
    "period": "war",
    "periodTurn": 4,
@@ -1581,7 +1657,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 4,
+   "turn": 12,
    "side": "wp",
    "period": "war",
    "periodTurn": 4,
@@ -1597,28 +1673,7 @@
    ]
   },
   {
-   "turn": 5,
-   "side": "nato",
-   "period": "runup",
-   "periodTurn": 5,
-   "units": [
-    {
-     "unitId": "IC5930",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5927",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5938",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 5,
+   "turn": 13,
    "side": "nato",
    "period": "war",
    "periodTurn": 5,
@@ -1667,7 +1722,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 5,
+   "turn": 13,
    "side": "wp",
    "period": "war",
    "periodTurn": 5,
@@ -1704,7 +1759,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 5,
+   "turn": 13,
    "side": "wp",
    "period": "war",
    "periodTurn": 5,
@@ -1720,7 +1775,7 @@
    ]
   },
   {
-   "turn": 5,
+   "turn": 13,
    "side": "wp",
    "period": "war",
    "periodTurn": 5,
@@ -1740,24 +1795,7 @@
    ]
   },
   {
-   "turn": 6,
-   "side": "nato",
-   "period": "runup",
-   "periodTurn": 6,
-   "units": [
-    {
-     "unitId": "IC5992",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC6086",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 6,
+   "turn": 14,
    "side": "nato",
    "period": "war",
    "periodTurn": 6,
@@ -1786,7 +1824,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 6,
+   "turn": 14,
    "side": "wp",
    "period": "war",
    "periodTurn": 6,
@@ -1807,7 +1845,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 6,
+   "turn": 14,
    "side": "wp",
    "period": "war",
    "periodTurn": 6,
@@ -1823,28 +1861,7 @@
    ]
   },
   {
-   "turn": 7,
-   "side": "nato",
-   "period": "runup",
-   "periodTurn": 7,
-   "units": [
-    {
-     "unitId": "IC6009",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC6008",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC6018",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 7,
+   "turn": 15,
    "side": "wp",
    "period": "war",
    "periodTurn": 7,
@@ -1857,7 +1874,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 7,
+   "turn": 15,
    "side": "wp",
    "period": "war",
    "periodTurn": 7,
@@ -1877,24 +1894,7 @@
    ]
   },
   {
-   "turn": 8,
-   "side": "nato",
-   "period": "runup",
-   "periodTurn": 8,
-   "units": [
-    {
-     "unitId": "IC5982",
-     "stepLoss": false
-    },
-    {
-     "unitId": "IC5978",
-     "stepLoss": false
-    }
-   ],
-   "source": "reinforcements.json"
-  },
-  {
-   "turn": 8,
+   "turn": 16,
    "side": "wp",
    "period": "war",
    "periodTurn": 8,
@@ -1907,7 +1907,7 @@
    "source": "reinforcements.json"
   },
   {
-   "turn": 8,
+   "turn": 16,
    "side": "wp",
    "period": "war",
    "periodTurn": 8,

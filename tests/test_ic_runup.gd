@@ -111,11 +111,44 @@ func _test_params() -> void:
 	check("10.2 wp ends on 1", modb.ends_on("wp"), [1])
 	check("10.2 no double MA", bool(modb.double_ma("nato")), false)
 	var c := _load("10.3")
-	check("10.3 is a war scenario", str(c.profile.get("mode")), "war")
+	# 6.0 / 1.2a：所有剧本（含 1962+）都从 Run-Up 开局，差异只在剧本 runUp 数据。
+	check("10.3 also opens in run-up", str(c.profile.get("mode")), "runup")
 	check("10.3 run-up params empty", c.profile.runup_module().params, {})
+	check("10.3 run-up has the same two-phase order", c.profile.phase_order("wp"), ["reinforcement", "movement"])
+	check("10.3 opens in a run-up phase", c.profile.phase_enabled(c, "wp", c.phase_key()), true)
+	check_true("10.3 nominal last turn = run-up base 3 + 10 war turns", int(c.scenario.get("lastTurn", 0)) == 13)
 	# R3：Run-Up 回合序是增援在前、移动在后。
 	var seq: Array = a.profile.phase_order("nato")
 	check("run-up order reinforcement first", [str(seq[0]), str(seq[1])], ["reinforcement", "movement"])
+
+
+## 6.2b / 6.3：1962+ 剧本的 "Run Up N" 增援不再与战争回合 N 撞号。
+func _test_reinf_turns() -> void:
+	for sid in ["10.3", "10.4", "10.7"]:
+		var g := _load(sid)
+		var max_ru := 0
+		var min_war := 999
+		for batch in g.scenario.get("reinforcements", []):
+			var period := str(batch.get("period", "war"))
+			var tn := int(batch.get("turn", 0))
+			if period == "runup":
+				max_ru = maxi(max_ru, tn)
+			else:
+				min_war = mini(min_war, tn)
+		check_true("%s has run-up batches" % sid, max_ru > 0)
+		check_true("%s war batches start after the run-up turns" % sid, min_war > max_ru)
+		var runup_batches_ok := true
+		var war_batches_ok := true
+		for batch in g.scenario.get("reinforcements", []):
+			var period := str(batch.get("period", "war"))
+			var tn := int(batch.get("turn", 0))
+			if period == "runup" and tn != int(batch.get("periodTurn", 0)):
+				runup_batches_ok = false
+			if period == "war" and tn != max_ru + int(batch.get("periodTurn", 0)):
+				war_batches_ok = false
+		check_true("%s run-up batch turn = its Run Up N" % sid, runup_batches_ok)
+		check_true("%s war batch turn = run-up base + its war turn N" % sid, war_batches_ok)
+		check_true("%s lastTurn = run-up base + 10" % sid, int(g.scenario.get("lastTurn", 0)) == max_ru + 10)
 
 
 # ---------------------------------------------------------------- 4.3e 双倍 MA
@@ -204,6 +237,183 @@ func _test_stack_gating() -> void:
 		pass
 	var block := str(a.profile.phase_end_block(a))
 	check_true("6.0f cannot end the phase before the roll", block.contains("6.0f"))
+	check_true("6.0f the block message no longer offers declare-done as a bypass",
+		not block.contains("宣布结束"))
+
+
+## review P1-3 用例①：同一堆的成员离开起格后还能继续走（6.0e: split up as desired）。
+func _test_stack_followup() -> void:
+	var a := _load("10.1")
+	_into_movement(a)
+	var mod = a.profile.runup_module()
+	var uid := ""
+	var start := ""
+	var dest1 := ""
+	for raw in a.unit_state:
+		var u := str(raw)
+		if a.unit_side(u) != "nato" or not a.is_alive(u):
+			continue
+		if a.movement_block_reason(u) != "":
+			continue
+		var hx := str(a.unit_state[u].get("hex", ""))
+		if hx == "":
+			continue
+		var f: Dictionary = a.walk_field(u)
+		var d: Dictionary = f.get("dist", {})
+		var best := ""
+		var best_c := 1e9
+		for h in d:
+			if str(h) == hx or not a.hexes.has(str(h)):
+				continue
+			var c := float(d[h])
+			if c < best_c:
+				best_c = c
+				best = str(h)
+		if best == "" or best_c >= a.effective_ma(u):
+			continue
+		uid = u
+		start = hx
+		dest1 = best
+		break
+	check_true("found a mover with MA to spare", uid != "")
+	if uid == "":
+		return
+	check_true("first step lands", a.move_unit(uid, dest1))
+	check("stack open at the origin", str(mod.open_hex), start)
+	check_true("6.0e the same stack member is not treated as another stack",
+		str(a.movement_block_reason(uid)) != "runup_other_stack")
+	check_true("stack key stays the origin hex", str(mod.stack_of(a, uid)) == start)
+	if a.movement_block_reason(uid) == "":
+		var f2: Dictionary = a.walk_field(uid)
+		var d2: Dictionary = f2.get("dist", {})
+		var dest2 := ""
+		for h in d2:
+			if str(h) != dest1 and str(h) != start and a.hexes.has(str(h)):
+				dest2 = str(h)
+				break
+		check_true("second step reachable", dest2 != "")
+		if dest2 != "":
+			check_true("6.0e same stack member moves on", a.move_unit(uid, dest2))
+			check("still the same open stack", str(mod.open_hex), start)
+			check("still not another stack", str(mod.stack_of(a, uid)), start)
+
+
+## review P1-3 用例②：A 堆移进 B 所在格 → 续掷骰（继续）→ 选该格让 B 走一步 → A 不被锁。
+func _test_merge_after_roll() -> void:
+	var a := _load("10.1", [5])
+	_into_movement(a)
+	var mod = a.profile.runup_module()
+	var ua := "IC4960"
+	var ub := "IC5025"
+	check_true("units for the merge case exist", a.unit_state.has(ua) and a.unit_state.has(ub))
+	if not (a.unit_state.has(ua) and a.unit_state.has(ub)):
+		return
+	a.unit_state[ua]["hex"] = "8.13"
+	a.unit_state[ub]["hex"] = "10.13"
+	check_true("A moves into B's hex", a.move_unit(ua, "10.13"))
+	var r: Dictionary = a.profile.runup_finish_stack(a)
+	check("roll 5 keeps the phase going", bool(r.get("ended", false)), false)
+	var f: Dictionary = a.walk_field(ub)
+	var d: Dictionary = f.get("dist", {})
+	var zb := ""
+	for h in d:
+		if str(h) != "10.13" and a.hexes.has(str(h)):
+			zb = str(h)
+			break
+	check_true("B has a step out of 10.13", zb != "")
+	if zb == "":
+		return
+	check_true("B moves", a.move_unit(ub, zb))
+	check("stack open at the merged hex", str(mod.open_hex), "10.13")
+	check("6.0e A is part of the stack chosen at 10.13", str(mod.stack_of(a, ua)), "10.13")
+	check_true("A is not locked as another stack",
+		str(a.movement_block_reason(ua)) != "runup_other_stack")
+
+
+## review P1-4：「宣布结束」不能在还没掷续掷骰时绕过 6.0f。
+func _test_declare_gate() -> void:
+	var a := _load("10.1", [5])
+	_into_movement(a)
+	var mod = a.profile.runup_module()
+	var pick := _movable(a, "nato")
+	check_true("a movable nato unit exists", not pick.is_empty())
+	if pick.is_empty():
+		return
+	check_true("move lands", a.move_unit(str(pick[0]), str(pick[2])))
+	check_true("stack is open after the move", str(mod.open_hex) != "")
+	var d1: Dictionary = a.profile.runup_declare_done(a)
+	check("6.0f cannot declare done while a stack is mid-move", bool(d1.get("ok", true)), false)
+	check_true("declare refusal comes with a 6.0f reason", str(d1.get("reason", "")).contains("6.0f"))
+	check("declare did not end the phase", bool(mod.done), false)
+	# 整备后欠掷骰期间同样不许宣布结束
+	var b := _load("10.1", [5])
+	_into_movement(b)
+	var hx := _first_own_hex(b, "nato")
+	var ids := _own_ids_at(b, hx, "nato")
+	b.unit_state[str(ids[0])]["step_loss"] = true
+	check_true("assemble ok", bool(b.profile.runup_assemble(b, hx).get("ok", false)))
+	var d2: Dictionary = b.profile.runup_declare_done(b)
+	check("6.0f cannot declare done while the roll is owed", bool(d2.get("ok", true)), false)
+	check_true("6.0f phase_end_block no longer offers declare as a bypass",
+		not str(b.profile.phase_end_block(b)).contains("宣布结束"))
+	# 掷完骰且未结束（骰 5）：这时才可以宣布结束
+	var rb: Dictionary = b.profile.runup_finish_stack(b)
+	check("roll 5 continues", bool(rb.get("ended", false)), false)
+	var d3: Dictionary = b.profile.runup_declare_done(b)
+	check("6.0f declare allowed after the roll", bool(d3.get("ok", false)), true)
+	check("declare marks the phase done", bool(b.profile.runup_module().done), true)
+	var d4: Dictionary = b.profile.runup_declare_done(b)
+	check("declare twice is refused", bool(d4.get("ok", true)), false)
+
+
+## review P1-5：6.0g 一回合可多次移动 —— 续掷骰继续后这一堆重新拿满 MA。
+func _test_again_full_ma() -> void:
+	var a := _load("10.1", [5])
+	_into_movement(a)
+	var mod = a.profile.runup_module()
+	var pick := _movable(a, "nato")
+	check_true("a movable nato unit exists", not pick.is_empty())
+	if pick.is_empty():
+		return
+	var uid := str(pick[0])
+	check_true("move lands", a.move_unit(uid, str(pick[2])))
+	a.unit_state[uid]["mp_spent"] = a.effective_ma(uid)
+	check("spent MA blocks the next step", a.movement_block_reason(uid), "mp_spent")
+	var r: Dictionary = a.profile.runup_finish_stack(a)
+	check("roll 5 continues the phase", bool(r.get("ended", false)), false)
+	check("6.0g the stack has full MA again", float(a.unit_state[uid]["mp_spent"]), 0.0)
+	check("6.0g the same stack can be picked again", a.movement_block_reason(uid), "")
+	var f: Dictionary = a.walk_field(uid)
+	check_true("6.0g it really has a fresh reach", not (f.get("dist", {}) as Dictionary).is_empty())
+	check("the phase stays open", bool(mod.done), false)
+
+
+## review P3-1 / P3-2：阶段已结束的文案与移动阶段守卫。
+func _test_done_and_phase_guards() -> void:
+	var a := _load("10.1", [1])
+	_into_movement(a)
+	var pick := _movable(a, "nato")
+	if not pick.is_empty():
+		a.move_unit(str(pick[0]), str(pick[2]))
+	var r: Dictionary = a.profile.runup_finish_stack(a)
+	check("roll 1 ends the phase", bool(r.get("ended", false)), true)
+	var hx := _first_own_hex(a, "nato")
+	var ids := _own_ids_at(a, hx, "nato")
+	if not ids.is_empty():
+		a.unit_state[str(ids[0])]["step_loss"] = true
+		var asm: Dictionary = a.profile.runup_assemble(a, hx)
+		check("assemble on a done phase is refused", bool(asm.get("ok", true)), false)
+		check_true("6.2a refusal says the phase is already over", str(asm.get("reason", "")).contains("已结束"))
+	check("finish on a done phase is refused", bool(a.profile.runup_finish_stack(a).get("ok", true)), false)
+	var b := _load("10.1")
+	b.phase = GameState.Phase.REINFORCEMENT
+	var bx := _first_own_hex(b, "nato")
+	var bids := _own_ids_at(b, bx, "nato")
+	if not bids.is_empty():
+		b.unit_state[str(bids[0])]["step_loss"] = true
+	var bad: Dictionary = b.profile.runup_assemble(b, bx)
+	check("6.2a assemble out of the Movement Phase is refused", bool(bad.get("ok", true)), false)
+	check_true("assemble refusal names the phase", str(bad.get("reason", "")).contains("移动阶段"))
 
 
 # ---------------------------------------------------------------- 6.0f 续掷骰
@@ -347,6 +557,42 @@ func _test_outbreak() -> void:
 			int(war_turns[0]) > epoch)
 	check_true("6.3 the scenario runs 10 war turns from the outbreak",
 		int(a.scenario.get("lastTurn", 0)) >= epoch + 10)
+	# review：末回合 = 开战时刻 + 10 个战争回合（不是只顺延不收回）。
+	check("6.3 10.1 lastTurn = epoch + 10 war turns", int(a.scenario.get("lastTurn", 0)), epoch + 10)
+	check_true("6.3 lastTurn is pulled back below the nominal 15", int(a.scenario.get("lastTurn", 0)) < 15)
+	var d := _load("10.4", [6])
+	d.profile.tension = 4
+	var ep := int(d.turn)
+	var lt_nominal := int(d.scenario.get("lastTurn", 0))
+	var pre: Dictionary = d.profile.capture_work_state()
+	d.profile.on_player_turn_end(d, str(d.profile._second_side()))
+	check("10.4 outbreak switches to war", str(d.profile.get("mode")), "war")
+	check("6.3 10.4 lastTurn = epoch + 10 (nominal was 17)", int(d.scenario.get("lastTurn", 0)), ep + 10)
+	d.profile.restore_work_state(pre)
+	check("work state restore brings lastTurn back", int(d.scenario.get("lastTurn", 0)), lt_nominal)
+
+
+## 1.2a：Run-Up 回合数可变、战争回合固定 10 —— Run-Up 拖过名义长度时不能被末回合判定提前终局。
+func _test_runup_extends_last_turn() -> void:
+	var a := _load("10.3", [1, 1])
+	var prof = a.profile
+	check("10.3 nominal lastTurn = 13 (3 run-up + 10 war)", int(a.scenario.get("lastTurn", 0)), 13)
+	check("10.3 opens in Run-Up", str(prof.get("mode")), "runup")
+	var second := str(prof._second_side())
+	# 把回合推到名义末回合 13（张力 0 档掷 1 → 不变），从这儿走真正的 end_phase → _end_player_turn。
+	a.turn = 13
+	prof.runup_turn = 13
+	prof.tension = 0
+	var seq: Array = a.phase_sequence(second)
+	a.active_side = second
+	a.phase = int(seq[seq.size() - 1])
+	a.begin_phase()
+	a.end_phase()
+	check("1.2a run-up round 13 is not the end of the game", bool(a.game_over), false)
+	check("1.2a the turn advances to 14 in run-up", int(a.turn), 14)
+	check("1.2a still in run-up after the tension roll", str(prof.get("mode")), "runup")
+	check("1.2a tension roll 1 at level 0 keeps tension", int(prof.tension), 0)
+	check("1.2a lastTurn moved with the run-up (13 + 1 + 10)", int(a.scenario.get("lastTurn", 0)), 24)
 
 
 # ---------------------------------------------------------------- 快照
@@ -359,10 +605,14 @@ func _test_snapshot() -> void:
 		a.move_unit(str(pick[0]), str(pick[2]))
 	var before: Dictionary = a.profile.capture_work_state()
 	var open_before := str(mod.open_hex)
+	var members_before: Dictionary = (mod.stack_units as Dictionary).duplicate()
+	check_true("snapshot carries the open stack members", not members_before.is_empty())
 	mod.begin_phase(a)
 	check("begin phase clears the open stack", str(mod.open_hex), "")
+	check("begin phase clears the stack members", mod.stack_units.size(), 0)
 	a.profile.restore_work_state(before)
 	check("snapshot restores the open stack", str(mod.open_hex), open_before)
+	check("snapshot restores the open stack members", mod.stack_units, members_before)
 
 
 ## PVE：简单 AI 在 Run-Up 移动阶段也只能逐堆走 + 掷续掷骰（不是内置 AI 对打回归）。
@@ -398,13 +648,20 @@ func _test_ai_runup() -> void:
 
 func _init() -> void:
 	_test_params()
+	_test_reinf_turns()
 	_test_double_ma()
 	_test_no_zoc()
 	_test_stack_gating()
+	_test_stack_followup()
+	_test_merge_after_roll()
+	_test_declare_gate()
+	_test_again_full_ma()
+	_test_done_and_phase_guards()
 	_test_continuation()
 	_test_assembly()
 	_test_curtain()
 	_test_outbreak()
+	_test_runup_extends_last_turn()
 	_test_snapshot()
 	_test_ai_runup()
 	print("IC RUNUP  pass=%d fails=%d" % [passes, fails])

@@ -102,8 +102,9 @@ func _test_pool() -> void:
 	var g1 := _load("10.1")
 	check("10.1 box holds only airborne", g1.profile.landing_pool("nato").size(), 3)
 	check("10.1 runup has no landings phase", g1.profile.phase_order("wp").has("landings"), false)
-	# 阶段顺序：登陆在 Ground Strikes 之前（1.4）
+	# 阶段顺序：登陆在 Ground Strikes 之前（1.4）；1962 剧本也按 6.0 从 Run-Up 开局，这里看战争回合的序。
 	var gw := _load("10.3")
+	gw.profile.mode = "war"
 	var seq: Array = gw.profile.phase_order("wp")
 	check_true("landings before groundStrikes (wp)", seq.find("landings") >= 0
 		and seq.find("landings") + 1 == seq.find("groundStrikes"))

@@ -3,13 +3,14 @@ extends RefCounted
 ## Iron Curtain (SCS #23) Run Up (6.0–6.3) state machine.
 ##
 ## 6.0e: during a Run Up Movement Phase units move stack by stack. A "stack" is the
-## set of units sitting in one hex when the player starts moving it; once moving they
-## may move together or split up, and only ONE continuation roll is made when the
-## units that began in that stack are done (6.0f: roll 1 = phase over, else the player
-## may move the same or any other friendly stack, or declare he is finished).
+## set of units residing in one hex at the moment the player starts moving it; once
+## moving they may move together or split up, and only ONE continuation roll is made
+## when the units that began in that stack are done (6.0f: roll 1 = phase over, else
+## the player may move the same or any other friendly stack, or declare he is finished).
 ## 6.2a: flipping a stack's Reduced units to Full Strength counts as that stack's move
 ## and also requires the continuation roll.
-## 6.0g: units may move several times in one Run Up turn (no per-turn flag here).
+## 6.0g: units may move several times in one Run Up turn — each new pick of a stack is
+## a fresh move with full MA (the members get their movement back on a non-ending roll).
 ##
 ## Scenario shape (data, 4.3e): `scenario.runUp[side] = {"doubleMa": true,
 ## "continuationEndsOn": [1,2,3]}`. Absent side = normal Run Up (ends on a roll of 1).
@@ -19,14 +20,16 @@ const DEFAULT_ENDS_ON := [1]
 
 var rules: IcRules = null
 var params: Dictionary = {}
-## Stack currently being moved (its origin hex); "" = no stack open yet.
+## Origin hex of the stack being moved right now; "" = no stack open.
 var open_hex := ""
 ## A stack was moved / assembled and still owes its continuation roll (6.0f).
 var pending_roll := false
-## The player declared the Movement Phase finished (or a roll ended it).
+## The player's Movement Phase is over (a roll ended it, or the player declared it).
 var done := false
-## {uid: origin hex} for units that already moved this phase (6.0g: they keep their
-## stack key even after leaving the hex, so the stack can be finished as a whole).
+## {uid: true} — 6.0e "stack": the friendly units that sat in `open_hex` the moment
+## the player opened it. Only these units may move until the stack's roll is made.
+var stack_units: Dictionary = {}
+## {uid: true} for units that already moved this phase (panel tally only, 6.0g).
 var openings: Dictionary = {}
 ## Log of this turn's continuation rolls: [{turn, side, roll, ended}]
 var rolls: Array = []
@@ -42,6 +45,7 @@ func setup(state) -> void:
 	open_hex = ""
 	pending_roll = false
 	done = false
+	stack_units = {}
 	openings = {}
 	rolls = []
 	assembled = []
@@ -93,6 +97,7 @@ func begin_phase(_state) -> void:
 	open_hex = ""
 	pending_roll = false
 	done = false
+	stack_units = {}
 	openings = {}
 	assembled = []
 
@@ -124,12 +129,27 @@ func movement_allowance(state, uid: String, value: float) -> float:
 
 
 # ---------------------------------------------------------------- per-stack gating (6.0e)
-## The stack key of a unit: its origin hex if it already moved this phase, else where
-## it stands right now.
+## Open the stack sitting in `origin`: snapshot every friendly unit in that hex right
+## now. 6.0e defines the stack by "residing in a single hex at the moment".
+func open_stack(state, origin: String) -> void:
+	open_hex = origin
+	stack_units = {}
+	if state == null:
+		return
+	var side := str(state.active_side)
+	for uid in state.hex_units(origin):
+		var u := str(uid)
+		if state.unit_side(u) == side and state.is_alive(u):
+			stack_units[u] = true
+
+
+## The stack key of a unit: the open stack while its members are being moved, else
+## where the unit stands right now.
 func stack_of(state, uid: String) -> String:
-	var key := str(openings.get(uid, ""))
-	if key != "":
-		return key
+	if open_hex != "" and stack_units.has(uid):
+		return open_hex
+	if state == null:
+		return ""
 	return str(state.unit_state.get(uid, {}).get("hex", ""))
 
 
@@ -141,20 +161,20 @@ func block_reason(state, uid: String) -> String:
 		return "runup_done"
 	if pending_roll:
 		return "runup_roll"
-	if open_hex != "" and stack_of(state, uid) != open_hex:
+	if open_hex != "" and not stack_units.has(uid):
 		return "runup_other_stack"
 	return ""
 
 
 ## Called from profile.on_unit_path_entered: the first move of the phase opens that
-## stack; every mover keeps its origin hex as its stack key (6.0g).
+## stack (the mover is still in its origin hex at this point, so the snapshot is the
+## whole stack, 6.0e); every mover is booked in the "moved" tally (6.0g).
 func note_move(state, uid: String, path: Array) -> void:
 	if path.is_empty():
 		return
-	var origin := str(path[0])
 	if open_hex == "":
-		open_hex = origin
-	openings[uid] = origin
+		open_stack(state, str(path[0]))
+	openings[uid] = true
 
 
 # ---------------------------------------------------------------- continuation (6.0f)
@@ -174,10 +194,22 @@ func finish_stack(state) -> Dictionary:
 	for v in ends:
 		parts.append(str(int(v)))
 	var label := "骰 %s 结束" % "/".join(parts)
+	var members: Array = stack_units.keys()
 	open_hex = ""
 	pending_roll = false
+	stack_units = {}
 	if ended:
+		# 6.0f: a roll of 1 completes the player's Movement Phase.
 		done = true
+	else:
+		# 6.0f / 6.0g / 6.2a：可再动同一堆或任一堆 —— 每次被选中都是一次满 MA 的移动，
+		# 所以刚动完这一堆的成员把本阶段移动记录归零（下次选中按那一刻格内成员重新开堆）。
+		for raw in members:
+			var uid := str(raw)
+			if not state.unit_state.has(uid):
+				continue
+			state.unit_state[uid]["mp_spent"] = 0.0
+			state.unit_state[uid]["moved"] = false
 	state.log_event("Run-Up 续掷骰：%s 骰 %d（%s）→ %s" % [state.side_name(side), roll, label,
 		"本方移动阶段结束" if ended else "可再动任一堆或宣布结束"])
 	state.invalidate_zoc()
@@ -189,7 +221,11 @@ func finish_stack(state) -> Dictionary:
 func assemble(state, hx: String) -> Dictionary:
 	if state == null:
 		return {"ok": false, "reason": "没有棋局"}
-	if done or pending_roll:
+	if state.phase != state.Phase.MOVEMENT:
+		return {"ok": false, "reason": "只有移动阶段才能整备"}
+	if done:
+		return {"ok": false, "reason": "本阶段已结束"}
+	if pending_roll:
 		return {"ok": false, "reason": "先掷续掷骰"}
 	if open_hex != "" and open_hex != hx:
 		return {"ok": false, "reason": "本阶段正在动 %s 这一堆" % open_hex}
@@ -205,10 +241,11 @@ func assemble(state, hx: String) -> Dictionary:
 	if flipped.is_empty():
 		return {"ok": false, "reason": "该堆没有减损单位可翻回满员"}
 	state.push_undo("Run-Up 整备 %s" % hx)
+	if open_hex == "":
+		open_stack(state, hx)  # 6.0e：被选中整备的这一格就是被选中的那一堆
 	for u in flipped:
 		state.unit_state[str(u)]["step_loss"] = false
-		openings[str(u)] = hx
-	open_hex = hx
+		openings[str(u)] = true
 	pending_roll = true
 	assembled.append(hx)
 	state.invalidate_zoc()
@@ -217,13 +254,17 @@ func assemble(state, hx: String) -> Dictionary:
 	return {"ok": true, "hex": hx, "flipped": flipped}
 
 
-## 6.0f: "OR declare that he is finished" — no roll needed.
-func declare_done(state) -> void:
-	pending_roll = false
-	open_hex = ""
+## 6.0f: "OR declare that he is finished" — allowed only when no stack is mid-move
+## and no continuation roll is owed (a stack that just moved must roll first).
+func declare_done(state) -> Dictionary:
+	if done:
+		return {"ok": false, "reason": "本阶段已结束"}
+	if pending_roll or open_hex != "":
+		return {"ok": false, "reason": "6.0f：这一堆动完要先掷续掷骰"}
 	done = true
 	if state != null:
 		state.log_event("Run-Up：%s 宣布结束移动阶段" % state.side_name(str(state.active_side)))
+	return {"ok": true}
 
 
 # ---------------------------------------------------------------- 6.1 tension / 6.3 outbreak
@@ -279,15 +320,15 @@ func outbreak(state) -> Dictionary:
 	all.sort_custom(func(a, b): return int(a.get("turn", 1)) < int(b.get("turn", 1)))
 	state.due_reinforcements = all
 	state.pending_reinforcements = []
-	# 战争回合固定 10 个：把剧本末回合顺延到开战时刻之后。
+	# 1.2a：战争回合固定 war_cap 个 —— 末回合跟着开战时刻走（1.3/6.3 的战争回合 1 就是下一回合）。
+	# 双向设置：开战早于名义偏移时要收回，不能只往后顺延。
 	var war_cap := 10
 	if state.profile != null and state.profile.has_method("war_turn_cap"):
 		var cap := int(state.profile.war_turn_cap())
 		if cap > 0:
 			war_cap = cap
 	var last := epoch + war_cap
-	if int(state.scenario.get("lastTurn", 0)) < last:
-		state.scenario["lastTurn"] = last
+	state.scenario["lastTurn"] = last
 	state.invalidate_zoc()
 	return {"placed": placed, "groups": placed_groups, "retimed": retimed,
 		"lastTurn": last, "epoch": epoch}
@@ -296,6 +337,7 @@ func outbreak(state) -> Dictionary:
 # ---------------------------------------------------------------- snapshot
 func snapshot() -> Dictionary:
 	return {"open_hex": open_hex, "pending_roll": pending_roll, "done": done,
+		"stack_units": stack_units.duplicate(true),
 		"openings": openings.duplicate(true), "rolls": rolls.duplicate(true),
 		"assembled": assembled.duplicate(true), "params": params.duplicate(true)}
 
@@ -304,6 +346,7 @@ func restore(s: Dictionary) -> void:
 	open_hex = str(s.get("open_hex", ""))
 	pending_roll = bool(s.get("pending_roll", false))
 	done = bool(s.get("done", false))
+	stack_units = (s.get("stack_units", {}) as Dictionary).duplicate(true) if s.get("stack_units") is Dictionary else {}
 	openings = (s.get("openings", {}) as Dictionary).duplicate(true) if s.get("openings") is Dictionary else {}
 	rolls = (s.get("rolls", []) as Array).duplicate(true) if s.get("rolls") is Array else []
 	assembled = (s.get("assembled", []) as Array).duplicate(true) if s.get("assembled") is Array else []

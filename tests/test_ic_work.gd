@@ -39,7 +39,8 @@ func _init() -> void:
 	check("sides", p.side_ids(), ["nato", "wp"])
 	check("stacking", p.stacking_limit(), 2)
 	check("era 10.3", p.era(), 1962)
-	check("mode 10.3", p.mode, "war")
+	# 6.0 / 1.2a：所有剧本从 Run-Up 开局（含 1962+）。
+	check("mode 10.3", p.mode, "runup")
 	check("normalize 39.10", p.normalize_hex("39.10", gs.hexes), "39.10")
 	check("normalize 8.13", p.normalize_hex("8.13", gs.hexes), "8.13")
 	check("map hex_count", gs.hexes.size(), 1964)

@@ -61,8 +61,10 @@ func _dice(gs: DiceState, arr: Array) -> void:
 
 ## Start a fresh War Turn through the profile hook with a scripted weather roll
 ## (4..6 = Fair), returning the turn to the Air Assignment stage.
+## 6.0 / 1.2a：1962+ 剧本也从 Run-Up 开局；7.3 空战只在战争回合生效，这里显式切 war。
 func _fair_turn(gs: DiceState, turn_no: int = 1) -> void:
 	_dice(gs, [5])
+	gs.profile.mode = "war"
 	gs.profile.war_turn = turn_no
 	gs.profile.on_turn_begin(gs)
 
@@ -179,8 +181,10 @@ func _test_tables() -> void:
 	check("air units 10.3", p.airwar.units.size(), 20)
 	check("nato available", p.airwar.units_in("nato", "available").size(), 10)
 	check("wp available", p.airwar.units_in("wp", "available").size(), 10)
-	check("stage after load", p.airwar.stage, "assign")
-	check("turn after load", p.airwar.turn, 1)
+	check("stage during the run-up", p.airwar.stage, "")
+	_fair_turn(gs, 1)
+	check("stage after the war turn begins", p.airwar.stage, "assign")
+	check("turn after the war turn begins", p.airwar.turn, 1)
 	check_true("weather state synced", p.weather_state == p.airwar.weather)
 	check_true("weather is soup or fair", p.weather_state == "Soup" or p.weather_state == "Fair")
 	check_true("snapshot carries airwar", p.capture_work_state().has("airwar"))

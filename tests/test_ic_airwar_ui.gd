@@ -33,6 +33,13 @@ func _init() -> void:
 	call_deferred("_run")
 
 
+## 6.0 / 1.2a：1962+ 剧本也从 Run-Up 开局；本套验 7.0 战争回合的阶段序与界面，先切 war 重开回合一。
+func _war_start(gs) -> void:
+	gs.profile.mode = "war"
+	gs.profile.war_turn = 1
+	gs._begin_turn()
+
+
 func _can_strike_now(gs, mod, iid: String) -> bool:
 	## 与 airwar.strike_start 的前置条件同口径：本方行动方、在 Strike 盒、当前面是打击面、天气允许。
 	var u: Dictionary = mod._find(iid)
@@ -71,9 +78,10 @@ func _run() -> void:
 
 
 func _run_logic() -> void:
-	# ---------- 10.3（1962 战争，先手 wp）
+	# ---------- 10.3（1962 战争，先手 wp）——剧本按 6.0 从 Run-Up 开局，这里切到战争回合
 	var gs = GameState.new()
 	gs.load_work("iron-curtain", "10.3", 424242)
+	_war_start(gs)
 	check("10.3 active side is wp", gs.active_side, "wp")
 	check("10.3 wp order", gs.profile.phase_order("wp"),
 		["airWar", "specialMunitions", "landings", "groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
@@ -93,6 +101,7 @@ func _run_logic() -> void:
 	# ---------- 修复回归：增援排在玩家回合最后一段时，_auto_skip_reinforcement 不许跳回 seq[1]
 	var g3 = GameState.new()
 	g3.load_work("iron-curtain", "10.3", 424242)
+	_war_start(g3)
 	g3.phase = GameState.Phase.REINFORCEMENT
 	check("10.3 reinforcement is the last phase", g3.profile.phase_order("wp").back(), "reinforcement")
 	g3._auto_skip_reinforcement()
@@ -147,6 +156,9 @@ func _run_ui() -> void:
 	await process_frame
 
 	var gs = app.state
+	_war_start(gs)
+	app._refresh()
+	await process_frame
 	var mod = app._airbox_mod()
 	check_true("app: IC scenario loaded", gs != null and gs.profile != null and gs.profile.work_id == "iron-curtain")
 	check_true("app: air box module found", mod != null)
@@ -372,6 +384,7 @@ func _run_ui() -> void:
 	await process_frame
 	var gs2 = app2.state
 	check("pve: ai side is nato", app2.ai_side, "nato")
+	_war_start(gs2)
 	gs2.phase = GameState.Phase.SPECIAL_MUNITIONS
 	app2._refresh()
 	await process_frame

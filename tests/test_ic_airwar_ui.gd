@@ -1,0 +1,268 @@
+extends SceneTree
+
+## Iron Curtain 批次 1 · 1.10 阶段与界面验收：
+##  - 1.4 阶段序列（先手方开头挂 Air War；增援挪到回合末；10.3 先手 wp）
+##  - Run-Up 两段（reinforcement → movement，R3）
+##  - airWar 未走完 / 空袭未收尾时 end_phase 被拦
+##  - app.gd 盒式空战窗口：初始即在 airWar、五盒名册、逐步按钮（指派 → 确认 → 掷空优 →
+##    潜在损失检定 → 损失结算）→ 结束空战后进 groundStrikes
+##  - 7.4 地面打击：Strike 盒点机 → 盘面点高亮格 → 结算；未开火取消；可续击 / x2 确认分支
+## 运行：godot --headless --path . --script tests/test_ic_airwar_ui.gd
+
+var fails := 0
+var passes := 0
+
+
+func check(label: String, got, want) -> void:
+	if str(got) == str(want):
+		passes += 1
+	else:
+		fails += 1
+		print("FAIL  %s  got=%s want=%s" % [label, str(got), str(want)])
+
+
+func check_true(label: String, cond: bool) -> void:
+	if cond:
+		passes += 1
+	else:
+		fails += 1
+		print("FAIL  %s" % label)
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _can_strike_now(gs, mod, iid: String) -> bool:
+	## 与 airwar.strike_start 的前置条件同口径：本方行动方、在 Strike 盒、当前面是打击面、天气允许。
+	var u: Dictionary = mod._find(iid)
+	if u.is_empty():
+		return false
+	if str(u.get("side", "")) != str(gs.active_side) or str(u.get("box", "")) != "strike":
+		return false
+	var info: Dictionary = mod.face_info(gs, iid, str(u.get("face", "front")))
+	if str(info.get("role", "")) != "strike":
+		return false
+	if str(mod.weather) == "Soup" and not bool(info.get("all_weather", false)):
+		return false
+	return true
+
+
+func _find_striker_state(gs, mod) -> String:
+	## 找到一枚能出击的机（优先全天候，Soup 也能飞）。返回 iid 或 ""。
+	var prefer := ""
+	for raw in mod.striker_ids(str(gs.active_side)):
+		var iid := str(raw)
+		if not _can_strike_now(gs, mod, iid):
+			continue
+		var info: Dictionary = mod.face_info(gs, iid, str(mod._find(iid).get("face", "front")))
+		if bool(info.get("all_weather", false)):
+			return iid
+		if prefer == "":
+			prefer = iid
+	return prefer
+
+
+func _run() -> void:
+	await _run_logic()
+	await _run_ui()
+	print("IC AIRWAR UI  passes=%d  fails=%d" % [passes, fails])
+	quit(0 if fails == 0 else 1)
+
+
+func _run_logic() -> void:
+	# ---------- 10.3（1962 战争，先手 wp）
+	var gs = GameState.new()
+	gs.load_work("iron-curtain", "10.3", 424242)
+	check("10.3 active side is wp", gs.active_side, "wp")
+	check("10.3 wp order", gs.profile.phase_order("wp"),
+		["airWar", "groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
+	check("10.3 nato order", gs.profile.phase_order("nato"),
+		["groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
+	check("10.3 opens in airWar", gs.phase_key(), "airWar")
+	check("10.3 airWar label", gs.phase_name(), "空战")
+	check("groundStrikes label", gs.profile.phase_label("groundStrikes"), "地面打击")
+	# 空战四步未走完：不能结束 airWar
+	gs.notice = ""
+	gs.end_phase()
+	check("airWar blocked before done", gs.phase_key(), "airWar")
+	check_true("block notice set", gs.notice != "")
+	check("10.3 war turn starts at 1", gs.profile.war_turn, 1)
+	check("10.3 weather rolled on turn begin", str(gs.profile.airwar.weather) in ["Fair", "Soup"], true)
+
+	# ---------- 10.1（1945 Run-Up）：只有两段，顺序 reinforcement → movement
+	var g1 = GameState.new()
+	g1.load_work("iron-curtain", "10.1", 424242)
+	check("10.1 runup order", g1.profile.phase_order("wp"), ["reinforcement", "movement"])
+	check("10.1 runup only two phase ids enabled",
+		[g1.profile.phase_enabled(g1, "wp", "reinforcement"), g1.profile.phase_enabled(g1, "wp", "movement"),
+			g1.profile.phase_enabled(g1, "wp", "airWar"), g1.profile.phase_enabled(g1, "wp", "groundStrikes"),
+			g1.profile.phase_enabled(g1, "wp", "combat")], [true, true, false, false, false])
+	check_true("10.1 runup opens inside the two-phase set",
+		g1.phase_key() == "reinforcement" or g1.phase_key() == "movement")
+	var runup_turn := int(g1.turn)
+	var runup_first := str(g1.active_side)
+	if g1.phase_key() == "reinforcement":
+		g1.end_phase()
+	check("10.1 runup next is movement", g1.phase_key(), "movement")
+	g1.end_phase()
+	check("10.1 runup hands over to the other side", g1.active_side != runup_first, true)
+	check("10.1 runup turn not advanced yet", int(g1.turn), runup_turn)
+	check_true("10.1 runup second side opens in two-phase set",
+		g1.phase_key() == "reinforcement" or g1.phase_key() == "movement")
+	if g1.phase_key() == "reinforcement":
+		g1.end_phase()
+	check("10.1 runup second side is movement", g1.phase_key(), "movement")
+	g1.end_phase()
+	check("10.1 runup advances the turn after both sides", int(g1.turn), runup_turn + 1)
+
+
+func _run_ui() -> void:
+	var packed = load("res://main.tscn")
+	var app = packed.instantiate()
+	app.work_id = "iron-curtain"
+	app.scenario_id = "10.3"
+	app.game_mode = "SOLO"
+	app.game_seed = 20261225
+	root.add_child(app)
+	await process_frame
+	await process_frame
+	await process_frame
+
+	var gs = app.state
+	var mod = app._airbox_mod()
+	check_true("app: IC scenario loaded", gs != null and gs.profile != null and gs.profile.work_id == "iron-curtain")
+	check_true("app: air box module found", mod != null)
+	check("app: opens in airWar", gs.phase_key(), "airWar")
+	check("app: air box window visible", app.airbox_window.visible, true)
+	check("app: phase chip shows both sides", app.phase_chip_label.text.contains("空战（双方）"), true)
+	check("app: end button names air war", app.end_button.text, "结束空战  →")
+	check("app: tabs for two sides", app.airbox_tabs.get_child_count(), 2)
+	check_true("app: five boxes drawn", app.airbox_list.get_child_count() > 5)
+	check_true("app: actions row has confirm for viewed side", app.airbox_actions.get_child_count() == 1)
+	# 当前查看方默认 = 行动方 wp
+	check("app: default viewed side", app.airbox_side, "wp")
+
+	# ---------- 7.3b 指派（UI 回调）
+	var wp_av: Array = mod.units_in("wp", "available")
+	var sup_iid := ""
+	var strike_iid := ""
+	for raw in wp_av:
+		if sup_iid == "" and mod.can_assign(gs, str(raw), "superiority"):
+			sup_iid = str(raw)
+		if strike_iid == "" and mod.can_assign(gs, str(raw), "strike"):
+			strike_iid = str(raw)
+	check_true("assign: wp has a superiority-capable plane", sup_iid != "")
+	app._airbox_assign(sup_iid, "superiority")
+	check("assign: plane moved to superiority box", mod.unit_box(sup_iid), "superiority")
+	# 角色不符 / 越权（nato 的机在 wp 的指派窗里不能动 → 其实 assign 不分窗，只按机主）
+	check_true("assign: window rebuilt", app.airbox_sig != "")
+	# 确认 wp 指派 → 锁定
+	app._airbox_confirm("wp")
+	check("confirm: wp locked", bool(mod.assigned.get("wp", false)), true)
+	var before_box: String = str(mod.unit_box(sup_iid))
+	app._airbox_assign(sup_iid, "available")
+	check("confirm: locked side cannot reassign", mod.unit_box(sup_iid), before_box)
+	check("confirm: stage still assign until both", str(mod.stage), "assign")
+	app._airbox_confirm("nato")
+	check("confirm: both sides → superiority stage", str(mod.stage), "superiority")
+	check("confirm: actions row shows roll button", app.airbox_actions.get_child_count(), 1)
+
+	# nato 也可指派（切到 nato 视图，指派失败的角色会被拦）
+	app._airbox_show_side("nato")
+	check("tab: viewed side switched", app.airbox_side, "nato")
+	check("tab: actions now disabled-confirm for locked nato", app.airbox_actions.get_child_count(), 1)
+
+	# ---------- 7.3d 掷空优 → 7.3e 潜在损失检定 → 损失结算
+	app._airbox_resolve_superiority()
+	check("superiority: stage → losses", str(mod.stage), "losses")
+	check_true("superiority: level recorded", str(mod.last_superiority.get("level", "")) != "")
+	check("superiority: actions row shows potential-check button", app.airbox_actions.get_child_count(), 1)
+	app._airbox_potential_check()
+	check("potential: stage → resolve", str(mod.stage), "resolve")
+	check("potential: actions row shows losses button", app.airbox_actions.get_child_count(), 1)
+	app._airbox_resolve_losses()
+	check("losses: stage → done", str(mod.stage), "done")
+	check("done: no action buttons left", app.airbox_actions.get_child_count(), 0)
+
+	# ---------- 结束空战 → Ground Strikes
+	app._on_action("end")
+	check("end: airWar → groundStrikes", gs.phase_key(), "groundStrikes")
+	check("end: still wp to move", gs.active_side, "wp")
+	await process_frame
+	check("ground: window stays visible", app.airbox_window.visible, true)
+	check_true("ground: info mentions 7.4", app.airbox_info.text.contains("7.4"))
+
+	# 天气兜底：Soup 只收全天候机；若这一局掷出 Soup 且 wp 没有全天候打击机，则把天气改回 Fair 再测
+	if str(mod.weather) == "Soup" and _find_striker_state(gs, mod) == "":
+		mod.weather = "Fair"
+		app.airbox_sig = ""
+		app._refresh()
+	# 若损失结算把 wp 的 Strike 盒清空了，补一枚进 Strike 盒只为把 7.4 界面流程走通
+	if mod.striker_ids("wp").is_empty():
+		for raw in mod.units_in("wp", "available"):
+			var af = gs.unit_def(str(raw).get_slice("#", 0)).get("air_faces", {})
+			if af is Dictionary and af.has("front") and str(af["front"].get("role", "")) == "strike":
+				var u: Dictionary = mod._find(str(raw))
+				u["box"] = "strike"
+				u["face"] = "front"
+				break
+		app.airbox_sig = ""
+		app._refresh()
+	var striker := _find_striker_state(gs, mod)
+	check_true("ground: wp has a striker in Strike box", striker != "")
+
+	# ---------- 7.4 出击 → 取消未开火（飞机留在 Strike 盒）
+	app._airbox_strike_start(striker)
+	check_true("strike: active after start", mod.strike_active())
+	check("strike: nothing struck yet", str(mod.strike.get("hex", "")), "")
+	check_true("strike: actions show cancel", app.airbox_actions.get_child_count() == 1)
+	app._airbox_strike_cancel()
+	check_true("strike: cancel clears active strike", not mod.strike_active())
+	check("strike: cancel keeps plane in Strike box", mod.unit_box(striker), "strike")
+
+	# 空袭进行中不能结束 Ground Strikes
+	app._airbox_strike_start(striker)
+	check_true("strike: restart ok", mod.strike_active())
+	gs.notice = ""
+	gs.end_phase()
+	check("strike: phase end blocked while strike active", gs.phase_key(), "groundStrikes")
+	check_true("strike: block notice set", gs.notice != "")
+	gs.notice = ""
+
+	# ---------- 点盘面高亮敌格（7.4 结算）
+	var targets: Array = mod.strike_targets(gs)
+	check_true("strike: targets non-empty", targets.size() > 0)
+	check_true("strike: highlight drawn", app.board.highlights.has(str(targets[0])))
+	# 非目标格：吞掉点击并提示
+	var before_hex := str(mod.strike.get("hex", ""))
+	check("strike: non-target click swallowed", app._airbox_strike_click("__nope__"), true)
+	check("strike: non-target leaves strike untouched", str(mod.strike.get("hex", "")), before_hex)
+	var hx := str(targets[0])
+	check("strike: target click swallowed", app._airbox_strike_click(hx), true)
+	check_true("strike: hex 0 struck", str(mod.strike.get("hex", "")) == hx or not mod.strike_active())
+	if mod.strike_active():
+		if bool(mod.strike.get("await_second", false)):
+			# x2 第一击结束：确认或放弃
+			check_true("strike: actions show x2 confirm pair", app.airbox_actions.get_child_count() == 2)
+			app._airbox_strike_finish()
+			check_true("strike: x2 declined → plane back to available", mod.unit_box(striker) == "available")
+		else:
+			# 续击分支：只能打相邻未打过的敌格
+			var nxt: Array = mod.strike_targets(gs)
+			check_true("strike: continue targets exclude struck hex", not nxt.has(hx))
+			for t in nxt:
+				check("strike: continue target adjacent", HexGrid.distance(hx, str(t)), 1)
+			app._airbox_strike_finish()
+			check_true("strike: stop → plane leaves Strike box", mod.unit_box(striker) != "strike")
+	check_true("strike: no active strike after resolution", not mod.strike_active() or bool(mod.strike.get("can_continue", false)))
+
+	# ---------- 阶段不再被拦（空袭收尾后）
+	if mod.strike_active():
+		while mod.strike_active():
+			app._airbox_strike_finish()
+	gs.end_phase()
+	check("ground: end → movement", gs.phase_key(), "movement")
+
+	app.queue_free()
+	await process_frame

@@ -129,10 +129,13 @@ func face_info(state, iid: String, face: String) -> Dictionary:
 	if af is Dictionary and af.has(face):
 		return af[face]
 	# Flat-field fallback (same values the importer mirrors on the prototype).
-	if face == "back" and str(d.get("role_back", "")) != "":
-		return {"role": str(d.get("role_back", "")),
-			"all_weather": bool(d.get("all_weather", false)),
-			"strike_x2": bool(d.get("strike_x2", false)) and str(d.get("strike_x2_face", "")) == "back"}
+	# JSON null（单面机没有第二面）不能当成角色名。
+	if face == "back":
+		var rb = d.get("role_back", "")
+		if rb != null and str(rb) != "":
+			return {"role": str(rb),
+				"all_weather": bool(d.get("all_weather", false)),
+				"strike_x2": bool(d.get("strike_x2", false)) and str(d.get("strike_x2_face", "")) == "back"}
 	if face == "front":
 		return {"role": str(d.get("role", "")),
 			"all_weather": bool(d.get("all_weather", false)),
@@ -509,6 +512,21 @@ func strike_finish(state) -> Dictionary:
 	_end_run()
 	return {"ok": true, "finished": strike.is_empty(),
 		"await_second": bool(strike.get("await_second", false))}
+
+
+## 7.4 出击尚未开火（每次出击的第一步还没选目标格）时取消：飞机没起飞，
+## 留在 Strike 盒，不触发 x2 的第二击确认；第二击（run 2）未开火就取消则按收尾回 Available。
+func strike_cancel() -> Dictionary:
+	if strike.is_empty():
+		return {"ok": false, "error": "no_active_strike"}
+	if str(strike.get("hex", "")) != "" or bool(strike.get("await_second", false)):
+		return {"ok": false, "error": "already_struck"}
+	var iid := str(strike.get("iid", ""))
+	var run_no := int(strike.get("run", 1))
+	strike.clear()
+	if run_no >= 2:
+		_to_available(iid)
+	return {"ok": true, "finished": true}
 
 
 ## Called when a hex produced no hit (or the player stops the run).

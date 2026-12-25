@@ -27,7 +27,8 @@ const INF := 1.0e9
 const DEFAULT_STACK_LIMIT := 0
 
 enum Phase { REINFORCEMENT, PRE_BARRAGE, ROAD_MARCH, AIR_DROP, MOVEMENT,
-	BARRAGE, COMBAT, EXPLOITATION, SUPPLY, DG_REMOVAL, CLEANUP, REORGANIZATION }
+	BARRAGE, COMBAT, EXPLOITATION, SUPPLY, DG_REMOVAL, CLEANUP, REORGANIZATION,
+	AIR_WAR, GROUND_STRIKES }
 
 const PHASE_BY_ID := {
 	"reinforcement": Phase.REINFORCEMENT,
@@ -43,6 +44,8 @@ const PHASE_BY_ID := {
 	"dgRemoval": Phase.DG_REMOVAL,
 	"cleanup": Phase.CLEANUP,
 	"reorganization": Phase.REORGANIZATION,
+	"airWar": Phase.AIR_WAR,
+	"groundStrikes": Phase.GROUND_STRIKES,
 }
 const PHASE_TO_ID := {
 	Phase.REINFORCEMENT: "reinforcement",
@@ -57,6 +60,8 @@ const PHASE_TO_ID := {
 	Phase.DG_REMOVAL: "dgRemoval",
 	Phase.CLEANUP: "cleanup",
 	Phase.REORGANIZATION: "reorganization",
+	Phase.AIR_WAR: "airWar",
+	Phase.GROUND_STRIKES: "groundStrikes",
 }
 
 var profile: WorkProfile

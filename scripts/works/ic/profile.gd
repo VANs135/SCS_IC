@@ -115,12 +115,17 @@ func counts_for_stacking(udef: Dictionary) -> bool:
 
 
 # ---------------------------------------------------------------- phase flow
-func phase_order(_side: String) -> Array:
+## 1.4 War Turn：Air War（双方共享，挂在先手方那一段的开头）→ 该方玩家回合
+## Ground Strikes / Movement / Combat / Exploitation / Reinforcements（增援在回合末，5.3）。
+## 1.3 + R3 Run-Up：每回合增援在该回合 Movement 之前到位，只有这两段。
+func phase_order(side: String) -> Array:
 	if mode == "runup":
-		# 1.3 / R3: reinforcement then movement only; no combat/air/landing.
 		return ["reinforcement", "movement"]
-	# War ground game. Landings / ground strikes / air war executors are staged.
-	return ["reinforcement", "movement", "combat", "exploitation"]
+	var seq: Array = []
+	if side == _first_side():
+		seq.append("airWar")
+	seq.append_array(["groundStrikes", "movement", "combat", "exploitation", "reinforcement"])
+	return seq
 
 
 func phase_enabled(_state, _side: String, id: String) -> bool:
@@ -131,6 +136,16 @@ func phase_enabled(_state, _side: String, id: String) -> bool:
 
 func phase_label(id: String) -> String:
 	return super.phase_label(id)
+
+
+## 7.3：空战四步（指派 → 空优 → 潜在损失检定 → 损失结算）走完才能进下一段；
+## 7.4：一次空袭出击（含 x2 第二击的确认）没有收尾前，Ground Strikes 阶段不能结束。
+func phase_end_block(state) -> String:
+	if state.phase == state.Phase.AIR_WAR and airwar.stage != airwar.STAGE_DONE:
+		return "空战未完成：指派 → 空优 → 潜在损失检定 → 损失结算"
+	if state.phase == state.Phase.GROUND_STRIKES and airwar.strike_active():
+		return "空袭进行中：点盘面高亮目标格继续，或在空袭窗点【结束出击】"
+	return ""
 
 
 func default_weather() -> String:
@@ -146,7 +161,10 @@ func time_label(state) -> String:
 	var t := int(state.turn) if state != null else 1
 	if mode == "runup":
 		return "Run-Up %d · 张力 %d" % [t, tension]
-	return "战争回合 %d/10" % war_turn
+	var cap: int = int(airwar.war_turn_cap())
+	if cap > 0:
+		return "战争回合 %d/%d" % [war_turn, cap]
+	return "战争回合 %d" % war_turn
 
 
 # ---------------------------------------------------------------- scenario / turns
@@ -229,6 +247,73 @@ func air_resolve_losses(state) -> Array:
 	return out
 
 
+## 界面能力钩子（L1 `app.gd` 只按 has_method 探测，不写作品分支）：本作是否用
+## 「盒式空战」界面，以及取回盒式状态机本体（stage / units / strike 等只读视图）。
+func air_war_active() -> bool:
+	return mode == "war"
+
+
+func air_war_module() -> RefCounted:
+	return airwar
+
+
+# ---------------------------------------------------------------- ground strikes (UI wrappers)
+func air_strike_start(state, iid: String) -> Dictionary:
+	var r: Dictionary = airwar.strike_start(state, iid)
+	if bool(r.get("ok", false)):
+		state.log_event("空袭出击：%s（第 %d 次%s）" % [iid, int(r.get("run", 1)),
+			" · x2 第二击" if bool(r.get("x2", false)) and int(r.get("run", 1)) == 1 else ""])
+	return r
+
+
+func air_strike_hex(state, hx: String) -> Dictionary:
+	var r: Dictionary = airwar.strike_hex(state, hx)
+	if bool(r.get("ok", false)):
+		var parts: Array = []
+		for e in r.get("results", []):
+			parts.append("%s 骰 %d/%d %s" % [str(e.get("name", "")), int(e.get("roll", 0)),
+				int(e.get("need", 0)), "命中" if bool(e.get("success", false)) else "未中"])
+		var tail := "可续击" if bool(r.get("can_continue", false)) else (
+			"待第二击" if bool(r.get("await_second", false)) else "出击结束")
+		state.log_event("空袭 %s（需 %d）：%s → %s" % [hx, int(r.get("need", 0)),
+			"；".join(parts), tail])
+	return r
+
+
+func air_strike_stop(state) -> Dictionary:
+	var r: Dictionary = airwar.strike_stop(state)
+	if bool(r.get("ok", false)):
+		if bool(r.get("await_second", false)):
+			state.log_event("空袭第一次结束：该机为 x2，待确认是否二次出击")
+		else:
+			state.log_event("空袭结束（玩家停止续击）")
+	return r
+
+
+func air_strike_second(state) -> Dictionary:
+	var r: Dictionary = airwar.strike_second(state)
+	if bool(r.get("ok", false)):
+		if bool(r.get("passed", false)):
+			state.log_event("二次出击检定通过（2d6=%d ≥ %d）：开始第二次空袭" % [
+				int(r.get("roll", 0)), int(r.get("value", 0))])
+		else:
+			var loss: Dictionary = r.get("loss", {})
+			state.log_event("二次出击检定失败（2d6=%d < %d）：进 Potential Loss 盒并结算 → %s" % [
+				int(r.get("roll", 0)), int(r.get("value", 0)), str(loss.get("result", ""))])
+	return r
+
+
+func air_strike_finish(state) -> Dictionary:
+	var r: Dictionary = airwar.strike_finish(state)
+	if bool(r.get("ok", false)):
+		state.log_event("空袭收尾" if bool(r.get("finished", false)) else "空袭待第二击")
+	return r
+
+
+func air_strike_cancel(_state) -> Dictionary:
+	return airwar.strike_cancel()
+
+
 func on_phase_begin(_state, _side: String, _phase_id: String) -> void:
 	# Forced-loss protection is combat-scoped; drop it once a new phase begins.
 	_loss_plan.clear()
@@ -252,9 +337,12 @@ func on_player_turn_end(state, side: String) -> void:
 			war_turn += 1
 
 
+func _first_side() -> String:
+	return str(scenario.get("firstSide", "nato"))
+
+
 func _second_side() -> String:
-	var fs := str(scenario.get("firstSide", "nato"))
-	return "wp" if fs == "nato" else "nato"
+	return "wp" if _first_side() == "nato" else "nato"
 
 
 func _outbreak(state) -> void:

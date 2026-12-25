@@ -175,6 +175,8 @@ func phase_label(id: String) -> String:
 		"exploitation": return "进击"
 		"supply": return "补给"
 		"cleanup": return "清理"
+		"airWar": return "空战"
+		"groundStrikes": return "地面打击"
 	return id
 
 

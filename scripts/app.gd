@@ -628,6 +628,7 @@ func _ready() -> void:
 	_build_repl_window()
 	_build_track_window()
 	_build_bridge_window()
+	_build_airbox_window()
 
 	state = GameState.new()
 	_air_split_closed.clear()
@@ -6601,7 +6602,9 @@ func _load_air_markers() -> Dictionary:
 		# 只认作品声明的侧别 id：表里残留的 axis/soviet 这类别名键直接忽略。
 		if not ids.has(str(side)):
 			continue
-		var file := str(over.get(side, str(air.get(side, ""))))
+		# JSON null（本作不用空军标记）不是文件名：不能 str(null) 成 "<null>" 去加载。
+		var raw_file = over.get(side, air.get(side, ""))
+		var file := "" if raw_file == null else str(raw_file)
 		if file == "" or dir == "":
 			continue
 		var tex := _load_texture(dir + file)
@@ -6610,7 +6613,8 @@ func _load_air_markers() -> Dictionary:
 	for side in bd_air:
 		if not ids.has(str(side)):
 			continue
-		var bd_file := str(bd_air.get(side, ""))
+		var raw_bd = bd_air.get(side, "")
+		var bd_file := "" if raw_bd == null else str(raw_bd)
 		if bd_file == "" or dir == "":
 			continue
 		var bd_tex := _load_texture(dir + bd_file)
@@ -7541,6 +7545,9 @@ func _on_hex_clicked(hx: String) -> void:
 		return
 	# 3.2：爆破判定没点完之前，盘面不接受别的点击。
 	if bridge_window != null and bridge_window.visible:
+		return
+	# 7.4：地面打击阶段，盘面点击只服务空袭目标格。
+	if _airbox_strike_click(hx):
 		return
 	if _marching:
 		# 行进途中再点一格：这一段走完落位后接着走过去。
@@ -10467,6 +10474,9 @@ func _phase_chip_text() -> String:
 		return "%s · 防空" % state.side_name(_air_aa_hold_side)
 	var side := state.side_name(state.active_side)
 	var phase := state.phase_name()
+	# 7.3 空战是双方共享段（归属先手方那一段），顶栏不写成某一方的阶段。
+	if state.phase == GameState.Phase.AIR_WAR:
+		return "%s（双方）" % phase
 	if state.phase == GameState.Phase.AIR_DROP and state.airdrop_has_work():
 		if _air_open and _planned_air_controller() != null:
 			return "%s · 空中入场" % side
@@ -10762,6 +10772,15 @@ func _refresh() -> void:
 		if str(sm.get("hex", "")) == "":
 			board.dz_ghost = str(sm.get("historicalHex", ""))
 	board.highlights = {}
+	# 7.4 地面打击：出击中的机可打的格 = 全部敌格（首格）或相邻未打过敌格（续击）。
+	if state.phase == GameState.Phase.GROUND_STRIKES and not state.setup_active:
+		var strikemod = _airbox_mod()
+		if strikemod != null and strikemod.strike_active():
+			for hx in strikemod.strike_targets(state):
+				board.highlights[str(hx)] = Color(0.95, 0.42, 0.24, 0.34)
+			var struck_hex := str(strikemod.strike.get("hex", ""))
+			if struck_hex != "":
+				board.highlights[struck_hex] = Color(0.95, 0.72, 0.24, 0.42)
 	if _standing_pick_uid != "" and state.phase not in [GameState.Phase.MOVEMENT, GameState.Phase.EXPLOITATION]:
 		_standing_pick_uid = ""
 		_standing_pick_hexes = []
@@ -10859,6 +10878,7 @@ func _refresh() -> void:
 	_refresh_dz_window()
 	_refresh_air_split_window()
 	_refresh_air_window()
+	_refresh_airbox_window()
 	# 防空 pending 会挂起进攻方的撤回键，并把顶栏交给防守方；放在空气窗之后统一刷新。
 	_refresh_toggles()
 	if phase_chip_label != null:
@@ -13916,3 +13936,486 @@ func _net_close_choice_card() -> void:
 
 func _net_add_note(text_value: String) -> void:
 	_net_decision_body.add_child(_label(text_value, 9, Color(0.72, 0.68, 0.58)))
+
+
+# ================================================================ 盒式空战 / 地面打击（7.3 / 7.4）
+## 空军住在双方 Player Display 的五个盒子里，不上盘面。作品层通过
+## `air_war_active()` / `air_war_module()` 交出状态机与动作钩子（ic/profile.gd），
+## 这里只按阶段 id（airWar / groundStrikes）铺窗口、收盘面点击，不写作品名。
+const AIRBOX_AVAILABLE := "available"
+const AIRBOX_SUPERIORITY := "superiority"
+const AIRBOX_STRIKE := "strike"
+const AIRBOX_POTENTIAL := "potential"
+const AIRBOX_RECOVERY := "recovery"
+const AIRBOX_DESTROYED := "destroyed"
+const AIRBOX_BOXES := [[AIRBOX_AVAILABLE, "Available 可用"],
+	[AIRBOX_SUPERIORITY, "Air Superiority 空优"], [AIRBOX_STRIKE, "Strike 打击"],
+	[AIRBOX_POTENTIAL, "Potential Loss 潜在损失"], [AIRBOX_RECOVERY, "Recovery 恢复"]]
+
+var airbox_window: PanelContainer
+var airbox_title: Label
+var airbox_tabs: HBoxContainer
+var airbox_info: Label
+var airbox_actions: HBoxContainer
+var airbox_list: VBoxContainer
+var airbox_side := ""
+var airbox_sig := ""
+
+
+func _airbox_mod():
+	if state == null or state.profile == null:
+		return null
+	if not state.profile.has_method("air_war_active") or not bool(state.profile.air_war_active()):
+		return null
+	if not state.profile.has_method("air_war_module"):
+		return null
+	return state.profile.air_war_module()
+
+
+func _airbox_on() -> bool:
+	return state != null and (state.phase == GameState.Phase.AIR_WAR
+		or state.phase == GameState.Phase.GROUND_STRIKES)
+
+
+func _build_airbox_window() -> void:
+	airbox_window = PanelContainer.new()
+	airbox_window.position = Vector2(10, 52)
+	airbox_window.size = Vector2(398, 584)
+	airbox_window.add_theme_stylebox_override("panel", _style(
+		Color(0.066, 0.072, 0.084, 0.97), Color(0.34, 0.38, 0.48, 1.0), 8))
+	airbox_window.visible = false
+	# 盖在堆叠面板之上（两者同在左上角），否则会留下看得见点不到的透明兄弟控件。
+	airbox_window.z_index = 30
+	add_child(airbox_window)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	airbox_window.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	margin.add_child(box)
+	airbox_title = Label.new()
+	airbox_title.add_theme_font_size_override("font_size", 11)
+	airbox_title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.62))
+	box.add_child(airbox_title)
+	airbox_tabs = HBoxContainer.new()
+	airbox_tabs.add_theme_constant_override("separation", 4)
+	box.add_child(airbox_tabs)
+	airbox_info = Label.new()
+	airbox_info.custom_minimum_size.x = 240
+	airbox_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	airbox_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	airbox_info.add_theme_font_size_override("font_size", 9)
+	airbox_info.add_theme_color_override("font_color", Color(0.86, 0.84, 0.74))
+	box.add_child(airbox_info)
+	airbox_actions = HBoxContainer.new()
+	airbox_actions.add_theme_constant_override("separation", 4)
+	box.add_child(airbox_actions)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	airbox_list = VBoxContainer.new()
+	airbox_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	airbox_list.add_theme_constant_override("separation", 2)
+	scroll.add_child(airbox_list)
+
+
+func _airbox_role_cn(role: String) -> String:
+	match role:
+		"superiority": return "制空"
+		"strike": return "打击"
+	return role
+
+
+func _airbox_unit_name(iid: String) -> String:
+	var base := iid.get_slice("#", 0)
+	var d: Dictionary = state.unit_def(base) if state != null else {}
+	var nm := str(d.get("name", base)) if not d.is_empty() else base
+	var inst := iid.get_slice("#", 1) if iid.contains("#") else ""
+	return nm if inst == "" else "%s #%s" % [nm, inst]
+
+
+func _airbox_unit_tag(iid: String) -> String:
+	var d: Dictionary = state.unit_def(iid.get_slice("#", 0))
+	var af = d.get("air_faces", {})
+	var parts: Array = []
+	if af is Dictionary:
+		for face in af:
+			var info: Dictionary = af[face]
+			var tag := _airbox_role_cn(str(info.get("role", "")))
+			if bool(info.get("strike_x2", false)):
+				tag += "×2"
+			if bool(info.get("all_weather", false)):
+				tag += "·全天候"
+			if not parts.has(tag):
+				parts.append(tag)
+	return " / ".join(parts)
+
+
+func _airbox_cell(text_value: String, color: Color, size: int = 9) -> Label:
+	var l := Label.new()
+	l.text = text_value
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+func _airbox_btn(text_value: String, primary: bool = false, width: float = 0.0) -> Button:
+	var b := Button.new()
+	b.text = text_value
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(width, 22)
+	b.add_theme_font_size_override("font_size", 9)
+	_choice_button(b, primary)
+	if width <= 0.0:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
+
+
+func _airbox_err(err: String) -> void:
+	var text := err
+	match err:
+		"not_assign_stage": text = "现在不是空指派阶段"
+		"side_locked": text = "本方已确认指派，不能再改"
+		"role_or_weather": text = "该机派不进这个盒：角色面不符，或 Soup 只收全天候（W）面"
+		"not_superiority_stage": text = "双方尚未都确认指派，还不能掷空优"
+		"air_war_not_done": text = "空战四步尚未走完，不能出击"
+		"strike_in_progress": text = "还有一次空袭未收尾"
+		"not_your_air_unit": text = "现在不是这一方的玩家回合"
+		"not_in_strike_box": text = "该机不在 Strike 盒"
+		"not_strike_role": text = "该机的当前面不是打击面"
+		"soup_no_fly": text = "Soup 天气：非全天候机不能出击"
+		"no_enemy_in_hex": text = "该格没有敌军"
+		"not_continue_target": text = "只能续击相邻的、本次未打过的敌格"
+		"await_second_strike": text = "先确认 x2 第二击（或放弃）"
+		"no_active_strike": text = "当前没有进行中的空袭"
+		"not_started": text = "还没选目标格"
+		"no_second_strike": text = "当前不需要第二击确认"
+		"no_airstrike_value": text = "该格没有空袭成功值（如 Ocean），不可打击"
+	_toast(text)
+	_refresh()
+
+
+func _airbox_show_side(side: String) -> void:
+	airbox_side = side
+	_refresh()
+
+
+func _airbox_assign(iid: String, box: String) -> void:
+	var r: Dictionary = state.profile.air_assign(state, iid, box)
+	if not bool(r.get("ok", false)):
+		_airbox_err(str(r.get("error", "")))
+		return
+	_refresh()
+
+
+func _airbox_confirm(side: String) -> void:
+	if not state.profile.has_method("air_confirm"):
+		return
+	var r: Dictionary = state.profile.air_confirm(side)
+	if not bool(r.get("ok", false)):
+		_airbox_err(str(r.get("error", "")))
+		return
+	_toast("%s 已确认指派%s" % [state.side_name(side), "" if bool(r.get("all_done", false)) else "（等待对方）"])
+	_refresh()
+
+
+func _airbox_resolve_superiority() -> void:
+	if not state.profile.has_method("air_resolve_superiority"):
+		return
+	var r: Dictionary = state.profile.air_resolve_superiority(state)
+	if not bool(r.get("ok", false)):
+		_airbox_err(str(r.get("error", "")))
+		return
+	var d: Dictionary = r.get("detail", {})
+	_toast("空优：2d6 %d %+d → %d → %s" % [int(d.get("roll", 0)), int(d.get("drm", 0)),
+		int(d.get("modified", 0)), str(d.get("level", ""))])
+	_refresh()
+
+
+func _airbox_potential_check() -> void:
+	if not state.profile.has_method("air_potential_loss_check"):
+		return
+	var checks: Array = state.profile.air_potential_loss_check(state)
+	var failed := 0
+	for c in checks:
+		if bool(c.get("failed", false)):
+			failed += 1
+	_toast("潜在损失检定：%d 架受检，%d 架进 Potential Loss 盒" % [checks.size(), failed])
+	_refresh()
+
+
+func _airbox_resolve_losses() -> void:
+	if not state.profile.has_method("air_resolve_losses"):
+		return
+	var out: Array = state.profile.air_resolve_losses(state)
+	var lines: Array = []
+	for d in out:
+		var iid := str(d.get("iid", ""))
+		match str(d.get("result", "")):
+			"destroyed": lines.append("%s：骰 %d → 消灭" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
+			"recovery_past_end": lines.append("%s：骰 %d → 恢复超出末日 → 消灭" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
+			"recovery": lines.append("%s：骰 %d → 恢复，第 %d 战争回合归队" % [_airbox_unit_name(iid), int(d.get("roll", 0)), int(d.get("return_turn", 0))])
+			_: lines.append("%s：骰 %d → 无事，回 Available" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
+	if not lines.is_empty():
+		_show_result_card("空损结算", lines, [], 3.6)
+	_refresh()
+
+
+func _airbox_strike_start(iid: String) -> void:
+	if not state.profile.has_method("air_strike_start"):
+		return
+	var r: Dictionary = state.profile.air_strike_start(state, iid)
+	if not bool(r.get("ok", false)):
+		_airbox_err(str(r.get("error", "")))
+		return
+	_toast("%s 出击：点盘面高亮的敌格" % _airbox_unit_name(iid))
+	_refresh()
+
+
+func _airbox_strike_stop() -> void:
+	if not state.profile.has_method("air_strike_stop"):
+		return
+	var r: Dictionary = state.profile.air_strike_stop(state)
+	if not bool(r.get("ok", false)):
+		_airbox_err(str(r.get("error", "")))
+		return
+	_refresh()
+
+
+func _airbox_strike_second() -> void:
+	if not state.profile.has_method("air_strike_second"):
+		return
+	var r: Dictionary = state.profile.air_strike_second(state)
+	if not bool(r.get("ok", false)):
+		_airbox_err(str(r.get("error", "")))
+		return
+	if bool(r.get("passed", false)):
+		_toast("第二击检定通过（2d6=%d ≥ %d）：点高亮敌格打第二次" % [int(r.get("roll", 0)), int(r.get("value", 0))])
+	else:
+		var loss: Dictionary = r.get("loss", {})
+		_toast("第二击检定失败（2d6=%d < %d）：进 Potential Loss 盒 → %s" % [
+			int(r.get("roll", 0)), int(r.get("value", 0)), str(loss.get("result", ""))])
+	_refresh()
+
+
+func _airbox_strike_finish() -> void:
+	if not state.profile.has_method("air_strike_finish"):
+		return
+	var r: Dictionary = state.profile.air_strike_finish(state)
+	if not bool(r.get("ok", false)):
+		_airbox_err(str(r.get("error", "")))
+		return
+	_refresh()
+
+
+func _airbox_strike_cancel() -> void:
+	if not state.profile.has_method("air_strike_cancel"):
+		return
+	var r: Dictionary = state.profile.air_strike_cancel(state)
+	if not bool(r.get("ok", false)):
+		_airbox_err(str(r.get("error", "")))
+		return
+	_refresh()
+
+
+## 7.4：Ground Strikes 阶段的盘面点击只认当前可打击格。true = 这次点击已消费。
+func _airbox_strike_click(hx: String) -> bool:
+	if state == null or state.phase != GameState.Phase.GROUND_STRIKES:
+		return false
+	var mod = _airbox_mod()
+	if mod == null or not mod.strike_active():
+		return false
+	if mod.strike_targets(state).has(hx):
+		_airbox_strike_hex(hx)
+	else:
+		_toast("不是可打击的目标格：点高亮敌格，或在空战窗结束出击")
+	return true
+
+
+func _airbox_strike_hex(hx: String) -> void:
+	if not state.profile.has_method("air_strike_hex"):
+		return
+	var r: Dictionary = state.profile.air_strike_hex(state, hx)
+	if not bool(r.get("ok", false)):
+		_airbox_err(str(r.get("error", "")))
+		return
+	var lines: Array = []
+	for e in r.get("results", []):
+		lines.append("%s：骰 %d，需 %d → %s" % [str(e.get("name", "")), int(e.get("roll", 0)),
+			int(e.get("need", 0)), "命中（一步损失）" if bool(e.get("success", false)) else "未命中"])
+	var tail := "可续击相邻敌格" if bool(r.get("can_continue", false)) else (
+		"待确认 x2 第二击" if bool(r.get("await_second", false)) else "本次出击结束")
+	_show_result_card("空袭 %s · 需 %d" % [hx, int(r.get("need", 0))], lines, [], 3.6)
+	_toast(tail)
+	_refresh()
+
+
+func _refresh_airbox_window() -> void:
+	var mod = _airbox_mod()
+	if airbox_window == null or mod == null or not _airbox_on():
+		if airbox_window != null:
+			airbox_window.visible = false
+		airbox_sig = ""
+		return
+	airbox_window.visible = true
+	var sides: Array = state.profile.side_ids() if state.profile != null else []
+	if not sides.has(airbox_side):
+		airbox_side = str(state.active_side) if sides.has(str(state.active_side)) else (
+			str(sides[0]) if not sides.is_empty() else "")
+	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s" % [state.phase_key(), str(mod.stage),
+		int(mod.turn), str(mod.weather), str(mod.sup_idx), str(mod.assigned), str(mod.units),
+		str(mod.strike), airbox_side, str(mod.last_superiority), int(mod.last_check.size()),
+		int(mod.last_resolution.size()), str(state.active_side)]
+	if sig == airbox_sig:
+		return
+	airbox_sig = sig
+	_fill_airbox_window(mod)
+
+
+func _fill_airbox_window(mod) -> void:
+	for c in airbox_tabs.get_children():
+		airbox_tabs.remove_child(c)
+		c.queue_free()
+	for c in airbox_actions.get_children():
+		airbox_actions.remove_child(c)
+		c.queue_free()
+	for c in airbox_list.get_children():
+		airbox_list.remove_child(c)
+		c.queue_free()
+	var weather_cn := "浓汤 Soup" if str(mod.weather) == "Soup" else "晴朗 Fair"
+	airbox_title.text = "空战 · 第 %d 战争回合 · 天气 %s" % [int(mod.turn), weather_cn]
+	var sides: Array = state.profile.side_ids()
+	for side in sides:
+		var tb := _airbox_btn(state.side_name(str(side)), str(side) == airbox_side)
+		tb.custom_minimum_size = Vector2(0, 24)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.pressed.connect(_airbox_show_side.bind(str(side)))
+		airbox_tabs.add_child(tb)
+	var stage := str(mod.stage)
+	var in_air_phase: bool = state.phase == GameState.Phase.AIR_WAR
+	var info := ""
+	var act_side := str(state.active_side)
+	if in_air_phase:
+		match stage:
+			"assign":
+				info = "7.3b 指派（双方同时，各自保密）：把飞机派进 Air Superiority 或 Strike 盒，然后【确认指派】。"
+			"superiority":
+				info = "7.3d 掷空优：2d6 + DRM %+d（Superiority 盒之差，北约掷）。" % int(mod.superiority_drm())
+			"losses":
+				info = "7.3e 潜在损失检定：各机掷 2d6，小于本方潜在损失值 → 进 Potential Loss 盒。空优：%s。" % str(mod.last_superiority.get("level", "?"))
+			"resolve":
+				info = "7.3e 损失结算：Potential Loss 盒内每机掷 1 骰（1-2 消灭 / 3 恢复 / 4-6 无事）。"
+			"done":
+				info = "空战完成。点【结束空战 →】进入 %s 的地面打击。" % state.side_name(act_side)
+		# 逐步按钮：指派 → 确认 → 掷空优 → 潜在损失检定 → 损失结算。
+		match stage:
+			"assign":
+				var locked := bool(mod.assigned.get(airbox_side, false))
+				var cb := _airbox_btn(("已确认指派" if locked else "确认%s指派" % state.side_name(airbox_side)), not locked)
+				cb.disabled = locked
+				cb.pressed.connect(_airbox_confirm.bind(airbox_side))
+				airbox_actions.add_child(cb)
+			"superiority":
+				var sb := _airbox_btn("掷空优 2d6", true)
+				sb.pressed.connect(_airbox_resolve_superiority)
+				airbox_actions.add_child(sb)
+			"losses":
+				var pb := _airbox_btn("潜在损失检定", true)
+				pb.pressed.connect(_airbox_potential_check)
+				airbox_actions.add_child(pb)
+			"resolve":
+				var lb := _airbox_btn("损失结算", true)
+				lb.pressed.connect(_airbox_resolve_losses)
+				airbox_actions.add_child(lb)
+	else:
+		# Ground Strikes：点 Strike 盒的机 → 点盘面高亮敌格；可续击时选继续或结束。
+		if stage != "done":
+			info = "空战四步尚未走完，不能出击（先回空战阶段完成 7.3）。"
+		elif not mod.strike_active():
+			info = "%s 玩家回合 · 7.4 地面打击：点 Strike 盒的飞机，再点盘面高亮敌格。出击后该机必回 Available。" % state.side_name(act_side)
+		else:
+			var st: Dictionary = mod.strike
+			var iid := str(st.get("iid", ""))
+			var cur := str(st.get("hex", ""))
+			if bool(st.get("await_second", false)):
+				info = "x2 第二击确认：%s 第一次出击已结束。第二击前重掷潜在损失（失败即进 Potential Loss 盒并结算，不能再打）。" % _airbox_unit_name(iid)
+				var qb := _airbox_btn("第二击（先重掷潜在损失）", true)
+				qb.pressed.connect(_airbox_strike_second)
+				airbox_actions.add_child(qb)
+				var ab := _airbox_btn("放弃第二击")
+				ab.pressed.connect(_airbox_strike_finish)
+				airbox_actions.add_child(ab)
+			else:
+				var nxt: Array = mod.strike_targets(state)
+				if cur == "":
+					info = "%s 第 %d 次出击：点盘面高亮的敌格（%d 个可选）。" % [_airbox_unit_name(iid), int(st.get("run", 1)), nxt.size()]
+					var xb := _airbox_btn("取消出击（未开火）")
+					xb.pressed.connect(_airbox_strike_cancel)
+					airbox_actions.add_child(xb)
+				else:
+					info = "%s 第 %d 次出击：已打 %s（%s）。可续击相邻敌格 %d 个。" % [_airbox_unit_name(iid),
+						int(st.get("run", 1)), cur, "命中可续击" if bool(st.get("can_continue", false)) else "未命中", nxt.size()]
+					var fb := _airbox_btn("结束出击（不再续击）", true)
+					fb.pressed.connect(_airbox_strike_finish)
+					airbox_actions.add_child(fb)
+	airbox_info.text = info
+	# ---- 五盒名册（只画当前查看的一方）
+	var assign_stage: bool = in_air_phase and stage == "assign"
+	var own_strike: bool = state.phase == GameState.Phase.GROUND_STRIKES and stage == "done" \
+		and airbox_side == act_side and not mod.strike_active()
+	for entry in AIRBOX_BOXES:
+		var box_id := str(entry[0])
+		var ids: Array = mod.units_in(airbox_side, box_id)
+		var head := _airbox_cell("%s · %d" % [str(entry[1]), ids.size()], Color(0.80, 0.78, 0.60), 9)
+		airbox_list.add_child(head)
+		if ids.is_empty():
+			continue
+		for raw in ids:
+			var iid := str(raw)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 3)
+			airbox_list.add_child(row)
+			if assign_stage and box_id == AIRBOX_AVAILABLE:
+				row.add_child(_airbox_cell("%s　%s" % [_airbox_unit_name(iid), _airbox_unit_tag(iid)], Color(0.90, 0.88, 0.80)))
+				if not bool(mod.assigned.get(airbox_side, false)):
+					for b in [[AIRBOX_SUPERIORITY, "制空"], [AIRBOX_STRIKE, "打击"]]:
+						var ok: bool = mod.can_assign(state, iid, str(b[0]))
+						var ab := _airbox_btn(str(b[1]), ok, 40.0)
+						ab.disabled = not ok
+						if not ok:
+							ab.tooltip_text = "Soup 只收全天候（W）面" if str(mod.weather) == "Soup" \
+								else "该机没有「%s」角色面" % str(b[1])
+						ab.pressed.connect(_airbox_assign.bind(iid, str(b[0])))
+						row.add_child(ab)
+			elif assign_stage and (box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE):
+				row.add_child(_airbox_cell("%s　（%s 面）" % [_airbox_unit_name(iid),
+					_airbox_role_cn(str(mod.face_role(state, iid, str(mod.unit_face(iid)))))], Color(0.90, 0.88, 0.80)))
+				if not bool(mod.assigned.get(airbox_side, false)):
+					var ub := _airbox_btn("←", false, 28.0)
+					ub.tooltip_text = "放回 Available"
+					ub.pressed.connect(_airbox_assign.bind(iid, AIRBOX_AVAILABLE))
+					row.add_child(ub)
+			elif box_id == AIRBOX_STRIKE and own_strike:
+				var sb2 := _airbox_btn("%s　出击" % _airbox_unit_name(iid), false)
+				sb2.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				sb2.custom_minimum_size = Vector2(0, 24)
+				sb2.pressed.connect(_airbox_strike_start.bind(iid))
+				row.add_child(sb2)
+			elif box_id == AIRBOX_RECOVERY:
+				row.add_child(_airbox_cell("%s　（第 %d 战争回合归队）" % [_airbox_unit_name(iid),
+					int(mod._find(iid).get("return_turn", 0))], Color(0.86, 0.72, 0.62)))
+			else:
+				row.add_child(_airbox_cell(_airbox_unit_name(iid), Color(0.90, 0.88, 0.80)))
+	var dead: Array = mod.units_in(airbox_side, AIRBOX_DESTROYED)
+	if not dead.is_empty():
+		var names: Array = []
+		for raw in dead:
+			names.append(_airbox_unit_name(str(raw)))
+		airbox_list.add_child(_airbox_cell("Destroyed 已消灭 · %d：%s" % [dead.size(), "、".join(names)],
+			Color(0.80, 0.56, 0.50), 9))

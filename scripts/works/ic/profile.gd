@@ -745,9 +745,10 @@ func _run_arrivals(state, side: String, period: String, turn_no: int) -> void:
 	var before: int = state.due_reinforcements.size()
 	for b in _due_special_batches(side, period, turn_no):
 		_apply_special_batch(state, b)
-	# Run-Up：普通增援（含 2.3b 选了普通增援的）在 R3 勘误后的增援相位当场进场。
+	# Run-Up：普通增援（含 2.3b 选了普通增援的）在 R3 勘误后的增援相位进场。
+	# 有增援窗（5.3b 逐格选格）→ 交回窗口重对组表，不再当场自动落子。
 	if period == "runup" and state.due_reinforcements.size() > before:
-		state.place_due_reinforcements(side)
+		state.refresh_reinforcement_window()
 
 
 # ---------------------------------------------------------------- Run Up (6.0–6.3)
@@ -782,6 +783,12 @@ func reinforcement_batch_hold(_state, batch: Dictionary) -> bool:
 	if mode != "runup":
 		return false
 	return str(batch.get("period", "war")) == "war"
+
+
+## 5.3b：没被点名的增援在「该国允许的任意格」里入场，落哪个格由玩家选 ——
+## 增援阶段停下来开增援窗（逐格手动选格；「自动入场」仍按当前区铺开）。
+func reinforcement_window() -> bool:
+	return true
 
 
 ## 6.0c：不得越过构成铁幕的格边（边界数据未入库时只在 Run-Up 不拦，见 docs 待核）。

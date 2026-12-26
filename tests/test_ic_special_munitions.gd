@@ -60,6 +60,9 @@ func _fair_turn(gs: DiceState, turn_no: int = 1) -> void:
 	_dice(gs, [5])
 	gs.profile.mode = "war"
 	gs.profile.war_turn = turn_no
+	# 直接切到战争回合（不走 _begin_turn）：Run-Up 留在增援阶段的增援窗随回合切换收掉。
+	gs.reinforcement_hold_pending = false
+	gs.reinforcement_choices.clear()
 	gs.profile.on_turn_begin(gs)
 
 

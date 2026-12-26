@@ -5143,6 +5143,9 @@ func _reinf_pages() -> Array:
 					label = entries[0]
 		if label.is_empty():
 			label = str(c.get("formation", "指定格"))
+		if label.is_empty() or label == "<null>":
+			# 无番号、也点不出单一格的 5.3b 批次（formation 为空串）：页签给通用名，不留空白。
+			label = "增援"
 		if id.is_empty():
 			id = label
 		if index.has(id):

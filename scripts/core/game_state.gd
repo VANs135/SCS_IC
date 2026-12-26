@@ -817,8 +817,14 @@ func _restore_state(snap: Dictionary) -> void:
 	_zoc_cache.clear()
 	_supply_cache.clear()
 	# 撤回后重开增援阶段：决策重新问一遍，不留上一轮的选择窗。
+	# 「停下自己选格」的增援窗撤回到增援阶段时直接重开；3.3 的移区决策（shift_max>0）
+	# 仍按原样清掉不重问。
 	reinforcement_choices.clear()
 	reinforcement_hold_pending = false
+	if phase == Phase.REINFORCEMENT and profile != null \
+			and reinforcement_needs_window() and profile.reinforcement_shift_max() == 0 \
+			and not reinforcement_groups_for(active_side).is_empty():
+		_hold_reinforcement()
 	_migrate_overstack_state()
 	state_revision += 1
 
@@ -2477,6 +2483,9 @@ func ooa_reinforcement_batches() -> Array:
 func _prepare_reinforcements() -> void:
 	due_reinforcements.clear()
 	pending_reinforcements.clear()
+	# 增援窗属于上一本剧本的运行态：跟着剧本重置，不带进新剧本。
+	reinforcement_choices.clear()
+	reinforcement_hold_pending = false
 	var first := int(scenario.get("firstTurn", 1))
 	for batch in scenario.get("reinforcements", []):
 		if not batch is Dictionary:
@@ -3051,6 +3060,10 @@ func reinforcement_groups_for(side: String) -> Array:
 		var b: Dictionary = due_reinforcements[i]
 		if str(b.get("side", "")) != side or int(b.get("turn", 1)) > turn:
 			continue
+		# 作品层压住的批次（还没到期入场的那一类）不进增援窗、也不自动落子。
+		if profile != null and profile.has_method("reinforcement_batch_hold") \
+				and bool(profile.reinforcement_batch_hold(self, b)):
+			continue
 		if (b.get("units", []) as Array).is_empty() and not bool(b.get("done", false)):
 			continue
 		var shiftable := _batch_shiftable(b)
@@ -3169,6 +3182,12 @@ func held_reinforcement_marks() -> Array:
 	return out
 
 
+func _hold_reinforcement() -> void:
+	reinforcement_choices = reinforcement_groups_for(active_side)
+	reinforcement_hold_pending = true
+	_log("%s 增援 %d 组待入场" % [side_name(active_side), reinforcement_choices.size()])
+
+
 func _open_reinforcement() -> void:
 	reinforcement_choices.clear()
 	reinforcement_hold_pending = false
@@ -3184,12 +3203,29 @@ func _open_reinforcement() -> void:
 		else:
 			stop = not reinforcement_groups_for(active_side).is_empty()
 		if stop:
-			reinforcement_choices = reinforcement_groups_for(active_side)
-			reinforcement_hold_pending = true
-			_log("%s 增援 %d 组待入场" % [
-				side_name(active_side), reinforcement_choices.size()])
+			_hold_reinforcement()
 			return
 	place_due_reinforcements(active_side)
+
+
+## 增援阶段里作品层（on_phase_begin）又追加了本回合的批之后重对一次表：
+## 有增援窗且现在有待入场组 → 停在窗里等玩家（窗已开着就刷新组表）；
+## 没有增援窗 → 照旧当场自动入场。
+func refresh_reinforcement_window() -> void:
+	if phase != Phase.REINFORCEMENT:
+		return
+	if not reinforcement_needs_window():
+		place_due_reinforcements(active_side)
+		return
+	if profile.reinforcement_shift_max() > 0:
+		return
+	var groups := reinforcement_groups_for(active_side)
+	if groups.is_empty():
+		return
+	if reinforcement_hold_pending:
+		reinforcement_choices = groups
+		return
+	_hold_reinforcement()
 
 
 ## 一批增援的底池（入场区 + 印表点名格）。_place_batch / reinforcement_entry_hexes /
@@ -3276,6 +3312,9 @@ func _place_unit(uid: String, hx: String, step_loss: bool) -> void:
 func _begin_turn() -> void:
 	_log("========== 第 %d 回合开始 · %s先手 · 天气 %s ==========" % [
 		turn, side_name(active_side), weather_name()])
+	# 新回合不继承上一回合的增援窗：本回合哪个阶段该停由各区段自己重新对表。
+	reinforcement_choices.clear()
+	reinforcement_hold_pending = false
 	phase = first_phase(active_side)
 	if barrage == null:
 		barrage = BarrageSystemScript.new()
@@ -3392,10 +3431,13 @@ func end_phase() -> void:
 	# 先记撤回点再结算，撤回能退回「待选落点」这一步。
 	push_undo("结束阶段")
 	if reinforcement_hold_pending:
-		# 玩家直接点结束：按「全部入场」收尾。增援阶段会自己跳走；
-		# 若 1.0 把增援放在移动阶段开头，收完就继续走正常结束流程。
+		# 玩家直接点结束：按「全部入场」收尾。收尾若把增援阶段跳到了下一段
+		# （增援排在阶段序列前面，如 Run-Up / 3.3 移区），这一次「结束」就停在
+		# 下一段开头，不连带把下一段也结束；增援是末段（回合末增援）时收完
+		# 继续走正常结束流程换手。
+		var reinf_phase := phase == Phase.REINFORCEMENT
 		finish_reinforcement_decisions()
-		if phase == Phase.REINFORCEMENT:
+		if reinf_phase and phase != Phase.REINFORCEMENT:
 			return
 	if not air_glider_pending.is_empty():
 		airdrop_confirm_adjust(str(air_glider_pending.get("hex", "")))

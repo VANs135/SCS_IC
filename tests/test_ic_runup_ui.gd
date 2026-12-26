@@ -4,6 +4,8 @@ extends SceneTree
 ##  - 堆在动 / 欠续掷骰时「宣布结束」按钮禁用，点了也被规则层拒绝（不能绕过续掷骰）；
 ##  - 续掷骰骰 1 → 6.0f 本方 Movement Phase 完成，自动过段换手（不用再点一次结束阶段）；
 ##  - 续掷骰继续 → 「宣布结束」可用，点后换手并推进 Run-Up 回合。
+##  - 5.3b 增援窗（逐格手动选格）：Run-Up 接手时先停在增援阶段、增援窗开着（若当回合有增援批），
+##    点「确认」后进移动阶段。
 ## 运行：godot --headless --path . --script tests/test_ic_runup_ui.gd
 
 var fails := 0
@@ -74,7 +76,8 @@ func _run() -> void:
 	var gs = app.state
 	check_true("app: 10.1 loaded", gs != null and gs.profile != null)
 	check("app: 10.1 opens in run-up", str(gs.profile.get("mode")), "runup")
-	# R3：Run-Up 回合序是增援 → 移动；增援阶段没有待入场增援会自动跳到移动阶段。
+	# R3：Run-Up 回合序是增援 → 移动；增援窗开着时点「结束阶段」只结算增援段（按全部入场收尾），
+	# 停在移动阶段开头，不连带结束移动阶段。
 	for i in range(4):
 		if gs.phase_key() == "movement":
 			break
@@ -123,8 +126,19 @@ func _run() -> void:
 	check_true("roll 1 does not leave the run-up", str(gs.profile.get("mode")) == "runup")
 	check("run-up turn still 1", int(gs.profile.runup_turn), 1)
 
-	# ---------- 续掷骰继续 → 仍在本方移动阶段，「宣布结束」恢复可用
+	# ---------- 5.3b 增援窗：wp 接手先停在增援阶段（增援窗打开），确认后进移动阶段
+	check("wp opens in reinforcement (5.3b entry window)", gs.phase_key(), "reinforcement")
+	check_true("wp reinforcement window is open", gs.reinforcement_hold_pending)
+	app._refresh()
+	await process_frame
+	check_true("ui: reinforcement window visible for wp", app.reinf_window.visible)
+	app._reinf_confirm()
+	await process_frame
+	await process_frame
 	check("wp movement phase open", gs.phase_key(), "movement")
+	check_true("confirm closes the reinforcement window", not gs.reinforcement_hold_pending)
+
+	# ---------- 续掷骰继续 → 仍在本方移动阶段，「宣布结束」恢复可用
 	app._refresh()
 	await process_frame
 	check("ui: declare enabled for the new side", app.runup_end_btn.disabled, false)

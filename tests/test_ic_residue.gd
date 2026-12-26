@@ -76,8 +76,9 @@ func _initialize() -> void:
 	_check_present("board.gd", board, ["_draw_work_markers", "_draw_edge_image_markers"])
 
 	var fx := _methods("res://scripts/ui/battle_fx.gd")
+	# trigger_landing 已是 IC 两栖登陆活入口（app.gd _on_fx_event "landing" → trigger_landing），不再列为死方法。
 	_check_absent("battle_fx.gd", fx, [
-		"trigger_landing", "trigger_aa", "_fj_fx_kind", "_fj_plane_kind", "_fj_cfg",
+		"trigger_aa", "_fj_fx_kind", "_fj_plane_kind", "_fj_cfg",
 		"_fj_impact_t", "_fj_cues", "_fj_air_geom", "_draw_fj_strafe", "_draw_fj_bomber",
 		"_draw_aa", "_aa_spec", "_aa_target_at", "_aa_plane_pos", "_air_self_fly_at",
 		"_marker_slot", "_make_para_drop", "_para_state", "_draw_para", "_draw_glider",

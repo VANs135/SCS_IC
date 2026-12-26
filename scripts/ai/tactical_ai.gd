@@ -458,11 +458,6 @@ func _step_air() -> bool:
 	return false
 
 
-func _planned_air_target_pool() -> Array:
-	_prepare_fire()
-	return super._planned_air_target_pool()
-
-
 func _air_target_hex() -> String:
 	evaluator.ensure()
 	_prepare_fire()
@@ -477,70 +472,6 @@ func _air_target_hex() -> String:
 			best_score = sc
 			best = h
 	return best
-
-
-# ------------------------------------------------------------------ 空中流程答选
-func _answer_air_pending(pending: Dictionary, mod) -> Dictionary:
-	var owner := str(pending.get("side", ""))
-	if owner != "" and owner != side:
-		return {"acted": false, "waiting": true}
-	var pick := ""
-	match str(pending.get("type", "")):
-		"aa":
-			pick = _pick_aa_hex(pending)
-		"terrainLoss":
-			var units: Array = pending.get("units", [])
-			pick = _pick_terrain_loss_unit(units)
-		"scatter":
-			var options: Array = pending.get("options", [])
-			pick = _pick_drop_option(options)
-	var r: Dictionary = mod.confirm_choice(pick)
-	if not bool(r.get("ok", false)) and pick != "":
-		r = mod.confirm_choice("")
-	if not bool(r.get("ok", false)):
-		return {"acted": false, "waiting": true}
-	counts["air"] += 1
-	return {"acted": true}
-
-
-## 地形损失：先选已经掉过一步的/最不值钱的，保住满血主力（步数价值）。
-func _pick_terrain_loss_unit(units: Array) -> String:
-	if units.is_empty():
-		return ""
-	evaluator.ensure()
-	var best := str(units[0])
-	var best_score := -INF
-	for u in units:
-		var uid := str(u)
-		var sc: float = -evaluator.step_value(uid)
-		if state.is_step_lost(uid):
-			sc += 100.0
-		if sc > best_score:
-			best_score = sc
-			best = uid
-	return best
-
-
-## 飘散/空投修正落点：避敌、避 ZOC、保补给、靠近目标。
-func _pick_drop_option(options: Array, uid := "") -> String:
-	if options.is_empty():
-		return ""
-	evaluator.ensure()
-	var best := ""
-	var best_score := -INF
-	for o in options:
-		var h := str(o)
-		if h == "" or not state.hexes.has(h):
-			continue
-		var sc: float = evaluator.target_pull(h) - evaluator.threat_at(h) * 0.5
-		if evaluator.is_zoc(h):
-			sc -= 2.0
-		if evaluator.supply_known() and not evaluator.in_supply(h):
-			sc -= 2.5
-		if sc > best_score:
-			best_score = sc
-			best = h
-	return best if best != "" else str(options[0])
 
 
 # ------------------------------------------------------------------ 增援落点

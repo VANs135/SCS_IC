@@ -101,12 +101,6 @@ var overlay_zoc: Dictionary = {}
 var overlay_zoc_alt: Dictionary = {}
 var overlay_supply: Dictionary = {}
 var work_markers: Array = []
-## 空中弹幕已安排的飞机：{hex, texture}。贴在目标格下沿，避免只剩琥珀框看不出机种。
-var air_orders: Array = []
-## 伞降批次还没落地时的跳伞小人占位：{hex, texture}，一个算子一枚。
-var para_markers: Array = []
-## AA Fired 标记单独压在最上层：防空炮已开火后，该标记不能被算子正面盖住。
-var aa_markers: Array = []
 var show_vp: bool = true
 var victory_focus := ""
 var victory_route: Array = []
@@ -1331,51 +1325,7 @@ func _draw() -> void:
 		_draw_carried_badges(march_uid, rmove, wm, 1.0)
 		draw_rect(rmove.grow(1.5), Color(1.0, 0.88, 0.45, 0.95), false, 2.0)
 
-	# 空中弹幕：已安排的飞机把机种贴图贴在目标格下沿，上半仍露出算子战力。
-	# 同格多架横向排开；超过 4 架只画前四架并补一个数字，避免图标挤出格边。
-	var air_by_hex := {}
-	for entry in air_orders:
-		var ahx := str(entry.get("hex", ""))
-		var atex = entry.get("texture", null)
-		if ahx == "" or atex == null or not state.hexes.has(ahx):
-			continue
-		if not air_by_hex.has(ahx):
-			air_by_hex[ahx] = []
-		air_by_hex[ahx].append(atex)
-	for ahx in air_by_hex:
-		var hah = state.hexes[ahx]
-		var cah := map_to_screen(Vector2(float(hah["cx"]), float(hah["cy"])))
-		if not view_rect.has_point(cah):
-			continue
-		var texs: Array = air_by_hex[ahx]
-		var shown := mini(texs.size(), 4)
-		var iw := r * 0.92
-		if shown >= 2:
-			iw = r * 0.78
-		if shown >= 3:
-			iw = r * 0.68
-		if shown >= 4:
-			iw = r * 0.60
-		iw = maxf(15.0, iw)
-		var gap := iw * 0.52
-		var start_x := -gap * float(shown - 1) * 0.5
-		var icon_y := cah.y + r * 0.42
-		for i in shown:
-			var icx := cah.x + start_x + gap * i
-			var irect := Rect2(Vector2(icx, icon_y) - Vector2(iw, iw) * 0.5, Vector2(iw, iw))
-			draw_rect(irect.grow(2.0), Color(0.05, 0.04, 0.03, 0.82), true)
-			draw_texture_rect(texs[i], irect, false)
-			draw_rect(irect, Color(1.0, 0.82, 0.30, 0.95), false, maxf(1.0, r * 0.04))
-		if texs.size() > shown:
-			var more := "+%d" % (texs.size() - shown)
-			draw_string(ThemeDB.fallback_font,
-				Vector2(cah.x + start_x + gap * shown - iw * 0.22, icon_y + iw * 0.55),
-				more, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(7, int(r * 0.22)),
-				Color(1.0, 0.92, 0.65, 1.0))
-
 	_draw_work_markers(r, view_rect)
-	_draw_para_markers(r, view_rect)
-	_draw_aa_markers(r, view_rect)
 	_draw_engineer_works(r, view_rect)
 	_draw_edge_image_markers(r, view_rect)
 	if printed_tracks != null:
@@ -1411,75 +1361,6 @@ func _draw_work_markers(r: float, view_rect: Rect2) -> void:
 		var offset := Vector2(r * 0.69 - size * (index + 1), -r * 0.72)
 		draw_texture_rect(tex, Rect2(center + offset, Vector2.ONE * size), false)
 		counts[hx] = index + 1
-
-
-## AA Fired 标记：画在算子之上、格右上角，避免被正面算子盖住；同格多炮横排。
-func _draw_aa_markers(r: float, view_rect: Rect2) -> void:
-	if aa_markers.is_empty() or state == null:
-		return
-	var counts := {}
-	for entry in aa_markers:
-		var hx := str(entry.get("hex", ""))
-		var tex = entry.get("texture", null)
-		var h: Dictionary = state.hexes.get(hx, {})
-		if h.is_empty() or tex == null:
-			continue
-		var center := map_to_screen(Vector2(float(h["cx"]), float(h["cy"])))
-		if not view_rect.has_point(center):
-			continue
-		var index := int(counts.get(hx, 0))
-		var size := maxf(14.0, r * 0.62)
-		var offset := Vector2(r * 0.58 - size * index, -r * 0.84)
-		var rect := Rect2(center + offset, Vector2.ONE * size)
-		draw_rect(rect.grow(1.5), Color(0.05, 0.04, 0.03, 0.88), true)
-		draw_texture_rect(tex, rect, false)
-		counts[hx] = index + 1
-
-
-## 伞降占位：同格有几枚没落地的伞降批次就画几个跳伞小人；超过 4 个补数字。
-func _draw_para_markers(r: float, view_rect: Rect2) -> void:
-	if para_markers.is_empty() or state == null:
-		return
-	var by_hex := {}
-	for entry in para_markers:
-		var hx := str(entry.get("hex", ""))
-		var tex = entry.get("texture", null)
-		if hx == "" or tex == null or not state.hexes.has(hx):
-			continue
-		if not by_hex.has(hx):
-			by_hex[hx] = []
-		by_hex[hx].append(tex)
-	for hx in by_hex:
-		if battle_fx != null and battle_fx.is_para_marker_hidden(hx):
-			continue
-		var rec: Dictionary = state.hexes[hx]
-		var center := map_to_screen(Vector2(float(rec["cx"]), float(rec["cy"])))
-		if not view_rect.has_point(center):
-			continue
-		var texs: Array = by_hex[hx]
-		var shown := mini(texs.size(), 4)
-		var iw := r * 0.95
-		if shown >= 2:
-			iw = r * 0.78
-		if shown >= 3:
-			iw = r * 0.66
-		if shown >= 4:
-			iw = r * 0.56
-		iw = maxf(16.0, iw)
-		var gap := iw * 0.68
-		var start_x := -gap * float(shown - 1) * 0.5
-		var icon_y := center.y - r * 0.06
-		for i in shown:
-			var icx := center.x + start_x + gap * i
-			var rect := Rect2(Vector2(icx, icon_y) - Vector2(iw, iw) * 0.5, Vector2(iw, iw))
-			draw_rect(rect.grow(2.0), Color(0.05, 0.04, 0.03, 0.78), true)
-			draw_texture_rect(texs[i], rect, false)
-			draw_rect(rect, Color(0.86, 0.92, 1.0, 0.92), false, maxf(1.0, r * 0.035))
-		if texs.size() > shown:
-			draw_string(ThemeDB.fallback_font,
-				Vector2(center.x + start_x + gap * shown - iw * 0.20, icon_y + iw * 0.62),
-				"+%d" % (texs.size() - shown), HORIZONTAL_ALIGNMENT_LEFT, -1,
-				maxi(7, int(r * 0.22)), Color(0.92, 0.96, 1.0, 1.0))
 
 
 ## DZ/LZ 贴图：先走 res://，编辑器没导入时用 Image.load_from_file 兜底（headless 也能读）。

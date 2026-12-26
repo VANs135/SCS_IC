@@ -1209,19 +1209,6 @@ func pump_ai_beat() -> Dictionary:
 		if _is_ai_side(str(decision.get("owner", ""))):
 			return _ai_answer_beat()
 		return {"ok": true, "acted": false}
-	# 2b) 作品层空中规划器（FJ 空中弹幕/空降）的待选：归属 AI 方且当前行动方是人类时，
-	# 例如人类结算空中弹幕、AI 作防守方答防空——AI 不占人类席位，没真人能替它点，
-	# 不自动作答会让 end_phase_block（“请先完成空中弹幕的防空选择”）把阶段永久堵死。
-	if state.profile != null and state.profile.has_method("air_planner"):
-		var planner = state.profile.air_planner(state)
-		if planner != null and planner.has_method("controls"):
-			var air_pending: Dictionary = planner.controls().get("pending", {})
-			if not air_pending.is_empty():
-				var pend_side := str(air_pending.get("side", ""))
-				if _is_ai_side(pend_side) and pend_side != str(state.active_side):
-					return _ai_air_pending_beat(pend_side, planner, air_pending)
-				if not _is_ai_side(pend_side):
-					return {"ok": true, "acted": false}
 	# 3) 人类插入空袭 / 已宣布炮击：行动权不在 AI，等人类走完。
 	if not interrupt.is_empty() or not pending_barrage.is_empty():
 		return {"ok": true, "acted": false}
@@ -1239,7 +1226,7 @@ func pump_ai_beat() -> Dictionary:
 	var before_key := [int(state.turn), int(state.phase), str(state.active_side)]
 	var r: Dictionary = cmd.step()
 	var events: Array = []
-	# 3a) 防空/空投等人类作答：AI 停住，不结算也不结束阶段。
+	# 3a) 等待人类在窗口里作答（航空指派 / 核化武等）：AI 停住，不结算也不结束阶段。
 	if bool(r.get("waiting", false)):
 		return {"ok": true, "acted": false}
 	if not cmd.pending_move.is_empty():
@@ -1323,48 +1310,6 @@ func _ai_setup_beat(side: String) -> Dictionary:
 		return {"ok": false, "acted": false, "detail": "AI 初设确认失败"}
 	events.append("%s 完成初设" % state.side_name(side))
 	return _ai_commit(before, events, true)
-
-
-## AI 方应答作品层空中待选（防空/飘散/地形损失等）：一次答一项，提交并广播。
-func _ai_air_pending_beat(side: String, planner, pending: Dictionary) -> Dictionary:
-	var before := snapshot()
-	var log_from: int = state.log_lines.size()
-	var acted := false
-	if str(pending.get("type", "")) == "aaGuns" and planner.has_method("commit_aa_guns"):
-		# 防空选炮：按点数上限挑评级最高的可选炮，避免把高炮漏给下一格不用。
-		var options: Array = pending.get("options", [])
-		var guns: Dictionary = pending.get("guns", {})
-		var cap := int(pending.get("cap", 4))
-		var total := int(pending.get("points", 0))
-		var order := options.duplicate()
-		order.sort_custom(func(a, b):
-			return int((guns.get(str(a), {}) as Dictionary).get("rating", 0)) \
-				> int((guns.get(str(b), {}) as Dictionary).get("rating", 0)))
-		var chosen: Array = []
-		for raw_uid in order:
-			if total >= cap:
-				break
-			chosen.append(str(raw_uid))
-			total += int((guns.get(str(raw_uid), {}) as Dictionary).get("rating", 0))
-		if not chosen.is_empty():
-			var res: Dictionary = planner.commit_aa_guns(str(pending.get("hex", "")), chosen)
-			acted = bool(res.get("ok", false))
-	else:
-		var cmd = _ai.get(side)
-		if cmd != null and cmd.has_method("answer_air_pending"):
-			var r: Dictionary = cmd.answer_air_pending(pending, planner)
-			acted = bool(r.get("acted", false))
-	if not acted and planner.has_method("confirm_choice"):
-		# 兜底：确实算不出选择就按要求放弃/跳过，也不能把阶段卡死。
-		var fb: Dictionary = planner.confirm_choice("")
-		acted = bool(fb.get("ok", false))
-	if not acted:
-		_restore(before)
-		return {"ok": false, "acted": false, "detail": "AI 无法应答空中待选"}
-	var events: Array = state.log_lines.slice(log_from)
-	if events.is_empty():
-		events = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
-	return _ai_commit(before, events)
 
 
 func _ai_answer_beat() -> Dictionary:

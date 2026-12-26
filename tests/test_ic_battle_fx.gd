@@ -4,6 +4,7 @@ extends SceneTree
 ##  - battle_fx.gd 不再按作品切皮（_work_key / heavy / insair / rosair / afbair 已删）；
 ##  - trigger_air 按 IC 阵营选机种：NATO → typhoon，WP → il2，场景 kind = airstrike；
 ##  - 拆分空袭（breakdown）只扫射不投弹；普通空袭 1 弹 8 扫；音效线索随拆分子收窄。
+##  - 第十二批 C-3：trigger_landing / trigger_aa / _fj_* / _draw_aa 等 FJ·INS 残壳已删，DUR / AIR_TEX 只留 IC 项。
 ## 运行：godot --headless --path . --script tests/test_ic_battle_fx.gd
 
 var fails := 0
@@ -43,6 +44,34 @@ func _initialize() -> void:
 	check_true("DUR 无四作皮肤项", not BattleFx.DUR.has("heavy") and not BattleFx.DUR.has("insair") \
 		and not BattleFx.DUR.has("rosair") and not BattleFx.DUR.has("afbair"))
 	check("DUR airstrike 4.4", float(BattleFx.DUR.get("airstrike", 0.0)), 4.4)
+
+	# 第十二批 C-3：FJ/INS 残壳清理后，DUR / AIR_TEX 只留 IC 用到的项，死入口不再存在。
+	var want_dur := ["fire", "arty", "rocket", "airstrike", "shipgun", "shatter", "advance", "offmap_arty"]
+	var dur_ok: bool = BattleFx.DUR.size() == want_dur.size()
+	for k in want_dur:
+		dur_ok = dur_ok and BattleFx.DUR.has(k)
+	check_true("DUR 只剩 IC 用到的 8 项", dur_ok)
+	for gone in ["para", "glider", "stuka", "he111", "ju88", "ju52land", "seaplane",
+			"fokker_cv", "fokker_cx", "fokker_tv", "blenheim", "fokker_dxxi",
+			"aa1", "aa2", "aa3", "shipaa", "arrive"]:
+		if BattleFx.DUR.has(gone):
+			fails += 1
+			print("FAIL  DUR 仍有残项 ", gone)
+		else:
+			passes += 1
+	check("AIR_TEX 只剩 il2/typhoon", BattleFx.AIR_TEX.keys().size() == 2 \
+		and BattleFx.AIR_TEX.has("il2") and BattleFx.AIR_TEX.has("typhoon"), true)
+	for dead in ["trigger_landing", "trigger_aa", "_fj_fx_kind", "_fj_plane_kind", "_fj_cfg",
+			"_fj_impact_t", "_fj_cues", "_fj_air_geom", "_draw_fj_strafe", "_draw_fj_bomber",
+			"_draw_aa", "_aa_spec", "_aa_target_at", "_aa_plane_pos", "_air_self_fly_at",
+			"_marker_slot", "_make_para_drop", "_para_state", "_draw_para", "_draw_glider",
+			"_draw_ju52land", "_draw_seaplane", "_draw_stuka", "_draw_level_bomber",
+			"_draw_arrive", "is_para_marker_hidden"]:
+		check_true("不再有 %s()" % dead, not fx.has_method(dead))
+	check_true("空袭/炮击/交火/挺进/行军走活入口", fx.has_method("trigger_combat") \
+		and fx.has_method("trigger_barrage") and fx.has_method("trigger_air") \
+		and fx.has_method("trigger_eliminated") and fx.has_method("trigger_advance") \
+		and fx.has_method("on_march_start") and fx.has_method("on_march_end"))
 
 	fx.trigger_air({"side": "nato", "target": "30.0", "result": {}})
 	var s_nato := _scene(fx)

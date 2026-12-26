@@ -80,13 +80,6 @@ func report() -> String:
 	return str(brain.report())
 
 
-## 作品层空中规划器（FJ 空中弹幕/空降等）的待选作答：与单机 AI 同一套选法。
-func answer_air_pending(pending: Dictionary, mod) -> Dictionary:
-	if brain != null and brain.has_method("_answer_air_pending"):
-		return brain._answer_air_pending(pending, mod)
-	return {"acted": false, "waiting": true}
-
-
 func choose_advance_units(target_hx: String, attacker_ids: Array) -> Array:
 	if brain != null and brain.has_method("choose_advance_units"):
 		return brain.choose_advance_units(target_hx, attacker_ids)

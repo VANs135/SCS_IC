@@ -138,7 +138,7 @@ var _phase_banner_sig := ""
 var turn_label: Label
 var vp_label: Label
 var _lift_label: Label
-## 顶栏的空运点数芯片；防空交接时和进攻方控件一起收起。
+## 顶栏的空运点数芯片，显示空运轨道的剩余点数（活 UI，默认可见）。
 var _lift_chip: Control
 var _track_hint: Label
 var _track_timer: Timer
@@ -163,24 +163,6 @@ var undo_button: Button
 var end_button: Button
 var setup_auto_button: Button
 var setup_ferry_button: Button
-## 防空属于防守方，单独一张窗口；不能和进攻方空袭窗口共用。
-var air_aa_window: PanelContainer
-var air_aa_title: Label
-var air_aa_text: Label
-var air_aa_pass: Button
-var air_aa_guns: GridContainer
-var air_aa_scroll: ScrollContainer
-var air_aa_fire: Button
-var _aa_sel: Array = []
-var _aa_buttons: Dictionary = {}
-var _aa_sel_uid := ""
-var _aa_sel_hex := ""
-## 防空 pending 期间，进攻方的撤回与结束阶段按钮先挂起，不把进攻方操作交给防守方。
-var _air_aa_hold := false
-var _air_aa_hold_side := ""
-var _aa_sig := ""
-## PVE：防空属于 AI 时，由它自己决定，不把防守方的窗口交给玩家。
-var _ai_aa_queued := false
 var evacuate_button: Button
 var _work_rule_actions: Array = []
 ## 1.7b 撤标后异地重放：先进入选格模式，盘面高亮射程内可放格，再点格落标。
@@ -568,7 +550,6 @@ func _ready() -> void:
 	_build_dialog()
 	_build_result_card()
 	_build_rule_actions()
-	_build_air_aa_window()
 	_build_air_pick()
 	_build_air_split()
 	_build_reinf_window()
@@ -1306,62 +1287,6 @@ func _staff_auto_pause(token: int) -> bool:
 	return token != _staff_auto_token or not _staff_auto_running
 
 
-func _staff_auto_air_pending() -> Dictionary:
-	var planner = _planned_air_controller()
-	if planner == null:
-		return {}
-	var info: Dictionary = planner.controls()
-	var pending = info.get("pending", {})
-	return pending if pending is Dictionary else {}
-
-
-## 托管时替进攻/防守方回答防空、散落、地形损失等带窗口的待选。
-func _staff_auto_answer_air(_side: String) -> bool:
-	var planner = _planned_air_controller()
-	if planner == null:
-		return false
-	var pending: Dictionary = _staff_auto_air_pending()
-	if pending.is_empty():
-		return false
-	var kind := str(pending.get("type", ""))
-	if kind == "aaGuns":
-		if planner.has_method("commit_aa_guns"):
-			var r: Dictionary = planner.commit_aa_guns(str(pending.get("hex", "")),
-				(pending.get("options", []) as Array).duplicate())
-			if bool(r.get("ok", false)):
-				return true
-		if planner.has_method("confirm_choice"):
-			var skip: Dictionary = planner.confirm_choice("")
-			return bool(skip.get("ok", false))
-		return false
-	var pick := ""
-	match kind:
-		"aa":
-			var best := -1
-			var points: Dictionary = pending.get("points", {})
-			for hx in pending.get("options", []):
-				var p := int(points.get(hx, 0))
-				if p > best:
-					best = p
-					pick = str(hx)
-		"scatter":
-			var opts: Array = pending.get("options", [])
-			if not opts.is_empty():
-				pick = str(opts[0])
-		"terrainLoss":
-			var units: Array = pending.get("units", [])
-			if not units.is_empty():
-				pick = str(units[0])
-	if pick == "":
-		var opts2: Array = pending.get("options", [])
-		if not opts2.is_empty():
-			pick = str(opts2[0])
-	var res: Dictionary = planner.confirm_choice(pick)
-	if not bool(res.get("ok", false)) and pick != "":
-		res = planner.confirm_choice("")
-	return bool(res.get("ok", false))
-
-
 ## 增援阶段的非地面收尾：空袭拆分默认不拆（合法选择），补充兵交给
 ## AFB 作品层既有的自动落地路径。完成/受阻都用字典返回，避免空转。
 func _staff_auto_settle_reinforcement(side: String) -> Dictionary:
@@ -1420,11 +1345,6 @@ func _staff_auto_loop(token: int) -> void:
 		_staff_priorities(brain.brain)
 		var r: Dictionary = brain.step() if brain != null else {"acted": false}
 		var acted := bool(r.get("acted", false))
-		if not acted and not _staff_auto_air_pending().is_empty():
-			acted = _staff_auto_answer_air(side)
-			if not acted:
-				stop_reason = "防空/空降待选无法自动处理"
-				break
 		if not acted:
 			var settle: Dictionary = _staff_auto_settle_reinforcement(side)
 			var blocked := str(settle.get("blocked", ""))
@@ -1443,11 +1363,6 @@ func _staff_auto_loop(token: int) -> void:
 			var after := [int(state.state_revision), int(state.phase), int(state.turn),
 				str(state.active_side), state.overstack_pending.size(), state.reinforcement_hold_pending]
 			if before == after:
-				if not _staff_auto_air_pending().is_empty() and _staff_auto_answer_air(side):
-					_refresh()
-					if await _staff_auto_pause(token):
-						return
-					continue
 				stop_reason = state.notice if state.notice != "" else "当前阶段还有待处理事项"
 				state.notice = ""
 				break
@@ -1604,7 +1519,7 @@ func _formation_ai_can_act() -> bool:
 	if not state.retreat_path_pending.is_empty() or not state.retreat_loss_pending.is_empty() \
 			or not state._retreat_resolution.is_empty():
 		return false
-	for w in [reinf_window, air_pick_window, air_aa_window,
+	for w in [reinf_window, air_pick_window,
 			bridge_window, repl_window, air_split_window, guide_window, dialog,
 			track_window, menu_popup]:
 		if is_instance_valid(w) and w.visible:
@@ -1908,88 +1823,6 @@ func _build_rule_actions() -> void:
 	rule_popup.id_pressed.connect(_on_rule_action)
 	add_child(rule_popup)
 
-
-
-## 防空是防守方的窗口，和进攻方的空袭窗口分开。这里不放空袭架次、名册或
-## 结算按钮，避免两方的选择混在同一张面板上。
-func _build_air_aa_window() -> void:
-	air_aa_window = PanelContainer.new()
-	air_aa_window.position = Vector2(10, 52)
-	air_aa_window.size = Vector2(360, 260)
-	air_aa_window.add_theme_stylebox_override("panel", _style(
-		Color(0.085, 0.062, 0.056, 0.97), Color(0.56, 0.26, 0.20, 1.0), 8))
-	air_aa_window.visible = false
-	# 防空窗盖在左栏与堆叠面板之上；不抬高会留下同位置的“看得见、点不到”的
-	# 透明兄弟控件（panel 在它前面建，AA 窗只在末尾显示）。
-	air_aa_window.z_index = 30
-	add_child(air_aa_window)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 7)
-	margin.add_theme_constant_override("margin_right", 7)
-	margin.add_theme_constant_override("margin_top", 5)
-	margin.add_theme_constant_override("margin_bottom", 5)
-	air_aa_window.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
-	margin.add_child(box)
-	var head := HBoxContainer.new()
-	box.add_child(head)
-	air_aa_title = Label.new()
-	air_aa_title.add_theme_font_size_override("font_size", 10)
-	air_aa_title.add_theme_color_override("font_color", Color(1.0, 0.78, 0.66))
-	head.add_child(air_aa_title)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(spacer)
-	air_aa_text = Label.new()
-	air_aa_text.custom_minimum_size.x = 0
-	air_aa_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	air_aa_text.add_theme_font_size_override("font_size", 9)
-	air_aa_text.add_theme_color_override("font_color", Color(1.0, 0.82, 0.72))
-	box.add_child(air_aa_text)
-	air_aa_guns = GridContainer.new()
-	air_aa_guns.columns = 4
-	air_aa_guns.add_theme_constant_override("h_separation", 3)
-	air_aa_guns.add_theme_constant_override("v_separation", 3)
-	air_aa_guns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	air_aa_scroll = ScrollContainer.new()
-	air_aa_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
-	air_aa_scroll.custom_minimum_size = Vector2(0, 78)
-	air_aa_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	air_aa_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	air_aa_scroll.add_child(air_aa_guns)
-	box.add_child(air_aa_scroll)
-	air_aa_fire = Button.new()
-	air_aa_fire.text = "开火（0/4）"
-	air_aa_fire.visible = false
-	air_aa_fire.custom_minimum_size.y = 24
-	air_aa_fire.pressed.connect(func():
-		var ctl = _planned_air_controller()
-		if ctl == null:
-			return
-		var pend: Dictionary = ctl.controls().get("pending", {})
-		if str(pend.get("type", "")) != "aaGuns":
-			return
-		if _aa_sel.is_empty():
-			_toast("先选防空炮，或点放弃本格")
-			return
-		var res: Dictionary = ctl.commit_aa_guns(str(pend.get("hex", "")), _aa_sel)
-		if not bool(res.get("ok", false)):
-			_toast(str(res.get("reason", "不能这样开火")))
-		_refresh())
-	_choice_button(air_aa_fire, true)
-	air_aa_fire.add_theme_font_size_override("font_size", 11)
-	box.add_child(air_aa_fire)
-	air_aa_pass = Button.new()
-	air_aa_pass.text = "放弃防空"
-	air_aa_pass.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	air_aa_pass.custom_minimum_size.y = 24
-	air_aa_pass.pressed.connect(func():
-			_planned_air_controller().confirm_choice("")
-			_refresh())
-	_choice_button(air_aa_pass, false)
-	air_aa_pass.add_theme_font_size_override("font_size", 11)
-	box.add_child(air_aa_pass)
 
 
 ## 1.9：一格可以挨任意多枚空袭，但每一枚都必须在第一枚结算前点名。点目标格先
@@ -2512,12 +2345,6 @@ func _counter_texture(uid: String) -> Texture2D:
 	return panel._counter_texture(uid)
 
 
-func _planned_air_controller():
-	if state != null and state.profile != null and state.profile.has_method("air_planner"):
-		return state.profile.air_planner(state)
-	return null
-
-
 func _refresh_work_rule_menu() -> void:
 	var actions: Array = []
 	if state == null or state.profile == null:
@@ -2673,267 +2500,6 @@ func _on_hex_long_pressed(hx: String, at: Vector2) -> void:
 	_refresh_work_rule_menu()
 	_open_rule_popup(at)
 
-
-
-## PVE：防空由 AI 操作时，AI 按“把点数堆到已有防空最多的一格”作答。
-func _queue_ai_aa_answer() -> void:
-	if _ai_aa_queued:
-		return
-	_ai_aa_queued = true
-	call_deferred("_answer_ai_aa")
-
-
-func _answer_ai_aa() -> void:
-	_ai_aa_queued = false
-	# 联机 PVE 的 AI 方防空由裁判代答，本机不代打。
-	if state == null or not _is_pve() or _is_net():
-		return
-	var planner = _planned_air_controller()
-	if planner == null:
-		return
-	var pending: Dictionary = planner.controls().get("pending", {})
-	if str(pending.get("type", "")) == "aaGuns":
-		planner.commit_aa_guns(str(pending.get("hex", "")),
-			pending.get("options", []).duplicate())
-		_refresh()
-		return
-	if str(pending.get("type", "")) != "aa":
-		return
-	var side := str(pending.get("side", ""))
-	if side != ai_side:
-		return
-	var options: Array = pending.get("options", [])
-	var points: Dictionary = pending.get("points", {})
-	var pick := ""
-	var best := -1
-	for hx in options:
-		var p := int(points.get(hx, 0))
-		if p > best:
-			best = p
-			pick = str(hx)
-	var res: Dictionary = planner.confirm_choice(pick)
-	if not bool(res.get("ok", false)) and pick != "":
-		res = planner.confirm_choice("")
-	_refresh()
-
-
-func _aa_points_line(pending: Dictionary) -> String:
-	if str(pending.get("type", "")) != "aa":
-		return ""
-	var points: Dictionary = pending.get("points", {})
-	var rating := int(pending.get("rating", 0))
-	var parts: Array = []
-	for hx in pending.get("options", []):
-		var current := int(points.get(hx, 0))
-		if rating > 0:
-			parts.append("%s 现有 %d/4，选炮最多再加 %d" % [hx, current, rating])
-		else:
-			parts.append("%s 现有 %d/4 点" % [hx, current])
-	if parts.is_empty():
-		return ""
-	return "防空点数可相加，每格有效上限 4；超过 4 的部分无效。" + "；".join(parts)
-
-
-## 防守方的独立窗口：先高亮可被防空的格，点格后再列出能打到该格的防空炮。
-## 选炮用算子图面，选中一门就在盘面给该炮描圈；4 点以上只浪费点数，不禁止选。
-func _refresh_air_aa_window(pending: Dictionary) -> void:
-	# PVE 的 AI 等待循环会周期性刷新；同一份待选不能每帧重建炮卡，
-	# 否则按下与抬起之间控件被换掉，玩家怎么点都不会触发 pressed。
-	var sig := JSON.stringify(pending)
-	if sig == _aa_sig and air_aa_window.visible:
-		_aa_update_fire(pending)
-		_sync_aa_highlight()
-		return
-	_aa_sig = sig
-	if air_aa_window.visible:
-		air_aa_window.move_to_front()
-	var side := str(pending.get("side", ""))
-	air_aa_title.text = "%s 防空 · 第 %d 回合" % [state.side_name(side), state.turn]
-	for c in air_aa_guns.get_children():
-		air_aa_guns.remove_child(c)
-		c.queue_free()
-	_aa_buttons.clear()
-	_aa_sel.clear()
-	_aa_sel_uid = ""
-	_aa_sel_hex = ""
-	var kind := str(pending.get("type", ""))
-	air_aa_fire.visible = kind == "aaGuns"
-	air_aa_pass.text = "放弃本格" if kind == "aaGuns" else "放弃防空"
-	air_aa_scroll.visible = kind == "aaGuns"
-	# 防空窗只留标题、算子卡和两个按钮；点数/格号说明不再写进窗口。
-	air_aa_text.text = ""
-	air_aa_text.visible = false
-	if kind == "aa":
-		air_aa_window.size = Vector2(280, 70)
-	else:
-		var hx := str(pending.get("hex", ""))
-		_aa_sel_hex = hx
-		for uid in pending.get("options", []):
-			var info: Dictionary = pending.get("guns", {}).get(uid, {})
-			var rating := int(info.get("rating", 0))
-			var tile := _aa_gun_tile(str(uid), rating, _aa_sel.has(str(uid)))
-			air_aa_guns.add_child(tile)
-			_aa_buttons[str(uid)] = tile
-		var rows := ceili(pending.get("options", []).size() / 4.0)
-		air_aa_window.size = Vector2(300, minf(260.0, 176.0 + maxf(0.0, rows - 1.0) * 81.0))
-	_aa_place_window(pending, kind)
-	_aa_update_fire(pending)
-	_sync_aa_highlight()
-
-
-## 防空窗固定贴左上，不再随待选格在左右两角来回跳。
-func _aa_place_window(_pending: Dictionary, _kind: String) -> void:
-	air_aa_window.position = Vector2(10, 52)
-
-
-## 防空炮卡：和炮兵窗口一样用算子图面，不用“2 点”文字按钮。
-## 用真正的 Button 承载整张卡，避免 ScrollContainer 先把按下事件吃掉。
-func _aa_gun_tile(uid: String, rating: int, selected: bool) -> Button:
-	var card := Button.new()
-	card.custom_minimum_size = Vector2(64, 78)
-	card.tooltip_text = state.unit_name(uid) + "（%d 点）" % rating
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	card.focus_mode = Control.FOCUS_NONE
-	card.clip_contents = true
-	card.add_theme_stylebox_override("normal", _aa_tile_style(selected))
-	card.add_theme_stylebox_override("hover", _aa_tile_style(selected, true))
-	card.add_theme_stylebox_override("pressed", _aa_tile_style(selected))
-	card.add_theme_stylebox_override("focus", _aa_tile_style(selected))
-	card.pressed.connect(func(): _aa_toggle_gun(uid))
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	box.offset_left = 2
-	box.offset_top = 2
-	box.offset_right = -2
-	box.offset_bottom = -2
-	box.add_theme_constant_override("separation", 1)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(box)
-	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(0, 56)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tex := _counter_texture(uid)
-	if tex != null:
-		pic.texture = tex
-	box.add_child(pic)
-	var pts := Label.new()
-	pts.text = "%d 点" % rating
-	pts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pts.add_theme_font_size_override("font_size", 8)
-	pts.add_theme_color_override("font_color", Color(0.98, 0.82, 0.55))
-	pts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(pts)
-	return card
-
-
-func _aa_tile_style(selected: bool, hover := false) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.20, 0.15, 0.10, 0.98) if selected else Color(0.055, 0.067, 0.078, 0.96)
-	if hover and not selected:
-		s.bg_color = Color(0.10, 0.11, 0.13, 0.98)
-	var w := 2 if selected else 1
-	s.border_width_left = w
-	s.border_width_right = w
-	s.border_width_top = w
-	s.border_width_bottom = w
-	s.border_color = Color(0.98, 0.76, 0.34) if selected else Color(0.24, 0.25, 0.24, 1.0)
-	s.corner_radius_top_left = 4
-	s.corner_radius_top_right = 4
-	s.corner_radius_bottom_left = 4
-	s.corner_radius_bottom_right = 4
-	s.content_margin_left = 2
-	s.content_margin_right = 2
-	s.content_margin_top = 2
-	s.content_margin_bottom = 2
-	return s
-
-
-func _aa_pending_controls() -> Dictionary:
-	var ctl = _planned_air_controller()
-	if ctl == null:
-		return {}
-	return ctl.controls().get("pending", {})
-
-
-## 防空选炮时，点盘面上的炮所在格等同于点它的炮卡。
-## 同格多门炮时先选第一门，其余仍在窗口里逐门点。
-func _on_aa_gun_hex(hx: String) -> bool:
-	if not _air_aa_hold or state == null:
-		return false
-	var pending: Dictionary = _aa_pending_controls()
-	if str(pending.get("type", "")) != "aaGuns":
-		return false
-	var options: Array = pending.get("options", [])
-	var hits: Array = state.hex_units(hx).filter(
-		func(uid): return options.has(str(uid)))
-	if hits.is_empty():
-		return false
-	if hits.size() == 1:
-		_aa_toggle_gun(str(hits[0]))
-		return true
-	var chosen: Array = hits.filter(func(uid): return _aa_sel.has(str(uid)))
-	if chosen.size() == 1:
-		_aa_toggle_gun(str(chosen[0]))
-		return true
-	_aa_toggle_gun(str(hits[0]))
-	if hits.size() > 1:
-		_toast("同格还有 %d 门防空炮，可在窗口里逐门选择" % (hits.size() - 1))
-	return true
-
-
-## 炮卡在 ScrollContainer 里时，个别平台会把按下事件先交给窗口/滚动容器；
-## 这里按事件坐标反查是哪张炮卡，保证“点图面就选中”，不依赖子控件先拿到事件。
-func _aa_toggle_gun(uid: String) -> void:
-	# 联机与本地一致：先在本席勾选多门炮并高亮盘面，点“开火”时整批交给裁判。
-	if _aa_sel.has(uid):
-		_aa_sel.erase(uid)
-		if _aa_sel_uid == uid:
-			_aa_sel_uid = str(_aa_sel[-1]) if not _aa_sel.is_empty() else ""
-	else:
-		_aa_sel.append(uid)
-		_aa_sel_uid = uid
-	for id in _aa_buttons:
-		var card: Button = _aa_buttons[id]
-		var on := _aa_sel.has(str(id))
-		card.add_theme_stylebox_override("normal", _aa_tile_style(on))
-		card.add_theme_stylebox_override("hover", _aa_tile_style(on, true))
-		card.add_theme_stylebox_override("pressed", _aa_tile_style(on))
-		card.add_theme_stylebox_override("focus", _aa_tile_style(on))
-	_aa_update_fire(_aa_pending_controls())
-	_sync_aa_highlight()
-
-
-## 4 点上限不是“禁止选”：总点数超过 4 时只把有效值封在 4，确认键始终可点。
-func _aa_update_fire(pending: Dictionary) -> void:
-	var mandatory := int(pending.get("mandatory", 0))
-	var base_value = pending.get("points", mandatory)
-	var total := int(base_value) if typeof(base_value) == TYPE_INT or typeof(base_value) == TYPE_FLOAT else mandatory
-	var guns: Dictionary = pending.get("guns", {})
-	for uid in _aa_sel:
-		total += int(guns.get(uid, {}).get("rating", 0))
-	if air_aa_fire != null:
-		air_aa_fire.disabled = false
-		var effective := mini(4, total)
-		air_aa_fire.text = "开火（有效 %d/4，已选 %d 点）" % [effective, total] \
-			if total > 4 else "开火（%d/4）" % total
-
-
-func _sync_aa_highlight() -> void:
-	if board == null:
-		return
-	if not _air_aa_hold or _aa_sel.is_empty():
-		board.selected_unit = ""
-		board.selected_hex = ""
-		board.selected_units = []
-	else:
-		board.selected_unit = _aa_sel_uid
-		board.selected_hex = str(state.unit_state[_aa_sel_uid]["hex"])
-		board.selected_units = _aa_sel.duplicate()
-	board.queue_redraw()
 
 
 ## 3.3：德军增援分组决策窗。左侧一行一组：入场 / 顺一区 / 逆一区。
@@ -4633,7 +4199,7 @@ func _refresh_toggles() -> void:
 		_paint_toggle(toggle_vp, show_vp)
 		_paint_toggle(toggle_supply, show_supply)
 	if undo_button != null:
-		undo_button.disabled = state == null or not state.can_undo() or _air_aa_hold
+		undo_button.disabled = state == null or not state.can_undo()
 
 
 func _toggle_overlay(kind: String) -> void:
@@ -6007,10 +5573,7 @@ func _on_hex_clicked(hx: String) -> void:
 			return
 	# AI 半回合里盘面只归它动；玩家能插手的只有 1.6b 的空袭（走 _air_mode）。
 	if _ai_running and not _air_mode and not choice_card.visible \
-			and _pending_choice.is_empty() and not air_aa_window.visible:
-		return
-	# 防空选炮期间，盘面点炮所在格也能加选/减选，和炮卡是同一套选择状态。
-	if _on_aa_gun_hex(hx):
+			and _pending_choice.is_empty():
 		return
 	# 3.3：窗口里选好单位后，点盘面高亮格就是放入场格。
 	if _on_reinf_pick_hex(hx):
@@ -6122,16 +5685,12 @@ func _on_fx_event(kind: String, payload: Dictionary) -> void:
 	if board == null or board.battle_fx == null:
 		return
 	match kind:
-		"landing":
-			board.battle_fx.trigger_landing(str(payload.get("mode", "para")), str(payload.get("hex", "")), str(payload.get("uid", "")))
 		"combat":
 			board.battle_fx.trigger_combat(payload)
 		"barrage":
 			board.battle_fx.trigger_barrage(payload)
 		"air_strike":
 			board.battle_fx.trigger_air(payload)
-		"aa":
-			board.battle_fx.trigger_aa(payload)
 		"eliminated":
 			board.battle_fx.trigger_eliminated(payload)
 		"advance":
@@ -7201,7 +6760,6 @@ func _ai_turn() -> void:
 	_select_hex("", false)
 	_refresh()
 	var guard := 0
-	var wait_key := ""
 	var wait_refreshed := false
 	var stop_why := ""
 	while not state.game_over and state.active_side == ai_side and guard < 600:
@@ -7210,19 +6768,14 @@ func _ai_turn() -> void:
 			continue
 		_ai_clear_overstack()
 		var r: Dictionary = ai.step()
-		# 防空待玩家作答时 AI 停在这一步等，不结束阶段也不重复结算。
-		# 这里不能每帧 _refresh：防空窗会被反复重建，玩家按下的炮卡在抬起前
-		# 就被换掉，PVE 防守方看起来就是“窗口在、但怎么点都没反应”。
+		# 轮到玩家在窗口里作答（航空指派 / 核化武释放）时，AI 停在这一步等，
+		# 不结束阶段也不重复结算。
 		if bool(r.get("waiting", false)):
-			var wp = _planned_air_controller()
-			var wk := JSON.stringify(wp.controls().get("pending", {})) if wp != null else ""
-			if not wait_refreshed or wk != wait_key:
-				wait_key = wk
+			if not wait_refreshed:
 				wait_refreshed = true
 				_refresh()
 			await get_tree().process_frame
 			continue
-		wait_key = ""
 		wait_refreshed = false
 		guard += 1
 		if not ai.pending_combat.is_empty():
@@ -8921,9 +8474,6 @@ func _phase_chip_text() -> String:
 		var total := state.setup_unit_count(state.setup_side)
 		var moved := state.setup_moved_units(state.setup_side)
 		return "初设 · %s 已调 %d/%d 单位" % [side, moved, total]
-	# 防空是防守方的作答窗口；顶栏也交给防守方，不把“德军 · 空中弹幕”留给荷军玩家。
-	if _air_aa_hold:
-		return "%s · 防空" % state.side_name(_air_aa_hold_side)
 	var side := state.side_name(state.active_side)
 	var phase := state.phase_name()
 	# 7.3 空战是双方共享段（归属先手方那一段），顶栏不写成某一方的阶段。
@@ -8984,8 +8534,6 @@ func _resolution_pending() -> bool:
 		return true
 	if not _br_choices.is_empty() or not _sl_choice.is_empty():
 		return true
-	if _air_aa_hold:
-		return true
 	if _is_net() and not _net_decision_data.is_empty():
 		# 增援待选仍按“点结束＝全部入场”由 _reinf_confirm 收尾。
 		if str(_net_decision_data.get("kind", "")) != "reinforcement":
@@ -9021,12 +8569,8 @@ func _sync_end_button_state() -> void:
 				"AI 行动中" if ai_acting else "结束%s  →" % state.phase_name()))
 		end_button.disabled = state.game_over or ai_acting or resolving
 		if undo_button != null:
-			undo_button.disabled = not state.can_undo() or state.setup_active or _air_aa_hold \
+			undo_button.disabled = not state.can_undo() or state.setup_active \
 				or _cstage == "assign" or _cstage == "attack"
-		# 防空是防守方的选择；这段空档里进攻方既不能撤回，也不能提前结束阶段。
-		if _air_aa_hold:
-			end_button.text = "等待%s防空" % state.side_name(_air_aa_hold_side)
-			end_button.disabled = true
 		end_button.tooltip_text = "请先完成当前结算" if resolving else ""
 
 
@@ -9063,7 +8607,7 @@ func _refresh() -> void:
 		barrage_target = ""
 		board.clear_selection()
 	if undo_button != null:
-		undo_button.disabled = not state.can_undo() or state.setup_active or _air_aa_hold \
+		undo_button.disabled = not state.can_undo() or state.setup_active \
 			or _cstage == "assign" or _cstage == "attack"
 	if setup_auto_button != null:
 		setup_auto_button.visible = state.setup_active
@@ -9212,39 +8756,7 @@ func _refresh() -> void:
 	# 点格就把能打的离图炮并进候选列表；不进炮击阶段就不画。
 	board.offmap_hexes = state.offmap_coverage(state.active_side) \
 		if (_is_barrage_phase() and not state.setup_active and state.offmap != null) else []
-	var air_planner = _planned_air_controller()
-	board.air_orders = []
-	if air_planner != null:
-		var air: Dictionary = air_planner.controls()
-		for order in air["planned"].values():
-			board.highlights[order["hex"]] = Color(1.0, 0.70, 0.24, 0.30)
-			# 空袭安排好后把机种贴图压进目标格，玩家不必只凭琥珀框推断是哪架飞机。
-			if state.phase == GameState.Phase.PRE_BARRAGE:
-				var order_tex := _load_texture(air_planner.reserve_image(str(order.get("uid", ""))))
-				if order_tex != null:
-					board.air_orders.append({"hex": str(order["hex"]), "texture": order_tex})
-		# 防空选格用醒目的红底红环；散射仍用冷蓝。空袭/散射目标不应和防空共用颜色。
-		var ptype := str(air["pending"].get("type", ""))
-		if ptype == "aa":
-			for hx in air["pending"].get("options", []):
-				board.highlights[hx] = Color(0.94, 0.16, 0.13, 0.55)
-		elif ptype == "aaGuns":
-			var ahx := str(air["pending"].get("hex", ""))
-			if ahx != "":
-				board.highlights[ahx] = Color(0.94, 0.16, 0.13, 0.55)
-			# 可选炮所在格压一层薄琥珀，让玩家知道盘面上点哪门炮。
-			for uid in air["pending"].get("options", []):
-				if not state.unit_state.has(str(uid)):
-					continue
-				var gun_hex := str(state.unit_state[str(uid)]["hex"])
-				if not board.highlights.has(gun_hex):
-					board.highlights[gun_hex] = Color(1.0, 0.82, 0.32, 0.18)
-		else:
-			for hx in air["pending"].get("options", []):
-				board.highlights[hx] = Color(0.56, 0.80, 1.0, 0.32)
 	board.work_markers = []
-	board.para_markers = []
-	board.aa_markers = []
 	board.edge_image_markers = []
 	# 已完工的桥也走同一层格边图：作品层给了 marker 才画，没给的仍用线+菱形。
 	for work in state.engineer_works:
@@ -9271,7 +8783,7 @@ func _refresh() -> void:
 	_refresh_land_window()
 	_refresh_runup_window()
 	_refresh_ic_opt_window()
-	# 防空 pending 会挂起进攻方的撤回键，并把顶栏交给防守方；放在空气窗之后统一刷新。
+	# 阶段芯片/状态开关等都在窗口与盘面状态同步完之后再刷新。
 	_refresh_toggles()
 	if phase_chip_label != null:
 		phase_chip_label.text = _phase_chip_text()
@@ -9300,12 +8812,6 @@ func _refresh() -> void:
 		board.selected_units = selected_units.duplicate()
 		board.selected_unit = selected_unit
 	board.selected_hexes = selected_stacks.duplicate()
-	# 防空选炮后，盘面用琥珀选择环/格环标出每一门已选炮；目标格红底仍保留。
-	if _air_aa_hold and not _aa_sel.is_empty():
-		var gun_hex := str(state.unit_state[_aa_sel_uid]["hex"])
-		board.selected_hex = gun_hex
-		board.selected_unit = _aa_sel_uid
-		board.selected_units = _aa_sel.duplicate()
 	board.target_hex = barrage_target
 	board.overrun_hexes = _overrun_targets.duplicate()
 	board.exploit_hexes = _exploit_ready_hexes()
@@ -12028,7 +11534,7 @@ func _net_after_refresh() -> void:
 	var keep_pick := _air_mode and air_pick_window != null and air_pick_window.visible \
 		and _air_pick_hex != "" and _side_can_see(_air_pick_side) \
 		and not _net_interrupt_blocks()
-	for w in [bridge_window, reinf_window, air_aa_window,
+	for w in [bridge_window, reinf_window,
 			air_pick_window, air_split_window, repl_window]:
 		if keep_repl and w == repl_window:
 			continue

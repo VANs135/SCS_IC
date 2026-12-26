@@ -152,12 +152,6 @@ func step() -> Dictionary:
 			return reinf
 	if ph == GameState.Phase.PRE_BARRAGE or ph == GameState.Phase.BARRAGE:
 		if not scoped:
-			var planned := _step_planned_air()
-			if not planned.is_empty():
-				return planned
-			# 作品自己接管了空中弹幕阶段，就不再叠加通用的 airStrikes。
-			if _air_phase_owned():
-				return {"acted": false}
 			if _step_air():
 				return {"acted": true}
 		if _step_barrage():
@@ -673,108 +667,6 @@ func _step_air() -> bool:
 	return false
 
 
-## 作品自己的空中策划器（FJ 的空中弹幕 / 空降）。没有这种阶段时返回 null。
-func _air_planner():
-	if state == null or state.profile == null:
-		return null
-	if not state.profile.has_method("air_planner"):
-		return null
-	return state.profile.air_planner(state)
-
-
-func _air_phase_owned() -> bool:
-	var mod = _air_planner()
-	if mod == null:
-		return false
-	return mod.controls().has("planning")
-
-
-## 空中弹幕：AI 把所有还能出动的飞机压到敌情最重的一格，然后走作品自己的
-## 防空/结算流程。防空归防守方；防守方是玩家时停在这里等玩家点盘面。
-func _step_planned_air() -> Dictionary:
-	if state.phase != GameState.Phase.PRE_BARRAGE:
-		return {}
-	var mod = _air_planner()
-	if mod == null:
-		return {}
-	var info: Dictionary = mod.controls()
-	if not info.has("planning"):
-		return {}
-	var pending: Dictionary = info.get("pending", {})
-	if not pending.is_empty():
-		return _answer_air_pending(pending, mod)
-	if not bool(info.get("planning", false)):
-		return {}
-	var planned: Dictionary = info.get("planned", {})
-	if planned.is_empty():
-		var avail: Array = []
-		for row in mod.airdrop_rows():
-			for uid in row.get("units", []):
-				if bool(mod.airdrop_can_drop(str(uid)).get("ok", false)):
-					avail.append(str(uid))
-		if avail.is_empty():
-			return {}
-		var pool: Array = _planned_air_target_pool()
-		if pool.is_empty():
-			return {}
-		var queued := 0
-		var assigned: Array = []
-		for uid in avail:
-			var hx := str(pool[queued % pool.size()])
-			var res: Dictionary = mod.queue_order(str(uid), hx, "barrage")
-			if not bool(res.get("ok", false)):
-				break
-			assigned.append(hx)
-			queued += 1
-		if queued == 0:
-			return {}
-		counts["air"] += 1
-		log_lines.append("空中弹幕 %s ×%d" % [",".join(assigned), queued])
-		return {"acted": true}
-	if bool(mod.resolve_orders()):
-		counts["air"] += 1
-		log_lines.append("空中弹幕结算")
-		return {"acted": true}
-	return {}
-
-
-func _answer_air_pending(pending: Dictionary, mod) -> Dictionary:
-	var owner := str(pending.get("side", ""))
-	if owner != "" and owner != side:
-		return {"acted": false, "waiting": true}
-	var pick := ""
-	match str(pending.get("type", "")):
-		"aa":
-			pick = _pick_aa_hex(pending)
-		"terrainLoss":
-			var units: Array = pending.get("units", [])
-			pick = str(units[0]) if not units.is_empty() else ""
-		"scatter":
-			var options: Array = pending.get("options", [])
-			pick = str(options[0]) if not options.is_empty() else ""
-	var r: Dictionary = mod.confirm_choice(pick)
-	if not bool(r.get("ok", false)) and pick != "":
-		r = mod.confirm_choice("")
-	if not bool(r.get("ok", false)):
-		return {"acted": false, "waiting": true}
-	counts["air"] += 1
-	return {"acted": true}
-
-
-## 防空只打一炮：优先压到已经积累点数最多的一格，尽量把 4 点堆满。
-func _pick_aa_hex(pending: Dictionary) -> String:
-	var options: Array = pending.get("options", [])
-	var points: Dictionary = pending.get("points", {})
-	var best := ""
-	var best_points := -1
-	for hx in options:
-		var p := int(points.get(hx, 0))
-		if p > best_points:
-			best_points = p
-			best = str(hx)
-	return best
-
-
 func _air_hex_score(h: String) -> float:
 	var foes: Array = state.visible_defenders(h, side)
 	var ground: Array = []
@@ -793,32 +685,6 @@ func _air_hex_score(h: String) -> float:
 			v *= 0.5
 		sv += v
 	return sv
-
-
-## 空中弹幕目标池：按得分排序，优先压最高价值格；若第二、第三目标与最佳
-## 接近（≥62%），则轮换分配飞机，避免把全部架次堆在同一个高防堆叠上。
-func _planned_air_target_pool() -> Array:
-	var scored: Array = []
-	for hx in state.hexes:
-		var h := str(hx)
-		var sc := _air_hex_score(h)
-		if sc <= -1e20:
-			continue
-		scored.append({"hx": h, "score": sc})
-	if scored.is_empty():
-		return []
-	scored.sort_custom(func(a, b):
-		if float(a["score"]) != float(b["score"]):
-			return float(a["score"]) > float(b["score"])
-		return str(a["hx"]) < str(b["hx"]))
-	var best := float(scored[0]["score"])
-	var pool: Array = [str(scored[0]["hx"])]
-	for i in range(1, mini(scored.size(), 4)):
-		if float(scored[i]["score"]) >= best * 0.62:
-			pool.append(str(scored[i]["hx"]))
-		else:
-			break
-	return pool
 
 
 func _air_target_hex() -> String:

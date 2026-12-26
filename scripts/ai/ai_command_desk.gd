@@ -80,26 +80,6 @@ func _advice_reinforcement(s: GameState) -> String:
 
 
 func _advice_barrage(s: GameState) -> String:
-	if s.profile != null and s.profile.has_method("air_planner"):
-		var planner = s.profile.air_planner(s)
-		if planner != null and planner.controls().has("planning"):
-			var info: Dictionary = planner.controls()
-			var pending: Dictionary = info.get("pending", {})
-			if not pending.is_empty():
-				return "空中弹幕待完成防空/落点选择；可点高亮格处理，或点「托管阶段」交我结算。"
-			if not bool(info.get("planning", false)):
-				return "空中弹幕已结算，可直接结束阶段。"
-			var planned: Dictionary = info.get("planned", {})
-			if planned.is_empty():
-				var avail := 0
-				for row in planner.airdrop_rows():
-					for uid in row.get("units", []):
-						if bool(planner.airdrop_can_drop(str(uid)).get("ok", false)):
-							avail += 1
-				if avail <= 0:
-					return "空中弹幕阶段没有可出动飞机，可直接结束阶段。"
-				return "空中弹幕阶段：%d 架可出动，建议把架次集中到敌守备最重的一格；托管阶段可自动编排并结算。" % avail
-			return "空中弹幕已排 %d 条待结算，建议直接结算；托管阶段可代您完成防空与结算。" % planned.size()
 	var best := ""
 	var best_def := -1.0
 	var fire := Fire.prepare(s,s.active_side)

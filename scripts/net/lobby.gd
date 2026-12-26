@@ -38,7 +38,7 @@ func setup(name_text: String, seat: String = "") -> void:
 	if room_name == "":
 		room_name = "对战房间"
 	# 建房页不再让房主先选阵营；作品、剧本与阵营进入房间后再配置。
-	host_seat = seat if seat in ["axis", "soviet", "allied", "german"] else ""
+	host_seat = seat.strip_edges()
 
 
 ## 房主在房间里选好作品、剧本与阵营后才能开局。
@@ -51,14 +51,6 @@ func guest_seat() -> String:
 		for raw in sides:
 			if str(raw) != host_seat:
 				return str(raw)
-	if host_seat == "axis":
-		return "soviet"
-	if host_seat == "soviet":
-		return "axis"
-	if host_seat == "allied":
-		return "german"
-	if host_seat == "german":
-		return "allied"
 	return ""
 
 

@@ -111,8 +111,9 @@ static func board_decision(state, step_pending: Dictionary = {}) -> Dictionary:
 		return _retreat_loss_decision(state)
 	if not state.retreat_path_pending.is_empty():
 		return _retreat_hop_decision(state)
-	# 超堆叠：4.0a 只由拥有者选，不能让对手代选
-	for side in ["axis", "soviet", "allied", "german"]:
+	# 超堆叠：4.0a 只由拥有者选，不能让对手代选；侧别从待选表自身取，不写死作品阵营。
+	for entry in state.overstack_pending:
+		var side := str(entry.get("side", ""))
 		var entries: Array = state.overstack_entries(side)
 		if not entries.is_empty():
 			return _overstack_decision(state, entries[0], side)

@@ -87,8 +87,8 @@ var _drag_last_pos := Vector2.ZERO
 var _drag_target: Control = null
 var _drag_moved := false
 const DRAG_SCROLL_DEADZONE := 6.0
-## PVE：玩家执的一方，AI 自动执另一方。
-var player_side := "soviet"
+## PVE：玩家执的一方，AI 自动执另一方；空串＝进作品时取作品 sides[0]。
+var player_side := ""
 ## PVE 难度档位。默认老兵；只在开局前选择，盘面内不提供切换。
 var ai_difficulty := "veteran"
 ## 联机大厅：当前所在房间、是否从房间进入剧本流程。房主在房间内选择作品、
@@ -152,7 +152,7 @@ var lobby_code_input := ""
 var lobby_invite_input := ""
 var lobby_create_work := ""
 var lobby_create_scenario := ""
-var lobby_create_side := "soviet"
+var lobby_create_side := ""
 var lobby_create_name := ""
 var lobby_create_public := false
 ## 网页大厅：玩家ID（大厅/席位里显示的名字）与建房密码（可选）。
@@ -487,15 +487,49 @@ func _work_by_id(id: String) -> Dictionary:
 	return {}
 
 
-## The side page is shared by both works, but their ids differ. Keep the
-## familiar Soviet/Axis choice and translate it to the work's own ids.
+## 选边归一：只认当前作品的 sides；空值或不属于该作品的值回落 sides[0]。
 func _resolve_player_side(work: String, picked: String) -> String:
-	var ids: Array = _work_by_id(work).get("sides", [])
-	if ids.is_empty() or ids.has(picked):
+	var ids: Array = _sides_of(work)
+	if ids.is_empty():
 		return picked
-	var pairs := {"axis": "german", "soviet": "allied", "german": "axis", "allied": "soviet"}
-	var mapped := str(pairs.get(picked, ""))
-	return mapped if ids.has(mapped) else picked
+	if ids.has(picked):
+		return picked
+	return str(ids[0])
+
+
+## 作品 sides 兜底：作品表缺 sides 时直接问作品 profile。
+func _sides_of(work: String) -> Array:
+	var ids: Array = _work_by_id(work).get("sides", [])
+	if not ids.is_empty():
+		return ids
+	if work == "":
+		return []
+	var prof = WorkRegistry.create(work)
+	if prof != null:
+		return prof.side_ids()
+	return []
+
+
+## 选边页在作品页之前：取已选作品，未选或缺 sides 时取第一个可玩且有两侧的作品。
+func _side_page_work() -> String:
+	var w := _work_by_id(work_id)
+	if (w.get("sides", []) as Array).size() >= 2:
+		return work_id
+	for raw in _works:
+		var cand: Dictionary = raw
+		if bool(cand.get("playable", false)) \
+				and (cand.get("sides", []) as Array).size() >= 2:
+			return str(cand.get("id", ""))
+	return work_id
+
+
+## 两方阵营中文名拼成「A与B」（SOLO 卡文案用），全部取自作品 sideNames。
+func _sides_pair_text() -> String:
+	var work := _side_page_work()
+	var parts: Array = []
+	for raw in _sides_of(work).slice(0, 2):
+		parts.append(_work_side_name(work, str(raw)))
+	return "与".join(parts) if not parts.is_empty() else "双方"
 
 
 ## 网页版（Godot Web 导出）：浏览器没有 TCPServer，也没有自签证书直连；
@@ -840,8 +874,14 @@ func _render_main() -> void:
 	_add(chip, chip_label, Vector2.ZERO, chip.size)
 
 	_add(page_root, _label("SCS", 54, C_TEXT), Vector2(40, 86), Vector2(300, 72))
-	_add(page_root, _label("二战营级战役", 13, C_AMBER), Vector2(44, 164), Vector2(320, 22))
-	_add(page_root, _label("Standard Combat Series · 多作品合集", 9, C_MUTED),
+	_add(page_root, _label("营级战役兵棋", 13, C_AMBER), Vector2(44, 164), Vector2(320, 22))
+	var names: Array = []
+	for w in _works:
+		names.append(str(w.get("nameZh", w.get("name", ""))))
+	var series_line := "Standard Combat Series"
+	if not names.is_empty():
+		series_line += " · " + " / ".join(names)
+	_add(page_root, _label(series_line, 9, C_MUTED),
 		Vector2(44, 190), Vector2(340, 16))
 
 	_menu_card(Vector2(556, 118), Vector2(318, 58), "单人游戏", "作品 → 剧本 → 阵营", "play",
@@ -854,16 +894,15 @@ func _render_main() -> void:
 	_menu_card(Vector2(556, 284), Vector2(318, 44), "操作说明", "", "book",
 		func(): _open_general_manual(), C_CARD2)
 
-	var names: Array = []
-	for w in _works:
-		names.append(str(w.get("nameZh", w.get("name", ""))))
-	var installed := _label("已装作品：" + " · ".join(names), 8, C_DIM)
+	var installed := _label("已装作品：" + " / ".join(names), 8, C_DIM)
 	installed.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_add(page_root, installed, Vector2(556, 344), Vector2(318, 16))
 	var app_version := str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
 	if app_version == "":
 		app_version = "0.0.0"
-	_add(page_root, _label("v%s · Godot 4.7 · 896×414" % app_version, 8, C_DIM),
+	var vi: Dictionary = Engine.get_version_info()
+	var engine_ver := "%d.%d" % [int(vi.get("major", 0)), int(vi.get("minor", 0))]
+	_add(page_root, _label("v%s · Godot %s · 896×414" % [app_version, engine_ver], 8, C_DIM),
 		Vector2(10, 392), Vector2(400, 14))
 
 
@@ -875,7 +914,7 @@ func _render_modes() -> void:
 
 	if solo:
 		_mode_card(Vector2(56, 92), "SOLO", "独自掌控双方",
-			"同时操作苏德两军，适合练规则与推演", "circle", "SOLO", true)
+			"同时操作%s，适合练规则与推演" % _sides_pair_text(), "circle", "SOLO", true)
 		_mode_card(Vector2(456, 92), "PVE", "你对 AI",
 			"选一方自己指挥，AI 执另一方：它会自己炮击、推进、进攻并结束阶段", "flag", "PVE", false)
 		_add(page_root, _label("选好模式后进入作品与剧本选择", 8, C_DIM),
@@ -943,13 +982,21 @@ func _choose_mode(group: String, mode: String) -> void:
 
 
 ## ------------------------------------------------------------------ side
-## 选边页：和斯摩棱斯克的 PVE 口径一致——只选玩家一方，AI 自动执另一方，
-## 之后进作品与剧本；中途返回仍回到模式页。
+## 选边页：只选玩家一方，AI 自动执另一方，之后进作品与剧本；中途返回仍回到模式页。
+## 两张卡的标题/副文案全部取自作品 sides / sideNames，不写死任何阵营名。
 func _render_side() -> void:
 	_header("选择阵营", "solo" if mode_group == "solo" else "multi")
 	_hint("你执一方，AI 执另一方")
-	_side_card(Vector2(56, 92), "盟军 / 苏军", "你指挥盟军（罗斯托夫为苏军），AI 打德军", "star", "soviet", false)
-	_side_card(Vector2(456, 92), "德军 / 轴心", "你指挥德军，AI 打盟军（罗斯托夫为苏军）", "cross", "axis", false)
+	var work := _side_page_work()
+	var ids: Array = _sides_of(work).slice(0, 2)
+	var icons := ["star", "cross"]
+	for i in ids.size():
+		var side := str(ids[i])
+		var title := _work_side_name(work, side)
+		var rival := _work_side_name(work, _other_side_for(work, side))
+		var desc := "你指挥%s，AI 执%s" % [title, rival]
+		_side_card(Vector2(56.0 if i == 0 else 456.0, 92.0), title, desc,
+			str(icons[i % icons.size()]), side, i == 0)
 	_ai_difficulty_panel(page_root, Vector2(56, 286), 768.0, true)
 	_add(page_root, _label("选好阵营后进入作品与剧本选择", 8, C_DIM),
 		Vector2(10, 392), Vector2(400, 14))
@@ -1140,6 +1187,7 @@ func _select_work(id: String) -> void:
 	if w.is_empty() or not (bool(w.get("playable", false)) or bool(w.get("preview", false))):
 		return
 	work_id = id
+	player_side = _resolve_player_side(id, player_side)
 	scenario_scroll = 0.0
 	var scens: Array = w.get("scenarios", [])
 	selected_scenario = str(w.get("defaultScenario", ""))
@@ -1232,21 +1280,18 @@ func _scenario_footer(host: Control, pick: Dictionary) -> void:
 	if not ready:
 		_add(host, _label("先选一个剧本", 8, C_DIM), Vector2(56, 320), Vector2(340, 16))
 	var ids: Array = _work_sides()
-	var side_a := str(ids[0])
-	var side_b := str(ids[1])
-	_launch_button(Vector2(430, 340), 136, "我执" + _side_name(side_a), ready,
+	var side_a := str(ids[0]) if ids.size() > 0 else ""
+	var side_b := str(ids[1]) if ids.size() > 1 else ""
+	_launch_button(Vector2(430, 340), 136, "我执" + _side_name(side_a), ready and side_a != "",
 		func(): _launch_side(side_a), true, host)
-	_launch_button(Vector2(574, 340), 136, "我执" + _side_name(side_b), ready,
+	_launch_button(Vector2(574, 340), 136, "我执" + _side_name(side_b), ready and side_b != "",
 		func(): _launch_side(side_b), true, host)
 	_launch_button(Vector2(718, 340), 136, "双方都我操作", ready,
 		func(): _launch_solo(), false, host)
 
 
 func _work_sides() -> Array:
-	var ids: Array = _work_by_id(work_id).get("sides", [])
-	if ids.size() < 2:
-		ids = ["axis", "soviet"]
-	return ids
+	return _sides_of(work_id)
 
 
 func _launch_button(pos: Vector2, w: float, text_value: String, ready: bool, cb: Callable,
@@ -1384,7 +1429,7 @@ func _side_name(side: String) -> String:
 func _work_side_name(work: String, side: String) -> String:
 	var names: Dictionary = _work_by_id(work).get("sideNames", {})
 	var shown := str(names.get(side, ""))
-	return shown if shown != "" else _side_text(side)
+	return shown if shown != "" else side
 
 
 func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) -> void:
@@ -1412,11 +1457,9 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 	_add(panel, rule, Vector2(18, 72), Vector2(464, 1))
 
 	var by: Dictionary = s.get("unitsBySide", {})
-	var sides_list: Array = _work_by_id(work_id).get("sides", [])
-	if sides_list.size() < 2:
-		sides_list = ["axis", "soviet"]
-	var side_a := str(sides_list[0])
-	var side_b := str(sides_list[1])
+	var sides_list: Array = _sides_of(work_id)
+	var side_a := str(sides_list[0]) if sides_list.size() > 0 else ""
+	var side_b := str(sides_list[1]) if sides_list.size() > 1 else ""
 	_add(panel, _label("开局在图兵力", 8, C_MUTED), Vector2(18, 82), Vector2(100, 12))
 	_add(panel, _label("%s %d" % [_side_name(side_a), int(by.get(side_a, 0))], 10, C_TEXT),
 		Vector2(18, 96), Vector2(120, 16))
@@ -1448,7 +1491,7 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 
 	var targets: Array = s.get("targets", [])
 	if targets.is_empty():
-		# 没有单列 VP 地点的剧本（INS 的 5.x 用 4.0 主胜利条件）：右侧写胜负条件，
+		# 没有单列 VP 地点的剧本（改用主胜利条件）：右侧写胜负条件，
 		# 不再留一块只有标题的空表。
 		_add(panel, _label("胜利条件", 9, C_AMBER), Vector2(186, 81), Vector2(280, 16))
 		var objectives: Array = s.get("victoryObjectives", [])
@@ -1482,7 +1525,7 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 		targets.size(), int(s.get("vpTotal", 0))], 8.5, C_AMBER),
 		Vector2(18, 206), Vector2(160, 14))
 
-	# VP 地点表：名称左、分值右。2.1/2.3 有 14 条（含「进入罗斯托夫」），行距压到 11。
+	# VP 地点表：名称左、分值右。地点多的剧本行距压到 11，避免溢出简报面板。
 	_add(panel, _label("VP 地点", 8, C_MUTED), Vector2(200, 82), Vector2(120, 12))
 	var row_h := 11.0 if targets.size() > 12 else 12.0
 	var y := 96.0
@@ -1671,9 +1714,7 @@ func _render_net_direct() -> void:
 		_add(host_panel, _label("本机阵营", 8, C_MUTED), Vector2(16, 140), Vector2(50, 14))
 		var side_opt := _option(host_panel, Vector2(16, 154), Vector2(350, 24),
 			"DirectSideOpt", "", 8.5)
-		var side_ids: Array = _work_by_id(work_id).get("sides", [])
-		if side_ids.size() < 2:
-			side_ids = ["axis", "soviet"]
+		var side_ids: Array = _sides_of(work_id)
 		var host_side := _resolve_player_side(work_id, player_side)
 		for raw_side in side_ids:
 			var side_id := str(raw_side)
@@ -1903,12 +1944,9 @@ func _init_direct_pick() -> void:
 			if chosen != "":
 				break
 	selected_scenario = chosen
-	var side_ids: Array = wd.get("sides", [])
+	var side_ids: Array = _sides_of(work_id)
 	if not side_ids.is_empty():
-		var resolved := _resolve_player_side(work_id, player_side)
-		if not side_ids.has(resolved):
-			resolved = str(side_ids[0])
-		player_side = resolved
+		player_side = _resolve_player_side(work_id, player_side)
 
 
 func _ensure_net_work() -> bool:
@@ -1945,12 +1983,10 @@ func _create_direct_host() -> void:
 		_render()
 		return
 	var host_side := _resolve_player_side(work_id, player_side)
-	var sides: Array = _work_by_id(work_id).get("sides", [])
-	if sides.size() < 2:
-		sides = ["axis", "soviet"]
-	if not sides.has(host_side):
+	var sides: Array = _sides_of(work_id)
+	if not sides.is_empty() and not sides.has(host_side):
 		host_side = str(sides[0])
-	var guest_side := str(sides[1]) if host_side == str(sides[0]) else str(sides[0])
+	var guest_side := _other_side_for(work_id, host_side)
 	if _is_web():
 		# 网页版没有 TCPServer：创建中继房，邀请带站点中继地址与房间密钥。
 		var origin := _relay_origin()
@@ -2441,12 +2477,10 @@ func _init_lobby_create_pick() -> void:
 					and bool(NetCaps.scenario_gate(lobby_create_work, str(sc.get("id", ""))).get("ok", false)):
 				lobby_create_scenario = str(sc.get("id", ""))
 				break
-	# 阵营随作品变化：INS 是 allied/german，FJ 是 axis/allied，不能写死苏/德。
-	var side_ids: Array = wd.get("sides", [])
-	if side_ids.is_empty():
-		side_ids = ["axis", "soviet"]
+	# 阵营随作品变化：按作品的 sides 归一，不写死任何一方。
+	var side_ids: Array = _sides_of(lobby_create_work)
 	if not side_ids.has(lobby_create_side):
-		lobby_create_side = str(side_ids[0])
+		lobby_create_side = str(side_ids[0]) if not side_ids.is_empty() else ""
 
 
 func _render_net_mine() -> void:
@@ -2624,9 +2658,7 @@ func _render_net_wait() -> void:
 			if picked != "" and picked != str(lobby_room_data.get("scenarioId", "")):
 				_lobby_change_scenario(picked))
 
-		var side_ids: Array = _work_by_id(room_work).get("sides", [])
-		if side_ids.size() < 2:
-			side_ids = ["axis", "soviet"]
+		var side_ids: Array = _sides_of(room_work)
 		var side_opt := _option(head, Vector2(616, 28), Vector2(148, 22), "WaitSideOpt",
 			"房主选阵营；对手自动执另一方", 8.0)
 		for raw_sid in side_ids:
@@ -3014,12 +3046,10 @@ func _lobby_change_work(work_id: String) -> void:
 	if scenario == "":
 		lobby_server_status = "该作品没有可玩的联机剧本"
 		return
-	var side_ids: Array = wd.get("sides", [])
+	var side_ids: Array = _sides_of(work_id)
 	var side := str(lobby_room_data.get("hostSide", ""))
-	if side_ids.size() < 2:
-		side_ids = ["axis", "soviet"]
 	if not side_ids.has(side):
-		side = str(side_ids[0])
+		side = str(side_ids[0]) if not side_ids.is_empty() else ""
 	_lobby_apply_config(work_id, scenario, side)
 
 
@@ -4522,40 +4552,15 @@ func _lobby_record_link_info(record: Dictionary) -> Dictionary:
 
 
 # ------------------------------------------------------------------ lobby
-## 大厅照斯摩棱斯克那一套：房号 + 房名 + 两席（房主执一方、对手执另一方），
-## 席位填满才允许房主开局。区别在于传输层：那边是 Node 服务端 + 轮询 seq，
-## 这里还没有网络，房间存在本机进程里，空席位用 AI 或本机玩家补位。
-func _side_text(side: String) -> String:
-	if side == "axis":
-		return "德军"
-	if side == "soviet":
-		return "苏军"
-	if side == "allied":
-		return "盟军"
-	if side == "german":
-		return "德军"
-	return side
-
-
-func _other_side(side: String) -> String:
-	if side == "axis":
-		return "soviet"
-	if side == "soviet":
-		return "axis"
-	if side == "allied":
-		return "german"
-	if side == "german":
-		return "allied"
-	return side
-
-
-## FJ 用 axis/allied，不能按罗斯托夫的 axis/soviet 硬配。
-func _other_side_for(work_id: String, side: String) -> String:
-	for raw in _work_by_id(work_id).get("sides", []):
+## 本机大厅：房号 + 房名 + 两席（房主执一方、对手执另一方），席位填满才允许房主开局。
+## 房间存在本机进程里，空席位用 AI 或本机玩家补位。
+## 另一方阵营按作品 sides 取第一个 ≠ side；作品缺 sides 时返回空串。
+func _other_side_for(work: String, side: String) -> String:
+	for raw in _sides_of(work):
 		var sid := str(raw)
 		if sid != side:
 			return sid
-	return _other_side(side)
+	return ""
 
 
 func _room_row(parent: Control, r, y: float) -> void:
@@ -4620,9 +4625,7 @@ func _init_room_config(r) -> void:
 					and bool(NetCaps.scenario_gate(str(r.work_id), str(sc.get("id", ""))).get("ok", false)):
 				r.scenario_id = str(sc.get("id", ""))
 				break
-	var side_ids: Array = wd.get("sides", [])
-	if side_ids.size() < 2:
-		side_ids = ["axis", "soviet"]
+	var side_ids: Array = _sides_of(str(r.work_id))
 	r.sides = side_ids.duplicate()
 	if not r.sides.has(str(r.host_seat)):
 		r.host_seat = str(r.sides[0])
@@ -4753,7 +4756,7 @@ func _seat_row(parent: Control, y: float, side: String, role: String, who: Strin
 	var dot := _panel(row, Vector2(10, 14), Vector2(8, 8),
 		_style(C_GREEN_LINE if filled else C_DIM, Color(0, 0, 0, 0), 4))
 	dot.size = Vector2(8, 8)
-	_add(row, _label(_work_side_name(work, side) if work != "" else _side_text(side),
+	_add(row, _label(_work_side_name(work, side) if work != "" else side,
 		10.5, C_TEXT), Vector2(28, 3), Vector2(200, 18))
 	_add(row, _label(role, 8, C_DIM), Vector2(28, 20), Vector2(200, 14))
 	var who_label := _label(who, 9.5, C_MUTED if not filled else C_AMBER)
@@ -4852,9 +4855,8 @@ func _start_game(work: String, sid: String) -> void:
 	app.game_mode = mode_name
 	app.local_side = fixed_local_side
 	if mode_name.contains("PVE"):
+		# 侧别只认作品 profile：玩家一方按作品 sides 归一，AI 方由外壳按 profile 取对手方。
 		app.player_side = _resolve_player_side(work, player_side)
-		# The shell sets ai_side from the work profile; the two works use
-		# different side ids (axis/soviet vs german/allied).
 		app.ai_side = ""
 		app.ai_difficulty = AiDifficultyScript.normalize(ai_difficulty)
 	# 本机固定席位只属于这一次启动；回菜单后同机 PVP/SOLO 不应继承。

@@ -1598,7 +1598,9 @@ func _draw_shatter(s: Dictionary, t: float) -> void:
 			var shade := float(pc["dark"])
 			draw_texture_rect_region(tex, Rect2(-fw * 0.5, -fh * 0.5, fw, fh), src, Color(shade, shade, shade, alpha))
 		else:
-			var c := Color(0.48, 0.54, 0.40) if side == "allied" or side == "soviet" or side == "us" or side == "british" else Color(0.52, 0.49, 0.44)
+			var c := Color(0.52, 0.49, 0.44)
+			if board.state.profile != null:
+				c = board.state.profile.side_color(side)
 			draw_rect(Rect2(-fw * 0.5, -fh * 0.5, fw, fh), Color(c.r, c.g, c.b, alpha), true)
 			draw_rect(Rect2(-fw * 0.5, -fh * 0.5, fw, fh), Color(0.12, 0.11, 0.09, alpha * 0.85), false, maxf(0.8, 1.1 * k))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

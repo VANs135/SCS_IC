@@ -52,9 +52,7 @@ func create_room(player: String, work_id: String, scenario_id: String,
 	if not bool(gate.get("ok", false)):
 		return _fail(Proto.ERR_UNSUPPORTED, str(gate.get("reason", "本剧本未开放联机")))
 	var work_sides := _work_sides(work_id)
-	if not work_sides.is_empty() and not work_sides.has(side):
-		return _fail("BAD_SIDE", "阵营不合法")
-	if side != "axis" and side != "soviet" and side != "allied" and side != "german":
+	if work_sides.is_empty() or not work_sides.has(side):
 		return _fail("BAD_SIDE", "阵营不合法")
 	var per_side := clampi(max_per_side, 1, 4)
 	var ai := {}
@@ -260,8 +258,8 @@ func update_room(seat_token: String, patch: Dictionary, room_rev: int) -> Dictio
 		changed = true
 	if patch.has("hostSide"):
 		requested_side = str(patch.get("hostSide", ""))
-		if requested_side != "axis" and requested_side != "soviet" \
-				and requested_side != "allied" and requested_side != "german":
+		var host_sides := _work_sides(next_work)
+		if requested_side == "" or (not host_sides.is_empty() and not host_sides.has(requested_side)):
 			return _fail("BAD_SIDE", "阵营不合法")
 		host_side_changed = true
 		changed = true
@@ -1274,25 +1272,12 @@ func _work_sides(work_id: String) -> Array:
 	return profile.side_ids()
 
 
-## 对手阵营按作品自己的 side_ids 取，不能把 FJ 的 axis 对手写成 soviet；
-## 作品缺档案时才退回旧的 SCS 默认配对。
+## 对手阵营按作品自己的 side_ids 取（第一个 ≠ side）；作品缺档案时返回空串。
 func _opponent_for(work_id: String, side: String) -> String:
 	for raw in _work_sides(work_id):
 		var sid := str(raw)
 		if sid != side:
 			return sid
-	return _other_side(side)
-
-
-func _other_side(side: String) -> String:
-	if side == "axis":
-		return "soviet"
-	if side == "soviet":
-		return "axis"
-	if side == "allied":
-		return "german"
-	if side == "german":
-		return "allied"
 	return ""
 
 

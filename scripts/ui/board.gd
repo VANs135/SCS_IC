@@ -1109,10 +1109,11 @@ func _draw() -> void:
 				draw_polyline(HexGrid.hex_polyline(c2, r * 0.96), Color(1, 1, 1, 0.9), 3.4, true)
 				draw_polyline(HexGrid.hex_polyline(c2, r * 0.96), rim, 2.0, true)
 				continue
-			# 胜利点不能显示成中立：控制方为空时按德军底色兜底。
+			# 胜利点不能显示成中立：控制方为空时按作品第一方底色兜底。
 			var vp_side: String = str(state.control_of(hx))
-			if vp_side == "":
-				vp_side = "german"
+			if vp_side == "" and state.profile != null:
+				var side_ids: Array = state.profile.side_ids()
+				vp_side = str(side_ids[0]) if not side_ids.is_empty() else ""
 			var vc := _vp_color(vp_side)
 			var r2 := r
 			draw_circle(c2, maxf(3.0, r2 * 0.16), Color(vc.r, vc.g, vc.b, 0.88))

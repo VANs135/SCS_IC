@@ -70,7 +70,7 @@ INS 盟军可以输入整段命令，选「AI 拟令」，核对原令后点「�
 - **托管阶段**：处理当前行动方的当前阶段，阶段推进或换手即停。
 - **托管回合**：处理当前行动方本回合剩余的全部阶段（含自动结算阶段），换手或胜负已分即停；PVE 换到 AI 方后由 AI 对手照常行动。
 - **结束托管**：托管期间卡片显示当前进度，随时可点「结束托管」收回指挥；已完成的动作保留，后续不再自动执行。收起卡片后再点立绘可重新查看进度。
-- 托管全程只在本地运行，不联网、不发送 DeepSeek 军情、不产生费用；联机对局不提供入口，PVE 仅在玩家自己的行动阶段提供，AI 对手行动时不显示参谋。自动结算阶段（补给、DG 清理、清理）不显示参谋，也不能从这些阶段发起托管。
+- 托管全程只在本地运行，不联网、不外发军情、不产生费用；联机对局不提供入口，PVE 仅在玩家自己的行动阶段提供，AI 对手行动时不显示参谋。自动结算阶段（补给、DG 清理、清理）不显示参谋，也不能从这些阶段发起托管。
 
 ## 编制 AI 指挥
 
@@ -81,13 +81,10 @@ INS 盟军可以输入整段命令，选「AI 拟令」，核对原令后点「�
 - 全方共享的增援/补充兵、空投、空袭、离图炮、桥梁判定与超堆叠清理仍由玩家处理；需要全方自动结算时使用上面的「托管阶段/托管回合」。
 - 编制 AI 只在本地运行，联机不提供入口；PVE 仅在玩家自己的行动方生效。参谋室收起后，玩家正在拖地图、移动动画、选择目标、结算弹窗或增援侧窗等操作期间，编制 AI 自动让路，操作结束后继续。
 
-## 使用 DeepSeek 研判
+## 联网研判已移除（IC）
 
-Windows 版从主菜单「设置 → AI 参谋 → 配置 API」输入并保存。保存使用当前 Windows 用户的 DPAPI，文件为 `user://staff-deepseek.dpapi`，不写入显示设置、战报、存档或网页发布包。切换 Windows 账户需要重新配置。点「测试连接」会发一条固定虚构军情，删除本机密钥需再次确认。咨询时依次使用本局临时密钥、本机保存的密钥、启动环境变量 `DEEPSEEK_API_KEY`。删除本机密钥不会清除环境变量。
-
-在参谋里点「研判」并确认发送会产生 API 用量。INS 5.12 的专项咨询从「军情研判」打开。网页只使用[站点额度](web-staff.md)。普通行军研判提供意图和方案摘要。多编制研判发送原令、编制、任务标识、目标状态和期限，最多 480 字。模型只可在各部既有任务中指定优先项，选择快速推进、稳步夺控或固守接应。缺失、重复、越界或过期的回复不能改动已批准的命令。批准、寻路、控制和会师判定都由本地程序处理。实际执行不会逐步调用模型。
-
-人设与任务约束统一保存在 `data/ai/staff_persona.json`，本机与网页服务端共用，不各自维护提示词。上下文按同一局维护：作品、剧本、当前席位、模式和随机种子构成对局标识，换局、切换行动方或切换剧本会清空此前摘要；同一局内成功返回的研判会记入摘要（最多 6 条、合计 1600 字），下一次咨询随请求一并附上。失败、超时和过期回复不记入。摘要只含事项、指挥官意图和参谋意见，不含密钥、存档、单位编号或完整盘面。
+IC 只保留本地参谋：军情、拟案、选案、定位、批准、托管与编制 AI 全部在本地计算，不联网、不外发军情、不需要任何 API Key。
+原 DeepSeek 线上咨询（`deepseek_staff.gd` / `web_staff.gd` / `staff_consult.gd` / `staff_settings.gd` / `staff_key_store.gd` / `staff_persona.gd` / `data/ai/staff_persona.json` / `web/staff_api.mjs` / `victory_watch.gd` 及主菜单「AI 参谋 · DeepSeek」入口）在 IC 内本就不可达，已整体删除；网页部署包不再含 `/api/staff`。
 
 ## 参谋立绘
 
@@ -122,4 +119,4 @@ if is_instance_valid(staff_dock):
 
 ## 回归
 
-用 Godot 4.7.2 在项目根目录运行 `--headless --path . --script res://tests/test_staff_portrait.gd`、`--headless --path . --script res://tests/test_staff_dock.gd`、`--headless --path . --script res://tests/test_staff_auto.gd`、`--headless --path . --script res://tests/test_staff_campaign.gd`、`--headless --path . --script res://tests/test_staff_context.gd`、`--headless --path . --script res://tests/test_formation_ai.gd` 和 `--headless --path . --script res://tests/test_ui_smoke.gd`。站点接口运行 `node --test tests/test_web_staff.mjs`。这些测试用模拟响应，无需密钥。
+用 Godot 4.7.2 在项目根目录运行 `--headless --path . --script res://tests/test_staff_portrait.gd`、`--headless --path . --script res://tests/test_staff_dock.gd`、`--headless --path . --script res://tests/test_staff_auto.gd`、`--headless --path . --script res://tests/test_staff_campaign.gd`、`--headless --path . --script res://tests/test_staff_context.gd`、`--headless --path . --script res://tests/test_formation_ai.gd` 和 `--headless --path . --script res://tests/test_ui_smoke.gd`。这些测试用模拟响应，无需密钥。

@@ -27,9 +27,7 @@ const ViewMirror = preload("res://scripts/net/view_mirror.gd")
 const GuideWindowScript = preload("res://scripts/ui/guide_window.gd")
 const OrientationGuardScript = preload("res://scripts/ui/orientation_guard.gd")
 const VictoryDetailsScript = preload("res://scripts/core/victory_details.gd")
-const VictoryWatch = preload("res://scripts/ui/victory_watch.gd")
 const Staff = preload("res://scripts/ai/ai_staff.gd")
-const StaffConsult = preload("res://scripts/ui/staff_consult.gd")
 const StaffOrders = preload("res://scripts/ai/ai_staff_orders.gd")
 const StaffDock = preload("res://scripts/ui/staff_dock.gd")
 const HexTip = preload("res://scripts/ui/hex_tip.gd")
@@ -37,9 +35,6 @@ var staff_dock: StaffDock
 var _hex_tip: HexTip
 var _hex_tip_until := 0
 var _staff_orders := StaffOrders.new()
-const StaffClient = preload("res://scripts/ai/deepseek_staff.gd")
-const WebStaffClient = preload("res://scripts/ai/web_staff.gd")
-var _staff_client: StaffClient = WebStaffClient.new() if OS.has_feature("web") else StaffClient.new()
 ## 炮击窗里的空军按“一枚空袭标记一项”列出来，和炮兵一起多选：
 ## 正牌 `air_strike#r1`、`air_strike#r2`…，拆分子 `air_strike#b1`…（1.9b 只出现在
 ## 有拆分机制的作品；INS 的 1.11 没有拆分子）。旧值 `air_strike` 仍算正牌第 1 枚。
@@ -104,7 +99,7 @@ var ai_delay := 0.08
 var ai_march_step := 0.075
 var _ai_running := false
 ## 参谋托管：本地决策核代管当前行动方的一个阶段或整个回合，随时可停；
-## 与联机/DeepSeek 无关，不发起任何联网请求。
+## 与联机无关，不发起任何联网请求。
 var _staff_auto_running := false
 var _staff_auto_mode := ""
 var _staff_auto_side := ""
@@ -1249,52 +1244,7 @@ func _open_victory_detail() -> void:
 	var subtitle := "第 %d / %d 回合 · %s" % [int(state.turn), last_turn, state.side_name(state.active_side)]
 	if sid != "":
 		subtitle = "剧本 " + sid + " · " + subtitle
-	var watch := _victory_watch()
-	if watch.is_empty():
-		w.open_sections("胜利条件", subtitle, VictoryDetailsScript.sections(state))
-	else:
-		var sections := VictoryWatch.sections(state, watch, _locate_victory,
-			_viewer_side() == "allied" and not state.game_over and not state.setup_active)
-		w.open_sections("胜利条件", subtitle, sections)
-
-
-func _may_ask_model() -> bool:
-	return not _is_net() and (_is_solo() or _is_pve()) and _can_consult_staff()
-
-
-## 参谋上下文按同一局（作品、剧本、当前席位、模式与随机种子）隔离。
-func _staff_context() -> Dictionary:
-	if state == null or state.profile == null:
-		return {}
-	var wid := str(state.profile.work_id)
-	var sid := str(state.scenario.get("scenarioId", scenario_id))
-	var side := str(_viewer_side())
-	var key := "%s|%s|%s|%s|%s|%d" % [wid, sid, side, game_mode, str(player_side), state.seed_value]
-	return {"key": key, "work": wid, "scenario": sid, "side": side}
-
-
-func _sync_staff_context() -> void:
-	if _staff_client != null:
-		_staff_client.set_context(_staff_context())
-
-
-func _open_consultation() -> void:
-	if not _may_ask_model():
-		return
-	_sync_staff_context()
-	var events := Staff.consultation(state, _victory_watch(), selected_unit)
-	var checkpoint := _staff_checkpoint()
-	var w = _ensure_guide_window()
-	var ui := StaffConsult.new()
-	ui.setup(_staff_client, events, func(): return _may_ask_model() and checkpoint == _staff_checkpoint(),
-		func(uid, h):
-			w.close()
-			_locate_victory(uid, h),
-		Callable(),
-		state)
-	w.open_sections("参谋室", "DeepSeek Flash  ·  盟军  ·  命令由您下达", [{"content": ui}])
-
-
+	w.open_sections("胜利条件", subtitle, VictoryDetailsScript.sections(state))
 
 
 ## 参谋只在玩家有操作的阶段出现；补给、DG 清理、清理都是进入即自动结算的阶段。
@@ -1345,7 +1295,7 @@ func _execute_staff_orders(plan: Dictionary, first_only: bool) -> void:
 
 
 ## 参谋代管当前行动方的本阶段或本回合。与 PVE 对手同一套本地决策核，
-## 只调用 GameState 公开入口；不触网、不发送 DeepSeek 军情。
+## 只调用 GameState 公开入口；不触网、不外发任何军情。
 func _can_start_staff_auto() -> bool:
 	return state != null and not _staff_auto_running and not _ai_running \
 		and not state.setup_active and not state.game_over and _staff_dock_available()
@@ -1791,24 +1741,6 @@ func _formation_ai_run() -> void:
 	_formation_ai_ticking = false
 
 
-func _victory_watch() -> Dictionary:
-	if board == null or board.victory_marks.is_empty() or not state.profile.has_method("victory_watch"):
-		return {}
-	return state.profile.victory_watch(state, board.victory_marks)
-
-
-func _can_consult_staff() -> bool:
-	if state == null or state.profile == null:
-		return false
-	if not state.profile.has_method("staff_consult_allowed") or not bool(state.profile.staff_consult_allowed(state)):
-		return false
-	return not state.game_over and not state.setup_active and _is_phased_move() \
-		and _viewer_side() == state.active_side and not _ai_running \
-		and not _marching and not _air_mode and mode in ["normal", "move"] and _net_interrupt.is_empty() \
-		and _net_pending_barrage.is_empty() and _net_move_pending.is_empty() \
-		and not board.victory_marks.is_empty()
-
-
 func _clear_victory_focus() -> void:
 	if board != null and board.victory_focus != "":
 		board.victory_focus = ""
@@ -1816,7 +1748,10 @@ func _clear_victory_focus() -> void:
 		board.queue_redraw()
 
 
-func _locate_victory(uid: String, hx: String) -> void:
+## 参谋文本里的地名/番号链接：把盘面定位到该格，不动游戏状态。
+func _focus_staff_link(uid: String, hx: String) -> void:
+	if state == null or board == null:
+		return
 	if uid != "":
 		if not state.is_on_map(uid):
 			_toast("该部已离开地图")
@@ -1825,39 +1760,8 @@ func _locate_victory(uid: String, hx: String) -> void:
 	if not state.hexes.has(hx):
 		return
 	_clear_victory_focus()
-	if uid != "" and _can_consult_staff() and not _selected_move_unfinished() \
-			and not _move_selection_blocked(uid) and state.bridge_pending().is_empty():
-		_select_hex(hx, false, [uid])
-		board.victory_route = Staff.direct_route(state, uid, _cached_walk_field(uid))
 	board.victory_focus = hx
 	board.focus_hex(hx)
-
-
-func _staff_checkpoint() -> Array:
-	return [state.state_revision, state.turn, state.phase, state.active_side, selected_hex, _selected_ids().duplicate()]
-
-
-func _staff_confirm(checkpoint: Array, resume: Callable) -> void:
-	if not _can_consult_staff() or checkpoint != _staff_checkpoint():
-		_toast("局面已经变化，请重新下令")
-		return
-	resume.call()
-
-
-func _staff_alert(events: Array, resume: Callable, is_move: bool) -> bool:
-	if events.is_empty():
-		return false
-	var proceed := _staff_confirm.bind(_staff_checkpoint(), resume)
-	var w = _ensure_guide_window()
-	w.open_sections("行军确认" if is_move else "结束确认", "关闭后保留当前部署，等待您的命令",
-		VictoryWatch.alert(events, _locate_victory, proceed, is_move), "", state,
-		func(token):
-			var tag := str(token)
-			if tag.begins_with("unit:"):
-				_locate_victory(tag.trim_prefix("unit:"), "")
-			else:
-				_locate_victory("", tag))
-	return true
 
 
 func _open_log_download() -> void:
@@ -8536,17 +8440,12 @@ func _selected_ids() -> Array:
 	return []
 
 
-func _on_action(action: String, staff_checked := false) -> void:
+func _on_action(action: String, _staff_checked := false) -> void:
 	if state == null:
 		return
 	if action == "end" and _resolution_pending():
 		_toast("请先完成当前结算")
 		return
-	if action == "end" and not staff_checked and _can_consult_staff():
-		var watch := _victory_watch()
-		if not watch.is_empty() and watch.lost <= watch.limit \
-				and _staff_alert(Staff.closing_events(state, watch), _on_action.bind("end", true), false):
-			return
 	if action in ["end", "cancel"]:
 		_clear_victory_focus()
 	if _is_net() and action == "end":
@@ -9192,7 +9091,7 @@ func _ensure_visible(hx: String) -> void:
 
 
 ## 逐格行进到 hx。stop_after=false 时走完仍保持选中，MP 没花完可以接着点。
-func _walk_to(hx: String, stop_after: bool, keep_selected := true, staff_checked := false) -> void:
+func _walk_to(hx: String, stop_after: bool, keep_selected := true, _staff_checked := false) -> void:
 	if state == null or state.game_over or _marching:
 		return
 	var ids := _selected_move_ids()
@@ -9241,10 +9140,6 @@ func _walk_to(hx: String, stop_after: bool, keep_selected := true, staff_checked
 					% [state.unit_name(uid_s), hx])
 				return
 			dists[uid_s] = d
-	if not staff_checked and _can_consult_staff():
-		var alert := Staff.diversion(state, ids, hx, board.victory_marks, _reach_fields, not keep_selected)
-		if not alert.is_empty() and _staff_alert([alert], _walk_to.bind(hx, stop_after, keep_selected, true), true):
-			return
 	_clear_victory_focus()
 	if _is_net():
 		_net_walk_to(hx, keep_selected, ids, visual_ids, lead)
@@ -10608,16 +10503,7 @@ func _refresh() -> void:
 	if board.ammo_track_view != null:
 		board.ammo_track_view.sync(state.profile.ammo_track_values(state))
 	toggle_vp.text = "目标" if vp_result.has("objective") or vp_result.has("bridgeGoal") else "VP"
-	var watch := _victory_watch()
-	if not watch.is_empty():
-		toggle_vp.text = "目标"
-		toggle_vp.tooltip_text = "显示或隐藏地图上的胜利地点和撤离星标"
-		vp_label.text = VictoryWatch.chip(watch)
-		vp_label.get_parent().tooltip_text = VictoryWatch.hint(watch)
-		var urgent: bool = watch.lost > watch.limit or (state.turn >= int(state.scenario.lastTurn) \
-			and (watch.core_done < watch.core or not watch.missing.is_empty()))
-		vp_label.add_theme_color_override("font_color", VictoryWatch.WARN if urgent else VictoryWatch.GOLD)
-	elif vp_result.has("objective"):
+	if vp_result.has("objective"):
 		vp_label.text = str(vp_result["objective"])
 	elif vp_result.has("bridgeGoal"):
 		vp_label.text = "德控桥 %d/%d" % [vp_result["bridges"], vp_result["bridgeGoal"]]

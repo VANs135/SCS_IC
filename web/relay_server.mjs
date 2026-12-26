@@ -5,7 +5,6 @@
  *   1. 托管 Godot Web 导出产物（index.html / index.js / index.wasm / index.pck ...）；
  *   2. 提供 /relay/* HTTP 中继：房主浏览器裁定对局，中继只按房间转发 JSON 文本，
  *      不解释规则、不落盘，房间数据全在内存，实例重启或回收即清空。
- *   3. 可选的同源 /api/staff，使用服务端密钥处理玩家主动咨询。
  *
  * 中继模型（双人房，与桌面「好友直连」同一套协议消息）：
  *   · 房主用 hostKey 首次 poll 时 create=1 创建房间，并带上 guestKey（写进邀请）；
@@ -25,7 +24,6 @@ import { timingSafeEqual } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { createLobby } from './relay_lobby.mjs';
 import { pathToFileURL } from 'node:url';
-import { createStaffHandler, loadRoster } from './staff_api.mjs';
 
 const PORT = Number(process.env.PORT || 8000);
 const MAX_BODY = 4 * 1024 * 1024;          // 单次请求体上限（welcome 带整份局面，放宽到 4MB）
@@ -578,22 +576,11 @@ setInterval(() => {
   }
 }, 60_000).unref();
 
-let staff = (_req, res) => res.writeHead(503, { 'Cache-Control': 'no-store' }).end();
-try {
-  staff = createStaffHandler({readJsonBody, roster: await loadRoster()});
-} catch {
-  console.warn('Staff roster unavailable. Local advice only.');
-}
-
 export const server = http.createServer(async (request, response) => {
   try {
     const host = request.headers.host || 'localhost';
     const url = new URL(request.url, `http://${host}`);
     const pathname = url.pathname;
-    if (pathname === '/api/staff') {
-      await staff(request, response);
-      return;
-    }
     if (request.method === 'OPTIONS') {
       response.writeHead(204, corsHeaders());
       response.end();

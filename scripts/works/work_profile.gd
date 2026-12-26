@@ -646,11 +646,6 @@ func ai_victory(_state, _side: String) -> Dictionary:
 	return {}
 
 
-## 军情室（外部参谋）是否对当前剧本开放；基类默认关闭，由需要的作品覆写。
-func staff_consult_allowed(_state) -> bool:
-	return false
-
-
 ## 弹药池：pool key -> 起始点数；-1 表示无限。空字典表示本作不用弹药池。
 func initial_ammo(_scenario_data: Dictionary) -> Dictionary:
 	return {}

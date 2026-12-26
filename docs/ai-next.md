@@ -71,7 +71,7 @@ P3 将让参谋比较可执行方案的收益、代价和改案条件，允许�
 & $godot --headless --path . --script res://tests/test_ai_intelligence.gd
 & $godot --headless --path . --script res://tests/test_staff_campaign.gd
 & $godot --headless --path . --script res://tests/test_staff_ins_assault.gd -- --trace
-node --test tests/test_web_staff.mjs tests/test_ins_assault_report.mjs
+node --test tests/test_ins_assault_report.mjs
 node tools/ins_assault_report.mjs '../对局日志/INS/INS_test6.log' '../对局日志/INS/INS_test7_12_GEWIN.log'
 ```
 

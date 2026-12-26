@@ -17,7 +17,7 @@ for (const f of await readdir(dir,{recursive:true,withFileTypes:true})) {
   const data = await readFile(join(f.parentPath, f.name));
   assert.ok(!/sk-[a-zA-Z0-9_-]{24,}/.test(data.toString('latin1')), 'credential-like string in '+f.name);
   if(f.name==='index.pck') {
-    assert.ok(data.includes('scripts/ai/web_staff.gd') && data.includes('/api/staff'));
+    assert.ok(!data.includes('/api/staff'));
     assert.ok(!data.includes('SCS_DEEPSEEK_API_KEY'));
   }
 }
@@ -29,28 +29,7 @@ const load = async tag => {
   await once(server,'listening');
   return {server,url:'http://127.0.0.1:'+server.address().port};
 };
-const request = {method:'POST',headers:{origin:'https://37qbxvc3zs8xarxktg9.traesite.cn','content-type':'application/json'},
-  body:JSON.stringify({events:[{kind:'guard',at:'E42.21',empty:true}],intent:'该地要不要接防？'})};
-delete process.env.SCS_DEEPSEEK_API_KEY;
-delete process.env.SCS_STAFF_ORIGIN;
-delete process.env.SCS_STAFF_DAILY_LIMIT;
-let calls = 0;
-globalThis.fetch = async (url,options)=>{
-  calls++;
-  assert.equal(url,'https://api.deepseek.com/chat/completions');
-  assert.equal(options.headers.Authorization,'Bearer offline-service-only');
-  const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
-  if (payload.intent && !payload.orders) {
-    assert.deepEqual(payload,{intent:'三十军，把挡路的敌军赶开'});
-    return Response.json({choices:[{finish_reason:'stop',message:{content:'{"drafts":["三十军扫清当面之敌"]}'}}]});
-  }
-  if (payload.备选行军方案) {
-    assert.equal(payload.备选行军方案[0].首支部队出发地,'45.08');
-    return Response.json({choices:[{finish_reason:'stop',message:{content:'{"choice":1,"brief":"建议从 45.08 前往 45.09。"}'}}]});
-  }
-  return Response.json({choices:[{finish_reason:'stop',message:{content:'{"choice":1,"brief":"请派分队接防 E42.21。"}'}}]});
-};
-const disabled = await load('off');
+const disabled = await load('relay');
 try {
   const html = await local(disabled.url);
   assert.equal(html.status,200);
@@ -61,34 +40,13 @@ try {
     assert.ok(Number(res.headers.get('content-length')) > 0);
     if(route.endsWith('.wasm')) assert.equal(res.headers.get('content-type'),'application/wasm');
   }
-  for (const name of ['server.mjs','staff_api.mjs','staff-units.json','execution-config.json'])
+  // 部署包只做静态托管和 /relay/*：服务端源码、配置与参谋接口都不对外暴露。
+  for (const name of ['server.mjs','relay_lobby.mjs','staff_api.mjs','staff-units.json','execution-config.json'])
     assert.equal((await local(disabled.url+'/'+name)).status,404);
+  assert.equal((await local(disabled.url+'/api/staff',{method:'POST'})).status,404);
   assert.equal((await local(disabled.url+'/relay/health')).status,200);
-  assert.equal((await local(disabled.url+'/api/staff',request)).status,503);
-  assert.equal(calls,0);
-  console.log('PASS  packaged static assets, relay and no-key fallback');
+  console.log('PASS  packaged static assets and relay, no staff endpoint');
 } finally { disabled.server.close(); }
-process.env.SCS_DEEPSEEK_API_KEY='offline-service-only';
-const enabled = await load('on');
-try {
-  const res = await local(enabled.url+'/api/staff',request);
-  assert.equal(res.status,200);
-  assert.deepEqual(await res.json(),{choice:1,brief:'请派分队接防 E42.21。'});
-  assert.equal(calls,1);
-  console.log('PASS  packaged site-managed consultation, simulated provider only');
-  const event = {kind:'march',aim:'advance',at:'45.08',destination:'45.09',count:1,caution:false};
-  const march = await local(enabled.url+'/api/staff',{...request,body:JSON.stringify({events:[event],intent:'推进'})});
-  assert.equal(march.status,200);
-  assert.deepEqual(await march.json(),{choice:1,brief:'建议从 45.08 前往 45.09。'});
-  assert.equal(calls,2);
-  console.log('PASS  packaged march proposals, simulated provider only');
-  const interpretation = await local(enabled.url+'/api/staff',{...request,body:JSON.stringify({
-    events:[{kind:'interpret'}],intent:'三十军，把挡路的敌军赶开'})});
-  assert.equal(interpretation.status,200);
-  assert.deepEqual(await interpretation.json(),{drafts:['三十军扫清当面之敌']});
-  assert.equal(calls,3);
-  console.log('PASS  packaged interpretation, simulated provider only');
-} finally { enabled.server.close(); }
 
 // Brotli 预压缩：构建阶段生成 *.br，服务端按 Accept-Encoding 返回；缺失或客户端拒绝时回退原文件。
 const rawGet = (url, headers = {}, method = 'GET') => new Promise((ok, fail) => {

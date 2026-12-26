@@ -12,7 +12,6 @@ var _cancel_mission: Button
 var _report: Button
 var _draft_button: Button
 var _first: Button
-var _review_button: Button
 const Staff = preload("res://scripts/ai/ai_staff.gd")
 const Orders = preload("res://scripts/ai/ai_staff_orders.gd")
 const INK := Color("#201c17")
@@ -35,12 +34,6 @@ var _note := Label.new()
 var _quick := HBoxContainer.new()
 var _actions := HBoxContainer.new()
 var _compose := HBoxContainer.new()
-var _review := VBoxContainer.new()
-var _key := LineEdit.new()
-var _disclosure := Label.new()
-var _status := Label.new()
-var _send: Button
-var _forget: Button
 var _next: Button
 var _locate_button: Button
 var _route_index := 0
@@ -58,12 +51,9 @@ var _form_sig := ""
 var _form_status := Label.new()
 var _auto_ui := false
 var _auto_sig := ""
-var _http: HTTPRequest
 var _plans := []
 var _index := 0
 var _checkpoint := []
-var _command := ""
-var _busy := false
 var _preview_hex := ""
 var _speech := Timer.new()
 var _portrait_key := ""
@@ -105,12 +95,12 @@ func _focus_location(hx: String) -> void:
 		return
 	if hx.begins_with("unit:"):
 		_preview_hex = ""
-		_host._locate_victory(hx.trim_prefix("unit:"), "")
+		_host._focus_staff_link(hx.trim_prefix("unit:"), "")
 		return
 	if not _host.state.hexes.has(hx):
 		return
 	_preview_hex = ""
-	_host._locate_victory("", hx)
+	_host._focus_staff_link("", hx)
 
 
 func _button(parent: Control, caption: String, cb: Callable, accent := false) -> Button:
@@ -188,8 +178,6 @@ func setup(host) -> void:
 	col.add_child(_actions)
 	_next = _button(_actions, "下一案", _cycle)
 	_locate_button = _button(_actions, "定位", _locate)
-	_review_button = _button(_actions, "研判", _preview)
-	_review_button.tooltip_text = "预览发给 DeepSeek 的内容"
 	_first = _button(_actions, "仅首支", _approve.bind(true))
 	_first.tooltip_text = "只批准第一支部队的行军"
 	_confirm = _button(_actions, "批准执行", _approve, true)
@@ -232,25 +220,6 @@ func setup(host) -> void:
 	_formation_row.hide()
 	_text(col, _form_status, MINT, 10)
 	_form_status.hide()
-	col.add_child(_review)
-	_text(_review, _disclosure, MUTED, 10)
-	if not _host._staff_client.site_managed():
-		_field(_review, _key, "DeepSeek API Key（仅本局使用）")
-		_key.secret = true
-		_key.context_menu_enabled = false
-		_key.max_length = 256
-	else:
-		_key.free()
-		_key = null
-	var buttons := HBoxContainer.new()
-	_review.add_child(buttons)
-	_button(buttons, "返回方案", _back)
-	_send = _button(buttons, "发送研判", _request, true)
-	if _key != null:
-		_forget = _button(buttons, "清除本局密钥", _clear_key)
-	_review.hide()
-	_text(col, _status, MINT, 10)
-	_status.hide()
 	add_child(_speech)
 	_speech.one_shot = true
 	_speech.timeout.connect(func(): portrait.set_speaking(false))
@@ -343,14 +312,13 @@ func _update_formation_buttons() -> void:
 	_form_pick.tooltip_text = _form_pick.get_item_text(_form_pick.selected)
 	var names: Array = _host._formation_ai_names(side)
 	_form_status.text = ("AI 指挥：" + "、".join(names)) if not names.is_empty() else ""
-	_form_status.visible = _formation_row.visible and _form_status.text != "" \
-		and not _auto_ui and not _review.visible
+	_form_status.visible = _formation_row.visible and _form_status.text != "" and not _auto_ui
 	_place()
 
 
 func _sync_formation_panel() -> void:
 	_refresh_formations()
-	_formation_row.visible = not _auto_ui and not _review.visible and not _form_ids.is_empty()
+	_formation_row.visible = not _auto_ui and not _form_ids.is_empty()
 	_update_formation_buttons()
 	_place()
 
@@ -376,9 +344,7 @@ func _place() -> void:
 	portrait.position = size - extent - Vector2(11, 37 if raise else 6)
 	if open:
 		var height := 182
-		if _review.visible:
-			height = 262
-		elif _auto_ui:
+		if _auto_ui:
 			height = 190
 		elif _moves.visible and _plans.is_empty():
 			height = 318
@@ -390,8 +356,6 @@ func _place() -> void:
 			height += 30
 		if _form_status.visible:
 			height += 18
-		if _status.visible:
-			height += 24
 		card.size = Vector2(minf(318, portrait.position.x - 21), minf(size.y - 94, height))
 		card.position = (Vector2(portrait.position.x - 11, size.y - 37) - card.size).round()
 		card.set_tail_from_bottom(extent.y - 52.0)
@@ -468,7 +432,7 @@ func _show_briefing() -> void:
 	var s: GameState = _host.state
 	_checkpoint = _state_checkpoint()
 	_withdraw.visible = false
-	_report.text = "军情研判" if _host._may_ask_model() else "军情"
+	_report.text = "军情"
 	input.placeholder_text = "输入命令，如「前往 地名」"
 	_sync_draft_label()
 	_clear_plan()
@@ -504,11 +468,8 @@ func _enter_auto_ui() -> void:
 	input.release_focus()
 	_plans.clear()
 	_index = 0
-	_command = ""
 	_moves.hide()
 	_note.hide()
-	_status.hide()
-	_review.hide()
 	_actions.hide()
 	_quick.hide()
 	_compose.hide()
@@ -580,14 +541,12 @@ func _stop_auto() -> void:
 
 
 func close() -> void:
-	_cancel()
 	_clear_route()
 	_speech.stop()
 	portrait.set_speaking(false)
 	input.release_focus()
 	card.hide()
 	_plans.clear()
-	_command = ""
 	input.clear()
 	_moves.text = ""
 	_checkpoint = []
@@ -613,8 +572,6 @@ func _clear_plan() -> void:
 	_index = 0
 	_moves.hide()
 	_note.hide()
-	_status.hide()
-	_review.hide()
 	_actions.hide()
 	_quick.show()
 	_compose.show()
@@ -706,28 +663,24 @@ func _sync_draft_label() -> void:
 
 
 func _brief() -> void:
-	if _host._may_ask_model():
-		close()
-		_host._open_consultation()
-	else:
-		_shortcut("汇报军情")
+	_shortcut("汇报军情")
 
 
 func _draft() -> void:
-	if not _current() or _busy or _review.visible:
+	if not _current():
 		return
 	_sync_draft_label()
 	_clear_plan()
-	_command = input.text.strip_edges()
-	if _command == "":
-		_command = "请拟案"
+	var command := input.text.strip_edges()
+	if command == "":
+		command = "请拟案"
 	if not _host._can_draft_march():
 		_say("请点明受令编制和目标，或在可以行军时再下达调动命令。")
 		return
-	if _command.length() > 160:
+	if command.length() > 160:
 		_say("请将单项行军命令缩短至 160 字以内。")
 		return
-	var data := _desk.draft(_host.state, _host.selected_unit, _command)
+	var data := _desk.draft(_host.state, _host.selected_unit, command)
 	_plans = data.plans
 	if _plans.is_empty():
 		_say(data.reply)
@@ -738,7 +691,6 @@ func _draft() -> void:
 
 func _show_plan(brief := "") -> void:
 	var plan: Dictionary = _plans[_index]
-	_review_button.text = "研判"
 	var lines := PackedStringArray()
 	for m in plan.moves:
 		lines.append(str(m.line))
@@ -759,7 +711,6 @@ func _show_plan(brief := "") -> void:
 	_note.show()
 	_side.text = plan.title if _plans.size() == 1 else "%s  ·  %d / %d" % [plan.title, _index + 1, _plans.size()]
 	_quick.hide()
-	_review.hide()
 	_compose.show()
 	_auto.hide()
 	_actions.show()
@@ -768,13 +719,12 @@ func _show_plan(brief := "") -> void:
 	_form_status.hide()
 	_route_index = 0
 	_locate_button.text = "定位首支" if plan.moves.size() > 1 else "定位"
-	_status.hide()
 	_say(brief if brief != "" else Staff.reply(Desk.fact(plan, _host.state)))
 	_place()
 
 
 func _cycle() -> void:
-	if not _current() or _plans.is_empty() or _review.visible:
+	if not _current() or _plans.is_empty():
 		return
 	_clear_route()
 	_index = (_index + 1) % _plans.size()
@@ -788,7 +738,7 @@ func _clear_route() -> void:
 
 
 func _locate() -> void:
-	if not _current() or _plans.is_empty() or _review.visible:
+	if not _current() or _plans.is_empty():
 		return
 	var moves: Array = _plans[_index].moves
 	if moves.is_empty():
@@ -805,126 +755,8 @@ func _locate() -> void:
 
 
 func _approve(first_only := false) -> void:
-	if not _current() or _plans.is_empty() or _busy or _review.visible:
+	if not _current() or _plans.is_empty():
 		return
 	var plan: Dictionary = _plans[_index]
-	if plan.has("interpret"):
-		return
 	close()
 	_host._execute_staff_orders(plan, first_only)
-
-
-func _facts() -> Array:
-	if _plans[_index].has("interpret"):
-		return [{"kind":"interpret"}]
-	return _plans.map(func(p):return Desk.fact(p, _host.state))
-
-
-func _preview() -> void:
-	if not _current() or _plans.is_empty() or _review.visible:
-		return
-	_clear_route()
-	input.release_focus()
-	var lines := PackedStringArray()
-	if _plans[_index].has("interpret"):
-		lines.append("仅发送上面的原令，模型拟案后还需您核对批准。")
-	else:
-		for e in _facts():
-			var at_text := str(e.get("at_label", Desk.place(_host.state, str(e.get("at", "")))))
-			var dest_text := str(e.get("destination_label", Desk.place(_host.state, str(e.get("destination", "")))))
-			lines.append("%d. %s（%d 支） %s → %s%s" % [lines.size() + 1, Desk.TITLES[e.aim], e.count, at_text, dest_text, "，邻敌" if e.caution else ""])
-	_say("请核对发给 DeepSeek 的行军意图与备选方向。")
-	_moves.text = "意图　" + _command + "\n" + "\n".join(lines)
-	_note.hide()
-	_actions.hide()
-	_compose.hide()
-	_auto.hide()
-	_formation_row.hide()
-	_form_status.hide()
-	_review.show()
-	_cancel_mission.hide()
-	_status.hide()
-	if _key != null:
-		_key.visible = not _host._staff_client.has_key()
-		_forget.visible = _host._staff_client.has_session_key()
-	_disclosure.text = "仅发送意图、军情摘要和本局此前研判摘要，消耗%s。请勿填写个人信息。" % ("站点额度" if _key == null else "您的账户额度")
-	_place()
-
-
-func _clear_key() -> void:
-	_host._staff_client.clear_key()
-	_forget.hide()
-	_key.clear()
-	_key.visible = not _host._staff_client.has_key()
-	_status.text = "本局输入的密钥已清除。"
-	_status.show()
-	_place()
-
-
-func _cancel() -> void:
-	_busy = false
-	if _http != null:
-		_http.cancel_request()
-		_http.queue_free()
-		_http = null
-	if _key != null:
-		_key.clear()
-	_send.disabled = false
-
-
-func _back() -> void:
-	_cancel()
-	if not _current() or _plans.is_empty():
-		close()
-		return
-	if _plans[_index].has("interpret"):
-		_clear_plan()
-		_say("原令已保留，可修改后重新拟案。")
-		_place()
-		return
-	_show_plan()
-
-
-func _request() -> void:
-	if _busy or not _current() or not _review.visible:
-		return
-	_http = HTTPRequest.new()
-	add_child(_http)
-	_http.request_completed.connect(_complete.bind(_http))
-	_host._sync_staff_context()
-	var error: String = _host._staff_client.send(_http, _key.text if _key != null else "", _command, _facts())
-	if _key != null:
-		_key.clear()
-		_forget.visible = _host._staff_client.has_session_key()
-		_key.visible = not _host._staff_client.has_key()
-	_status.show()
-	_place()
-	if error != "":
-		_status.text = error
-		_cancel()
-		return
-	_busy = true
-	_send.disabled = true
-	_status.text = "参谋正在研判，您可以返回本地方案。"
-
-
-func _complete(result: int, status: int, _headers: PackedStringArray, body: PackedByteArray, source: HTTPRequest) -> void:
-	if not _busy or source != _http:
-		return
-	_cancel()
-	if not _current():
-		close()
-		return
-	var reply: Dictionary = _host._staff_client.receive(result, status, body, _facts())
-	if reply.has("error"):
-		if status == 401 and _key != null:
-			_host._staff_client.clear_key()
-			_forget.hide()
-			_key.show()
-		_status.text = reply.error
-		return
-	_index = int(reply.index)
-	_show_plan(reply.brief)
-	_status.text = "DeepSeek 已选案" + (" · 使用本地简报" if reply.fallback else "")
-	_status.show()
-	_place()

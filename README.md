@@ -74,10 +74,8 @@ pwsh -File tools\check-series-provenance.ps1
 
 - 操作说明：`data/manual/operations.json`。`general` 为 SCS 1.8 盘面操作（不点作品名），IC 专章在
   `works["iron-curtain"]`（9 节），由 `OperationManual.work("iron-curtain")` 装入操作手册窗口。
-- 参谋人设：`data/ai/staff_persona.json` 为铁幕口吻（北约 / 华约、铁幕、空优 / 特种弹药 / 登陆 / Special Assets Box），
-  由 `scripts/ai/staff_persona.gd` 读取。
 - 参谋立绘：`scripts/ui/staff_portrait.gd` 按 阵营（nato→美军 / wp→苏军）× 剧本年代（10.1、10.2 → 早期年代；10.3–10.8 → 现代）选 `assets/staff/portraits/` 里四张之一，未知输入回 `advisor.jpg`；原图取自 `E:\Project_SCS\美工\DeepSeek娘\Q版军装\13–16_*装甲兵上校*.jpg`（美工目录只在 `E:\Project_SCS\美工` 干活，仓内只放成品 PNG）。
-- `web/staff_api.mjs`（站长 DeepSeek 参谋，原为 INS 5.12 专用）尚未改写为 IC 口径，IC 内不可达，留待下一批决定改写或移除。
+- 参谋只走本地：军情、拟案、托管都在本机计算，不联网、不外发军情（原 DeepSeek 线上咨询已随第九批删除）。
 
 ## 文档
 

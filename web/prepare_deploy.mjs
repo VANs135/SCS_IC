@@ -17,7 +17,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { enhanceHtml } from './enhance_export.mjs';
-import { buildRoster } from './staff_api.mjs';
 
 /** 静态文件内容哈希：作为强 ETag，内容变则 ETag 变，浏览器二次打开可走 304。 */
 async function sha1File(file) {
@@ -77,10 +76,7 @@ await writeFile(path.join(sourceDir, 'static-routes.json'), JSON.stringify(route
 await writeFile(path.join(sourceDir, 'etags.json'), JSON.stringify(fileMeta));
 await copyFile(path.join(here, 'relay_server.mjs'), path.join(sourceDir, 'server.mjs'));
 await copyFile(path.join(here, 'relay_lobby.mjs'), path.join(sourceDir, 'relay_lobby.mjs'));
-await copyFile(path.join(here, 'staff_api.mjs'), path.join(sourceDir, 'staff_api.mjs'));
-await copyFile(path.join(here, '..', 'data', 'ai', 'staff_persona.json'), path.join(sourceDir, 'staff-persona.json'));
 await copyFile(path.join(here, 'compress_assets.mjs'), path.join(sourceDir, 'compress.mjs'));
-await writeFile(path.join(sourceDir, 'staff-units.json'), JSON.stringify(await buildRoster()));
 
 const pkg = {
   name: 'scs-relay-web', version: '1.0.0', private: true, type: 'module',
@@ -92,7 +88,7 @@ await writeFile(path.join(sourceDir, 'package-lock.json'), JSON.stringify({
   packages: { '': { name: pkg.name, version: pkg.version, engines: pkg.engines } },
 }, null, 2));
 await writeFile(path.join(sourceDir, 'build.sh'),
-  '#!/bin/sh\nset -eu\nmkdir -p dist\ncp server.mjs relay_lobby.mjs staff_api.mjs staff-persona.json staff-units.json static-routes.json etags.json run.sh package.json dist/\ncp -R html dist/html\nnode compress.mjs dist/html\nchmod 755 dist/run.sh\ntest -f dist/server.mjs && test -f dist/run.sh && test -f dist/html/index.html && test -f dist/html/index.pck\n', { mode: 0o755 });
+  '#!/bin/sh\nset -eu\nmkdir -p dist\ncp server.mjs relay_lobby.mjs static-routes.json etags.json run.sh package.json dist/\ncp -R html dist/html\nnode compress.mjs dist/html\nchmod 755 dist/run.sh\ntest -f dist/server.mjs && test -f dist/run.sh && test -f dist/html/index.html && test -f dist/html/index.pck\n', { mode: 0o755 });
 await writeFile(path.join(sourceDir, 'run.sh'),
   '#!/bin/sh\nset -eu\nexec node server.mjs\n', { mode: 0o755 });
 const config = path.join(sourceDir, 'execution-config.json');

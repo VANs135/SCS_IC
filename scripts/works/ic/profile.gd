@@ -1542,38 +1542,46 @@ func hex_combat_shift(terrain_names: Array, _tec: Dictionary) -> int:
 	return -1 if era() <= era_split() else 1
 
 
-## 3.1a：格边战斗地形只在「全部攻击单位都跨同一类格边地形」时生效；
+## 3.1a + TEC 两份战斗表共用的 Key[1] 原文（见 tec_combat_*.json notes）：
+## "This is Hexside Terrain, so it only applies as Terrain if all attacking units
+## are attacking across hexside this or other terrain features."
+## → 全部攻方各自跨到「某一种」格边战斗地形即生效，所跨类型可以不同（如有人跨
+## River/Canal、有人跨 Major River）；只要有一个攻方没跨格边地形就整体不生效。
 ## 攻击方中有 Air Mobile 单位时一律抵消一切格边战斗地形效果。
-func hexside_combat_terrain(state, target_hx: String, attacker_ids: Array) -> String:
+## 返回全部实际涉及的格边地形名（去重、按攻方顺序），供 7.2b 一次下移与 3.1c 不退判定。
+func hexside_combat_terrains(state, target_hx: String, attacker_ids: Array) -> Array:
+	var out: Array = []
 	if attacker_ids.is_empty():
-		return ""
-	var common := ""
+		return out
 	for raw in attacker_ids:
 		var uid := str(raw)
 		if bool(state.unit_def(uid).get("air_mobile", false)):
-			return ""
+			return []
 		var from_hx := str(state.unit_state.get(uid, {}).get("hex", ""))
 		if from_hx == "" or from_hx == target_hx:
-			return ""
+			return []
 		var t := IcTablesScript.hexside_combat_terrain(_effective_edge_kind(state, from_hx, target_hx))
 		if t == "":
-			return ""
-		if common == "":
-			common = t
-		elif common != t:
-			return ""
-	return common
+			return []
+		if not out.has(t):
+			out.append(t)
+	return out
+
+
+## 兼容入口：单类时返回该类名，混跨多类时以 " + " 连接（仅供展示/回归比对）。
+func hexside_combat_terrain(state, target_hx: String, attacker_ids: Array) -> String:
+	return " + ".join(PackedStringArray(hexside_combat_terrains(state, target_hx, attacker_ids)))
 
 
 ## 7.2b：格内 + 格边地形同时成立也只下移一次；格内地形已下移时这里不再加。
 func combat_shift_for(state, attacker_ids: Array, defender_hx: String) -> int:
-	var hs := hexside_combat_terrain(state, defender_hx, attacker_ids)
-	if hs == "":
+	var hs := hexside_combat_terrains(state, defender_hx, attacker_ids)
+	if hs.is_empty():
 		return 0
 	var tec := rules.combat_tec(era())
 	if IcTablesScript.defender_terrain(tec, state.terrain_names(defender_hx)):
 		return 0
-	if not IcTablesScript.defender_terrain(tec, [hs]):
+	if not IcTablesScript.defender_terrain(tec, hs):
 		return 0
 	return -1 if era() <= era_split() else 1
 
@@ -1583,10 +1591,7 @@ func combat_no_retreat(state, target_hx: String, attacker_ids: Array) -> bool:
 	var tec := rules.combat_tec(era())
 	if IcTablesScript.no_retreat_terrain(tec, state.terrain_names(target_hx)):
 		return true
-	var hs := hexside_combat_terrain(state, target_hx, attacker_ids)
-	if hs != "" and IcTablesScript.no_retreat_terrain(tec, [hs]):
-		return true
-	return false
+	return IcTablesScript.no_retreat_terrain(tec, hexside_combat_terrains(state, target_hx, attacker_ids))
 
 
 func hex_barrage_mod(_terrain_names: Array, _tec: Dictionary) -> int:
@@ -1967,7 +1972,7 @@ func _ai_victory_reasons(state, side: String, sc: Dictionary, v: Dictionary) -> 
 		"side": "wp", "hexes": [], "weight": 1.8, "kind": "win_all",
 		"met": bool(rmap.get("northernSeaLanes", false))})
 	# 8.2 第 5 条：莱茵河以西 ≥3 格（按 live 连续 major_river 干流割线判定，目标格取西岸临河带）。
-	var west_count: int = rules.west_of_rhine_hexes(state)
+	var west_count: int = rules.west_of_rhine_hexes(state, munitions)
 	var west_hexes: Array = _ai_west_of_rhine_targets(state)
 	paths.append({"id": "reason:westOfRhine",
 		"label": "%s（当前 %d 格）" % [str(rlabels.get("westOfRhine", "莱茵河以西 ≥3 格")), west_count],

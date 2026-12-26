@@ -270,7 +270,7 @@ func collapse_reasons(state, _berlin_hexes: Array, mun = null) -> Array:
 			ruhr_ok = false
 	out.append({"id": "ruhr", "label": "埃森 + 杜塞尔多夫 + 多特蒙德 全为 WP 占领", "ok": ruhr_ok})
 	out.append({"id": "westOfRhine", "label": "莱茵河以西 ≥3 格被 WP 非空移进击单位占据",
-		"ok": _west_of_rhine_hexes(state) >= WEST_RHINE_HEXES_NEEDED})
+		"ok": _west_of_rhine_hexes(state, mun) >= WEST_RHINE_HEXES_NEEDED})
 	return out
 
 
@@ -313,12 +313,14 @@ func _sea_lanes_threatened(state, mun) -> bool:
 	return sea_lane_ports_held(state, mun).size() >= NORTH_SEA_PORTS_NEEDED
 
 
-func west_of_rhine_hexes(state) -> int:
-	return _west_of_rhine_hexes(state)
+func west_of_rhine_hexes(state, mun = null) -> int:
+	return _west_of_rhine_hexes(state, mun)
 
 
 ## 8.2 第 5 条：非空移、可进击的 WP 单位所占的莱茵河以西「格」数（按格计，不按单位计）。
-func _west_of_rhine_hexes(state) -> int:
+## 8.3：被 NATO 核袭过的格一律算 WP 占领（「for all 8.2 purposes」），因此这些格
+## 即使此刻格内没有 WP 单位也计入本条的 ≥3 格门槛（不受「非空移进击」限制）。
+func _west_of_rhine_hexes(state, mun = null) -> int:
 	var west: Dictionary = west_of_rhine_hex_set(state)
 	var seen := {}
 	for uid in state.unit_state:
@@ -334,6 +336,14 @@ func _west_of_rhine_hexes(state) -> int:
 			continue
 		if west.has(hx):
 			seen[hx] = true
+	if mun != null:
+		for raw_hx in mun.nuke.keys():
+			var hx := str(raw_hx)
+			if seen.has(hx) or not west.has(hx):
+				continue
+			var nk: Dictionary = mun.nuke_at(hx)
+			if bool(nk.get("nato", false)):
+				seen[hx] = true
 	return seen.size()
 
 
@@ -486,14 +496,15 @@ func resolve_1962(state, target_hx: String, attacker_ids: Array, is_overrun: boo
 	var def := float(strengths.defense)
 	var tec := combat_tec(era)
 	var tnames: Array = state.terrain_names(target_hx)
-	# 3.1a / 7.2b：格边战斗地形（全部攻击堆跨同一类格边；攻击方含 Air Mobile 则抵消）。
-	var hs_terrain := ""
-	if state.profile != null and state.profile.has_method("hexside_combat_terrain"):
-		hs_terrain = str(state.profile.hexside_combat_terrain(state, target_hx, attacker_ids))
+	# 3.1a / 7.2b：格边战斗地形（全部攻方各自跨到某一种格边地形即生效，类型可不同；
+	# 攻击方含 Air Mobile 则抵消）。
+	var hs_terrains: Array = []
+	if state.profile != null and state.profile.has_method("hexside_combat_terrains"):
+		hs_terrains = state.profile.hexside_combat_terrains(state, target_hx, attacker_ids)
 	var def_terrain: bool = IcTables.defender_terrain(tec, tnames) \
-		or (hs_terrain != "" and IcTables.defender_terrain(tec, [hs_terrain]))
+		or IcTables.defender_terrain(tec, hs_terrains)
 	var no_retreat: bool = IcTables.no_retreat_terrain(tec, tnames) \
-		or (hs_terrain != "" and IcTables.no_retreat_terrain(tec, [hs_terrain]))
+		or IcTables.no_retreat_terrain(tec, hs_terrains)
 	var rows: Array = crt62.get("rows", [])
 	# 7.2「odds determined normally using the SCS rules」：取整与列位交给通规 attack_column
 	# （读 state.crt = 1962-1989 表；"1:1 (Shift Only)" 行不参与基列匹配）。

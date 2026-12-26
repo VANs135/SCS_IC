@@ -106,10 +106,10 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   开备选初设后，IC5660 已在图上，到 1983 OOA 战争第 4 回合“4 US Inf Div”批（回合 12）时该批只列其余 3 枚，
   增援窗不显示/不接受 IC5660、自动或手动入场都不会覆盖/传送 27.28 的它；关备选初设时该批仍为完整 4 枚。
   AI 保守策略不主动释放核/化武、不改 9.1/2.3b 选项。
-- **待确认口径（本轮核对原文后不臆改）**：
-  - 9.1 POMCUS 指定格被敌进入致 `_entry_last_ok` 失败时，当前回退到任意 POMCUS 格；9.1/5.3b 原文未明文允许或禁止。
-  - 8.3 核袭占格是否计入 8.2 第 5 条“莱茵河以西 ≥3 格非空移进击 WP 单位”（当前 `_west_of_rhine_hexes` 只数实际 WP 单位）。
-  - 3.1a/TEC[1] 混跨不同格边地形（如同时跨 river 与 ridge）当前视为不生效，原文可读为每类各自生效。
+- **口径已定（批次 29，用户裁定 + 原文核对）**：
+  - 9.1 POMCUS 指定格被敌进入致 `_entry_last_ok` 失败时，回退到任意可用 POMCUS 格（`_entry_category_hexes`）——保持现状，用户裁定按此。
+  - 8.3 核袭占格计入 8.2 全部理由：被 NATO 核袭过的格一律算 WP 占领，8.2 第 5 条“莱茵河以西 ≥3 格”也计这些格（`_west_of_rhine_hexes(state, mun)` 在 WP 非空移进击单位格之外并入 NATO 核袭格；WP 自袭格仍按 8.3a 须有幸存 WP 单位）。
+  - 3.1a + TEC Key[1] 原文 “…across hexside this or other terrain features”：全部攻方各自跨到某一种格边战斗地形即生效，所跨类型可不同（`profile.gd::hexside_combat_terrains` 返回去重集合，7.2b 仍只下移一次，3.1c 任一为 No Retreat 即不退）；只要有一个攻方没跨格边地形则整体不生效；Air Mobile 参战一律抵消。
 - **发行**：`export_presets.cfg` 已收为纯 IC Windows 预设（输出 `_工作文件/发布/SCS-IC-PC.exe`）；
   本机 Godot 4.8 导出模板未安装，尚未实际导出 exe / 真机验证。
 - 参谋只走本地（军情/拟案/托管在本机计算，不联网）。

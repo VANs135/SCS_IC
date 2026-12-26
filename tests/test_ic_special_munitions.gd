@@ -717,6 +717,32 @@ func _test_reason_west_of_rhine() -> void:
 		gs.unit_state[uids[2]]["hex"] = _plain_open(gs)
 		gs.unit_state[air_uid]["hex"] = west[2]
 		check("air mobile unit does not count", rules._west_of_rhine_hexes(gs), 2)
+	# 8.3：NATO 核袭过的格一律算 WP 占领 → 即使格内没有 WP 单位也计入 8.2 第 5 条 ≥3 格。
+	var gs2 := _load("10_3")
+	var rules2 = gs2.profile.rules
+	var mod2 = gs2.profile.special_module()
+	var west2: Dictionary = rules2.west_of_rhine_hex_set(gs2)
+	var empty_west: Array = []
+	for hx in west2:
+		var k := str(hx)
+		if gs2.hexes.has(k) and bool(gs2.hexes[k].get("playable", false)) and gs2.hex_units(k).is_empty():
+			empty_west.append(k)
+	empty_west.sort()
+	check_true("8.3: 3 empty west-of-Rhine hexes", empty_west.size() >= 3)
+	if empty_west.size() >= 3:
+		check("8.3: no units and no nuke -> 0", rules2.west_of_rhine_hexes(gs2, mod2), 0)
+		for i in 3:
+			mod2.nuke[str(empty_west[i])] = {"by": "nato", "nato": true, "serial": i + 1}
+		check("8.3: 3 NATO-nuked west hexes count as WP-held",
+			rules2.west_of_rhine_hexes(gs2, mod2), 3)
+		check_true("8.3: westOfRhine reason true from nuked hexes only",
+			_reason_ok(gs2, rules2, mod2, "westOfRhine"))
+		# WP 自己核袭的格不算（8.3a 须有 WP 单位幸存）
+		var gs3 := _load("10_3")
+		var mod3 = gs3.profile.special_module()
+		mod3.nuke[str(empty_west[0])] = {"by": "wp", "nato": false, "serial": 1}
+		check("8.3a: WP-nuked empty hex not counted",
+			gs3.profile.rules.west_of_rhine_hexes(gs3, mod3), 0)
 
 
 func _test_collapse_check_roll() -> void:

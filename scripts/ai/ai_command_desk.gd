@@ -261,23 +261,15 @@ func report(s: GameState, selected: String) -> String:
 	if phase_advice != "":
 		return "司令，" + phase_advice
 	_ensure(s)
-	var ops = _planner.operations
 	if own:
 		var pos := place(s, str(s.unit_state[selected].hex))
-		var target := str(ops.tasks.get(selected, {}).get("target", ""))
 		var advice := "请指示行军方向。"
 		if _planner.is_reserved(selected):
 			advice = "建议原地警戒，等友军接防后再调动。"
 		elif s.is_oos(selected):
 			advice = "该部补给中断，建议先恢复联络。"
-		elif target != "" and not s.is_exit_hex(target):
-			advice = "建议向 %s 靠拢，策应友军。" % place(s, target)
 		return "司令，%s 现在位于 %s。%s" % [s.unit_name(selected), pos, advice]
-	if ops.focus == "":
-		return "司令，我在听。您可以先点选一支部队，再告诉我目的地。"
-	if ops.holding:
-		return "司令，我建议以 %s 为防御重点，先查明哪些阵地需要接防。" % place(s, ops.focus)
-	return "司令，我建议把主力指向 %s，沿途留兵掩护。您也可以指定另一处目的地。" % place(s, ops.focus)
+	return "司令，我在听。您可以先点选一支部队，再告诉我目的地。"
 
 
 static func _mentions(line: String, words: Array) -> bool:

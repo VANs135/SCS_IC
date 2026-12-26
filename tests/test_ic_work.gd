@@ -119,5 +119,21 @@ func _init() -> void:
 			check_true("1962 has def_loss", detail.has("def_loss"))
 			check_true("1962 has def_retreat", detail.has("def_retreat"))
 			check_true("1962 has protect plan", detail.has("ic_protect"))
+	# 参谋军情：MOVEMENT / EXPLOITATION 阶段（_phase_advice 未覆盖）也要出文字，不能读已删的 operations。
+	var DeskScript = preload("res://scripts/ai/ai_command_desk.gd")
+	var desk = DeskScript.new()
+	g45.reinforcement_hold_pending = false
+	var own_unit := ""
+	for uid in g45.unit_state:
+		if g45.is_on_map(uid) and g45.unit_side(uid) == g45.active_side:
+			own_unit = str(uid)
+			break
+	for ph in [GameState.Phase.MOVEMENT, GameState.Phase.EXPLOITATION]:
+		g45.phase = ph
+		check("desk report %d idle" % ph, desk.report(g45, ""),
+			"司令，我在听。您可以先点选一支部队，再告诉我目的地。")
+		if own_unit != "":
+			var own_line: String = desk.report(g45, own_unit)
+			check_true("desk report %d own unit" % ph, own_line.begins_with("司令，") and own_line.find("现在位于") > 0)
 	print("IC WORK  fails=%d" % fails)
 	quit(0 if fails == 0 else 1)

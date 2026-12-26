@@ -528,6 +528,26 @@ func turn_track() -> Dictionary:
 	return {}
 
 
+## 印面盒/轨（回合记录、张力、天气、空优等）上随状态联动的标记。
+## 返回 Array[Dictionary]，每项：
+##   "box": String      盒/轨 id（如 TURN / TENSION / WEATHER / AIRSUP，仅供调试与去重）
+##   "slot": String     槽位标签（回合格号、张力档位、天气名等）
+##   "rect": Rect2      槽位外框（原图像素，含格框）
+##   "center": Vector2  标记同心（原图像素）
+##   "size": float      标记边长（原图像素，随地图缩放）
+##   "image": String    标记贴图文件名（取盘面 counter_textures 的基名）
+##   "highlight": bool  是否给该槽描一圈当前高亮框
+## 空数组 = 本作不使用印面盒/轨标记，盘面退回旧的回合轨画法。
+func map_box_marks(_state) -> Array:
+	return []
+
+
+## 回合记录轨上的回合格号 → 引擎回合号（状态机 `state.turn`）。
+## 多数作品两者相同；有「开战后回合格重计」的作品（如 6.0b）覆写。
+func engine_turn_for_record_slot(slot: int, _state) -> int:
+	return slot
+
+
 func overrun_requires_exploit() -> bool:
 	return false
 

@@ -41,7 +41,7 @@
 - `units.json`：1038 战斗单位（字段规范化：bool/int 去 null，减损面 back_attack/defense/movement）
 - 8 本剧本：初设→units、增援→批次、胜利→城市清单/崩溃理由；继承关系（10.2←10.1 等）
 - 10 套图表：TEM、双年代 TEC/CRT、道路年份、四轨、核化、化学、空损
-- `entry_areas.json`：东缘 A–D 全属 WP；`markers.json`、`rules.json`、`profile.json`
+- `entry_areas.json`：东缘 A–D 全属 WP；`markers.json`、`rules.json`、`profile.json`、`map_boxes.json`（印面盒/轨：TURN 10 格 / TENSION 0..5 / WEATHER / AIRSUP 5 档）
 
 ### 作品层（`scripts/works/ic/`）
 - `profile.gd`：侧别/配色、堆叠 2（commando/air 豁免）、双年代 phase_order、
@@ -49,6 +49,7 @@
   地形 MP（mech/leg）、道路年份分级（movement_step_cost 精确）、渡口/柏林/禁入国、
   多地形取最高、空移（忽略 EZOC/敌军、1MP/格）、突袭需 exploit、
   1945 简式补给（战斗瞬间 OOS→CRT DRM）、VP（城市分/崩溃理由）、格号归一、回合轨、
+  印面盒/轨标记联动（`map_box_marks`：TURN / TENSION / WEATHER / AIRSUP 按 state 落槽，标定见 `data/works/ic/map_boxes.json`）、
   work_state 快照（mode/tension/air_sup/weather/runup_turn/war_turn）
 - `rules.gd`：条款/图表加载、张力轨、空优轨、道路年份、崩溃理由（地理）、
   1945 OOS DRM、**1962 三段骰 CRT 结算**（逐堆攻方损/逐单位守方损/单次撤退骰）

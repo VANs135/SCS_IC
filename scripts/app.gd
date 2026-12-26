@@ -6657,6 +6657,11 @@ func _load_turn_markers() -> Dictionary:
 			out[str(side)] = tex
 	if not out.is_empty():
 		return out
+	# 新版 markers.json 用 pieces 目录（回合标记按年份分件，由 profile.map_box_marks 画）；
+	# 这种作品不再回落 assets/markers 的旧阵营回合图，免得画错回合标记。
+	var mp = cfg.get("pieces", [])
+	if mp is Array and not (mp as Array).is_empty():
+		return out
 	if state == null or state.profile == null:
 		return out
 	var ge := _load_texture("res://assets/markers/GE_TURN.png")
@@ -6805,6 +6810,31 @@ func _load_counters() -> Dictionary:
 				continue
 			if f != "":
 				need[f] = true
+	# 印面盒/轨标记贴图：markers.json 的 pieces（weather / tension / air_superiority /
+	# turn / nuke / chem …）。盘面 map_box_marks 按文件基名到 counter_textures 取图，
+	# 所以和算子图一起装进来（整包里没有的会走 _scan_counters 扫 assets/counters）。
+	if state.profile != null:
+		var mf := FileAccess.open(str(state.profile.data_dir) + "markers.json", FileAccess.READ)
+		if mf != null:
+			var mdata = JSON.parse_string(mf.get_as_text())
+			if mdata is Dictionary:
+				for piece in mdata.get("pieces", []):
+					if not (piece is Dictionary):
+						continue
+					var raws: Array = [piece.get("image", null), piece.get("back_image", null)]
+					var faces = piece.get("faces", {})
+					if faces is Dictionary:
+						for fk in faces:
+							raws.append(faces[fk])
+					for raw in raws:
+						if raw == null:
+							continue
+						var source := str(raw)
+						var f := source.get_file()
+						if source.begins_with("res://"):
+							explicit[f] = source
+						elif f != "":
+							need[f] = true
 	# 先用整包：一张 pack_<work>.res 顶上千次小文件读取（见 CounterPack 注释）。
 	# 包里没有的（新加还没重烘的图）退回逐张扫目录，保证不会因为漏烘而缺图。
 	var rest := need.duplicate()
@@ -9038,10 +9068,14 @@ func _track_reinf() -> Dictionary:
 
 
 ## 点回合记录轨的格子：这张卡按方摆该回合的算子图面。
+## 轨道格号按 profile.engine_turn_for_record_slot 换成引擎回合号（开战重计的作品两者不同）。
 func _on_turn_cell_clicked(turn: int) -> void:
 	if state == null:
 		return
-	_open_track_window(turn, _track_reinf().get(turn, {}))
+	var engine_turn := turn
+	if state.profile != null and state.profile.has_method("engine_turn_for_record_slot"):
+		engine_turn = int(state.profile.engine_turn_for_record_slot(turn, state))
+	_open_track_window(turn, _track_reinf().get(engine_turn, {}))
 
 
 ## 进击阶段：带黄色 Exploit 条、不在起始 EZOC、也还有 MP 的本方单位才亮小点。
@@ -10892,6 +10926,7 @@ func _refresh() -> void:
 	board.overrun_hexes = _overrun_targets.duplicate()
 	board.exploit_hexes = _exploit_ready_hexes()
 	board.track_reinf = _track_reinf()
+	board.sync_map_box_marks()
 	if board.printed_tracks != null:
 		_refresh_track_hint()
 	board.queue_redraw()

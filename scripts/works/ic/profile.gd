@@ -39,6 +39,14 @@ var air_sup_idx := 2
 var weather_state := "Fair"
 var runup_turn := 1
 var war_turn := 0
+## 印面盒/轨标定（data/works/ic/map_boxes.json，图像像素 3630×5610）：
+## box_id → [{"slot", "rect": Rect2, "center": Vector2}]（按印面顺序）。
+var map_boxes: Dictionary = {}
+var _box_slots: Dictionary = {}
+## 印面轨标记贴图（markers.json 的 pieces）：marker_type → image 文件名。
+var _track_images: Dictionary = {}
+## 回合标记：剧本年份 → {"war": 文件, "runUp": 文件}（5.0a 每年一枚，正反面分 Run-Up / War）。
+var _turn_images: Dictionary = {}
 ## Forced per-unit loss protection for the 1962 three-roll CRT (combat only).
 var _loss_plan: Dictionary = {}
 
@@ -63,6 +71,9 @@ func _init() -> void:
 	tem = rules._read(data_dir, "tec.json")
 	crt_box = rules._read(data_dir, "crt.json")
 	pomcus = rules._read(data_dir, "pomcus.json")
+	map_boxes = rules._read(data_dir, "map_boxes.json")
+	_box_slots = _parse_box_slots(map_boxes)
+	_load_track_marker_images()
 
 
 func era() -> int:
@@ -1302,10 +1313,166 @@ func compute_vp(state) -> Dictionary:
 	return {"vp": reasons, "details": details}
 
 
+# ---------------------------------------------------------------- map boxes / tracks (6.0b / 6.1 / 3.2 / 7.3d)
+## map_boxes.json（印面盒/轨标定）→ box_id → [{slot, rect: Rect2, center: Vector2}]。
+static func _parse_box_slots(data: Dictionary) -> Dictionary:
+	var out := {}
+	for item in data.get("items", []):
+		if not (item is Dictionary):
+			continue
+		var id := str(item.get("box_id", ""))
+		if id == "":
+			continue
+		var arr: Array = []
+		for s in item.get("slots", []):
+			if not (s is Dictionary):
+				continue
+			var r = s.get("rect", [])
+			if not (r is Array) or r.size() < 4:
+				continue
+			var rect := Rect2(float(r[0]), float(r[1]),
+				float(r[2]) - float(r[0]), float(r[3]) - float(r[1]))
+			var center: Vector2 = rect.get_center()
+			var c = s.get("center", [])
+			if c is Array and c.size() >= 2:
+				center = Vector2(float(c[0]), float(c[1]))
+			arr.append({"slot": str(s.get("slot", "")), "rect": rect, "center": center})
+		out[id] = arr
+	return out
+
+
+## 印面轨标记贴图取名（markers.json 的 pieces：tension / air_superiority / weather / turn）。
+func _load_track_marker_images() -> void:
+	_track_images.clear()
+	_turn_images.clear()
+	var cfg := rules._read(data_dir, "markers.json")
+	for p in cfg.get("pieces", []):
+		if not (p is Dictionary):
+			continue
+		var mt := str(p.get("marker_type", ""))
+		if mt in ["tension", "air_superiority", "weather"]:
+			_track_images[mt] = str(p.get("image", ""))
+		elif mt == "turn":
+			var faces = p.get("faces", {})
+			var war := str(p.get("image", ""))
+			var runup := str(p.get("back_image", ""))
+			if faces is Dictionary:
+				war = str(faces.get("war", war))
+				runup = str(faces.get("runUp", runup))
+			_turn_images[str(p.get("entry", ""))] = {"war": war, "runUp": runup}
+
+
+## 剧本年份对应那枚回合标记的指定面（5.0a / 6.0a）。
+func _turn_marker_image(face: String) -> String:
+	var want := str(era())
+	if _turn_images.has(want):
+		return str((_turn_images[want] as Dictionary).get(face, ""))
+	if _turn_images.is_empty():
+		return ""
+	# 剧本年份没有对应标记时，退回年号最接近的一枚（数据只有 5 枚年份标记）。
+	var want_n := int(want) if want.is_valid_int() else 0
+	var best_key := ""
+	var best_diff := 1 << 30
+	for k in _turn_images:
+		var ks := str(k)
+		if not ks.is_valid_int():
+			continue
+		var diff := absi(int(ks) - want_n)
+		if diff < best_diff:
+			best_diff = diff
+			best_key = ks
+	if best_key == "":
+		return ""
+	return str((_turn_images[best_key] as Dictionary).get(face, ""))
+
+
+func _box_slot(box_id: String, slot_key: String) -> Dictionary:
+	for s in _box_slots.get(box_id, []):
+		if str(s.get("slot", "")) == slot_key:
+			return s
+	return {}
+
+
+## 印面格内标记边长（图像像素）：按各轨印面格收边，同一轨各格同尺寸。
+func _box_marker_size(box_id: String) -> float:
+	match box_id:
+		"TURN":
+			return 88.0
+		"TENSION":
+			return 56.0
+		"WEATHER":
+			return 82.0
+		"AIRSUP":
+			return 88.0
+	return 56.0
+
+
+func _box_mark(box_id: String, slot: Dictionary, image: String, highlight: bool) -> Dictionary:
+	var rect: Rect2 = slot["rect"]
+	return {"box": box_id, "slot": str(slot.get("slot", "")), "rect": rect,
+		"center": slot["center"], "size": _box_marker_size(box_id),
+		"image": image, "highlight": highlight}
+
+
+## 印面四轨的标记落位（6.0b 回合轨 / 6.1 张力轨 / 3.2 天气轨 / 7.3d 空优轨）。
+## 槽位坐标取 map_boxes.json（图像像素），贴图取 markers.json 的标记件；
+## 盘面按 state 重算：回合 / 张力 / 天气 / 空优一变，标记就落到新槽位。
+func map_box_marks(_state) -> Array:
+	var out: Array = []
+	if _box_slots.is_empty():
+		return out
+	# 6.0b / 6.3：Run-Up 与 War 共用回合记录轨；用当年那枚回合标记的对应面，
+	# 开战翻 War 面并从 Turn 1 重计（印面只印 1..10 格，1.2a 战争回合固定 10 格）。
+	var record_turn: int = runup_turn if mode == "runup" else war_turn
+	var face: String = "runUp" if mode == "runup" else "war"
+	var turn_slot := _box_slot("TURN", str(clampi(record_turn, 1, 10)))
+	var turn_img := _turn_marker_image(face)
+	if not turn_slot.is_empty() and turn_img != "":
+		out.append(_box_mark("TURN", turn_slot, turn_img, true))
+	# 6.1 / 6.3：张力 0..4 落印面白格；到 Level 5 立刻执行 6.3，标记停在 War Outbreak 红框。
+	var ten_slot := _box_slot("TENSION", str(clampi(tension, 0, 5)))
+	var ten_img := str(_track_images.get("tension", ""))
+	if not ten_slot.is_empty() and ten_img != "":
+		out.append(_box_mark("TENSION", ten_slot, ten_img, true))
+	# 3.2：天气标记压在 SOUP / FAIR 照片格上。
+	var wx_key := "SOUP" if weather_state == "Soup" else "FAIR"
+	var wx_slot := _box_slot("WEATHER", wx_key)
+	var wx_img := str(_track_images.get("weather", ""))
+	if not wx_slot.is_empty() and wx_img != "":
+		out.append(_box_mark("WEATHER", wx_slot, wx_img, true))
+	# 7.3d：空优轨五档，顺序与 rules.air_sup_index / tracks.airSuperiority.levels 同序。
+	var air_slots: Array = _box_slots.get("AIRSUP", [])
+	var air_idx := clampi(air_sup_idx, 0, maxi(0, air_slots.size() - 1))
+	var air_img := str(_track_images.get("air_superiority", ""))
+	if not air_slots.is_empty() and air_img != "":
+		out.append(_box_mark("AIRSUP", air_slots[air_idx], air_img, true))
+	return out
+
+
+## 6.0b：回合记录轨上的回合格号 → 引擎回合号（开战后从 War Turn 1 重计）。
+func engine_turn_for_record_slot(slot: int, state) -> int:
+	if mode != "war" or state == null:
+		return slot
+	var epoch: int = int(state.turn) - war_turn + 1
+	return epoch + slot - 1
+
+
 # ---------------------------------------------------------------- tracks / misc
 func turn_track() -> Dictionary:
-	# TURN RECORD box (grid_fit panels): rect [9,5291,1325,5609], 10 boxes.
-	return {"x": 9.0, "y": 5291.0, "cell_w": 131.6, "cell_h": 318.0, "turns": 10}
+	# 6.0b：TURN RECORD 轨（map_boxes.json 的 TURN 槽位 1..10，印面格 113×160、格距 126）。
+	# 几何供点击命中；当前回合格高亮与回合标记由 map_box_marks 画。
+	var slots: Array = _box_slots.get("TURN", [])
+	if slots.is_empty():
+		return {}
+	var first: Rect2 = slots[0]["rect"]
+	var second: Rect2 = slots[1]["rect"] if slots.size() > 1 else first
+	var step_y := second.position.y - first.position.y
+	if step_y <= 0.0:
+		step_y = first.size.y
+	return {"x": first.position.x, "y": first.position.y,
+		"cell_w": first.size.x, "cell_h": first.size.y,
+		"step_x": maxf(1.0, second.position.x - first.position.x),
+		"step_y": maxf(1.0, step_y), "turns": slots.size(), "reinf_band": false}
 
 
 func rules_overlay() -> Dictionary:

@@ -79,6 +79,8 @@ var dz_adjust_from: String = ""
 var held_reinf: Array = []
 ## 地图上印刷的回合记录轨：几何（地图像素）、双方回合标记贴图、每格援军数量。
 var turn_track: Dictionary = {}
+## 印面盒/轨（回合、张力、天气、空优…）上随状态联动的标记：由 profile.map_box_marks(state) 给。
+var map_box_marks: Array = []
 const PrintedTracks = preload("res://scripts/ui/printed_tracks.gd")
 var printed_tracks: PrintedTracks
 ## INS 1.8b：印刷图 D 幅上的 0–9 炮兵弹药记录轨；四组标记（德军/1AB/82/101）共用同一条轨。
@@ -184,6 +186,7 @@ func setup(game_state, texture: Texture2D, counters: Dictionary) -> void:
 	ammo_track_view = null
 	if state.profile != null and state.profile.has_method("ammo_track_layout"):
 		ammo_track_view = PrintedTracks.new(state.profile.ammo_track_layout(state), dz_texture)
+	sync_map_box_marks()
 	_out_area.clear()
 	if state.profile != null and state.profile.has_method("in_play_area"):
 		for hx in state.hexes:
@@ -1539,7 +1542,10 @@ func _draw() -> void:
 		printed_tracks.draw_on(self, view_rect)
 	if ammo_track_view != null:
 		ammo_track_view.draw_on(self, view_rect)
-	_draw_turn_track()
+	sync_map_box_marks()
+	_draw_map_box_marks()
+	if not has_map_box_mark("TURN"):
+		_draw_turn_track()
 	_draw_held_reinf(_scale(), view_rect)
 	if battle_fx != null:
 		battle_fx.queue_redraw()
@@ -1702,6 +1708,55 @@ func _draw_dg_fallback_badge(pos: Vector2, width: float, fade: float) -> void:
 	draw_string(ThemeDB.fallback_font,
 		Vector2(box.position.x + maxf(1.5, width * 0.045), box.position.y + box_h * 0.78),
 		"DG", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.96, 0.82, fade))
+
+
+## 印面盒/轨标记按当前 state 重算（纯读状态 + 查表，不跑规则；状态一变下一帧即落新槽位）。
+func sync_map_box_marks() -> void:
+	if state == null or state.profile == null or not state.profile.has_method("map_box_marks"):
+		map_box_marks = []
+		return
+	var marks = state.profile.map_box_marks(state)
+	map_box_marks = marks if marks is Array else []
+
+
+func has_map_box_mark(box_id: String) -> bool:
+	for m in map_box_marks:
+		if m is Dictionary and str(m.get("box", "")) == box_id:
+			return true
+	return false
+
+
+## 印面盒/轨上的状态标记（回合 / 张力 / 天气 / 空优）：贴图压在印面槽位正中，
+## 当前槽位再描一圈琥珀框。center/rect/size 都是原图像素，随缩放平移贴着印面走。
+func _draw_map_box_marks() -> void:
+	if map_box_marks.is_empty() or state == null:
+		return
+	var s := _scale()
+	if s <= 0.0001:
+		return
+	var view := Rect2(Vector2.ZERO, size).grow(32.0)
+	for m in map_box_marks:
+		if not (m is Dictionary):
+			continue
+		var rect: Rect2 = m.get("rect", Rect2())
+		if rect.has_area():
+			var bounds := Rect2(map_to_screen(rect.position), rect.size * s)
+			if not view.intersects(bounds):
+				continue
+			if bool(m.get("highlight", false)):
+				draw_rect(bounds.grow(-1.0), Color(1.0, 0.82, 0.25, 0.95), false, 2.4)
+		var center: Vector2 = m.get("center", Vector2.ZERO)
+		var side := float(m.get("size", 56.0)) * s
+		if side <= 0.0:
+			continue
+		var at := map_to_screen(center)
+		var dst := Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+		var tex: Texture2D = counter_textures.get(str(m.get("image", "")).get_basename(), null)
+		draw_rect(dst.grow(0.65), Color(0.13, 0.12, 0.08, 0.75))
+		if tex != null:
+			draw_texture_rect(tex, dst, false)
+		else:
+			draw_rect(dst, Color(0.32, 0.30, 0.24))
 
 
 ## 地图左下角印刷的回合记录轨：当前回合格描琥珀框，双方回合标记按活动方翻面，

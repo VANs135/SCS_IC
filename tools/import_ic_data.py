@@ -4,7 +4,7 @@
 Source (frozen snapshot, isolated from user's live map edits):
   _工作文件/ic/src/works-ic/          rules/profile/units/markers/charts/scenarios/reinforcements
   _工作文件/ic/src/map/_terr/         map_hexes / map_edges_v2 / entry_areas / ...
-  _工作文件/ic/src/map/_标定/         grid_fit
+  _工作文件/ic/src/map/_标定/         grid_fit / map_boxes（印面盒轨外框与格位）
 Output:
   data/works/ic/                      engine-format work pack
   assets/map/ic.png, assets/counters/ic/  (already copied by snapshot)
@@ -452,6 +452,34 @@ crt62 = load(DB / "crt_1962.json")
 dump(OUT / "crt.json", {"meta": {"note": "IC 双年代 CRT；profile 按剧本 era 选表",
                                  "source_pdf": "IC_Tables.pdf", "page": 1},
                         "y1945": crt45, "y1962_1989": crt62})
+
+# ---------------------------------------------------------------- 印面盒/轨（回合 / 张力 / 天气 / 空优）
+# _标定/map_boxes.json 是印面四处盒/轨的外框与格位（图像像素，3630×5610）：
+#   TURN 1..10、TENSION 0..4、WEATHER SOUP/FAIR、AIRSUP 五档（TERRKEY 是静态图例）。
+# 6.1 / 6.3：Tension 轨 0..4 是白格，Level 5 另印成右侧红框「5 WAR OUTBREAK」（外框实测
+# x3421..3572 / y105..253）；map_boxes 只列了 0..4 白格，这里把 Level 5 补成 TENSION 的
+# 第 6 个槽（derived 标记来源），供张力标记到 5 时落位。原始 live/快照文件不改。
+BOXES_SRC = CAL / "map_boxes.json"
+if BOXES_SRC.exists():
+    boxes = load(BOXES_SRC)
+    for item in boxes.get("items", []):
+        if str(item.get("box_id", "")) != "TENSION":
+            continue
+        slots = item.setdefault("slots", [])
+        if not any(str(s.get("slot")) == "5" for s in slots):
+            r = [3421, 105, 3572, 253]
+            slots.append({
+                "slot": "5", "rect": r,
+                "center": [(r[0] + r[2]) // 2, (r[1] + r[3]) // 2],
+                "derived": "6.1 Level 5 War Outbreak 印面红框（外框像素实测）",
+            })
+        item["slot_count"] = len(slots)
+    boxes.setdefault("meta", {})["derived_slots"] = \
+        "TENSION 槽 5 = 印面右侧 War Outbreak 红框（外框实测 x3421..3572 y105..253）"
+    dump(OUT / "map_boxes.json", boxes)
+    log("MAP_BOXES boxes=%s" % {b.get("box_id"): b.get("slot_count") for b in boxes.get("items", [])})
+else:
+    log("MAP_BOXES missing: %s" % BOXES_SRC)
 
 # ---------------------------------------------------------------- entry areas
 ea_src = load(TERR / "entry_areas.json")

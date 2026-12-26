@@ -1,0 +1,428 @@
+{
+ "collection": "map_boxes",
+ "work": "Iron Curtain",
+ "image": {
+  "path": "WWIII-Map.png",
+  "w": 3630,
+  "h": 5610
+ },
+ "meta": {
+  "version": "ic-boxes-1.0-20261225",
+  "step": "1 标定与格网（附：盒 / 轨）",
+  "rect_format": "[x0,y0,x1,y1] 图像像素，含外框",
+  "source": "外框=暗线段样张实测；格位=黑框白格连通域",
+  "panel_rule": "格心落在任意外框内 → 该格 state=panel，不入 map_hexes",
+  "derived_slots": "TENSION 槽 5 = 印面右侧 War Outbreak 红框（外框实测 x3421..3572 y105..253）"
+ },
+ "count": 5,
+ "items": [
+  {
+   "box_id": "TENSION",
+   "name": "TENSION TRACK",
+   "kind": "track",
+   "rect": [
+    2531,
+    24,
+    3606,
+    286
+   ],
+   "wh": [
+    1075,
+    262
+   ],
+   "note": "5 级张力轨；格位=印面 0..4 的白格。下方左侧 LEVEL CHANGE 表（一骰），右侧增援削减表（TA9313）与 Level 5 提示",
+   "slot_count": 6,
+   "slots": [
+    {
+     "slot": "0",
+     "rect": [
+      2858,
+      150,
+      2951,
+      216
+     ],
+     "center": [
+      2904,
+      183
+     ]
+    },
+    {
+     "slot": "1",
+     "rect": [
+      2971,
+      150,
+      3065,
+      216
+     ],
+     "center": [
+      3018,
+      183
+     ]
+    },
+    {
+     "slot": "2",
+     "rect": [
+      3085,
+      150,
+      3178,
+      216
+     ],
+     "center": [
+      3131,
+      183
+     ]
+    },
+    {
+     "slot": "3",
+     "rect": [
+      3197,
+      150,
+      3292,
+      216
+     ],
+     "center": [
+      3244,
+      183
+     ]
+    },
+    {
+     "slot": "4",
+     "rect": [
+      3311,
+      150,
+      3405,
+      216
+     ],
+     "center": [
+      3358,
+      183
+     ]
+    },
+    {
+     "slot": "5",
+     "rect": [
+      3421,
+      105,
+      3572,
+      253
+     ],
+     "center": [
+      3496,
+      179
+     ],
+     "derived": "6.1 Level 5 War Outbreak 印面红框（外框像素实测）"
+    }
+   ]
+  },
+  {
+   "box_id": "WEATHER",
+   "name": "WEATHER TRACK",
+   "kind": "track",
+   "rect": [
+    3253,
+    396,
+    3603,
+    767
+   ],
+   "wh": [
+    350,
+    371
+   ],
+   "note": "天气轨：选择骰一骰，1-2=Soup（仅带 W 的空军可用、禁空降），3-6=Fair；Soup 格为照片格，格位按边框线取",
+   "slot_count": 2,
+   "slots": [
+    {
+     "slot": "SOUP",
+     "rect": [
+      3321,
+      529,
+      3419,
+      653
+     ],
+     "center": [
+      3370,
+      591
+     ]
+    },
+    {
+     "slot": "FAIR",
+     "rect": [
+      3434,
+      529,
+      3532,
+      653
+     ],
+     "center": [
+      3483,
+      591
+     ]
+    }
+   ]
+  },
+  {
+   "box_id": "AIRSUP",
+   "name": "AIR SUPERIORITY TRACK",
+   "kind": "track",
+   "rect": [
+    80,
+    792,
+    1121,
+    1285
+   ],
+   "wh": [
+    1041,
+    493
+   ],
+   "note": "空中优势轨：当前等级由双方优势差两骰判定（2-/3-5/6-8/9-11/12+）；每列含潜在损失 NATO/WP 与空降许可",
+   "slot_count": 5,
+   "slots": [
+    {
+     "slot": "WP SUPERIORITY",
+     "rect": [
+      378,
+      915,
+      511,
+      1095
+     ],
+     "center": [
+      444,
+      1005
+     ],
+     "header_band": [
+      802,
+      911
+     ]
+    },
+    {
+     "slot": "WP CONTROL",
+     "rect": [
+      525,
+      915,
+      654,
+      1095
+     ],
+     "center": [
+      589,
+      1005
+     ],
+     "header_band": [
+      802,
+      911
+     ]
+    },
+    {
+     "slot": "ENTIRELY CONTESTED",
+     "rect": [
+      665,
+      915,
+      797,
+      1095
+     ],
+     "center": [
+      731,
+      1005
+     ],
+     "header_band": [
+      882,
+      896
+     ]
+    },
+    {
+     "slot": "NATO CONTROL",
+     "rect": [
+      811,
+      915,
+      940,
+      1095
+     ],
+     "center": [
+      875,
+      1005
+     ],
+     "header_band": null
+    },
+    {
+     "slot": "NATO SUPERIORITY",
+     "rect": [
+      956,
+      915,
+      1084,
+      1095
+     ],
+     "center": [
+      1020,
+      1005
+     ],
+     "header_band": null
+    }
+   ]
+  },
+  {
+   "box_id": "TURN",
+   "name": "TURN RECORD",
+   "kind": "track",
+   "rect": [
+    9,
+    5291,
+    1325,
+    5609
+   ],
+   "wh": [
+    1316,
+    318
+   ],
+   "note": "回合记录条：10 个回合格，左起 1..10",
+   "slot_count": 10,
+   "slots": [
+    {
+     "slot": "1",
+     "rect": [
+      41,
+      5404,
+      154,
+      5564
+     ],
+     "center": [
+      97,
+      5484
+     ]
+    },
+    {
+     "slot": "2",
+     "rect": [
+      167,
+      5404,
+      280,
+      5564
+     ],
+     "center": [
+      223,
+      5484
+     ]
+    },
+    {
+     "slot": "3",
+     "rect": [
+      293,
+      5404,
+      406,
+      5564
+     ],
+     "center": [
+      349,
+      5484
+     ]
+    },
+    {
+     "slot": "4",
+     "rect": [
+      419,
+      5404,
+      532,
+      5564
+     ],
+     "center": [
+      475,
+      5484
+     ]
+    },
+    {
+     "slot": "5",
+     "rect": [
+      545,
+      5404,
+      658,
+      5564
+     ],
+     "center": [
+      601,
+      5484
+     ]
+    },
+    {
+     "slot": "6",
+     "rect": [
+      671,
+      5404,
+      784,
+      5564
+     ],
+     "center": [
+      727,
+      5484
+     ]
+    },
+    {
+     "slot": "7",
+     "rect": [
+      797,
+      5404,
+      910,
+      5564
+     ],
+     "center": [
+      853,
+      5484
+     ]
+    },
+    {
+     "slot": "8",
+     "rect": [
+      923,
+      5404,
+      1036,
+      5564
+     ],
+     "center": [
+      979,
+      5484
+     ]
+    },
+    {
+     "slot": "9",
+     "rect": [
+      1049,
+      5404,
+      1162,
+      5564
+     ],
+     "center": [
+      1105,
+      5484
+     ]
+    },
+    {
+     "slot": "10",
+     "rect": [
+      1176,
+      5404,
+      1288,
+      5564
+     ],
+     "center": [
+      1232,
+      5484
+     ]
+    }
+   ]
+  },
+  {
+   "box_id": "TERRKEY",
+   "name": "TERRAIN KEY",
+   "kind": "legend",
+   "rect": [
+    690,
+    32,
+    1153,
+    781
+   ],
+   "wh": [
+    463,
+    749
+   ],
+   "note": "地形图例（印面列 Open/Orchard/Marsh/…/Bridge/Minor River/Major River/Sea Line/Stream/Canal/Ocean-Sea/City/Major City/Town/Village/Rough/Swamp/Sand Dune/Hungarian Border/Airfield/Early Areas 等）",
+   "slot_count": 0,
+   "slots": []
+  }
+ ]
+}

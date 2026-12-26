@@ -52,7 +52,7 @@
 - SCS 是公开信息，没有战争迷雾，所以不存在「隐藏 AI 手牌」这类东西。
 - 新兵档（`SimpleAI` 基线）不看补给线，不会为了不断补而后撤，也不会守 VP 城；目前只做「压上去、能打就打」。老兵/王牌档见第 5 节。
 - 多人联机见 `docs/lobby.md` 与 `docs/SCS联机-多人同方4V4方案.md`；PVE 的对手方可以来自房间的「AI 补位」。
-- IC 作品层目前**没有覆写** `ai_brief()` / `ai_victory()` / `vp_map_hexes()`（基类返回空），AI 走通用兜底：有 `victory.locations` 的剧本（10.1 / 10.2 / 10.6 / 10.8）按地点权重取目标格，其余剧本（10.3 / 10.4 / 10.5 / 10.7）没有显式胜法路径，只按敌军/地形等通用评分行动；给 IC 补 `ai_victory` 供参谋推荐是后续待办。
+- IC 作品层目前**没有覆写** `ai_brief()` / `ai_victory()`；`WorkProfile` 也没有定义 `vp_map_hexes()`（调用方都先用 `has_method("vp_map_hexes")` 探测）。AI 走通用兜底：有 `victory.locations` 的剧本（10.1 / 10.2 / 10.6 / 10.8）由 `AiEvaluator._fallback_targets()` 按地点权重取目标格，其余剧本（10.3 / 10.4 / 10.5 / 10.7）没有显式胜法路径，只按敌军/地形等通用评分行动；给 IC 补 `ai_victory` 供参谋推荐是后续待办。
 
 ## 5. 三档决策质量
 
@@ -65,10 +65,10 @@
 
 ## 6. 战役意图与判胜对照
 
-三档 AI 通过 `AiCampaignPlanner` 读取 `profile.ai_brief()` / `profile.ai_victory()` 的胜利路径与守备名单；`ai_operations.gd` 负责在同一局内保持主要方向、为已部署部队分配任务、根据盘面变化重新评估。作品层继续决定能走到哪里、怎样算控制和胜负。新兵按任务调整目标距离，老兵和王牌在目标评分中体现分工。实际移动仍须经过规则判定。
+三档 AI 通过 `AiCampaignPlanner` 读取 `profile.ai_brief()` / `profile.ai_victory()` 的胜利路径与守备名单，在本地维持主计划、保留预备队并记录改案。作品层继续决定能走到哪里、怎样算控制和胜负。新兵按任务调整目标距离，老兵和王牌在目标评分中体现分工。实际移动仍须经过规则判定。
 
 - **战役计划层 `AiCampaignPlanner`**（`scripts/ai/ai_campaign_planner.gd`）：三档 AI 共用；按 `state_revision/回合/阶段/损失数/出图数` 缓存重建。`ai_victory.win_plans` 编译为本方显式胜法（all/count/score、negate_plans、no_losses、historical、latest_turn），无显式胜法时从胜路径合成 `auto_win`/`deny_opponent`，数值判胜再补 tier 0 的 `score_primary` 兜底（避免通用分压过剧本胜法）。记录并对外提供 `primary_plan()/opponent_primary_plan()`、`latest_action_turns()`、`reserved_units()/is_reserved()`、`change_log_entries()`、`best_abandoned_plan()`、`summary()`。不可行计划（缺要求、过最晚时点、无损条件失效、连续断补剩余回合不足、损失超上限）降级并记录改案理由。
-- **判胜对照 `WorkProfile.ai_victory(state, side)`**：契约是返回对该方越大越好的 `score`、从低到高的 `bands[{min,max,text}]`、未/已达成的胜利路径 `paths[{id,label,side,hexes,weight,met,deadline_turn}]` 与 `remaining_turns`（`lastTurn - turn + 1`）；基类返回 `{}`。**IC 尚未覆写**：计划层只有通用兜底（`victory.locations`）可用，10.3+ 的 `wpWin` / `natoWin` / `berlinTriggerHexes` 胜负口径尚未映射进来；给 IC 补 `ai_victory` 后路径权重、期限紧迫度与参谋推荐将自动接入。
+- **判胜对照 `WorkProfile.ai_victory(state, side)`**：契约是返回对该方越大越好的 `score`、从低到高的 `bands[{min,max,text}]`、未/已达成的胜利路径 `paths[{id,label,side,hexes,weight,met,deadline_turn}]` 与 `remaining_turns`（`lastTurn - turn + 1`）；基类返回 `{}`。**IC 尚未覆写**：`AiCampaignPlanner` 的计划与路径表为空，通用目标兜底由 `AiEvaluator._fallback_targets()` 取 `victory.locations`；10.3 / 10.4 / 10.5 / 10.7 的 `wpWin` / `natoWin` / `berlinTriggerHexes` 胜负口径尚未映射进来；给 IC 补 `ai_victory` 后路径权重、期限紧迫度与参谋推荐将自动接入。
 - **评估器**：`AiEvaluator` 消费 `ai_victory`，未达成的己方路径格按 `weight × 紧迫度` 并入目标表（剩余 ≤2 回合 ×1.6、≤4 回合 ×1.25，过 deadline 再 ×1.3），对方路径权重 ×0.8 作为守点要点；提供 `band_rank()`、`plan_summary()`。
 - **增援部队的合理运用**：
   - 有代价增援（`optional + vpCost`）：`TacticalAI._step_reinforcement()` 先算扣分后档位，**掉档就放弃**并写入日志「放弃增援 …：原因」；不掉档（或无代价）才入场。IC 10.x 数据当前没有这类增援，分支保留作通用路径。

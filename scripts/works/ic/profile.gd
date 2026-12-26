@@ -1835,7 +1835,7 @@ func _ai_victory_reasons(state, side: String, sc: Dictionary, v: Dictionary) -> 
 		"label": str(rlabels.get("northernSeaLanes", "Northern Sea Lanes 受威胁（8.2a）")),
 		"side": "wp", "hexes": [], "weight": 1.8, "kind": "win_all",
 		"met": bool(rmap.get("northernSeaLanes", false))})
-	# 8.2 第 5 条：莱茵河以西 ≥3 格（按当前规则近似区 B≥30，目标格取 B=30 河西带）。
+	# 8.2 第 5 条：莱茵河以西 ≥3 格（按 live 连续 major_river 干流割线判定，目标格取西岸临河带）。
 	var west_count: int = rules.west_of_rhine_hexes(state)
 	var west_hexes: Array = _ai_west_of_rhine_targets(state)
 	paths.append({"id": "reason:westOfRhine",
@@ -1917,24 +1917,31 @@ func _ai_add_target(targets: Array, seen: Dictionary, hx: String, weight: float,
 	targets.append({"hex": hx, "weight": maxf(0.5, weight), "label": label})
 
 
-## 河西目标带：当前规则近似区为 B≥30，取最靠近河线的 B=30 可玩格（排除中立国）作 AI 目标。
+## 河西目标带：取莱茵河以西集合中临河/邻东岸的边界可玩格（排除中立法外国家）。
 func _ai_west_of_rhine_targets(state) -> Array:
+	var west: Dictionary = rules.west_of_rhine_hex_set(state)
 	var out: Array = []
-	var fallback: Array = []
-	for raw in state.hexes:
+	var all_west: Array = []
+	for raw in west:
 		var hx := str(raw)
-		var h: Dictionary = state.hexes[raw]
+		if not state.hexes.has(hx):
+			continue
+		var h: Dictionary = state.hexes[hx]
 		if not bool(h.get("playable", false)) or _is_forbidden_country(state, hx):
 			continue
-		var b := int(h.get("B", 0))
-		if b < 30:
-			continue
-		if b == 30:
+		all_west.append(hx)
+		var boundary := false
+		for raw_nb in h.get("nb", []):
+			var nb := str(raw_nb)
+			if nb == "" or not state.hexes.has(nb) or west.has(nb):
+				continue
+			if bool((state.hexes[nb] as Dictionary).get("playable", false)):
+				boundary = true
+				break
+		if boundary:
 			out.append(hx)
-		elif fallback.size() < 40:
-			fallback.append(hx)
 	if out.is_empty():
-		out = fallback
+		out = all_west
 	out.sort()
 	return out
 

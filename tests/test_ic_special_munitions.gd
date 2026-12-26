@@ -624,15 +624,15 @@ func _test_reason_west_of_rhine() -> void:
 		if uids.size() == 3:
 			break
 	check_true("3 wp exploit units", uids.size() == 3)
-	# 找 3 个河西（B>=30）的空可玩格
+	# 找 3 个莱茵河以西的空可玩格（按 live 连续 major_river 割线）
 	var west: Array = []
-	for hx in gs.hexes:
+	var west_set: Dictionary = rules.west_of_rhine_hex_set(gs)
+	for hx in west_set:
 		var k := str(hx)
-		var h: Dictionary = gs.hexes[k]
-		if int(h.get("B", 0)) >= 30 and bool(h.get("playable", false)) and gs.hex_units(k).is_empty():
+		if gs.hexes.has(k) and bool(gs.hexes[k].get("playable", false)) and gs.hex_units(k).is_empty():
 			west.append(k)
-		if west.size() == 3:
-			break
+	west.sort()
+	west = west.slice(0, 3)
 	check_true("3 west-of-Rhine hexes", west.size() == 3)
 	if uids.size() != 3 or west.size() != 3:
 		return

@@ -1,7 +1,7 @@
 extends SceneTree
 
-## Iron Curtain 批次 18：4.3h 1945 补给源（西缘/东缘）与友军抵消 EZOC；
-## 8.2 莱茵河以西已知近似边界记录。
+## Iron Curtain 批次 18/24：4.3h 1945 补给源（西缘/东缘）与友军抵消 EZOC；
+## 8.2 莱茵河以西按 live 连续 major_river 干流割线判定。
 ## 运行：godot --headless --path . --script tests/test_ic_supply_rhine.gd
 
 const WORK_ID := "iron-curtain"
@@ -133,22 +133,45 @@ func _test_trace_friendly_negates_ezoc() -> void:
 		check_true("4.3h %s clear trace is supplied" % side, not p._trace_oos(f, start, side))
 
 
-func _test_west_of_rhine_documented_limit() -> void:
+func _test_west_of_rhine_from_continuous_major_river() -> void:
 	var gs = _fresh("10.4")
 	var p = gs.profile
 	var rules = p.rules
-	# Current snapshot major_river is discontinuous, so B>=30 remains the documented
-	# approximation; keep the known cases pinned until the map river net is closed.
-	check("8.2 west-of-Rhine approximation: B=35 west", rules._west_of_rhine("35.35", gs), true)
-	check("8.2 west-of-Rhine approximation: B=31 still in band", rules._west_of_rhine("35.31", gs), true)
-	check("8.2 west-of-Rhine approximation: B=29 outside band", rules._west_of_rhine("35.29", gs), false)
-	check_true("8.2 map snapshot major_river gap 37.32-36.31 documented",
+	# 8.2 第 5 条：live major_river 干流连续，按河格边割出西岸集合（B>=30 旧近似已撤）。
+	var west: Dictionary = rules.west_of_rhine_hex_set(gs)
+	check("8.2 west-of-Rhine set = 146 hexes", west.size(), 146)
+	check_true("8.2 west-of-Rhine: Netherlands 35.35 is west", west.has("35.35"))
+	check_true("8.2 west-of-Rhine: Bonn 30.31 is west", west.has("30.31"))
+	check_true("8.2 west-of-Rhine: Strasbourg 18.30 is west", west.has("18.30"))
+	check_true("8.2 west-of-Rhine: Mainz 26.28 is west", west.has("26.28"))
+	check_true("8.2 west-of-Rhine: Luxembourg 25.35 is west", west.has("25.35"))
+	check_true("8.2 west-of-Rhine: Mannheim 23.27 is east bank",
+		not rules._west_of_rhine("23.27", gs))
+	check_true("8.2 west-of-Rhine: Essen 35.31 is east bank",
+		not rules._west_of_rhine("35.31", gs))
+	check_true("8.2 west-of-Rhine: Dortmund 35.29 is east bank",
+		not rules._west_of_rhine("35.29", gs))
+	check_true("8.2 west-of-Rhine: Cologne 32.31 is east bank",
+		not rules._west_of_rhine("32.31", gs))
+	check_true("8.2 west-of-Rhine: Düsseldorf 33.31 is east bank (anchor)",
+		not rules._west_of_rhine("33.31", gs))
+	check_true("8.2 west-of-Rhine: Düsseldorf 34.31 is east bank",
+		not rules._west_of_rhine("34.31", gs))
+	# 干流连续：33.31–33.32 与 36.31–36.32–37.32 都是 major_river；
+	# 37.32–36.31 是对角 canal，不在干流链上。
+	check_true("8.2 Rhine continuation 33.31-33.32 is major_river",
+		gs.edge_kind("33.31", "33.32").contains("major_river"))
+	check_true("8.2 Rhine continuation 36.31-36.32 is major_river",
+		gs.edge_kind("36.31", "36.32").contains("major_river"))
+	check_true("8.2 Rhine continuation 36.32-37.32 is major_river",
+		gs.edge_kind("36.32", "37.32").contains("major_river"))
+	check_true("8.2 37.32-36.31 diagonal is not part of the river chain",
 		not gs.edge_kind("37.32", "36.31").contains("major_river"))
 
 
 func _init() -> void:
 	_test_supply_sources()
 	_test_trace_friendly_negates_ezoc()
-	_test_west_of_rhine_documented_limit()
+	_test_west_of_rhine_from_continuous_major_river()
 	print("IC SUPPLY RHINE  fails=%d" % fails)
 	quit(1 if fails > 0 else 0)

@@ -24,9 +24,10 @@
 - 引擎数据包：`data/works/ic/`（由 `tools/import_ic_data.py` 生成）
 - 地图贴图 `assets/map/ic.png`，算子 `assets/counters/ic/`（+ `pack_iron-curtain.res`）、标记 `assets/markers/`
 
-当前地图快照（`syncedAt=2026-12-26T23:45:35`）：2017 格 / 1825 playable / 117 coastal（可玩格）/
-`country` 16 种；8 本剧本 `hexNotInMap=[]`。仍有 67 个可玩格缺 `country`、`48.20` port=0、
-`major_river` 尚不足以替换 8.2 的 `B>=30` 近似；细化清单见《地图数据库侧说明与待修正-2026-12-26》。
+当前地图快照（`syncedAt=2026-12-27T00:50:12`）：2017 格 / 1825 playable / 125 coastal（可玩格）/
+`country` 16 种；8 本剧本 `hexNotInMap=[]`。可玩格缺 `country` 已清零（1825/1825），118 个聚落格
+`city_name` 全为真实市名；8.2 河西已按连续 `major_river` 干流割线判定（146 格西岸集合）；
+`48.20` port 仍为 0；细化清单见《地图数据库侧说明与待修正-2026-12-26》。
 
 刷新链路：
 
@@ -56,7 +57,8 @@ alternateSetupNote/errataApplied/errataAppliedViaInherit/victoryNote/firstSideNo
   1945 简式补给 DRM、VP（城市分/崩溃理由）、增援入口 5.3/9.1/POMCUS/2.3b 选项、map_box_marks、
   work_state 快照、AI 判胜 `ai_victory` / 简报 `ai_brief`。
 - `rules.gd`：条款/图表加载、张力轨、空优轨、道路年份、8.2 崩溃五理由（含 8.2a 海道、8.3 核袭占格）、
-  1945 OOS DRM、1962 三段骰 CRT 结算、`west_of_rhine_hexes` 包装（当前 B>=30 近似）。
+  1945 OOS DRM、1962 三段骰 CRT 结算、`west_of_rhine_hex_set`（从 `33.31` 沿连续 `major_river`
+  干流做割线，西侧五种国别可玩格 BFS = 146 格；数据缺失时退回 `B>=30` 兜底）。
 - `tables.gd`：TEM/TEC/CRT 双年代取表器（`eraSplit` 数据驱动）。
 - `airwar.gd`：7.3 空战四步 + 7.4 地面打击（五盒名册、热座保密指派、空优/潜在损失/损失结算/Recovery/增援）。
 - `munitions.gd`：7.5 核化/化学释放、打击、标记、7.5d 进场检定与回合末移除 Chem。
@@ -78,19 +80,20 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 
 - `test_ic_full_game`（批次 23 新增）：8 本剧本 × 2 种子共 16 局，从 Run-Up → 开战 → 10 战争回合 → `game_over` 全流程断言，`pass=304 fails=0`。
 - 定向回归：`test_ic_work` 61、`test_ic_entry` 151、`test_ic_landings` 94、`test_ic_citypoints` 45、
-  `test_ic_special_munitions` 250、`test_ic_runup` 218、`test_ic_ai_victory` 301、`test_ic_map_tracks` 114 全 PASS。
-- 全量无 AI：`_工作文件\run_all_no_ai.ps1`（跳过 `test_ai`，不跑 `ai-selfplay`）；批次 22/23 后
-  `_工作文件/r99_all_tests.log` 的 TOTAL 行为 `PASS=2621 FAIL=1 ERR=0`（46 支；`test_ic_ai_airwar`
-  自身汇总 `passes=36` 不计入 `PASS ` 行统计）。唯一失败是 `test_ic_map_col0` 的
-  `map known_gaps 空`：live 地图 67 个可玩格 `country_assign` 未标（数据侧待补，不弱化断言）。
+  `test_ic_special_munitions` 250、`test_ic_runup` 218、`test_ic_ai_victory` 301、`test_ic_map_tracks` 114、
+  `test_ic_map_col0` 84、`test_ic_supply_rhine` 32 全 PASS。
+- 全量无 AI：`_工作文件\run_all_no_ai.ps1`（跳过 `test_ai`，不跑 `ai-selfplay`）；批次 24 后
+  `_工作文件/r99_all_tests.log` 的 TOTAL 行为 `PASS=2647 FAIL=0 ERR=0`（46 支；`test_ic_ai_airwar`
+  自身汇总 `passes=36` 不计入 `PASS ` 行统计）。`test_ic_map_col0` 已全过（84 PASS）。
 - 门禁：`tools/check-layer-edges.ps1`、`tools/check-series-provenance.ps1`、`tools/check-master-discipline.ps1` 均通过（exit 0）。
 - 解析探针：`_工作文件/parse_all.gd`（`PARSE total=115 bad=0`）。
 - 无头冒烟：`& $godot --headless --path E:\Project_SCS\SCS_IC --quit-after 60`（exit 0，无脚本错误）。
 
 ## 5. 仍未决 / 已知边界
 
-- **地图侧**：67 格缺 `country`（含渡口 56.15/56.16，导致 `test_ic_map_col0` 1 红）、`48.20` port=0、
-  莱茵河 `major_river` 未闭合（8.2 河西仍按 `B>=30`）、Elbe-Seitenkanal 9 条边为 L3 常量。
+- **地图侧**：`48.20` port=0（8.2a 引擎按规则清单判，port 只影响显示/目检）；`country_assign meta.review`
+  仍有 45 组既有国界边冲突 / 65 个缺边待用户在地图编辑器目检清理（引擎 3.1f 读格边 `border_class`，
+  不依赖该 review）；Elbe-Seitenkanal 9 条边为 L3 常量。可玩格国别与聚落地名已补齐。
 - **联机**：IC 联机入口待拍板（`net_caps.gd::scenario_gate` 对剧本放行，但 `match_session.gd`
   尚无 IC 专规裁判命令；是补齐专规联机命令还是关闭 IC 联机入口，等用户决定）。
 - **数据/规则**：`rules.json` S3 勘误元数据仍标 `10.3`（实际落 10.5/10.6）；S3 `alternateSetup`

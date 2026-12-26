@@ -35,6 +35,36 @@ func _init() -> void:
 	var meta: Dictionary = map.get("meta", {})
 	check("map hex_count == meta", hexes.size(), int(meta.get("hex_count", -1)))
 
+	# --- 国别补齐（批次 24）：所有可玩格有国别；确认修正的格与地名导入
+	var no_country := 0
+	var no_city_name := 0
+	var bad_city_name := 0
+	var settle_n := 0
+	for raw in hexes:
+		var h0: Dictionary = hexes[raw]
+		if bool(h0.get("playable", false)) and str(h0.get("country", "")) == "":
+			no_country += 1
+		if h0.get("settle") != null:
+			settle_n += 1
+			var cn = h0.get("city_name")
+			if not (cn is String) or str(cn).strip_edges() == "":
+				no_city_name += 1
+			elif str(cn) == "City" or str(cn) == "MajorCity" or str(cn) == "Major City":
+				bad_city_name += 1
+	check("可玩格缺国别 = 0", no_country, 0)
+	check("聚落格数 = 118", settle_n, 118)
+	check("聚落格缺市名 = 0", no_city_name, 0)
+	check("聚落格 city_name 不是聚落级别串", bad_city_name, 0)
+	check("49.9 Rügen -> East Germany", hexes["49.9"]["country"], "East Germany")
+	check("47.17 -> East Germany", hexes["47.17"]["country"], "East Germany")
+	check("54.19 -> Denmark", hexes["54.19"]["country"], "Denmark")
+	check("13.31 Upper Rhine east -> West Germany", hexes["13.31"]["country"], "West Germany")
+	check("57.10 Malmö -> Sweden", hexes["57.10"]["country"], "Sweden")
+	check("48.16 Wismar Bay -> East Germany", hexes["48.16"]["country"], "East Germany")
+	check("56.10 Øresund -> Sweden", hexes["56.10"]["country"], "Sweden")
+	check("47.26 city_name Wilhelmshaven", hexes["47.26"]["city_name"], "Wilhelmshaven")
+	check("46.20 city_name Hamburg", hexes["46.20"]["city_name"], "Hamburg")
+
 	# --- 00 列 26 格：23 个可玩格有国别、3 个 Ocean 不可玩
 	var miss := 0
 	for k in COL0_PLAYABLE:

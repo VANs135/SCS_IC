@@ -20,20 +20,20 @@
    5610
   ],
   "hex_count": 2017,
-  "playable_count": 1756,
-  "coastal_hexes": 113,
+  "playable_count": 1825,
+  "coastal_hexes": 125,
   "hex_id_scheme": "A.B（A行/B列，去前导零；printed_id 印面 A.BB）",
   "terrain_db": {
    "source": "Iron_Curtain/图片素材/map/_数据库/_terr → 快照 _工作文件/ic/src/map/_terr（tools/sync_ic_map_snapshot.py）",
-   "syncedAt": "2026-12-26T18:05:29",
+   "syncedAt": "2026-12-27T00:50:12",
    "version": "ic-grid-1.8-20261226",
    "edge_version": "ic-edges-2.9-20261226+patch",
-   "hex_sha12": "aa4cc0595f34",
-   "edges_sha12": "a6fb7f3bb5ba",
+   "hex_sha12": "7276ebd3f911",
+   "edges_sha12": "196408156191",
    "terrain_model": "3.1b 多地形：terrains = live terrains_present 集合 + 聚落；地形 MP 取集合最高，natural 为有效地形",
    "terrain_set_sizes": {
-    "1": 1260,
-    "2": 641,
+    "1": 1249,
+    "2": 652,
     "3": 105,
     "4": 11
    },
@@ -50,8 +50,8 @@
   },
   "country_db": {
    "source": "country_assign.json (snapshot, schema ic-country-assign/2)",
-   "note": "历史冷战国界口径（1945–89）逐格国别：NE 10m 国界 + 内德国界折线(IGB) 分东西德 + live 国界/铁幕格边与印面墨线屏障做种子生长，冲突处按 NE 回退。仅作编辑器目检辅助（不写回 map_hexes）。West Berlin 单列;Belgium/Hungary 新增;Liechtenstein 未单列（并入 Switzerland，规则未提及）。 生成脚本 _工作文件/ic_geo/b15_final.py;待核清单见 meta.review",
-   "labeled": 1756,
+   "note": "历史冷战国界口径（1945–89）逐格国别：NE 10m 国界 + 内德国界折线(IGB) 分东西德 + live 国界/铁幕格边与印面墨线屏障做种子生长；2026-12-27 用户口径补 67 个转可玩缺格（无国界邻格同国、原陆地优先、转玩格传播），并按印面+国界边修正 Rügen 5 格/47.17/54.19/上莱茵东岸 5 格/Malmö 57.10 丹麦→瑞典。仅作编辑器目检辅助（不写回 map_hexes）。West Berlin 单列;Belgium/Hungary 新增;Liechtenstein 未单列（并入 Switzerland，规则未提及）。生成/补丁脚本 _工作文件/ic_geo/b15_final.py、b24_fill_country.py;待核清单见 meta.review",
+   "labeled": 1825,
    "unlabeled": [],
    "countries": [
     "Austria",
@@ -199,7 +199,9 @@
     "61.15",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "sea_line"
+   }
   },
   "62.15": {
    "col": 20,
@@ -230,7 +232,10 @@
     "61.16",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "SE": "sea_line"
+   }
   },
   "62.16": {
    "col": 19,
@@ -460,15 +465,15 @@
    "cx": 1239.2,
    "cy": 81.29,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -826,7 +831,10 @@
     "60.15",
     "62.15"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "61.16": {
    "col": 20,
@@ -838,7 +846,8 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
@@ -858,6 +867,8 @@
     "62.16"
    ],
    "hexsides": {
+    "N": "sea_line",
+    "SE": "sea_line",
     "S": "sea_line",
     "SW": "sea_line"
    }
@@ -915,7 +926,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 1,
-   "city_name": null,
+   "city_name": "Aarhus",
    "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
@@ -1106,7 +1117,8 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
@@ -1356,15 +1368,15 @@
    "cx": 2478.76,
    "cy": 259.34,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -1389,15 +1401,15 @@
    "cx": 2375.38,
    "cy": 259.34,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -1508,7 +1520,10 @@
     "59.16",
     "61.16"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "60.16": {
    "col": 19,
@@ -1540,7 +1555,10 @@
     "61.17"
    ],
    "hexsides": {
+    "N": "sea_line",
     "NE": "sea_line",
+    "SE": "sea_line",
+    "S": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -1552,15 +1570,15 @@
    "cx": 1858.48,
    "cy": 259.34,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -1574,7 +1592,9 @@
     "61.18"
    ],
    "hexsides": {
-    "NE": "sea_line"
+    "N": "sea_line",
+    "NE": "sea_line",
+    "SE": "sea_line"
    }
   },
   "60.18": {
@@ -1746,15 +1766,15 @@
    "cx": 1240.2,
    "cy": 259.34,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -2351,15 +2371,15 @@
    "cx": 2324.02,
    "cy": 348.37,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -2387,15 +2407,15 @@
    "cx": 2221.31,
    "cy": 347.87,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -2474,7 +2494,9 @@
     "58.16",
     "60.16"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NW": "sea_line"
+   }
   },
   "59.17": {
    "col": 19,
@@ -2505,7 +2527,11 @@
     "58.17",
     "60.17"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "59.18": {
    "col": 18,
@@ -2515,15 +2541,15 @@
    "cx": 1807.79,
    "cy": 347.87,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -2537,6 +2563,7 @@
     "60.18"
    ],
    "hexsides": {
+    "N": "sea_line",
     "SE": "sea_line",
     "S": "sea_line",
     "SW": "sea_line"
@@ -3153,15 +3180,15 @@
    "cx": 2583.64,
    "cy": 437.4,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 1,
    "port": 0,
@@ -3195,7 +3222,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 1,
-   "city_name": "MajorCity",
+   "city_name": "Copenhagen",
    "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
@@ -3320,15 +3347,15 @@
    "cx": 2066.24,
    "cy": 437.4,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -3342,7 +3369,8 @@
     "59.16"
    ],
    "hexsides": {
-    "S": "sea_line"
+    "S": "sea_line",
+    "SW": "sea_line"
    }
   },
   "58.16": {
@@ -3375,7 +3403,10 @@
     "59.17"
    ],
    "hexsides": {
-    "N": "sea_line"
+    "N": "sea_line",
+    "SE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line"
    }
   },
   "58.17": {
@@ -3388,7 +3419,8 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
@@ -3408,6 +3440,8 @@
     "59.18"
    ],
    "hexsides": {
+    "N": "sea_line",
+    "NE": "sea_line",
     "S": "sea_line",
     "NW": "sea_line"
    }
@@ -3420,15 +3454,15 @@
    "cx": 1755.7,
    "cy": 438.0,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -3564,7 +3598,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 1,
-   "city_name": null,
+   "city_name": "Esbjerg",
    "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
@@ -3578,7 +3612,9 @@
     "57.23",
     "59.23"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SW": "sea_line"
+   }
   },
   "58.23": {
    "col": 12,
@@ -3610,7 +3646,8 @@
     "59.24"
    ],
    "hexsides": {
-    "SE": "sea_line"
+    "SE": "sea_line",
+    "SW": "sea_line"
    }
   },
   "58.29": {
@@ -3975,8 +4012,8 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 1,
-   "city_name": null,
-   "country": "Denmark",
+   "city_name": "Malmö",
+   "country": "Sweden",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -4010,7 +4047,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 1,
-   "city_name": "MajorCity",
+   "city_name": "Copenhagen",
    "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
@@ -4060,6 +4097,7 @@
    ],
    "hexsides": {
     "N": "road_yellow",
+    "SE": "sea_line",
     "SW": "road_yellow"
    }
   },
@@ -4189,7 +4227,11 @@
    ],
    "hexsides": {
     "N": "sea_line",
-    "S": "sea_line"
+    "NE": "sea_line",
+    "SE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "57.17": {
@@ -4223,6 +4265,7 @@
    ],
    "hexsides": {
     "N": "sea_line",
+    "NE": "sea_line",
     "SE": "sea_line"
    }
   },
@@ -4312,7 +4355,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Kolding",
    "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
@@ -4402,15 +4445,15 @@
    "cx": 1291.89,
    "cy": 526.92,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -4424,6 +4467,9 @@
     "58.23"
    ],
    "hexsides": {
+    "NE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -4456,7 +4502,10 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "NE": "sea_line"
+   }
   },
   "57.29": {
    "col": 7,
@@ -4887,15 +4936,15 @@
    "cx": 2582.74,
    "cy": 617.25,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Sweden",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -4910,6 +4959,7 @@
    ],
    "hexsides": {
     "NE": "sea_line",
+    "S": "sea_line",
     "SW": "sea_line"
    }
   },
@@ -4943,7 +4993,12 @@
     "57.12"
    ],
    "hexsides": {
-    "NE": "sea_line"
+    "N": "sea_line",
+    "NE": "sea_line",
+    "SE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "56.12": {
@@ -4976,6 +5031,7 @@
     "57.13"
    ],
    "hexsides": {
+    "N": "sea_line",
     "NE": "road_yellow",
     "S": "road_yellow",
     "SW": "road_yellow"
@@ -5057,15 +5113,15 @@
    "cx": 2066.24,
    "cy": 617.45,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -5080,7 +5136,9 @@
    ],
    "hexsides": {
     "N": "road_yellow",
-    "S": "ferry"
+    "S": "sea_line+ferry",
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "56.16": {
@@ -5091,15 +5149,15 @@
    "cx": 1963.86,
    "cy": 616.45,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -5113,7 +5171,9 @@
     "57.17"
    ],
    "hexsides": {
-    "N": "ferry",
+    "N": "sea_line+ferry",
+    "NE": "sea_line",
+    "SE": "sea_line",
     "S": "road_yellow",
     "NW": "sea_line"
    }
@@ -5134,7 +5194,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Odense",
    "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
@@ -5196,15 +5256,15 @@
    "cx": 1652.72,
    "cy": 617.45,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -5331,15 +5391,15 @@
    "cx": 1238.2,
    "cy": 617.45,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -5354,6 +5414,7 @@
    ],
    "hexsides": {
     "N": "sea_line",
+    "NE": "sea_line",
     "SE": "sea_line"
    }
   },
@@ -5585,7 +5646,10 @@
     "54.5",
     "56.5"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "sea_line",
+    "SW": "sea_line"
+   }
   },
   "55.6": {
    "col": 30,
@@ -5617,6 +5681,7 @@
     "56.6"
    ],
    "hexsides": {
+    "SE": "sea_line",
     "S": "sea_line",
     "NW": "sea_line"
    }
@@ -5629,15 +5694,15 @@
    "cx": 2942.97,
    "cy": 706.97,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Sweden",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -5663,15 +5728,15 @@
    "cx": 2840.59,
    "cy": 706.97,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Sweden",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -5727,15 +5792,15 @@
    "cx": 2633.83,
    "cy": 706.97,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Sweden",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -5783,7 +5848,11 @@
    ],
    "hexsides": {
     "N": "sea_line",
-    "NE": "sea_line"
+    "NE": "sea_line",
+    "SE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "55.12": {
@@ -5816,6 +5885,9 @@
     "56.12"
    ],
    "hexsides": {
+    "N": "sea_line",
+    "NE": "sea_line",
+    "SE": "sea_line",
     "SW": "sea_line"
    }
   },
@@ -5917,6 +5989,7 @@
     "56.15"
    ],
    "hexsides": {
+    "SE": "sea_line",
     "S": "sea_line",
     "SW": "sea_line"
    }
@@ -5952,8 +6025,11 @@
    ],
    "hexsides": {
     "N": "sea_line",
+    "NE": "sea_line",
+    "SE": "sea_line",
     "S": "sea_line",
-    "SW": "sea_line"
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "55.17": {
@@ -6029,15 +6105,15 @@
    "cx": 1704.41,
    "cy": 705.97,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -6051,7 +6127,8 @@
     "56.19"
    ],
    "hexsides": {
-    "SE": "river",
+    "S": "sea_line",
+    "SW": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -6063,15 +6140,15 @@
    "cx": 1600.83,
    "cy": 706.37,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -6085,6 +6162,7 @@
     "56.20"
    ],
    "hexsides": {
+    "N": "sea_line",
     "NE": "sea_line",
     "SE": "sea_line",
     "S": "sea_line",
@@ -6192,6 +6270,7 @@
    "hexsides": {
     "SE": "border_national",
     "S": "sea_line",
+    "SW": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -6203,15 +6282,15 @@
    "cx": 1186.51,
    "cy": 706.97,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -6542,7 +6621,10 @@
     "53.4",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "sea_line",
+    "SW": "sea_line"
+   }
   },
   "54.4": {
    "col": 31,
@@ -6552,15 +6634,15 @@
    "cx": 3202.42,
    "cy": 796.5,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -6573,7 +6655,10 @@
     "53.5",
     "55.5"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "54.5": {
    "col": 30,
@@ -6583,15 +6668,15 @@
    "cx": 3099.04,
    "cy": 795.5,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -6604,7 +6689,12 @@
     "53.6",
     "55.6"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "54.6": {
    "col": 29,
@@ -6635,7 +6725,9 @@
     "53.7",
     "55.7"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line"
+   }
   },
   "54.7": {
    "col": 28,
@@ -6759,7 +6851,9 @@
     "53.11",
     "55.11"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NW": "sea_line"
+   }
   },
   "54.11": {
    "col": 24,
@@ -6790,7 +6884,10 @@
     "53.12",
     "55.12"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "54.12": {
    "col": 23,
@@ -6800,15 +6897,15 @@
    "cx": 2376.21,
    "cy": 795.83,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -6895,7 +6992,10 @@
    "hexsides": {
     "N": "sea_line",
     "NE": "sea_line",
-    "SW": "sea_line"
+    "SE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "54.15": {
@@ -6928,9 +7028,12 @@
     "55.16"
    ],
    "hexsides": {
+    "N": "sea_line",
     "NE": "sea_line",
     "SE": "sea_line",
-    "SW": "sea_line"
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "54.16": {
@@ -6941,15 +7044,15 @@
    "cx": 1962.86,
    "cy": 796.5,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -6963,7 +7066,9 @@
     "55.17"
    ],
    "hexsides": {
+    "N": "sea_line",
     "NE": "sea_line",
+    "SE": "sea_line",
     "S": "sea_line",
     "NW": "sea_line"
    }
@@ -6999,6 +7104,7 @@
    ],
    "hexsides": {
     "N": "sea_line",
+    "SE": "sea_line",
     "S": "sea_line",
     "SW": "sea_line"
    }
@@ -7011,15 +7117,15 @@
    "cx": 1755.1,
    "cy": 796.5,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -7036,8 +7142,7 @@
     "N": "sea_line",
     "SE": "sea_line",
     "S": "sea_line",
-    "SW": "river",
-    "NW": "river"
+    "SW": "sea_line"
    }
   },
   "54.19": {
@@ -7056,7 +7161,7 @@
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "West Germany",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -7071,7 +7176,8 @@
    ],
    "hexsides": {
     "N": "sea_line",
-    "SE": "river",
+    "NE": "sea_line",
+    "S": "river",
     "SW": "sea_line",
     "NW": "sea_line"
    }
@@ -7106,6 +7212,7 @@
     "55.21"
    ],
    "hexsides": {
+    "N": "river",
     "NE": "sea_line",
     "SE": "sea_line",
     "SW": "road_yellow+border_national",
@@ -7190,15 +7297,15 @@
    "cx": 1239.2,
    "cy": 796.5,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -7212,6 +7319,7 @@
     "55.24"
    ],
    "hexsides": {
+    "NE": "sea_line",
     "SW": "sea_line"
    }
   },
@@ -7223,15 +7331,15 @@
    "cx": 1134.82,
    "cy": 795.5,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -7432,7 +7540,9 @@
     "52.3",
     "54.3"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "sea_line"
+   }
   },
   "53.4": {
    "col": 32,
@@ -7442,15 +7552,15 @@
    "cx": 3256.11,
    "cy": 885.03,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -7463,7 +7573,11 @@
     "52.4",
     "54.4"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "NE": "sea_line",
+    "SE": "sea_line"
+   }
   },
   "53.5": {
    "col": 31,
@@ -7494,7 +7608,10 @@
     "52.5",
     "54.5"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "sea_line",
+    "SW": "sea_line"
+   }
   },
   "53.6": {
    "col": 30,
@@ -7525,7 +7642,10 @@
     "52.6",
     "54.6"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "NE": "sea_line"
+   }
   },
   "53.7": {
    "col": 29,
@@ -7697,15 +7817,15 @@
    "cx": 2428.07,
    "cy": 885.03,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -7719,6 +7839,7 @@
     "54.12"
    ],
    "hexsides": {
+    "SW": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -7790,7 +7911,8 @@
     "N": "sea_line",
     "NE": "sea_line",
     "S": "sea_line",
-    "SW": "sea_line"
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "53.15": {
@@ -7858,7 +7980,9 @@
     "54.16"
    ],
    "hexsides": {
-    "NE": "sea_line"
+    "NE": "sea_line",
+    "S": "sea_line",
+    "NW": "sea_line"
    }
   },
   "53.17": {
@@ -7875,7 +7999,7 @@
    ],
    "natural": "Open",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
    "country": "Denmark",
    "entry_letter": null,
@@ -7890,7 +8014,12 @@
     "52.17",
     "54.17"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "SE": "sea_line",
+    "S": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "53.18": {
    "col": 18,
@@ -7900,15 +8029,15 @@
    "cx": 1806.79,
    "cy": 886.03,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -7922,7 +8051,11 @@
     "54.18"
    ],
    "hexsides": {
+    "N": "sea_line",
     "NE": "sea_line",
+    "SE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -7934,15 +8067,15 @@
    "cx": 1704.41,
    "cy": 886.03,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -7956,10 +8089,11 @@
     "54.19"
    ],
    "hexsides": {
-    "NE": "river",
+    "N": "sea_line",
+    "NE": "sea_line",
+    "SE": "sea_line",
     "S": "sea_line",
-    "SW": "sea_line",
-    "NW": "river"
+    "SW": "sea_line"
    }
   },
   "53.20": {
@@ -8109,11 +8243,12 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
    "country": "",
    "entry_letter": null,
@@ -8257,7 +8392,10 @@
     "51.4",
     "53.4"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "52.4": {
    "col": 31,
@@ -8267,15 +8405,15 @@
    "cx": 3202.42,
    "cy": 975.55,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -8288,7 +8426,12 @@
     "51.5",
     "53.5"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "SE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line"
+   }
   },
   "52.5": {
    "col": 30,
@@ -8319,7 +8462,10 @@
     "51.6",
     "53.6"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "NE": "sea_line"
+   }
   },
   "52.6": {
    "col": 29,
@@ -8544,6 +8690,7 @@
     "53.13"
    ],
    "hexsides": {
+    "NE": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -8576,7 +8723,9 @@
     "51.14",
     "53.14"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "sea_line"
+   }
   },
   "52.14": {
    "col": 21,
@@ -8641,7 +8790,9 @@
     "51.16",
     "53.16"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SW": "sea_line"
+   }
   },
   "52.16": {
    "col": 19,
@@ -8653,7 +8804,8 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
@@ -8672,7 +8824,10 @@
     "51.17",
     "53.17"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "52.17": {
    "col": 18,
@@ -8682,15 +8837,15 @@
    "cx": 1859.48,
    "cy": 975.55,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -8703,7 +8858,9 @@
     "51.18",
     "53.18"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NW": "sea_line"
+   }
   },
   "52.18": {
    "col": 17,
@@ -8734,7 +8891,12 @@
     "51.19",
     "53.19"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "52.19": {
    "col": 16,
@@ -8766,6 +8928,7 @@
     "53.20"
    ],
    "hexsides": {
+    "N": "sea_line",
     "NE": "sea_line",
     "SE": "sea_line"
    }
@@ -8882,11 +9045,12 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
    "country": "",
    "entry_letter": null,
@@ -8905,6 +9069,8 @@
     "N": "sea_line",
     "NE": "sea_line",
     "SE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -8937,7 +9103,9 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line"
+   }
   },
   "51.1": {
    "col": 35,
@@ -9061,7 +9229,9 @@
     "50.4",
     "52.4"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NW": "sea_line"
+   }
   },
   "51.5": {
    "col": 31,
@@ -9092,7 +9262,9 @@
     "50.5",
     "52.5"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "sea_line"
+   }
   },
   "51.6": {
    "col": 30,
@@ -9195,15 +9367,15 @@
    "cx": 2737.21,
    "cy": 1064.08,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -9228,15 +9400,15 @@
    "cx": 2633.83,
    "cy": 1064.08,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -9346,7 +9518,8 @@
     "52.13"
    ],
    "hexsides": {
-    "S": "sea_line"
+    "S": "sea_line",
+    "NW": "sea_line"
    }
   },
   "51.14": {
@@ -9357,15 +9530,15 @@
    "cx": 2221.31,
    "cy": 1064.08,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -9380,6 +9553,7 @@
    ],
    "hexsides": {
     "N": "sea_line",
+    "S": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -9391,15 +9565,15 @@
    "cx": 2117.93,
    "cy": 1064.08,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Denmark",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -9412,7 +9586,12 @@
     "50.15",
     "52.15"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "SE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line"
+   }
   },
   "51.16": {
    "col": 20,
@@ -9424,11 +9603,12 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
    "country": "",
    "entry_letter": null,
@@ -9444,7 +9624,11 @@
     "52.16"
    ],
    "hexsides": {
-    "SW": "sea_line"
+    "N": "sea_line",
+    "NE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "51.17": {
@@ -9477,7 +9661,9 @@
     "52.17"
    ],
    "hexsides": {
-    "SE": "sea_line"
+    "N": "sea_line",
+    "SE": "sea_line",
+    "SW": "sea_line"
    }
   },
   "51.18": {
@@ -9523,15 +9709,15 @@
    "cx": 1703.41,
    "cy": 1063.08,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -9546,6 +9732,7 @@
    ],
    "hexsides": {
     "N": "sea_line",
+    "NE": "sea_line",
     "SE": "sea_line",
     "SW": "river",
     "NW": "sea_line"
@@ -9703,7 +9890,8 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
@@ -9724,6 +9912,7 @@
    ],
    "hexsides": {
     "N": "sea_line",
+    "NE": "sea_line",
     "SE": "sea_line"
    }
   },
@@ -9983,15 +10172,15 @@
    "cx": 2788.9,
    "cy": 1153.6,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10024,7 +10213,7 @@
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "West Germany",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10051,15 +10240,15 @@
    "cx": 2583.14,
    "cy": 1153.6,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10087,15 +10276,15 @@
    "cx": 2478.76,
    "cy": 1153.6,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10122,15 +10311,15 @@
    "cx": 2375.38,
    "cy": 1153.6,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10207,7 +10396,9 @@
     "49.15",
     "51.15"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NW": "sea_line"
+   }
   },
   "50.15": {
    "col": 20,
@@ -10219,11 +10410,12 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
    "country": "",
    "entry_letter": null,
@@ -10239,7 +10431,9 @@
     "51.16"
    ],
    "hexsides": {
-    "S": "sea_line"
+    "NE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line"
    }
   },
   "50.16": {
@@ -10307,6 +10501,7 @@
     "51.18"
    ],
    "hexsides": {
+    "NE": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -10360,7 +10555,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Kiel",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -10495,15 +10690,15 @@
    "cx": 1238.6,
    "cy": 1154.0,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10520,6 +10715,7 @@
     "N": "sea_line",
     "NE": "sea_line",
     "SE": "sea_line",
+    "S": "sea_line",
     "SW": "sea_line",
     "NW": "sea_line"
    }
@@ -10553,7 +10749,9 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line"
+   }
   },
   "49.1": {
    "col": 35,
@@ -10563,15 +10761,15 @@
    "cx": 3564.25,
    "cy": 1243.13,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Poland",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10784,7 +10982,8 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
@@ -10823,7 +11022,7 @@
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "West Germany",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10859,7 +11058,7 @@
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "West Germany",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 1,
    "port": 0,
@@ -10896,7 +11095,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "West Germany",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10931,7 +11130,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "West Germany",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -10958,16 +11157,16 @@
    "cx": 2324.69,
    "cy": 1244.13,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean",
-    "Forest"
+    "Forest",
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Forest",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -11048,7 +11247,9 @@
     "48.15",
     "50.15"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "sea_line"
+   }
   },
   "49.16": {
    "col": 20,
@@ -11058,15 +11259,15 @@
    "cx": 2013.55,
    "cy": 1243.13,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -11079,7 +11280,12 @@
     "48.16",
     "50.16"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "NE": "sea_line",
+    "SE": "sea_line",
+    "SW": "sea_line"
+   }
   },
   "49.17": {
    "col": 19,
@@ -11110,7 +11316,9 @@
     "48.17",
     "50.17"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "sea_line"
+   }
   },
   "49.18": {
    "col": 18,
@@ -11291,15 +11499,15 @@
    "cx": 1290.89,
    "cy": 1243.13,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -11314,6 +11522,7 @@
    ],
    "hexsides": {
     "SE": "sea_line",
+    "S": "sea_line",
     "SW": "sea_line",
     "NW": "sea_line"
    }
@@ -11348,7 +11557,10 @@
     "50.24"
    ],
    "hexsides": {
-    "NE": "sea_line"
+    "N": "sea_line",
+    "NE": "sea_line",
+    "SE": "sea_line",
+    "SW": "sea_line"
    }
   },
   "49.35": {
@@ -11423,15 +11635,15 @@
    "cx": 3409.18,
    "cy": 1332.66,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Poland",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -11456,15 +11668,15 @@
    "cx": 3305.8,
    "cy": 1332.66,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Poland",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -11613,15 +11825,15 @@
    "cx": 2789.9,
    "cy": 1332.66,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 1,
    "port": 0,
@@ -11783,7 +11995,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Rostock",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -11845,15 +12057,15 @@
    "cx": 2065.24,
    "cy": 1333.16,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -11870,7 +12082,8 @@
     "N": "sea_line",
     "SE": "sea_line",
     "S": "sea_line",
-    "SW": "sea_line"
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "48.16": {
@@ -11881,15 +12094,15 @@
    "cx": 1961.86,
    "cy": 1332.66,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -11904,7 +12117,9 @@
    ],
    "hexsides": {
     "N": "sea_line",
-    "S": "sea_line"
+    "NE": "sea_line",
+    "S": "sea_line",
+    "NW": "sea_line"
    }
   },
   "48.17": {
@@ -12143,7 +12358,8 @@
     "49.24"
    ],
    "hexsides": {
-    "NE": "sea_line"
+    "NE": "sea_line",
+    "NW": "sea_line"
    }
   },
   "48.24": {
@@ -12154,15 +12370,15 @@
    "cx": 1135.82,
    "cy": 1333.66,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -12175,7 +12391,10 @@
     "47.25",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "sea_line",
+    "SW": "sea_line"
+   }
   },
   "48.25": {
    "col": 10,
@@ -12187,7 +12406,8 @@
    "on_map": true,
    "playable": false,
    "terrains": [
-    "Ocean"
+    "Ocean",
+    "Open"
    ],
    "natural": "Ocean",
    "settle": null,
@@ -12207,6 +12427,7 @@
     ""
    ],
    "hexsides": {
+    "SE": "sea_line",
     "S": "sea_line"
    }
   },
@@ -12218,15 +12439,15 @@
    "cx": 928.06,
    "cy": 1333.66,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -12251,15 +12472,15 @@
    "cx": 825.68,
    "cy": 1333.66,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -12282,15 +12503,15 @@
    "cx": 722.3,
    "cy": 1333.66,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -12337,7 +12558,9 @@
     ""
    ],
    "hexsides": {
-    "N": "sea_line"
+    "N": "sea_line",
+    "SE": "sea_line",
+    "SW": "sea_line"
    }
   },
   "48.30": {
@@ -12369,7 +12592,10 @@
     "47.31",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "sea_line",
+    "SW": "sea_line"
+   }
   },
   "48.31": {
    "col": 4,
@@ -12400,7 +12626,10 @@
     "47.32",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "sea_line",
+    "SW": "sea_line"
+   }
   },
   "48.32": {
    "col": 3,
@@ -12670,15 +12899,15 @@
    "cx": 3047.35,
    "cy": 1422.18,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Poland",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -12704,15 +12933,15 @@
    "cx": 2943.97,
    "cy": 1422.18,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
-   "coastal": 0,
+   "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -13044,7 +13273,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "West Germany",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -13079,7 +13308,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Lübeck",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -13288,7 +13517,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 1,
-   "city_name": null,
+   "city_name": "Bremerhaven",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -13304,6 +13533,7 @@
    ],
    "hexsides": {
     "SE": "road_yellow",
+    "S": "sea_line",
     "SW": "river"
    }
   },
@@ -13315,15 +13545,15 @@
    "cx": 1085.13,
    "cy": 1422.18,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -13336,7 +13566,12 @@
     "46.25",
     "48.25"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "NE": "sea_line",
+    "S": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "47.26": {
    "col": 10,
@@ -13354,7 +13589,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 1,
-   "city_name": "MajorCity",
+   "city_name": "Wilhelmshaven",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -13369,6 +13604,8 @@
     "48.26"
    ],
    "hexsides": {
+    "N": "sea_line",
+    "SE": "sea_line",
     "SW": "river+road_yellow"
    }
   },
@@ -13448,15 +13685,15 @@
    "cx": 670.61,
    "cy": 1422.18,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -13472,7 +13709,8 @@
    "hexsides": {
     "SE": "river",
     "S": "sea_line+border_national",
-    "SW": "sea_line+border_national"
+    "SW": "sea_line+border_national",
+    "NW": "sea_line"
    }
   },
   "47.30": {
@@ -13483,15 +13721,15 @@
    "cx": 567.23,
    "cy": 1422.18,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -13506,7 +13744,9 @@
    ],
    "hexsides": {
     "N": "sea_line+border_national",
-    "SE": "river"
+    "NE": "sea_line",
+    "SE": "river",
+    "NW": "sea_line"
    }
   },
   "47.31": {
@@ -13517,15 +13757,15 @@
    "cx": 462.85,
    "cy": 1422.18,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -13538,7 +13778,10 @@
     "46.31",
     "48.31"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "sea_line",
+    "NW": "sea_line"
+   }
   },
   "47.32": {
    "col": 4,
@@ -13570,6 +13813,7 @@
     "48.32"
    ],
    "hexsides": {
+    "NE": "sea_line",
     "NW": "sea_line"
    }
   },
@@ -13581,15 +13825,15 @@
    "cx": 257.09,
    "cy": 1422.18,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -13673,7 +13917,9 @@
     "46.35",
     "48.35"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "sea_line"
+   }
   },
   "46.1": {
    "col": 34,
@@ -13883,15 +14129,15 @@
    "cx": 2892.68,
    "cy": 1511.91,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
-   "coastal": 1,
+   "coastal": 0,
    "city_name": null,
-   "country": "",
+   "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -14297,7 +14543,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Hamburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -14332,7 +14578,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Hamburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -14524,7 +14770,8 @@
    ],
    "hexsides": {
     "S": "road_yellow",
-    "SW": "road_yellow"
+    "SW": "road_yellow",
+    "NW": "sea_line"
    }
   },
   "46.26": {
@@ -14615,7 +14862,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 1,
-   "city_name": null,
+   "city_name": "Emden",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -14688,7 +14935,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Groningen",
    "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
@@ -14820,15 +15067,15 @@
    "cx": 103.02,
    "cy": 1511.71,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -14842,7 +15089,10 @@
     "47.35"
    ],
    "hexsides": {
-    "NE": "sea_line"
+    "NE": "sea_line",
+    "S": "sea_line",
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "45.1": {
@@ -15359,7 +15609,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Schwerin",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -15503,7 +15753,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Hamburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -16004,7 +16254,8 @@
    ],
    "hexsides": {
     "N": "river",
-    "SE": "river"
+    "SE": "river",
+    "S": "sea_line"
    }
   },
   "45.35": {
@@ -16036,7 +16287,11 @@
     "44.35",
     "46.35"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line",
+    "NE": "sea_line",
+    "SE": "sea_line"
+   }
   },
   "44.1": {
    "col": 34,
@@ -16223,7 +16478,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Szczecin",
    "country": "Poland",
    "entry_letter": null,
    "poi": 0,
@@ -16816,7 +17071,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Bremen",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -16852,7 +17107,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Bremen",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -17186,15 +17441,15 @@
    "cx": 102.02,
    "cy": 1690.76,
    "on_map": true,
-   "playable": false,
+   "playable": true,
    "terrains": [
-    "Ocean"
+    "Open"
    ],
-   "natural": "Ocean",
+   "natural": "Open",
    "settle": null,
    "coastal": 1,
    "city_name": null,
-   "country": "",
+   "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -17209,8 +17464,10 @@
    ],
    "hexsides": {
     "N": "sea_line",
+    "SE": "sea_line",
     "S": "sea_line",
-    "SW": "sea_line"
+    "SW": "sea_line",
+    "NW": "sea_line"
    }
   },
   "43.1": {
@@ -18355,7 +18612,10 @@
     "44.34"
    ],
    "hexsides": {
-    "SE": "river"
+    "SE": "river",
+    "S": "sea_line",
+    "SW": "river",
+    "NW": "sea_line"
    }
   },
   "43.35": {
@@ -18388,6 +18648,7 @@
     "44.35"
    ],
    "hexsides": {
+    "N": "sea_line",
     "NE": "sea_line"
    }
   },
@@ -19530,6 +19791,7 @@
    ],
    "hexsides": {
     "N": "river",
+    "NE": "river",
     "SE": "river"
    }
   },
@@ -20704,7 +20966,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Amersfoort",
    "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
@@ -21746,7 +22008,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Enschede",
    "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
@@ -21850,7 +22112,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Arnhem",
    "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
@@ -22068,7 +22330,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Gorzów",
    "country": "Poland",
    "entry_letter": null,
    "poi": 0,
@@ -22239,7 +22501,7 @@
    "natural": "Forest",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Berlin",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -22277,7 +22539,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Berlin",
    "country": "West Berlin",
    "entry_letter": null,
    "poi": 0,
@@ -22632,7 +22894,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": "City",
+   "city_name": "Hanover",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -22669,7 +22931,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Hanover",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -23115,7 +23377,6 @@
     "N": "river",
     "NE": "river",
     "SE": "major_river+bridge",
-    "S": "river",
     "SW": "major_river+road_yellow",
     "NW": "river+road_yellow"
    }
@@ -23150,7 +23411,6 @@
     "40.35"
    ],
    "hexsides": {
-    "N": "river",
     "NE": "river",
     "SE": "major_river",
     "SW": "major_river",
@@ -23456,7 +23716,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Berlin",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -23494,7 +23754,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Berlin",
    "country": "West Berlin",
    "entry_letter": null,
    "poi": 0,
@@ -23533,7 +23793,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Potsdam",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -23572,7 +23832,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Brandenburg",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -23793,7 +24053,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Wolfsburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -23829,7 +24089,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Braunschweig",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -23899,7 +24159,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": "City",
+   "city_name": "Hildesheim",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -24138,7 +24398,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Münster",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -24306,7 +24566,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Nijmegen",
    "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
@@ -24380,7 +24640,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Poznań",
    "country": "Poland",
    "entry_letter": "B",
    "poi": 0,
@@ -24922,7 +25182,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Magdeburg",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -25065,7 +25325,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": "City",
+   "city_name": "Salzgitter",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -25233,7 +25493,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Bielefeld",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 1,
@@ -26435,7 +26695,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Paderborn",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -26532,7 +26792,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": "City",
+   "city_name": "Hamm",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -26569,7 +26829,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Duisburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -26608,7 +26868,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Duisburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -26647,7 +26907,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Duisburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -27479,7 +27739,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": "City",
+   "city_name": "Göttingen",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -27752,7 +28012,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Dortmund",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -27790,7 +28050,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Essen",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -27829,7 +28089,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Essen",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -27868,7 +28128,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Essen",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -28963,7 +29223,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Wuppertal",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -28998,7 +29258,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Düsseldorf",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -29034,7 +29294,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Düsseldorf",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -29073,7 +29333,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Mönchengladbach",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -29667,7 +29927,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": "City",
+   "city_name": "Halle",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -29940,7 +30200,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Kassel",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -30210,7 +30470,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Düsseldorf",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -30247,7 +30507,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Düsseldorf",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -30352,7 +30612,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Maastricht",
    "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
@@ -30807,7 +31067,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Leipzig",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -30844,7 +31104,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Leipzig",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -31416,7 +31676,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Cologne",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -31454,7 +31714,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Cologne",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 1,
@@ -31522,7 +31782,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Aachen",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -32471,7 +32731,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Siegen",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -32709,7 +32969,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Verviers",
    "country": "Belgium",
    "entry_letter": null,
    "poi": 0,
@@ -33026,7 +33286,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Dresden",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -33267,7 +33527,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Jena",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -33333,7 +33593,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Erfurt",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -33794,7 +34054,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Bonn",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -34358,7 +34618,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Karl-Marx-Stadt",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -35589,7 +35849,7 @@
    "natural": "Rough",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Zwickau",
    "country": "East Germany",
    "entry_letter": null,
    "poi": 0,
@@ -36172,7 +36432,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Koblenz",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -37257,7 +37517,7 @@
    "natural": "Forest",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Frankfurt am Main",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -38430,7 +38690,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Frankfurt am Main",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -38503,7 +38763,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Mainz",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -38683,7 +38943,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Trier",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -39639,7 +39899,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Darmstadt",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -39918,7 +40178,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Luxembourg City",
    "country": "Luxembourg",
    "entry_letter": null,
    "poi": 0,
@@ -40162,7 +40422,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Prague",
    "country": "Czechoslovakia",
    "entry_letter": null,
    "poi": 0,
@@ -40199,7 +40459,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Prague",
    "country": "Czechoslovakia",
    "entry_letter": null,
    "poi": 0,
@@ -40674,7 +40934,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": "City",
+   "city_name": "Würzburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -42015,7 +42275,7 @@
    "natural": "Forest",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Mannheim",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -42126,7 +42386,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Kaiserslautern",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -42662,7 +42922,7 @@
    "natural": "Rough",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Pilsen",
    "country": "Czechoslovakia",
    "entry_letter": null,
    "poi": 0,
@@ -42929,7 +43189,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": "City",
+   "city_name": "Fürth",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -43196,7 +43456,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Heidelberg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -43372,7 +43632,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Saarbrücken",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -44076,7 +44336,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Nürnberg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -44630,7 +44890,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Metz",
    "country": "France",
    "entry_letter": null,
    "poi": 0,
@@ -44646,6 +44906,7 @@
    ],
    "hexsides": {
     "N": "road_yellow",
+    "SW": "river",
     "NW": "river+road_yellow"
    }
   },
@@ -45460,7 +45721,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Heilbronn",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -45530,7 +45791,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Karlsruhe",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -45565,7 +45826,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Karlsruhe",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -45751,10 +46012,7 @@
     "19.34",
     "21.34"
    ],
-   "hexsides": {
-    "S": "river",
-    "SW": "river+bridge"
-   }
+   "hexsides": {}
   },
   "20.34": {
    "col": 1,
@@ -45786,7 +46044,7 @@
     "21.35"
    ],
    "hexsides": {
-    "N": "river"
+    "S": "river"
    }
   },
   "19.1": {
@@ -45805,7 +46063,7 @@
    "natural": "Rough",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Brno",
    "country": "Czechoslovakia",
    "entry_letter": "C",
    "poi": 0,
@@ -46624,7 +46882,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Stuttgart",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -46729,7 +46987,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "France",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 1,
    "port": 0,
@@ -46910,9 +47168,7 @@
     "18.34",
     "20.34"
    ],
-   "hexsides": {
-    "NE": "river+bridge"
-   }
+   "hexsides": {}
   },
   "19.35": {
    "col": 1,
@@ -46930,7 +47186,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Nancy",
    "country": "France",
    "entry_letter": null,
    "poi": 0,
@@ -46944,7 +47200,10 @@
     "18.35",
     "20.35"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SW": "river",
+    "NW": "river"
+   }
   },
   "18.1": {
    "col": 34,
@@ -47440,7 +47699,7 @@
    "natural": "Rough",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Regensburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -47548,7 +47807,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Ingolstadt",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -47785,7 +48044,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Stuttgart",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -47821,7 +48080,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Stuttgart",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -47958,7 +48217,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Strasbourg",
    "country": "France",
    "entry_letter": null,
    "poi": 0,
@@ -48102,7 +48361,10 @@
     "17.35",
     "19.35"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "river",
+    "SW": "river"
+   }
   },
   "17.1": {
    "col": 35,
@@ -49120,7 +49382,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "France",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 1,
    "port": 0,
@@ -49267,7 +49529,9 @@
     "16.34",
     "18.34"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "S": "river"
+   }
   },
   "17.35": {
    "col": 1,
@@ -49298,7 +49562,10 @@
     "16.35",
     "18.35"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "river",
+    "NE": "river"
+   }
   },
   "16.1": {
    "col": 34,
@@ -51541,7 +51808,7 @@
    "natural": "Rough",
    "settle": "City",
    "coastal": 0,
-   "city_name": "City",
+   "city_name": "Freiburg",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -52307,7 +52574,7 @@
    "natural": "Forest",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Munich",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -52769,7 +53036,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "France",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -52821,7 +53088,7 @@
     "N": "major_river+border_national",
     "SE": "major_river+road_yellow+border_national",
     "S": "road_yellow",
-    "SW": "major_river"
+    "SW": "river"
    }
   },
   "14.33": {
@@ -52857,7 +53124,7 @@
    ],
    "hexsides": {
     "N": "road_yellow",
-    "SE": "major_river",
+    "SE": "river",
     "S": "road_yellow",
     "SW": "river"
    }
@@ -52915,7 +53182,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Bratislava",
    "country": "Czechoslovakia",
    "entry_letter": "C",
    "poi": 0,
@@ -52930,8 +53197,9 @@
     "14.1"
    ],
    "hexsides": {
+    "SE": "major_river",
     "S": "river+border_iron_curtain",
-    "SW": "major_river+border_iron_curtain",
+    "SW": "major_river+bridge+border_iron_curtain",
     "NW": "river"
    }
   },
@@ -52988,7 +53256,7 @@
    "natural": "Open",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Vienna",
    "country": "Austria",
    "entry_letter": null,
    "poi": 0,
@@ -53208,7 +53476,7 @@
    "natural": "Rough",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Linz",
    "country": "Austria",
    "entry_letter": null,
    "poi": 0,
@@ -53529,7 +53797,7 @@
    "natural": "Rough",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Munich",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -53566,7 +53834,7 @@
    "natural": "Rough",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Munich",
    "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
@@ -53995,7 +54263,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "France",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -54031,7 +54299,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "France",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -54083,9 +54351,9 @@
    ],
    "hexsides": {
     "N": "major_river+border_national",
-    "NE": "major_river",
+    "NE": "river",
     "SE": "border_national",
-    "NW": "major_river"
+    "NW": "river"
    }
   },
   "13.34": {
@@ -54192,7 +54460,7 @@
    ],
    "hexsides": {
     "N": "border_iron_curtain",
-    "NE": "major_river+border_iron_curtain",
+    "NE": "major_river+bridge+border_iron_curtain",
     "NW": "major_river"
    }
   },
@@ -54246,7 +54514,7 @@
    "natural": "Forest",
    "settle": "Major City",
    "coastal": 0,
-   "city_name": "MajorCity",
+   "city_name": "Vienna",
    "country": "Austria",
    "entry_letter": null,
    "poi": 0,
@@ -55279,7 +55547,7 @@
    "natural": "Rough",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Basel",
    "country": "Switzerland",
    "entry_letter": null,
    "poi": 0,
@@ -56378,7 +56646,7 @@
    "natural": "Rough",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Zürich",
    "country": "Switzerland",
    "entry_letter": null,
    "poi": 0,
@@ -58938,7 +59206,7 @@
    "natural": "Rough",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Bern",
    "country": "Switzerland",
    "entry_letter": null,
    "poi": 0,
@@ -61489,7 +61757,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Graz",
    "country": "Austria",
    "entry_letter": null,
    "poi": 0,
@@ -63561,7 +63829,8 @@
    ],
    "hexsides": {
     "N": "border_national",
-    "SE": "border_national"
+    "SE": "border_national",
+    "SW": "river"
    }
   },
   "5.33": {
@@ -63594,7 +63863,10 @@
     "4.33",
     "6.33"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "river",
+    "SW": "river"
+   }
   },
   "5.34": {
    "col": 2,
@@ -63626,7 +63898,10 @@
     "4.34",
     "6.34"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "river",
+    "SW": "river"
+   }
   },
   "5.35": {
    "col": 1,
@@ -63658,7 +63933,10 @@
     "4.35",
     "6.35"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "river",
+    "SW": "river"
+   }
   },
   "4.1": {
    "col": 34,
@@ -64755,7 +65033,9 @@
     "5.33"
    ],
    "hexsides": {
-    "N": "border_national"
+    "N": "border_national",
+    "NE": "river",
+    "NW": "river"
    }
   },
   "4.33": {
@@ -64788,7 +65068,10 @@
     "",
     "5.34"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "river",
+    "NW": "river"
+   }
   },
   "4.34": {
    "col": 1,
@@ -64820,7 +65103,10 @@
     "",
     "5.35"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "river",
+    "NW": "river"
+   }
   },
   "3.1": {
    "col": 35,
@@ -66690,7 +66976,7 @@
    "natural": "Forest",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Ljubljana",
    "country": "Yugoslavia",
    "entry_letter": null,
    "poi": 0,
@@ -67103,7 +67389,9 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "river"
+   }
   },
   "6.35": {
    "col": 0,
@@ -67330,7 +67618,10 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "river",
+    "NE": "river"
+   }
   },
   "20.35": {
    "col": 0,
@@ -67361,7 +67652,11 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "river",
+    "NE": "river",
+    "SE": "river"
+   }
   },
   "22.35": {
    "col": 0,
@@ -67613,7 +67908,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Eindhoven",
    "country": "Netherlands",
    "entry_letter": null,
    "poi": 0,
@@ -67795,7 +68090,9 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "N": "sea_line"
+   }
   },
   "48.35": {
    "col": 0,
@@ -68110,7 +68407,8 @@
    ],
    "hexsides": {
     "S": "border_iron_curtain",
-    "SW": "border_iron_curtain"
+    "SW": "border_iron_curtain",
+    "NW": "major_river"
    }
   },
   "14.0": {
@@ -68386,7 +68684,7 @@
    "natural": "Open",
    "settle": "City",
    "coastal": 0,
-   "city_name": null,
+   "city_name": "Wrocław",
    "country": "Poland",
    "entry_letter": null,
    "poi": 0,

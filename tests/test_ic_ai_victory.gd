@@ -280,7 +280,7 @@ func _test_sea_lanes_and_west_rhine() -> void:
 	var v6: Dictionary = gs6.profile.ai_victory(gs6, "wp")
 	check("no Copenhagen -> reason unmet", bool(_path(v6, "reason:sea_lanes").get("met", true)), false)
 
-	# 河西 ≥3 格：取 AI 目标带前 3 个 B=30 可玩格，放非空移可进击 WP 单位。
+	# 河西 ≥3 格：取 AI 目标带（连续 major_river 割线西岸临河带）前 3 格，放非空移可进击 WP 单位。
 	var gw := _load("10.3")
 	var base: Dictionary = gw.profile.ai_victory(gw, "wp")
 	var west_hexes: Array = _path(base, "reason:westOfRhine").get("hexes", [])

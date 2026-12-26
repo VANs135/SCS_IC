@@ -253,7 +253,8 @@ for it in items:
         "natural": natural,
         "settle": settle,
         "coastal": coastal,
-        "city_name": it.get("city"),
+        # 展示地名：live `name`（用户在 2026-12-27 补的印面市名，多格同城同名）；旧 `city` 是聚落级别不是名字
+        "city_name": (it.get("name") or None),
         "country": str(COUNTRY_OF.get(k, "")),
         "entry_letter": it.get("entry_letter"),
         "poi": int(it.get("poi", 0) or 0),

@@ -19,6 +19,7 @@ var crt62: Dictionary = {}
 var tec45: Dictionary = {}
 var tec62: Dictionary = {}
 var era_split := 0
+var _west_rhine_cache: Dictionary = {}
 
 
 func _read(dir: String, fn: String) -> Dictionary:
@@ -217,6 +218,13 @@ const COPENHAGEN_HEX := "57.11"
 const NORTH_SEA_PORTS := ["44.24", "47.24", "46.28", "58.22", "48.20", "50.19", "47.18", "47.26"]
 const NORTH_SEA_PORTS_NEEDED := 6
 const WEST_RHINE_HEXES_NEEDED := 3
+# 8.2 第 5 条：莱茵河西岸按 live `major_river` 连续干流割线判定。
+# 干流连通分量锚点 33.31（Düsseldorf 西侧河格边），西岸种子取比利时/卢森堡；
+# 只走可玩且属于允许五国的格，不跨 major_river 格边。地图改动导致割线不可用时
+# 退回旧的 B>=30 近似（只作为兜底，不静默返回空集）。
+const RHINE_ANCHOR_HEX := "33.31"
+const RHINE_WEST_SEEDS := ["28.35", "25.35", "26.35"]
+const RHINE_WEST_COUNTRIES := ["France", "Luxembourg", "Belgium", "Netherlands", "West Germany"]
 const COLLAPSE_REASON_IDS := ["natoNuclearRelease", "natoChemicalRelease",
 	"northernSeaLanes", "ruhr", "westOfRhine"]
 
@@ -309,6 +317,7 @@ func west_of_rhine_hexes(state) -> int:
 
 ## 8.2 第 5 条：非空移、可进击的 WP 单位所占的莱茵河以西「格」数（按格计，不按单位计）。
 func _west_of_rhine_hexes(state) -> int:
+	var west: Dictionary = west_of_rhine_hex_set(state)
 	var seen := {}
 	for uid in state.unit_state:
 		if bool((state.unit_state[uid] as Dictionary).get("eliminated", false)):
@@ -321,23 +330,145 @@ func _west_of_rhine_hexes(state) -> int:
 		var hx: String = str((state.unit_state[uid] as Dictionary).get("hex", ""))
 		if hx == "" or seen.has(hx):
 			continue
-		if _west_of_rhine(hx, state):
+		if west.has(hx):
 			seen[hx] = true
 	return seen.size()
 
 
-## 莱茵河走向近似（已知精度限制，地图库河网补全后再收紧）：
-## 现图 major_river 格边在过河口/运河处不连续（例如 37.32–36.31 仅标
-## `river`，North Sea 口部也无 major_river），按 major_river 割不出单连通
-## 西岸，因此暂按 B 列带近似（B 列自东向西编号：B=1 东缘、B=35 西缘 →
-## B ≥ 30 算西岸）。误差：鲁尔三城中 B=31 的 Essen/Düsseldorf 等东岸格会被
-## 判成“河西”，待地图库河网补全后再按实际莱茵河格边收紧。
+func _rhine_pair_key(a: String, b: String) -> String:
+	return (a + "|" + b) if a < b else (b + "|" + a)
+
+
+## 莱茵河干流割线：取 33.31 所在 `major_river` 连通分量的全部格边。
+## 河上浮桥/道路仍带 major_river token，因此割线不会被桥断开。
+func _rhine_major_cut_edges(state) -> Dictionary:
+	var adj: Dictionary = {}
+	var seen_edges: Dictionary = {}
+	for raw in state.hexes:
+		var a := str(raw)
+		var h: Dictionary = state.hexes[raw]
+		for raw_nb in h.get("nb", []):
+			var b := str(raw_nb)
+			if b == "" or not state.hexes.has(b):
+				continue
+			var pk := _rhine_pair_key(a, b)
+			if seen_edges.has(pk):
+				continue
+			if not state.edge_kind(a, b).to_lower().contains("major_river"):
+				continue
+			seen_edges[pk] = true
+			if not adj.has(a):
+				adj[a] = []
+			if not adj.has(b):
+				adj[b] = []
+			adj[a].append(b)
+			adj[b].append(a)
+	if not adj.has(RHINE_ANCHOR_HEX):
+		return {}
+	var comp := {RHINE_ANCHOR_HEX: true}
+	var queue: Array = [RHINE_ANCHOR_HEX]
+	while not queue.is_empty():
+		var u := str(queue.pop_back())
+		for raw_v in adj.get(u, []):
+			var v := str(raw_v)
+			if not comp.has(v):
+				comp[v] = true
+				queue.append(v)
+	var cut := {}
+	for raw_u in comp:
+		var u := str(raw_u)
+		for raw_v in adj.get(u, []):
+			var v := str(raw_v)
+			if comp.has(v):
+				cut[_rhine_pair_key(u, v)] = true
+	return cut
+
+
+func _west_of_rhine_b_band_fallback(state) -> Dictionary:
+	var out := {}
+	for raw in state.hexes:
+		var h: Dictionary = state.hexes[raw]
+		if bool(h.get("playable", false)) and int(h.get("B", 99)) >= 30:
+			out[str(raw)] = true
+	return out
+
+
+## 按连续 `major_river` 干流割线从左岸种子洪水填充；只走可玩且属于
+## France/Luxembourg/Belgium/Netherlands/West Germany 的格。
+func _compute_west_of_rhine(state) -> Dictionary:
+	var cut := _rhine_major_cut_edges(state)
+	if cut.is_empty():
+		return _west_of_rhine_b_band_fallback(state)
+	var allowed := {}
+	for c in RHINE_WEST_COUNTRIES:
+		allowed[str(c)] = true
+	var west := {}
+	var queue: Array = []
+	for raw_seed in RHINE_WEST_SEEDS:
+		var s := str(raw_seed)
+		if not state.hexes.has(s):
+			continue
+		var hs: Dictionary = state.hexes[s]
+		if not bool(hs.get("playable", false)) or not allowed.has(str(hs.get("country", ""))):
+			continue
+		if not west.has(s):
+			west[s] = true
+			queue.append(s)
+	if queue.is_empty():
+		var best := ""
+		var best_b := -1
+		for raw in state.hexes:
+			var k := str(raw)
+			var hk: Dictionary = state.hexes[raw]
+			if not bool(hk.get("playable", false)) or not allowed.has(str(hk.get("country", ""))):
+				continue
+			var b := int(hk.get("B", 0))
+			if b > best_b:
+				best_b = b
+				best = k
+		if best != "":
+			west[best] = true
+			queue.append(best)
+	if queue.is_empty():
+		return _west_of_rhine_b_band_fallback(state)
+	while not queue.is_empty():
+		var u := str(queue.pop_back())
+		var hu: Dictionary = state.hexes[u]
+		for raw_v in hu.get("nb", []):
+			var v := str(raw_v)
+			if v == "" or west.has(v) or not state.hexes.has(v):
+				continue
+			var hv: Dictionary = state.hexes[v]
+			if not bool(hv.get("playable", false)):
+				continue
+			if not allowed.has(str(hv.get("country", ""))):
+				continue
+			if cut.has(_rhine_pair_key(u, v)):
+				continue
+			west[v] = true
+			queue.append(v)
+	if west.size() < 2:
+		return _west_of_rhine_b_band_fallback(state)
+	return west
+
+
+## 8.2 第 5 条「莱茵河以西」格集合（含 Switzerland/Sweden 之外的西岸五国可玩格）。
+## 结果按 state 实例缓存（以 hexes 数量作轻量失效判据）。
+func west_of_rhine_hex_set(state) -> Dictionary:
+	if state == null:
+		return {}
+	var sid: int = int(state.get_instance_id())
+	var n: int = int(state.hexes.size())
+	var c: Dictionary = _west_rhine_cache.get(sid, {})
+	if not c.is_empty() and int(c.get("hexes_n", -1)) == n:
+		return c.get("set", {})
+	var result: Dictionary = _compute_west_of_rhine(state)
+	_west_rhine_cache[sid] = {"hexes_n": n, "set": result}
+	return result
+
+
 func _west_of_rhine(hx: String, state) -> bool:
-	if not state.hexes.has(hx):
-		return false
-	var h: Dictionary = state.hexes[hx]
-	var b := int(h.get("B", 99))
-	return b >= 30
+	return west_of_rhine_hex_set(state).has(hx)
 
 
 # ---------------------------------------------------------------- 1962 CRT

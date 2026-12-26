@@ -276,20 +276,9 @@ func ferry_crossing_ends_movement() -> bool:
 	return true
 
 
-## 2.1e: a unit dropping into some terrain cannot move or road march this turn.
-## turn_no lets a scenario waive the rule on its opening turn.
-func landing_no_move(_hex_features: Dictionary, _turn_no: int = 0) -> bool:
-	return false
-
-
 ## 1.15b: does the work let engineers create temporary ferries?
 func has_engineer_ferries() -> bool:
 	return false
-
-
-## 1.15c: die range for a Bridging unit to complete its bridge (empty = no such units).
-func bridge_build_rolls() -> Array:
-	return []
 
 
 func exploitation_allowed(_weather: String) -> bool:
@@ -474,10 +463,6 @@ func attack_across_edge_multiplier(_kind: String, _weather: String) -> float:
 	return 1.0
 
 
-func is_reconstructable(_unit_def: Dictionary) -> bool:
-	return false
-
-
 func artillery_cap(_side: String, _weather: String, _roll: int) -> int:
 	return 0
 
@@ -549,12 +534,6 @@ func compute_vp(_state) -> Dictionary:
 	return {"vp": 0, "details": []}
 
 
-## VP adjustment for eliminated units. Work-specific because SCS works count
-## different loss categories. Return {"vp": int, "detail": String}.
-func vp_loss_adjustment(_eliminated: Array) -> Dictionary:
-	return {"vp": 0, "detail": ""}
-
-
 ## Scenario entries with an empty hex (off-map loss pool entries).
 func count_offmap_as_loss(_side: String, _entry: Dictionary) -> bool:
 	return false
@@ -614,10 +593,6 @@ func overrun_attack_multiplier(_terrain_names: Array, _tec: Dictionary) -> float
 
 func overrun_allowed_in_weather(_weather_name: String) -> bool:
 	return true
-
-
-func overrun_from_overstack_allowed() -> bool:
-	return false
 
 
 ## SCS 1.8 has no reconstruction system. A work that has one subscribes here;
@@ -841,8 +816,8 @@ func rolls_initiative() -> bool:
 	return false
 
 
-## 先手骰的德军加成；`side` 为空时按"德军"处理（兼容旧调用）。
-func initiative_german_bonus(_weather_name: String, _side: String = "") -> int:
+## 先手骰的按方加成；`side` 为空时按行动方处理。
+func initiative_bonus(_weather_name: String, _side: String = "") -> int:
 	return 0
 
 
@@ -918,14 +893,6 @@ func vp_color(side: String) -> Color:
 ## 基类 -1 = 本作没有这道门槛。
 func road_march_enemy_distance() -> int:
 	return -1
-
-
-
-
-## Work-specific reconstruction entry areas. Empty means
-## "any entry area of that side".
-func reconstruction_areas(_side: String) -> Array:
-	return []
 
 
 

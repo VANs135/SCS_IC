@@ -673,7 +673,7 @@ func _rebuild_barrage() -> void:
 		"/".join(state.terrain_names(barrage_target))], 8, C_MUTED))
 	if barrage_pending:
 		var note_text := "等待对手插入空袭（1.6b）" if barrage_pending_locked \
-			else "尚未掷骰；德军可用空军栏插入空袭（1.6b）"
+			else "尚未掷骰；对手可用空军栏插入空袭（1.6b）"
 		body.add_child(_label(note_text, 8, C_AMBER))
 	if barrage_candidates.is_empty() and barrage_air_picks.is_empty() \
 			and int((barrage_pending_aux as Dictionary).get("air", 0)) <= 0:

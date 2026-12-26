@@ -30,7 +30,6 @@ enum Phase { REINFORCEMENT, PRE_BARRAGE, ROAD_MARCH, MOVEMENT,
 const PHASE_BY_ID := {
 	"reinforcement": Phase.REINFORCEMENT,
 	"preBarrage": Phase.PRE_BARRAGE,
-	"germanBarrage": Phase.PRE_BARRAGE,
 	"roadMarch": Phase.ROAD_MARCH,
 	"movement": Phase.MOVEMENT,
 	"barrage": Phase.BARRAGE,
@@ -6923,11 +6922,6 @@ func vp_summary() -> String:
 		elif int(r["vp"]) <= int(t.get("max", 999)):
 			level = str(t.get("text", ""))
 			break
-	if level == "" and profile != null:
-		if bool(r.get("allied_win", false)):
-			level = side_name(profile.objective_side()) + "胜利"
-		elif bool(r.get("german_win", false)):
-			level = side_name(other_side(profile.objective_side())) + "胜利"
 	var text := "VP %d" % r["vp"]
 	if not r["details"].is_empty():
 		text += "（%s）" % "，".join(r["details"])
@@ -6948,7 +6942,7 @@ func _roll_initiative() -> void:
 	var rolls := {}
 	for side in sides:
 		rolls[str(side)] = initiative_rng.randi_range(1, 6) \
-			+ int(profile.initiative_german_bonus(weather, str(side)))
+			+ int(profile.initiative_bonus(weather, str(side)))
 	last_initiative = rolls
 	var s1 := str(sides[0])
 	var s2 := str(sides[1])

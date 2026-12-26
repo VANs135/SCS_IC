@@ -192,7 +192,7 @@ var track_window: PanelContainer
 var track_body: VBoxContainer
 var track_title: Label
 var _track_turn := 0
-## 3.2 爆桥：德军在盟军进入桥端时决定爆不爆，窗口只有桥计数器与两个按钮。
+## 3.2 爆桥：爆破方在对方进入桥端时决定爆不爆，窗口只有桥计数器与两个按钮。
 var bridge_window: PanelContainer
 var bridge_tex: TextureRect
 var bridge_title: Label
@@ -2591,8 +2591,8 @@ func _on_bridge_decision(blow: bool) -> void:
 	_refresh()
 
 
-## PVE 里德军由 AI 指挥时，爆桥这种即时决断不该弹窗等人：AI 一律炸桥，
-## 断掉盟军的路。玩家指挥德军（PVE 选德军或 P2P）时窗口留给玩家点。
+## PVE 里爆破方由 AI 指挥时，爆桥这种即时决断不该弹窗等人：AI 一律炸桥。
+## 玩家指挥爆破方（PVE 选该方或 P2P）时窗口留给玩家点。
 func _maybe_ai_bridge() -> void:
 	# 联机 PVE 的 AI 方爆桥由裁判代答（Flow.K_BRIDGE），本机不代打。
 	if state == null or not _is_pve() or _is_net():
@@ -2601,6 +2601,7 @@ func _maybe_ai_bridge() -> void:
 	var blast_side := str(state.profile.bridge_blast_side()) if state.profile != null else ""
 	if blast_side == "" or _viewer_side() == blast_side:
 		return
+	var actor := state.side_name(blast_side)
 	while not state.bridge_queue.is_empty():
 		var b: Dictionary = state.bridge_pending()
 		if b.is_empty():
@@ -2610,9 +2611,9 @@ func _maybe_ai_bridge() -> void:
 			break
 		var nm := str((r.get("bridge", {}) as Dictionary).get("name", ""))
 		if bool(r.get("destroyed", false)):
-			_toast("德军炸桥：%s" % nm)
+			_toast("%s炸桥：%s" % [actor, nm])
 		else:
-			_toast("德军爆破 %s，掷 %d，桥存留" % [nm, int(r.get("roll", 0))])
+			_toast("%s爆破 %s，掷 %d，桥存留" % [actor, nm, int(r.get("roll", 0))])
 
 
 func _fill_bridge_window() -> void:
@@ -2642,7 +2643,13 @@ func _fill_bridge_window() -> void:
 	var n := state.bridge_pending_count()
 	if n <= 0:
 		n = 1
-	bridge_hint.text = "盟军进入桥端" if n <= 1 else "盟军进入桥端（还有 %d 处）" % n
+	var enter_label := "进入方"
+	if blast_side != "":
+		var enter_side := state.other_side(blast_side)
+		if enter_side != "":
+			enter_label = state.side_name(enter_side)
+	bridge_hint.text = "%s进入桥端" % enter_label if n <= 1 \
+		else "%s进入桥端（还有 %d 处）" % [enter_label, n]
 
 
 func _build_reinf_window() -> void:
@@ -3394,8 +3401,11 @@ func _refresh_reinf_window() -> void:
 			var optional_row := HBoxContainer.new()
 			optional_row.add_theme_constant_override("separation", 3)
 			reinf_list.add_child(optional_row)
-			var enter_optional := _reinf_button("入场 · 德军 +%d VP" % int(c["vpCost"]),
-				Color(0.20, 0.36, 0.21))
+			var opt_side := str(batch.get("side", ""))
+			if opt_side == "":
+				opt_side = state.active_side
+			var enter_optional := _reinf_button("入场 · %s +%d VP" % [
+				state.side_name(opt_side), int(c["vpCost"])], Color(0.20, 0.36, 0.21))
 			enter_optional.pressed.connect(func(): _reinf_decide(idx, "enter"))
 			optional_row.add_child(enter_optional)
 			var decline := _reinf_button("放弃", Color(0.22, 0.22, 0.26))
@@ -3998,7 +4008,7 @@ func _weather_lines() -> Array:
 		"freeze":
 			return [
 				"大河封冻 · 渡河 2 MP，可跨河攻击（×0.5）",
-				"轴心装甲 / 侦察 攻防 ×0.5",
+				"装甲 / 侦察 攻防 ×0.5",
 				"炮击上限掷骰 · 空袭不限",
 			]
 		"mud":
@@ -5558,11 +5568,11 @@ func _on_hex_clicked(hx: String) -> void:
 	if _standing_pick_uid != "":
 		_try_standing_pick(hx)
 		return
-	# 1.6b：德军插入空袭期间，苏军盘面点击先停手，别在锁定期继续选点/移动。
+	# 1.6b：对方插入空袭期间，本机盘面点击先停手，别在锁定期继续选点/移动。
 	if _net_interrupt_blocks():
-		_toast("德军正在插入空袭（1.6b），等它结束")
+		_toast(_net_interrupt_text())
 		return
-	# 1.6b 炮击反应窗：已宣布未结算时，苏军只能点“结算炮击”，德军只能点空军栏插入。
+	# 1.6b 炮击反应窗：已宣布未结算时，行动方只能点“结算炮击”，插入方只能点空军栏插入。
 	if _is_net() and not _net_pending_barrage.is_empty() and not _air_mode:
 		if _net_pending_barrage_mine():
 			_toast("先结算已宣布的炮击")
@@ -5720,7 +5730,7 @@ func _on_hex_double_clicked(hx: String) -> void:
 	if state == null or state.game_over:
 		return
 	if _net_interrupt_blocks():
-		_toast("德军正在插入空袭（1.6b），等它结束")
+		_toast(_net_interrupt_text())
 		return
 	if _is_net() and not _net_pending_barrage.is_empty() and not _air_mode:
 		if _net_pending_barrage_mine():
@@ -6628,7 +6638,7 @@ func _on_action(action: String, _staff_checked := false) -> void:
 				else:
 					_net_submit("air_interrupt_end", {})
 			else:
-				_toast("德军正在插入空袭（1.6b），等它结束")
+				_toast(_net_interrupt_text())
 			return
 		if _is_net() and not _net_pending_barrage.is_empty():
 			if _net_pending_barrage_mine():
@@ -8744,7 +8754,7 @@ func _refresh() -> void:
 	board.overlay_supply = {} if state.setup_active else _supply_overlay()
 	board.setup_hexes = _setup_candidate_overlay() if state.setup_active else {}
 	board.setup_units = _setup_unit_highlight() if state.setup_active else _repl_highlight()
-	# 3.2 爆破判定：德军（或 PVE 里的德军 AI）在盟军进入桥端时决定。
+	# 3.2 爆破判定：爆破方（或 PVE 里爆破方的 AI）在对方进入桥端时决定。
 	_maybe_ai_bridge()
 	_fill_bridge_window()
 	board.highlights = {}
@@ -11050,6 +11060,13 @@ func _is_human_side(side: String) -> bool:
 	if local_side != "":
 		return side == local_side
 	return true
+
+
+## 1.6b：插入空袭方的提示文案（裁判态按 side_name 取，缺省泛称对手）。
+func _net_interrupt_text() -> String:
+	var s := str(_net_interrupt.get("side", ""))
+	var who := state.side_name(s) if state != null and s != "" else "对手"
+	return "%s正在插入空袭（1.6b），等它结束" % who
 
 
 ## 1.6b：裁判把行动权临时交给插入方；本机不是插入方时，盘面与结束阶段都先停手。

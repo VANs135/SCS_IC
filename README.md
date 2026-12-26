@@ -67,7 +67,8 @@ pwsh -File tools\check-master-discipline.ps1
 pwsh -File tools\check-series-provenance.ps1
 ```
 
-- IC 用例（`test_ic_*`）：work / crt / airwar / airwar_ui / ai_airwar / entry / landings / special_munitions / runup / runup_ui / options_ui / reinf_window / reinf_window_ui / window_fit / staff_portrait / home_side / odds_rank / map_tracks / map_col0 / battle_fx / residue（battle_fx / residue / home_side 守四作残壳不回潮与主菜单纯 IC 化）。
+- IC 用例（`test_ic_*`）：work / crt / airwar / airwar_ui / ai_airwar / ai_victory / citypoints / entry / landings / special_munitions / runup / runup_ui / options_ui / reinf_window / reinf_window_ui / window_fit / staff_portrait / home_side / odds_rank / map_tracks / map_col0 / battle_fx / residue（battle_fx / residue / home_side 守四作残壳不回潮与主菜单纯 IC 化）。
+- AI 判胜/简报：`scripts/works/ic/profile.gd` 的 `ai_victory` / `ai_brief` 覆盖 10.x cityPoints 与 8.x victoryReasons（柏林触发 + 五条理由 + 8.2a 海道）；`test_ic_ai_victory` 守战役计划层契约。
 - 通用 L1 用例只留了不依赖四作夹具的那些；四作残壳已清（程序内只剩 SCS 1.8 通规 + 铁幕一本），四作夹具的旧用例留在 `E:\Project_SCS\SCS` 那个程序里。
 
 ## IC 文本

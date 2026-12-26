@@ -215,6 +215,10 @@ const RUHR_HEXES := ["35.31", "34.31", "35.29"]
 const BORNHOLM_HEXES := ["53.5"]
 const COPENHAGEN_HEX := "57.11"
 const NORTH_SEA_PORTS := ["44.24", "47.24", "46.28", "58.22", "48.20", "50.19", "47.18", "47.26"]
+const NORTH_SEA_PORTS_NEEDED := 6
+const WEST_RHINE_HEXES_NEEDED := 3
+const COLLAPSE_REASON_IDS := ["natoNuclearRelease", "natoChemicalRelease",
+	"northernSeaLanes", "ruhr", "westOfRhine"]
 
 
 ## 8.1 / 8.2 原文「WP units currently occupy」：只看此刻格内有没有存活的 WP 单位，
@@ -256,7 +260,7 @@ func collapse_reasons(state, _berlin_hexes: Array, mun = null) -> Array:
 			ruhr_ok = false
 	out.append({"id": "ruhr", "label": "埃森 + 杜塞尔多夫 + 多特蒙德 全为 WP 占领", "ok": ruhr_ok})
 	out.append({"id": "westOfRhine", "label": "莱茵河以西 ≥3 格被 WP 非空移进击单位占据",
-		"ok": _west_of_rhine_hexes(state) >= 3})
+		"ok": _west_of_rhine_hexes(state) >= WEST_RHINE_HEXES_NEEDED})
 	return out
 
 
@@ -268,9 +272,8 @@ func collapse_reason_count(state, berlin_hexes: Array, mun = null) -> int:
 	return n
 
 
-## 8.2a Northern Sea Lanes Threatened：Bornholm 岛（53.5）在 WP 手（岛上无 NATO、
-## ≥1 WP）+ Copenhagen（只算 57.11）被 WP 占 + 北岸 8 港占任意 6 个。
-func _sea_lanes_threatened(state, mun) -> bool:
+## 8.2a Bornholm 岛（53.5）：岛上无 NATO 单位、至少 1 个 WP 单位。
+func bornholm_wp_controlled(state) -> bool:
 	var has_wp := false
 	var has_nato := false
 	for hx in BORNHOLM_HEXES:
@@ -278,15 +281,30 @@ func _sea_lanes_threatened(state, mun) -> bool:
 			has_wp = true
 		if not state.hex_units_side(str(hx), "nato").is_empty():
 			has_nato = true
-	if has_nato or not has_wp:
+	return has_wp and not has_nato
+
+
+## 8.2a WP 占据的北岸 8 港（含 8.3 核袭占格），返回满足条件的格键列表。
+func sea_lane_ports_held(state, mun = null) -> Array:
+	var out: Array = []
+	for hx in NORTH_SEA_PORTS:
+		if wp_held_hex(state, str(hx), mun):
+			out.append(str(hx))
+	return out
+
+
+## 8.2a Northern Sea Lanes Threatened：Bornholm 岛在 WP 手 + Copenhagen（57.11）
+## 被 WP 占 + 北岸 8 港占任意 6 个。
+func _sea_lanes_threatened(state, mun) -> bool:
+	if not bornholm_wp_controlled(state):
 		return false
 	if not wp_held_hex(state, COPENHAGEN_HEX, mun):
 		return false
-	var held := 0
-	for hx in NORTH_SEA_PORTS:
-		if wp_held_hex(state, str(hx), mun):
-			held += 1
-	return held >= 6
+	return sea_lane_ports_held(state, mun).size() >= NORTH_SEA_PORTS_NEEDED
+
+
+func west_of_rhine_hexes(state) -> int:
+	return _west_of_rhine_hexes(state)
 
 
 ## 8.2 第 5 条：非空移、可进击的 WP 单位所占的莱茵河以西「格」数（按格计，不按单位计）。

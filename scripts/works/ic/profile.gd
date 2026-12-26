@@ -6,9 +6,8 @@ extends WorkProfile
 ## really differ from the SCS 1.8 baseline live here; scenario numbers and years
 ## come from the data pack, never hardcoded.
 ##
-## Staged (data registered, dedicated executors/windows not yet built): air-war
-## mission boxes + potential loss, nuclear/chemical strikes, amphibious/airborne
-## landings, Run-Up per-stack continuation die UI, category entry selection.
+## IC-specific executors/windows: air war (7.3/7.4), nuclear/chemical (7.5),
+## amphibious/airborne landings (7.6/2.3b), Run-Up (6.0e/f), category entry (5.3) and 9.1 POMCUS.
 
 const WORK_ID := "iron-curtain"
 const STACK_LIMIT := 2
@@ -1660,6 +1659,307 @@ func _victory_winner_side(v: Dictionary) -> String:
 	if w.contains("soviet") or w.contains("warsaw") or w == "wp":
 		return "wp"
 	return "nato"
+
+
+## ---------------------------------------------------------------- AI 判胜 / 简报
+## 战役计划层（AiCampaignPlanner）与评估器（AiEvaluator）共用：
+## - 10.x cityPoints：胜利方需实际单位占据 need 个城市格（每格 1 分，不按 control）；
+## - 8.x victoryReasons：WP 占满柏林四格 + ≥1 条 8.2 胜利理由取得崩溃检定资格，
+##   每战争回合末 WP 掷 1d6 ≤ 当前理由数则 NATO 崩溃；撑过第 10 战争回合 NATO 胜。
+## 返回的 paths[].met 始终表示 path.side 是否达成该路径；win_plans 同时给出双方计划。
+func ai_victory(state, side: String) -> Dictionary:
+	if state == null:
+		return {}
+	var sc = state.scenario if state.scenario is Dictionary and not state.scenario.is_empty() else scenario
+	if not (sc is Dictionary) or (sc as Dictionary).is_empty():
+		return {}
+	var v = (sc as Dictionary).get("victory", {})
+	if not (v is Dictionary):
+		return {}
+	var vtype := str((v as Dictionary).get("type", ""))
+	if vtype == "cityPoints":
+		return _ai_victory_city(state, side, sc, v)
+	if vtype == "victoryReasons":
+		return _ai_victory_reasons(state, side, sc, v)
+	return {}
+
+
+func _ai_victory_city(state, side: String, sc: Dictionary, v: Dictionary) -> Dictionary:
+	var winner_side := _victory_winner_side(v)
+	var other_side := "wp" if winner_side == "nato" else "nato"
+	var need := int(v.get("need", 1))
+	var locs: Array = v.get("locations", []) if v.get("locations", []) is Array else []
+	var ids: Array = []
+	var paths: Array = []
+	var total := 0
+	var count := 0
+	for loc in locs:
+		if not (loc is Dictionary):
+			continue
+		var lname := str(loc.get("name", "?"))
+		var hexes: Array = loc.get("hexes", []) if loc.get("hexes", []) is Array else []
+		for raw in hexes:
+			var hx := str(raw)
+			if not state.hexes.has(hx):
+				continue
+			total += 1
+			var met: bool = not state.hex_units_side(hx, winner_side).is_empty()
+			if met:
+				count += 1
+			var pid := "city:" + hx
+			ids.append(pid)
+			paths.append({"id": pid, "label": "%s %s" % [lname, hx],
+				"side": winner_side, "hexes": [hx], "weight": 1.0,
+				"kind": "city_hex", "win": true, "met": met})
+	if total <= 0:
+		return {}
+	var of := int(v.get("of", total))
+	if of <= 0:
+		of = total
+	need = clampi(need, 1, total)
+	var last_turn: int = int(sc.get("lastTurn", state.turn))
+	var remaining: int = maxi(0, last_turn - int(state.turn) + 1)
+	var city_plan := {"id": "city_points", "owner": winner_side, "side": winner_side,
+		"label": "%s 占 %d/%d 个城市格（每格 1 分）" % [side_name(winner_side), need, of],
+		"mode": "count", "count": need, "requires": ids,
+		"tier": 2, "latest_turn": last_turn}
+	var deny_plan := {"id": "deny_city_points", "owner": other_side, "side": other_side,
+		"label": "阻止 %s 占满 %d/%d 个城市格（守住至多 %d 格）" % [
+			side_name(winner_side), need, of, need - 1],
+		"mode": "all", "negate_plans": ["city_points"],
+		"tier": 2, "latest_turn": last_turn}
+	var score: int = count if side == winner_side else -count
+	var bands: Array = []
+	if side == winner_side:
+		bands = [
+			{"min": -999, "max": need - 1,
+				"text": "未达标（占 %d/%d）→ 对手守住" % [count, of]},
+			{"min": need, "max": 999,
+				"text": "达标：占 %d/%d → %s 胜" % [count, of, side_name(side)]},
+		]
+	else:
+		bands = [
+			{"min": -999, "max": -need,
+				"text": "%s 已达标（占 %d/%d）→ 对手胜" % [side_name(winner_side), count, of]},
+			{"min": -(need - 1), "max": 999,
+				"text": "守住：%s 未达 %d 格 → %s 胜" % [
+					side_name(winner_side), need, side_name(side)]},
+		]
+	var notes: Array = [
+		"胜利方 %s 需用实际单位占据 %d/%d 个城市格（每个城市格 1 分，不按 control）" % [
+			side_name(winner_side), need, of],
+		"己方 %s：%s" % [side_name(side),
+			"推进并守住城市格直至达标" if side == winner_side \
+				else "守住至多 %d 个城市格，使对手达不到 %d 格" % [need - 1, need]],
+	]
+	return {"source": "ic", "side": side, "victoryType": "cityPoints",
+		"winner_side": winner_side, "score": score, "vp": count, "count": count,
+		"need": need, "of": of, "bands": bands, "paths": paths,
+		"win_plans": [city_plan, deny_plan], "last_turn": last_turn,
+		"remaining_turns": remaining, "notes": notes}
+
+
+func _ai_victory_reasons(state, side: String, sc: Dictionary, v: Dictionary) -> Dictionary:
+	var berlin: Array = v.get("berlinTriggerHexes", []) if v.get("berlinTriggerHexes", []) is Array else []
+	var reason_items: Array = rules.collapse_reasons(state, berlin, munitions)
+	var rmap := {}
+	var rlabels := {}
+	for item in reason_items:
+		if item is Dictionary:
+			var rid := str(item.get("id", ""))
+			rmap[rid] = bool(item.get("ok", false))
+			rlabels[rid] = str(item.get("label", rid))
+	var paths: Array = []
+	var berlin_ids: Array = []
+	var berlin_met_n := 0
+	for raw in berlin:
+		var hx := str(raw)
+		if not state.hexes.has(hx):
+			continue
+		var met: bool = rules.wp_occupies_hex(state, hx)
+		if met:
+			berlin_met_n += 1
+		var bid := "berlin:" + hx
+		berlin_ids.append(bid)
+		paths.append({"id": bid, "label": "柏林 " + hx, "side": "wp", "hexes": [hx],
+			"weight": 2.2, "kind": "city_hex", "win": true, "met": met})
+	var berlin_all: bool = not berlin_ids.is_empty() and berlin_met_n == berlin_ids.size()
+	paths.append({"id": "berlin_trigger", "label": "WP 占据柏林全部 %d 格" % berlin_ids.size(),
+		"side": "wp", "hexes": [], "weight": 3.0, "kind": "win_all", "met": berlin_all})
+	# 8.2 五条理由：战略 2 条不可直接踩点，地理 3 条给出目标格。
+	var nuke_ok := bool(rmap.get("natoNuclearRelease", false))
+	paths.append({"id": "reason:natoNuclearRelease",
+		"label": str(rlabels.get("natoNuclearRelease", "NATO 核释放而 WP 未核释放")),
+		"side": "wp", "hexes": [], "weight": 1.0, "kind": "strategic", "met": nuke_ok})
+	var chem_ok := bool(rmap.get("natoChemicalRelease", false))
+	paths.append({"id": "reason:natoChemicalRelease",
+		"label": str(rlabels.get("natoChemicalRelease", "NATO 化释放而 WP 未化释放")),
+		"side": "wp", "hexes": [], "weight": 1.0, "kind": "strategic", "met": chem_ok})
+	for raw in rules.RUHR_HEXES:
+		var hx := str(raw)
+		if not state.hexes.has(hx):
+			continue
+		paths.append({"id": "ruhr:" + hx, "label": "鲁尔 " + hx, "side": "wp",
+			"hexes": [hx], "weight": 1.4, "kind": "city_hex", "win": true,
+			"met": rules.wp_held_hex(state, hx, munitions)})
+	paths.append({"id": "reason:ruhr", "label": str(rlabels.get("ruhr", "鲁尔三城全为 WP 占领")),
+		"side": "wp", "hexes": [], "weight": 1.6, "kind": "win_all",
+		"met": bool(rmap.get("ruhr", false))})
+	# 8.2a 海道：Bornholm + Copenhagen + 北岸八港中任意 6 个。
+	var born_hexes: Array = []
+	for raw in rules.BORNHOLM_HEXES:
+		if state.hexes.has(str(raw)):
+			born_hexes.append(str(raw))
+	var born_ok: bool = rules.bornholm_wp_controlled(state)
+	paths.append({"id": "sealanes:bornholm", "label": "博恩霍姆岛在 WP 手（无 NATO、至少 1 WP）",
+		"side": "wp", "hexes": born_hexes, "weight": 1.0, "kind": "island",
+		"win": true, "met": born_ok})
+	var cop_hx: String = str(rules.COPENHAGEN_HEX)
+	var cop_ok := false
+	if state.hexes.has(cop_hx):
+		cop_ok = rules.wp_held_hex(state, cop_hx, munitions)
+		paths.append({"id": "sealanes:copenhagen", "label": "哥本哈根 " + cop_hx,
+			"side": "wp", "hexes": [cop_hx], "weight": 1.2, "kind": "city_hex",
+			"win": true, "met": cop_ok})
+	var port_hexes: Array = []
+	for raw in rules.NORTH_SEA_PORTS:
+		if state.hexes.has(str(raw)):
+			port_hexes.append(str(raw))
+	var held_ports: Array = rules.sea_lane_ports_held(state, munitions)
+	var ports_ok: bool = held_ports.size() >= rules.NORTH_SEA_PORTS_NEEDED
+	paths.append({"id": "sealanes:ports",
+		"label": "北岸八港占任意 %d 个（当前 %d）" % [rules.NORTH_SEA_PORTS_NEEDED, held_ports.size()],
+		"side": "wp", "hexes": port_hexes, "weight": 0.9, "kind": "win_count",
+		"count": rules.NORTH_SEA_PORTS_NEEDED, "met": ports_ok})
+	paths.append({"id": "reason:sea_lanes",
+		"label": str(rlabels.get("northernSeaLanes", "Northern Sea Lanes 受威胁（8.2a）")),
+		"side": "wp", "hexes": [], "weight": 1.8, "kind": "win_all",
+		"met": bool(rmap.get("northernSeaLanes", false))})
+	# 8.2 第 5 条：莱茵河以西 ≥3 格（按当前规则近似区 B≥30，目标格取 B=30 河西带）。
+	var west_count: int = rules.west_of_rhine_hexes(state)
+	var west_hexes: Array = _ai_west_of_rhine_targets(state)
+	paths.append({"id": "reason:westOfRhine",
+		"label": "%s（当前 %d 格）" % [str(rlabels.get("westOfRhine", "莱茵河以西 ≥3 格")), west_count],
+		"side": "wp", "hexes": west_hexes, "weight": 1.3, "kind": "area",
+		"win": true, "met": bool(rmap.get("westOfRhine", false))})
+	var reason_list: Array = ["natoNuclearRelease", "natoChemicalRelease", "ruhr", "northernSeaLanes", "westOfRhine"]
+	var reason_ids: Array = []
+	var reason_count := 0
+	for rid in reason_list:
+		reason_ids.append("reason:" + str(rid))
+		if bool(rmap.get(str(rid), false)):
+			reason_count += 1
+	var any_reason: bool = reason_count >= 1
+	paths.append({"id": "any_reason",
+		"label": "至少取得 1 个 Victory Reason（当前 %d/5）" % reason_count,
+		"side": "wp", "hexes": [], "weight": 2.0, "kind": "win_any", "met": any_reason})
+	var war_turns: int = int(v.get("warTurns", 0))
+	if war_turns <= 0:
+		war_turns = war_turn_cap()
+	var last_turn: int = int(sc.get("lastTurn", state.turn))
+	var remaining: int = maxi(0, last_turn - int(state.turn) + 1)
+	var wp_plan := {"id": "wp_collapse", "owner": "wp", "side": "wp",
+		"label": "占满柏林四格并取得 ≥1 个 Victory Reason；战争回合末掷 1d6 ≤ 理由数则 NATO 崩溃",
+		"mode": "all", "requires": ["berlin_trigger", "any_reason"],
+		"tier": 2, "latest_turn": last_turn}
+	var nato_plan := {"id": "nato_survive", "owner": "nato", "side": "nato",
+		"label": "阻止 WP 取得崩溃检定条件；撑过战争第 %d 回合结束仍未崩溃 → NATO 胜" % war_turns,
+		"mode": "all", "negate_plans": ["wp_collapse"],
+		"tier": 2, "latest_turn": last_turn}
+	# 11 分制：理由各 2 分 + 柏林全占 1 分；≥3 即具备崩溃检定资格。
+	var progress: int = reason_count * 2 + (1 if berlin_all else 0)
+	var score: int = progress if side == "wp" else -progress
+	var bands: Array = []
+	if side == "wp":
+		bands = [
+			{"min": -999, "max": 2,
+				"text": "未具备崩溃检定资格（柏林 %d/%d，理由 %d/5）" % [
+					berlin_met_n, berlin_ids.size(), reason_count]},
+			{"min": 3, "max": 999,
+				"text": "已具备崩溃检定资格（柏林全占 + %d 条理由）；回合末掷 1d6 ≤ %d → NATO 崩溃" % [
+					reason_count, reason_count]},
+		]
+	else:
+		bands = [
+			{"min": -999, "max": -3,
+				"text": "WP 已具备崩溃检定资格（柏林全占 + %d 条理由）；撑住回合末掷骰" % reason_count},
+			{"min": -2, "max": 999,
+				"text": "WP 尚未具备崩溃检定资格（柏林 %d/%d，理由 %d/5）" % [
+					berlin_met_n, berlin_ids.size(), reason_count]},
+		]
+	var notes: Array = [
+		"8.1：WP 必须用实际单位占据柏林全部四格，才有资格做 NATO 崩溃检定",
+		"8.2：WP 需至少取得 1 条 Victory Reason；每战争回合末掷 1d6，骰点 ≤ 当回合理由数 → NATO 崩溃（WP 胜）",
+		"8.2：理由按当回合实时状态计（NATO 核/化释放而 WP 未释放、海道受威胁、鲁尔三城、河西 ≥3 格）",
+		"NATO 撑过战争第 %d 回合结束仍未崩溃 → NATO 胜" % war_turns,
+	]
+	return {"source": "ic", "side": side, "victoryType": "victoryReasons",
+		"winner_side": "", "score": score, "vp": reason_count,
+		"reasons_count": reason_count, "reason_ids": reason_ids,
+		"berlin_held": berlin_all, "berlin_occupied": berlin_met_n,
+		"berlin_hexes": berlin_ids.size(), "collapse_ready": berlin_all and reason_count >= 1,
+		"bands": bands, "paths": paths, "win_plans": [wp_plan, nato_plan],
+		"last_turn": last_turn, "remaining_turns": remaining,
+		"war_turns": war_turns, "notes": notes}
+
+
+func _ai_add_target(targets: Array, seen: Dictionary, hx: String, weight: float, label: String) -> void:
+	if hx == "":
+		return
+	if seen.has(hx):
+		var idx := int(seen[hx])
+		if idx >= 0 and idx < targets.size():
+			var t: Dictionary = targets[idx]
+			if weight > float(t.get("weight", 0.0)):
+				t["weight"] = weight
+		return
+	seen[hx] = targets.size()
+	targets.append({"hex": hx, "weight": maxf(0.5, weight), "label": label})
+
+
+## 河西目标带：当前规则近似区为 B≥30，取最靠近河线的 B=30 可玩格（排除中立国）作 AI 目标。
+func _ai_west_of_rhine_targets(state) -> Array:
+	var out: Array = []
+	var fallback: Array = []
+	for raw in state.hexes:
+		var hx := str(raw)
+		var h: Dictionary = state.hexes[raw]
+		if not bool(h.get("playable", false)) or _is_forbidden_country(state, hx):
+			continue
+		var b := int(h.get("B", 0))
+		if b < 30:
+			continue
+		if b == 30:
+			out.append(hx)
+		elif fallback.size() < 40:
+			fallback.append(hx)
+	if out.is_empty():
+		out = fallback
+	out.sort()
+	return out
+
+
+func ai_brief(state, side: String) -> Dictionary:
+	var v: Dictionary = ai_victory(state, side)
+	if v.is_empty():
+		return {}
+	var targets: Array = []
+	var seen := {}
+	for p in v.get("paths", []):
+		if not (p is Dictionary):
+			continue
+		var label := str(p.get("label", ""))
+		for raw in p.get("hexes", []):
+			var hx := str(raw)
+			if state.hexes.has(hx):
+				_ai_add_target(targets, seen, hx, float(p.get("weight", 1.0)), label)
+	var plans: Array = []
+	for p in v.get("win_plans", []):
+		if p is Dictionary and str(p.get("owner", "")) == side:
+			plans.append({"id": str(p.get("id", "")), "side": side,
+				"label": str(p.get("label", ""))})
+	return {"source": "ic", "targets": targets,
+		"notes": v.get("notes", []), "plans": plans}
 
 
 # ---------------------------------------------------------------- victory

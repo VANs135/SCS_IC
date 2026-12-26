@@ -213,6 +213,8 @@ var _weather_touch_was_open := false
 var toast: PanelContainer
 var toast_label: Label
 var toast_timer: Timer
+## 专规掷骰/事件提示排队，前一条消失后再弹下一条。
+var _notice_queue: Array[String] = []
 
 ## Board overlays the player can switch on/off from the tool bar.
 var show_zoc := false
@@ -610,6 +612,7 @@ func _ready() -> void:
 	_reload_work_markers()
 	board.turn_marker_textures = turn_markers
 	state.fx_event.connect(_on_fx_event)
+	state.notice_event.connect(_on_notice)
 	board.hex_clicked.connect(_on_hex_clicked)
 	board.hex_double_clicked.connect(_on_hex_double_clicked)
 	board.hex_long_pressed.connect(_on_hex_long_pressed)
@@ -4136,7 +4139,7 @@ func _build_toast() -> void:
 	toast_timer = Timer.new()
 	toast_timer.one_shot = true
 	toast_timer.wait_time = 2.6
-	toast_timer.timeout.connect(func(): toast.visible = false)
+	toast_timer.timeout.connect(_on_toast_timeout)
 	add_child(toast_timer)
 
 
@@ -4151,6 +4154,27 @@ func _toast(text_value: String) -> void:
 	if _track_hint != null and _track_hint.visible:
 		_refresh_track_hint()
 	toast_timer.start()
+
+
+## 盘面即时提示（专规掷骰/事件结果）：一条一条弹，别让后一条盖掉前一条。
+func _on_notice(text_value: String, title: String) -> void:
+	var line := text_value if title == "" else "%s：%s" % [title, text_value]
+	_notice_queue.append(line)
+	if toast == null or not toast.visible:
+		_show_next_notice()
+
+
+func _show_next_notice() -> void:
+	if _notice_queue.is_empty():
+		return
+	_toast(_notice_queue.pop_front())
+
+
+func _on_toast_timeout() -> void:
+	if toast != null:
+		toast.visible = false
+	if not _notice_queue.is_empty():
+		_show_next_notice()
 
 
 ## 3.3 / 5.x：OOA 的地面增援在本方增援阶段自动进场，随手提示一下落哪。

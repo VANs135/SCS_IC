@@ -213,6 +213,8 @@ func finish_stack(state) -> Dictionary:
 			state.unit_state[uid]["moved"] = false
 	state.log_event("Run-Up 续掷骰：%s 骰 %d（%s）→ %s" % [state.side_name(side), roll, label,
 		"本方移动阶段结束" if ended else "可再动任一堆或宣布结束"])
+	state.push_notice("续掷骰 %d：%s" % [roll,
+		"本方移动阶段结束（6.0f）" if ended else "可再动任一堆或宣布结束"], "6.0f 续掷骰")
 	state.invalidate_zoc()
 	return {"ok": true, "roll": roll, "ended": ended, "side": side}
 

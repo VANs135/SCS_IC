@@ -50,12 +50,15 @@ alternateSetupNote/errataApplied/errataAppliedViaInherit/victoryNote/firstSideNo
 - 流程/堆叠/ZOC/移动/战斗/撤退/推进/进击/补给/VP/回合轨/增援窗/撤销与存档快照。
 - 两段/通用界面：主菜单、设置、盘面、操作手册、参谋本地对话与立绘、盒轨标记（`map_box_marks` 按
   state 落 TURN / TENSION / WEATHER / AIRSUP 四轨）、五扇 IC 浮窗（`airbox/spec/land/ic_opt/runup`，按内容收紧）。
+- 盘面即时提示通道：`GameState.push_notice(text, title)` → `notice_event(text, title)` → `app.gd::_on_notice`
+  逐条弹顶部 toast（`_notice_queue` 排队，前一条到点后弹下一条）；与 `state.notice`（一次性拦截原因、
+  联机错误 detail）分开，不进日志、不参与规则。作品层只管在掷骰处调用。
 - 主菜单纯 IC 化（北约/华约卡、PVE 选边、版本行 Godot 4.8）。
 
 ### IC 作品层（`scripts/works/ic/`）
 - `profile.gd`：侧别/配色、堆叠 2（commando/air 豁免）、Run-Up 阶段门控、紧张度掷骰+6.3 开战、
   顶栏时间/天气芯片 3.2（Run-Up「Run-Up N · 紧张度 N · 天气 晴朗」/ 战争回合「战争回合 N/10 · 天气 浓汤/晴朗」，
-  悬停与点开列出 3.2 效果）、
+  悬停与点开列出 3.2 效果）、专规掷骰盘面提示（3.2 天气骰 / 6.1 紧张度骰 / 6.3 开战 / 8.2 崩溃检定 / 7.5d 入核化格），
   战争回合 NATO 崩溃检定 8.1、地形 MP/道路年份/渡口/柏林/禁入国、多地形取最高、空移、
   1945 简式补给 DRM、VP（城市分/崩溃理由）、增援入口 5.3/9.1/POMCUS/2.3b 选项、map_box_marks、
   work_state 快照、AI 判胜 `ai_victory` / 简报 `ai_brief`。
@@ -66,7 +69,7 @@ alternateSetupNote/errataApplied/errataAppliedViaInherit/victoryNote/firstSideNo
 - `airwar.gd`：7.3 空战四步 + 7.4 地面打击（五盒名册、热座保密指派、空优/潜在损失/损失结算/Recovery/增援）。
 - `munitions.gd`：7.5 核化/化学释放、打击、标记、7.5d 进场检定与回合末移除 Chem。
 - `landings.gd`：7.6 / 2.3b Special Assets Box 空降/两栖登陆、5.1a 堆叠口径、空优门控。
-- `runup.gd`：6.0–6.3 逐堆移动+续掷骰 6.0f、整备 6.2a、6.0c 铁幕限制、6.1 紧张度轨、6.3 开战。
+- `runup.gd`：6.0–6.3 逐堆移动+续掷骰 6.0f（结果弹盘面提示）、整备 6.2a、6.0c 铁幕限制、6.1 紧张度轨、6.3 开战。
 
 ### IC 数据（`data/works/ic/`）
 - `map.json` / `units.json`（1038 战斗单位）/ 8 本 `scenario_10_*.json` / 10 套图表 /

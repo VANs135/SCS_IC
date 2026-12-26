@@ -5,6 +5,10 @@ extends RefCounted
 ## 无监听者（headless 测试/AI/模拟）时不产生任何副作用，也不参与规则计算。
 signal fx_event(kind: String, payload: Dictionary)
 
+## 盘面即时提示：专规掷骰/事件的「结果已出」通知（作品层调用 push_notice() 发出），
+## UI 只负责弹一条短提示；无监听者（headless 测试/AI/模拟）时无副作用，不参与规则。
+signal notice_event(text: String, title: String)
+
 ## 结算进行中时标记来源，供表现层把「单位破裂」对齐到对应弹着点。
 var _fx_elim_cause := ""
 
@@ -7602,4 +7606,27 @@ func apply_log_updates(lines: Array, reset: bool = false) -> void:
 
 func log_text(full: bool = false) -> String:
 	return "\n".join(all_log_lines if full else log_lines)
+
+
+## 盘面即时提示：作品层的专规掷骰/事件结果（天气骰、紧张度骰、开战、崩溃检定、
+## 核化格入格掷骰…）。与 phase_end_block 的 `notice`（一次性拦截原因，联机还当
+## 错误 detail 用）分开，避免互相覆盖。只做提示，不参与任何规则计算。
+const NOTICE_QUEUE_MAX := 24
+var notice_queue: Array[Dictionary] = []
+
+
+func push_notice(text: String, title: String = "") -> void:
+	if text == "":
+		return
+	notice_queue.append({"text": text, "title": title, "turn": turn})
+	if notice_queue.size() > NOTICE_QUEUE_MAX:
+		notice_queue.pop_front()
+	notice_event.emit(text, title)
+
+
+## 取走并清空队列（UI 逐条弹；无监听者时由测试/模拟读取）。
+func take_notices() -> Array:
+	var out := notice_queue.duplicate()
+	notice_queue.clear()
+	return out
 

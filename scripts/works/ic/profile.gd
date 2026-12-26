@@ -403,6 +403,9 @@ func on_turn_begin(state) -> void:
 	weather_state = str(w.get("weather", "Fair"))
 	state.log_event("战争回合 %d 天气：%s（骰 %d）" % [
 		war_turn, "Soup 浓汤" if weather_state == "Soup" else "Fair 晴朗", int(w.get("roll", 0))])
+	state.push_notice("天气骰 %d → %s" % [int(w.get("roll", 0)),
+		"浓汤 Soup：仅标 W 的全天候飞机可用、禁止空降" if weather_state == "Soup"
+		else "晴朗 Fair：全部空军可用、可空降"], "3.2 天气")
 	var back: Array = airwar.reinforce(war_turn)
 	if not back.is_empty():
 		state.log_event("空战：Recovery 归队 %d 架（%s）" % [back.size(), ", ".join(back)])
@@ -578,9 +581,12 @@ func special_finish_side(state, side: String) -> Dictionary:
 func special_enter(state, uid: String, hx: String) -> void:
 	var out: Array = munitions.enter_hex(state, uid, hx)
 	for e in out:
+		var kind_zh := "核" if str(e.get("kind", "")) == "nuclear" else "化学"
+		var res_zh := "一步损失" if str(e.get("result", "")) == "step" else "无损失"
 		state.log_event("7.5d %s 进入 %s（%s 标记）骰 %d → %s" % [
-			state.unit_name(uid), hx, "核" if str(e.get("kind", "")) == "nuclear" else "化学",
-			int(e.get("roll", 0)), "一步损失" if str(e.get("result", "")) == "step" else "无损失"])
+			state.unit_name(uid), hx, kind_zh, int(e.get("roll", 0)), res_zh])
+		state.push_notice("%s 进入 %s（%s 标记）骰 %d → %s" % [
+			state.unit_name(uid), hx, kind_zh, int(e.get("roll", 0)), res_zh], "7.5d 核化格")
 
 
 func on_unit_arrived(state, uid: String, to_hx: String) -> void:
@@ -1201,6 +1207,8 @@ func on_player_turn_end(state, side: String) -> void:
 			var before := tension
 			tension = rules.tension_next(tension, roll)
 			state.log_event("Run-Up %d 结束：紧张度骰 %d，%d→%d" % [runup_turn, roll, before, tension])
+			state.push_notice("紧张度骰 %d：紧张度 %d → %d（满 5 即开战）" % [roll, before, tension],
+				"6.1 紧张度")
 			if tension >= 5:
 				_outbreak(state)
 			else:
@@ -1236,6 +1244,8 @@ func _outbreak(state) -> void:
 		% [int(r.get("placed", 0)), int(r.get("groups", 0))]
 		+ "战争增援重排 %d 批、回合标记重置为战争回合 1（末回合 %d）" % [
 			int(r.get("retimed", 0)), int(r.get("lastTurn", 0))])
+	state.push_notice("紧张度达 5：战争爆发（6.3），剩余 Run-Up 增援落地 %d 个" % int(r.get("placed", 0)),
+		"6.3 开战")
 	# 6.3 之后 7.0 全部生效：空战/特种弹药/登陆/天气从第一个战争回合起按 1.4 跑。
 
 
@@ -1262,8 +1272,12 @@ func _collapse_check(state) -> void:
 		collapse_roll = roll
 		collapse_reasons = reasons
 		state._log("NATO 崩溃（骰 %d ≤ 理由 %d）：华约胜。" % [roll, reasons])
+		state.push_notice("崩溃检定骰 %d ≤ 胜利理由 %d：NATO 崩溃，华约胜（8.2）" % [roll, reasons],
+			"8.2 崩溃检定")
 	else:
 		state._log("NATO 崩溃检定失败（骰 %d > 理由 %d）。" % [roll, reasons])
+		state.push_notice("崩溃检定骰 %d > 胜利理由 %d：未崩溃，继续" % [roll, reasons],
+			"8.2 崩溃检定")
 
 
 # ---------------------------------------------------------------- work state snapshot

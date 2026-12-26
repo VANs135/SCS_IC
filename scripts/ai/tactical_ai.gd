@@ -543,40 +543,6 @@ func _pick_drop_option(options: Array, uid := "") -> String:
 	return best if best != "" else str(options[0])
 
 
-func _step_ins_airdrop() -> Dictionary:
-	if state == null or state.phase != GameState.Phase.AIR_DROP:
-		return {}
-	if state.airdrop_mod == null:
-		return {}
-	var pending: Dictionary = state.airdrop_pending()
-	if not pending.is_empty():
-		var options: Array = pending.get("options", [])
-		if options.is_empty():
-			return {}
-		var pick := _pick_drop_option(options,str(pending.get("uid","")))
-		var fixed: Dictionary = state.airdrop_confirm_adjust(pick)
-		if not bool(fixed.get("ok", false)) and pick != str(options[0]):
-			pick = str(options[0])
-			fixed = state.airdrop_confirm_adjust(pick)
-		if bool(fixed.get("ok", false)):
-			counts["air"] += 1
-			log_lines.append("空降修正 %s → %s" % [
-				state.unit_name(str(pending.get("uid", ""))), pick])
-			return {"acted": true}
-		return {}
-	for row in state.airdrop_rows():
-		for uid in row.get("units", []):
-			var can: Dictionary = state.airdrop_can_drop(str(uid))
-			if not bool(can.get("ok", false)):
-				continue
-			var res: Dictionary = state.airdrop_drop(str(uid))
-			if bool(res.get("ok", false)):
-				counts["air"] += 1
-				log_lines.append("空降 %s" % state.unit_name(str(uid)))
-				return {"acted": true}
-	return {}
-
-
 # ------------------------------------------------------------------ 增援落点
 ## 多格入口：用目标拉力 + 行军营（远离敌军且接公路）挑能容纳整组的入场格。
 func _deploy_group(index: int) -> bool:

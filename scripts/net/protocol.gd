@@ -35,7 +35,6 @@ const TYPES := ["hello", "welcome", "command", "committed", "rejected", "resync"
 const COMMAND_KINDS := ["setup_place", "setup_auto", "setup_confirm", "move", "finish_move",
 	"combat", "overrun", "barrage", "barrage_begin", "barrage_resolve", "air_strike", "air_split", "air_interrupt_begin",
 	"air_interrupt_end", "end_phase",
-	"air_dz_choose", "air_dz_place", "air_dz_unplace", "air_dz_historical", "air_dz_confirm",
 	"repl_draw", "repl_place", "repl_return", "repl_flip", "repl_undo_flip",
 	"rule_action", "engineer"]
 const RULE_ACTION_OPS := ["guard", "gold", "evacuate", "removeStanding", "reorganize",
@@ -80,11 +79,6 @@ const _PAYLOAD_KEYS := {
 	"air_interrupt_begin": [],
 	"air_interrupt_end": [],
 	"end_phase": [],
-	"air_dz_choose": ["choice"],
-	"air_dz_place": ["marker", "hex"],
-	"air_dz_unplace": ["marker"],
-	"air_dz_historical": [],
-	"air_dz_confirm": [],
 	"repl_draw": [],
 	"repl_place": ["uid", "hex"],
 	"repl_return": ["uid"],
@@ -259,17 +253,6 @@ static func validate_payload(kind: String, payload) -> Dictionary:
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
 			if int(split) < 0 or int(split) > 12:
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-		"air_dz_choose":
-			var dz_choice := str(payload.get("choice", ""))
-			if dz_choice != "free" and dz_choice != "historical":
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-		"air_dz_place":
-			if not _is_id_list([payload.get("marker", "")], 1):
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-			if not _is_hex(str(payload.get("hex", ""))):
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-		"air_dz_historical", "air_dz_confirm":
-			pass
 		"repl_draw":
 			pass
 		"repl_place":

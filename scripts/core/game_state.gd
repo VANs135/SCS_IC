@@ -1,10 +1,7 @@
 class_name GameState
 extends RefCounted
 
-## Emitted after a paratrooper/glider actually lands on the map. The shell uses
-## it to play the drop-and-settle animation; rules and headless tests can ignore it.
-signal unit_air_dropped(uid: String, hex: String)
-## 纯表现层事件：战斗/炮击/空袭/防空/空降等结算完成后发出，UI 可据此播放特效与音效；
+## 纯表现层事件：战斗/炮击/空袭/防空等结算完成后发出，UI 可据此播放特效与音效；
 ## 无监听者（headless 测试/AI/模拟）时不产生任何副作用，也不参与规则计算。
 signal fx_event(kind: String, payload: Dictionary)
 
@@ -26,7 +23,7 @@ const BarrageSystemScript = preload("res://scripts/works/barrage_system.gd")
 const INF := 1.0e9
 const DEFAULT_STACK_LIMIT := 0
 
-enum Phase { REINFORCEMENT, PRE_BARRAGE, ROAD_MARCH, AIR_DROP, MOVEMENT,
+enum Phase { REINFORCEMENT, PRE_BARRAGE, ROAD_MARCH, MOVEMENT,
 	BARRAGE, COMBAT, EXPLOITATION, SUPPLY, DG_REMOVAL, CLEANUP, REORGANIZATION,
 	AIR_WAR, GROUND_STRIKES, SPECIAL_MUNITIONS, LANDINGS }
 
@@ -35,7 +32,6 @@ const PHASE_BY_ID := {
 	"preBarrage": Phase.PRE_BARRAGE,
 	"germanBarrage": Phase.PRE_BARRAGE,
 	"roadMarch": Phase.ROAD_MARCH,
-	"airDrop": Phase.AIR_DROP,
 	"movement": Phase.MOVEMENT,
 	"barrage": Phase.BARRAGE,
 	"combat": Phase.COMBAT,
@@ -53,7 +49,6 @@ const PHASE_TO_ID := {
 	Phase.REINFORCEMENT: "reinforcement",
 	Phase.PRE_BARRAGE: "preBarrage",
 	Phase.ROAD_MARCH: "roadMarch",
-	Phase.AIR_DROP: "airDrop",
 	Phase.MOVEMENT: "movement",
 	Phase.BARRAGE: "barrage",
 	Phase.COMBAT: "combat",
@@ -103,7 +98,6 @@ var _dir_of: Dictionary = {}          # hex -> {neighbour: direction}
 
 var barrage = null                  # WorkBarrageSystem; work special rules
 var offmap = null                   # InsOffMapArtillery; 2.5 的离图炮兵池（可为空）
-var airdrop_mod = null              # 2.1-2.4 空降流程；作品层给，core 只做代理
 var bridges_mod = null              # 1.15 / 3.2 桥标记与架桥；作品层给
 var overrun_targets: Dictionary = {}  # hex -> true this phase
 var overrun_stacks: Dictionary = {}   # stack key -> true this phase（旧档兼容）
@@ -234,44 +228,6 @@ var setup_placed_units := 0
 var setup_total_units := 0
 var setup_side_confirmed: Dictionary = {}
 
-## INS 2.1: DZ/LZ 放置在德军初设之前。`dz_active` 是独立于 setup 的前置步；
-## setup 组先按印刷锚格落好，但要等 DZ 确认后才交给玩家调整。
-var airdrop: Dictionary = {}
-var dz_markers: Array = []
-var dz_active := false
-var dz_side := ""
-var dz_mode := ""
-var dz_selected := ""
-var dz_setup_hold := false
-## 历史 DZ 原文写「A45.05 or A39.11」的标记：开局不自动选主格，等玩家点高亮格。
-var dz_alt_marker := ""
-var dz_alt_options: Array = []
-var air_points := {"airDrop": 0, "glider": 0}
-var air_spent := {"airDrop": 0, "glider": 0}
-var drop_selected := ""
-## 当前选中算子要落的 DZ/LZ 标记（2.1a 注：波兰 AT 连可落任一盟军 DZ/LZ）。
-var drop_marker := ""
-## 2.1a 注点名的「不受本指挥部标记束缚、可落任一盟军 DZ/LZ」的算子，作品数据给。
-var airdrop_any_zone_ids: Array = []
-## 已投过（落图或消灭）的算子；避免从名册里重复出现。
-var air_done: Dictionary = {}
-## 2.3：已经解放的装甲营所属空降师（按 division 记，离图算子也算）。
-var released_divisions: Dictionary = {}
-## 2.1h：已经免费放过的 Pilot 批次（按空降师记，只给一次）。
-var pilots_released: Dictionary = {}
-## 2.2：被迫撤到 XXX Corps 边界之外的单位（uid → 当时的 turn），回到界内即销账。
-var boundary_stranded: Dictionary = {}
-## 5.9/5.10/5.11：free=自由初设，historical=历史初设；空串表示本剧本不需要选。
-var dz_choice := ""
-## points=false 的剧本（5.2/5.3/5.4/5.12）：没有空投点，空降单位按增援表
-## 在指定格抵达后正常飘散。5.9/5.10/5.11 历史方案另有 T4+ 仅弹药窗口。
-## air_schedule 由 scenario.reinforcementTable 生成：[{turn, hex, uid}]。
-var air_no_points := false
-var air_schedule: Array = []
-var _air_phase_skip := false
-## 2.1d 滑翔机「可以」从散落格再挪一格（if desired）：掷骰后先挂起，
-## 等玩家点六邻格之一确认；点散落格本身表示不修正。空字典表示没有待定。
-var air_glider_pending: Dictionary = {}
 
 var _zoc_cache: Dictionary = {}
 var _repaint_zoc_sig := ""
@@ -719,13 +675,6 @@ func _capture_state() -> Dictionary:
 		"defended_hexes": defended_hexes.duplicate(),
 		"pending": pending_reinforcements.duplicate(true),
 		"due": due_reinforcements.duplicate(true),
-		"air_points": air_points.duplicate(),
-		"air_spent": air_spent.duplicate(),
-		"air_done": air_done.duplicate(),
-		"released_divisions": released_divisions.duplicate(),
-		"pilots_released": pilots_released.duplicate(),
-		"drop_selected": drop_selected,
-		"air_glider_pending": air_glider_pending.duplicate(true),
 		"bridges": bridges.duplicate(true),
 		"bridge_queue": bridge_queue.duplicate(),
 		"pontoon_ready": pontoon_ready,
@@ -788,13 +737,6 @@ func _restore_state(snap: Dictionary) -> void:
 		ammo_replenish_by_side.clear()
 	pending_reinforcements = (snap.get("pending", []) as Array).duplicate(true)
 	due_reinforcements = (snap.get("due", []) as Array).duplicate(true)
-	air_points = (snap.get("air_points", air_points) as Dictionary).duplicate()
-	air_spent = (snap.get("air_spent", air_spent) as Dictionary).duplicate()
-	air_done = (snap.get("air_done", air_done) as Dictionary).duplicate()
-	released_divisions = (snap.get("released_divisions", released_divisions) as Dictionary).duplicate()
-	pilots_released = (snap.get("pilots_released", pilots_released) as Dictionary).duplicate()
-	drop_selected = str(snap.get("drop_selected", drop_selected))
-	air_glider_pending = (snap.get("air_glider_pending", {}) as Dictionary).duplicate(true)
 	bridges = (snap.get("bridges", bridges) as Array).duplicate(true)
 	invalidate_bridge_index()
 	bridge_queue = (snap.get("bridge_queue", bridge_queue) as Array).duplicate()
@@ -1030,7 +972,6 @@ func _reset_to_scenario() -> void:
 			"attacked": false,
 			"defended": false,
 			"defend_exempt": false,
-			"air_dropped_turn": -1,
 			"no_move_turn": -1,
 			"barraged_turn": -1,
 			"start_in_ezoc": false,
@@ -1058,13 +999,8 @@ func _reset_to_scenario() -> void:
 	if missing_hex > 0:
 		_log("初设 %d 个单位的格号不在图内，未摆放。" % missing_hex)
 	_prepare_setup()
-	_prepare_airdrop()
 	_prepare_bridges()
-	if dz_active:
-		# 2.1b: 盟军先把 DZ 记录完，德军才能初设。先把 setup 按住，DZ 确认后恢复。
-		dz_setup_hold = setup_active
-		setup_active = false
-	if not dz_active and not setup_active:
+	if not setup_active:
 		_begin_turn()
 	var title := str(scenario.get("nameZh", ""))
 	if title == "":
@@ -1080,8 +1016,7 @@ func _reset_to_scenario() -> void:
 	for side in air_sides:
 		air_bits.append("%s空袭 %d" % [side_name(str(side)), int(barrage.air_available.get(str(side), 0))])
 	_log("先手：%s；%s。" % [side_name(first_side), "，".join(air_bits)])
-	if not dz_active:
-		_auto_skip_reinforcement()
+	_auto_skip_reinforcement()
 
 
 ## SCS Set Up Notes: the printed `w/i N` entries start on their printed anchor
@@ -2107,268 +2042,6 @@ func _entered_for(side: String) -> Dictionary:
 	return entered[side]
 
 
-# ---------------------------------------------------------------- 2.1 air drop
-func _prepare_airdrop() -> void:
-	airdrop_mod = profile.make_airdrop(self) if profile != null else null
-	if airdrop_mod != null:
-		airdrop_mod._prepare_airdrop()
-	if profile != null and profile.has_method("seed_initial_released_divisions"):
-		profile.seed_initial_released_divisions(self)
-
-
-func dz_choose(kind: String) -> bool:
-	if airdrop_mod == null:
-		return false
-	return airdrop_mod.dz_choose(kind)
-
-
-func _build_air_schedule() -> void:
-	if airdrop_mod != null:
-		airdrop_mod._build_air_schedule()
-
-
-func _airborne_at_marker(hx: String, covered: Dictionary) -> Array:
-	if airdrop_mod == null:
-		return []
-	return airdrop_mod._airborne_at_marker(hx, covered)
-
-
-func _schedule_hex(raw: String) -> String:
-	if airdrop_mod == null:
-		return ""
-	return airdrop_mod._schedule_hex(raw)
-
-
-func dz_marker(id: String) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod.dz_marker(id)
-
-
-func dz_placed_count() -> int:
-	if airdrop_mod == null:
-		return 0
-	return airdrop_mod.dz_placed_count()
-
-
-func dz_ready() -> bool:
-	if airdrop_mod == null:
-		return false
-	return airdrop_mod.dz_ready()
-
-
-func dz_select(id: String) -> bool:
-	if airdrop_mod == null:
-		return false
-	return airdrop_mod.dz_select(id)
-
-
-func dz_place(id: String, hx: String) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod.dz_place(id, hx)
-
-
-## 2.1b 自由放置：已放下的 DZ/LZ 收回，等玩家重新选格。
-func dz_unplace(id: String) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	if not airdrop_mod.has_method("dz_unplace"):
-		return {"ok": false, "reason": "该作品不支持 DZ 回手"}
-	return airdrop_mod.dz_unplace(id)
-
-
-## 历史初设：只有原文给多选（historicalAlt）的标记才允许改选，固定格不开放。
-func dz_rechoosable(id: String) -> bool:
-	if airdrop_mod == null or not airdrop_mod.has_method("dz_rechoosable"):
-		return false
-	return bool(airdrop_mod.dz_rechoosable(id))
-
-
-func dz_place_historical() -> int:
-	if airdrop_mod == null:
-		return 0
-	return airdrop_mod.dz_place_historical()
-
-
-func dz_confirm() -> bool:
-	if airdrop_mod == null:
-		return false
-	return airdrop_mod.dz_confirm()
-
-
-func _resume_after_dz() -> void:
-	if airdrop_mod != null:
-		airdrop_mod._resume_after_dz()
-
-
-func airdrop_enabled() -> bool:
-	if airdrop_mod == null:
-		return false
-	return airdrop_mod.airdrop_enabled()
-
-
-func airdrop_ammo_only_window() -> bool:
-	if airdrop_mod == null or not airdrop_mod.has_method("airdrop_ammo_only_window"):
-		return false
-	return airdrop_mod.airdrop_ammo_only_window()
-
-
-func airdrop_has_work() -> bool:
-	if airdrop_mod == null:
-		return false
-	return airdrop_mod.airdrop_has_work()
-
-
-func airdrop_marker_for(uid: String) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod.airdrop_marker_for(uid)
-
-
-## 2.1a 注：可落任一盟军 DZ/LZ 的算子（作品数据点名，没有这项的作品一律 false）。
-func airdrop_any_zone(uid: String) -> bool:
-	if airdrop_mod == null or not airdrop_mod.has_method("airdrop_any_zone"):
-		return false
-	return airdrop_mod.airdrop_any_zone(uid)
-
-
-## 该算子可用的落区标记；普通算子只有本指挥部那一枚。
-func airdrop_zone_options(uid: String) -> Array:
-	if airdrop_mod == null or not airdrop_mod.has_method("airdrop_zone_options"):
-		return []
-	return airdrop_mod.airdrop_zone_options(uid)
-
-
-## 这个格上有没有该算子能用的落区标记（盘面点格换落区用）。
-func airdrop_marker_at(uid: String, hx: String) -> Dictionary:
-	if airdrop_mod == null or not airdrop_mod.has_method("airdrop_marker_at"):
-		return {}
-	return airdrop_mod.airdrop_marker_at(uid, hx)
-
-
-## 把某枚算子选定在某个落区标记上（多落区算子换区用）。
-func airdrop_select_zone(uid: String, marker_id: String) -> bool:
-	if airdrop_mod == null or not airdrop_mod.has_method("airdrop_select_zone"):
-		return airdrop_mod.airdrop_select(uid) if airdrop_mod != null else false
-	return airdrop_mod.airdrop_select_zone(uid, marker_id)
-
-
-func airdrop_roster() -> Array:
-	if airdrop_mod == null:
-		return []
-	return airdrop_mod.airdrop_roster()
-
-
-func airdrop_rows() -> Array:
-	if airdrop_mod == null:
-		return []
-	return airdrop_mod.airdrop_rows()
-
-
-func airdrop_units(marker_id: String) -> Array:
-	if airdrop_mod == null:
-		return []
-	return airdrop_mod.airdrop_units(marker_id)
-
-
-func airdrop_hex_for(uid: String) -> String:
-	if airdrop_mod == null:
-		return ""
-	return airdrop_mod.airdrop_hex_for(uid)
-
-
-func airdrop_is_glider(uid: String) -> bool:
-	if airdrop_mod == null:
-		return false
-	return airdrop_mod.airdrop_is_glider(uid)
-
-
-func airdrop_available_points(kind: String) -> int:
-	if airdrop_mod == null:
-		return 0
-	return airdrop_mod.airdrop_available_points(kind)
-
-
-func airdrop_can_drop(uid: String) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod.airdrop_can_drop(uid)
-
-
-func airdrop_select(uid: String) -> bool:
-	if airdrop_mod == null:
-		return false
-	return airdrop_mod.airdrop_select(uid)
-
-
-func airdrop_drop(uid: String, dir_roll: int = 0, dist_roll: int = 0,
-		loss_roll: int = 0, adjust_hex: String = "") -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod.airdrop_drop(uid, dir_roll, dist_roll, loss_roll, adjust_hex)
-
-
-func _air_hold_glider(uid: String, dz_hex: String, dir: int, dist: int,
-		loss: int, marker: String) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod._air_hold_glider(uid, dz_hex, dir, dist, loss, marker)
-
-
-func airdrop_confirm_adjust(hx: String) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod.airdrop_confirm_adjust(hx)
-
-
-func _air_drop_finish(uid: String, dz_hex: String, dir: int, dist: int, loss: int,
-		glider: bool, adjust_hex: String, marker: String) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod._air_drop_finish(uid, dz_hex, dir, dist, loss, glider, adjust_hex, marker)
-
-
-func airdrop_scatter_hex(dz_hex: String, dir_roll: int, dist_roll: int) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod.airdrop_scatter_hex(dz_hex, dir_roll, dist_roll)
-
-
-func airdrop_pending() -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod.airdrop_pending()
-
-
-func airdrop_ammo_point(kind: String, marker_id: String, dir_roll: int = 0,
-		dist_a: int = 0, dist_b: int = 0) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod.airdrop_ammo_point(kind, marker_id, dir_roll, dist_a, dist_b)
-
-
-func _nearest_side_distance(hx: String, side: String) -> Dictionary:
-	if airdrop_mod == null:
-		return {}
-	return airdrop_mod._nearest_side_distance(hx, side)
-
-
-func _unit_hex_distance(uid: String, target_hx: String, cutoff: int) -> int:
-	if airdrop_mod == null:
-		return 0
-	return airdrop_mod._unit_hex_distance(uid, target_hx, cutoff)
-
-
-func airdrop_points_text() -> String:
-	if airdrop_mod == null:
-		return ""
-	return airdrop_mod.airdrop_points_text()
-
-
-func _begin_air_drop() -> void:
-	if airdrop_mod != null:
-		airdrop_mod._begin_air_drop()
 
 
 ## Reinforcements are placed by the engine when the phase opens, so the phase
@@ -2530,8 +2203,8 @@ var _table_loaded := false
 
 
 ## 5.5–5.12 的增援写在剧本自己的 `reinforcementTable`（含 `unit_refs`）。
-## 这批表是印刷表格的抽取结果，混着三种不该进地面增援的行：
-## 空降到达行（落点是 DZ 格）、Off-map 行、Withdraw 行；这里按行/按算子滤掉。
+## 这批表是印刷表格的抽取结果，混着两种不该进地面增援的行：
+## Off-map 行、Withdraw 行；这里按行/按算子滤掉。
 func table_reinforcement_batches() -> Array:
 	if profile == null:
 		return []
@@ -2545,10 +2218,6 @@ func table_reinforcement_batches() -> Array:
 	var rt = scenario.get("reinforcementTable", {})
 	if not (rt is Dictionary) or not bool(rt.get("has_table", false)):
 		return []
-	# 有 DZ 空降的剧本，伞兵/机降算子走空降排程，不能又在增援阶段落到格心。
-	# 按 airdrop.json 判断而不是看运行态：初设前 `_prepare_airdrop()` 还没跑，
-	# 这里缓存下来会漏掉过滤。
-	var air_active := _scenario_has_airdrop()
 	# 印表顶层键名（allies/germans…）属于作品的数据形状：由 profile 给出映射，
 	# 内核不再写死。没声明的作品就是“没有印表增援”。
 	var table_sides: Dictionary = profile.reinforcement_table_sides()
@@ -2580,9 +2249,6 @@ func table_reinforcement_batches() -> Array:
 					# 只要阵营对不上就直接丢，宁可少一个也不要放错边。
 					if str(unit_defs[ref].get("side", "")) != side:
 						continue
-					var mode := str(unit_defs[ref].get("airborne_mode", ""))
-					if air_active and (mode == "parachute" or mode == "airlanding"):
-						continue
 					units.append({"unitId": ref, "stepLoss": false})
 				if units.is_empty():
 					continue
@@ -2602,23 +2268,6 @@ func table_reinforcement_batches() -> Array:
 	return _table_cache.duplicate(true)
 
 
-## 本剧本在 airdrop.json 里有没有空降条目（planned/historical/choice 都算）。
-func _scenario_has_airdrop() -> bool:
-	if not airdrop.is_empty():
-		return true
-	if profile == null:
-		return false
-	var path := str(profile.data_dir) + "airdrop.json"
-	if not FileAccess.file_exists(path):
-		return false
-	var data = _read_json(path)
-	if not (data is Dictionary):
-		return false
-	var entry = (data.get("scenarios", {}) as Dictionary).get(str(scenario.get("scenarioId", "")), null)
-	if not (entry is Dictionary):
-		return false
-	var mode := str(entry.get("mode", "none"))
-	return mode == "planned" or mode == "historical" or mode == "choice"
 
 
 ## 印表入场写法：单字母入场区（"C or D"）；具体格（"A42.11" / "L, D10.18, or D7.18"）；
@@ -3300,7 +2949,7 @@ func _place_unit(uid: String, hx: String, step_loss: bool) -> void:
 	unit_state[uid] = {
 		"hex": hx, "step_loss": step_loss, "dg": false, "oos": false,
 		"mp_spent": 0.0, "moved": false, "attacked": false,
-		"defended": false, "defend_exempt": false, "air_dropped_turn": -1,
+		"defended": false, "defend_exempt": false,
 		"entry_turn": -1, "no_move_turn": -1,
 		"barraged_turn": -1, "start_in_ezoc": false, "eliminated": false,
 	}
@@ -3397,26 +3046,14 @@ func begin_phase() -> void:
 	elif phase == Phase.BARRAGE or phase == Phase.PRE_BARRAGE:
 		if barrage != null:
 			barrage.begin_phase(self)
-	elif phase == Phase.AIR_DROP:
-		_begin_air_drop()
 	elif phase == Phase.SUPPLY:
 		compute_supply(active_side)
 	elif phase == Phase.DG_REMOVAL or phase == Phase.CLEANUP:
 		cleanup(active_side)
-	# 作品层的「阶段开始」钩子：INS 1.8 的 XXX 军会师判定要在移动到开始那一刻取快照。
+	# 作品层的「阶段开始」钩子（如 Run-Up 6.0e 在移动开始那一刻取快照）。
 	if profile != null and profile.has_method("on_phase_begin"):
 		profile.on_phase_begin(self, active_side, phase_key())
 	_log("— %s：%s 阶段" % [side_name(active_side), phase_name()])
-	# 空投阶段没活干就跳过：没有空降规则的剧本（5.5–5.8），以及免点数剧本里
-	# 本回合没有批次到场的情况，不逼玩家为一个空阶段点结束。
-	if phase == Phase.AIR_DROP and not airdrop_has_work() and not _air_phase_skip:
-		_air_phase_skip = true
-		var seq := phase_sequence(active_side)
-		var idx := seq.find(phase)
-		if idx >= 0 and idx < seq.size() - 1:
-			phase = seq[idx + 1]
-			begin_phase()
-		_air_phase_skip = false
 
 
 func end_phase() -> void:
@@ -3426,12 +3063,7 @@ func end_phase() -> void:
 		notice = profile.phase_end_block(self)
 		if notice != "":
 			return
-	if phase == Phase.AIR_DROP and airdrop_mod != null and airdrop_mod.has_method("end_phase_block"):
-		notice = airdrop_mod.end_phase_block()
-		if notice != "":
-			return
-	# 滑翔机修正本就是「if desired」：还想不通就直接按散落格落，别卡住阶段。
-	# 先记撤回点再结算，撤回能退回「待选落点」这一步。
+	# 先记撤回点再结算。
 	push_undo("结束阶段")
 	if reinforcement_hold_pending:
 		# 玩家直接点结束：按「全部入场」收尾。收尾若把增援阶段跳到了下一段
@@ -3442,8 +3074,6 @@ func end_phase() -> void:
 		finish_reinforcement_decisions()
 		if reinf_phase and phase != Phase.REINFORCEMENT:
 			return
-	if not air_glider_pending.is_empty():
-		airdrop_confirm_adjust(str(air_glider_pending.get("hex", "")))
 	# SCS 4.0a: stacking is checked at phase end, not only at cleanup/turn end.
 	var check_phases: Array = profile.overstack_check_phases(active_side) if profile != null else []
 	if check_phases.is_empty() or check_phases.has(phase_key()):
@@ -4316,12 +3946,6 @@ func _walk_field(uid: String, moving_count: int = 1) -> Dictionary:
 		if int(friendly_count.get(start, 0)) > 1 \
 				and not _entry_area_road_march_exception(side, start, st):
 			return {}
-	# 1.12b(d) 的“空投当回合最多走几格”是作品值；999 = 本作不限。
-	var rm_max := 999
-	if road_march and int(st.get("air_dropped_turn", -1)) == turn and profile != null:
-		var rm_cap := profile.road_march_air_dropped_max_hexes()
-		if rm_cap > 0:
-			rm_max = rm_cap
 	var move_max := -1
 	if profile != null and profile.has_method("movement_hex_limit"):
 		move_max = int(profile.movement_hex_limit(self, uid))
@@ -4398,8 +4022,6 @@ func _walk_field(uid: String, moving_count: int = 1) -> Dictionary:
 					continue
 				# 1.12b(c)：路上被友军占着就走不过去，只能在它前面停。
 				if int(friendly_count.get(nb, 0)) > 0:
-					continue
-				if int(hops.get(cur_hex, 0)) + 1 > rm_max:
 					continue
 			# 普通移动：满堆叠友军格既可路过也可停下，停在格内由阶段末超堆叠
 			# 结算处理。道路行军仍按上面的 1.12b(c) 友军占格检查挡掉。
@@ -4762,7 +4384,7 @@ func move_unit(uid: String, to_hx: String, dist: Dictionary = {}, field: Diction
 		ferry_crossings[uk] = int(ferry_crossings.get(uk, 0)) + 1
 	for i in range(1, path.size() - 1):
 		set_control(str(path[i]), unit_side(uid))
-	# 2.3：经过本师任一 DZ/LZ 即解放该师的装甲营。
+	# 作品层路径经过钩子。
 	if profile != null:
 		profile.on_unit_path_entered(self, uid, path)
 	st["hex"] = to_hx
@@ -4884,7 +4506,7 @@ func move_stack(ids: Array, to_hx: String, dists: Dictionary = {}) -> bool:
 		# 1.3c：走过的每一格都归本方控制。
 		for i in range(1, path.size() - 1):
 			set_control(str(path[i]), side)
-		# 2.3：经过本师任一 DZ/LZ 即解放该师的装甲营。
+		# 作品层路径经过钩子。
 		if profile != null:
 			profile.on_unit_path_entered(self, str(uid), path)
 		st["hex"] = to_hx
@@ -6597,8 +6219,7 @@ func ammo_is_free_for(uid: String) -> bool:
 	return bool(profile.ammo_unlimited_for(self, uid))
 
 
-## 作品层可覆写「这一门炮此刻禁止开火」（INS：会师后的空降炮兵一旦脱离 XXX
-## 补给线，就不能再回头用 DZ 弹药池）。没有该钩子时一律不禁止。
+## 作品层可覆写「这一门炮此刻禁止开火」（作品专规）。没有该钩子时一律不禁止。
 func ammo_forbidden_for(uid: String) -> bool:
 	if profile == null or not profile.has_method("ammo_forbidden_for"):
 		return false
@@ -6639,7 +6260,7 @@ func consume_ammo(uid: String) -> bool:
 	return true
 
 
-## 师/旅名给提示语用（弹药点、空投提示）。
+## 师/旅名给提示语用（弹药点提示等）。
 func _side_division_label(division: String) -> String:
 	if profile != null:
 		var lab := str(profile.division_label(division))
@@ -6677,13 +6298,6 @@ func ammo_readout(side: String) -> Dictionary:
 	return {}
 
 
-func resolve_air_drop(uid: String, dz_hex: String, dir_roll: int, dist_roll: int,
-		loss_roll: int, is_glider: bool = false, adjust_dir: String = "",
-		adjust_hex: String = "") -> Dictionary:
-	if airdrop_mod == null:
-		return {"ok": false, "reason": "无空降规则"}
-	return airdrop_mod.resolve_air_drop(uid, dz_hex, dir_roll, dist_roll,
-		loss_roll, is_glider, adjust_dir, adjust_hex)
 
 
 # ---------------------------------------------------------------- supply / cleanup
@@ -6741,7 +6355,7 @@ func compute_supply(side: String) -> void:
 			if is_alive(uid) and unit_side(uid) == side and not is_exited(uid):
 				unit_state[uid]["oos"] = false
 		invalidate_zoc()
-		_log("%s 补给：入场区/DZ 尚未放置，跳过断补判定" % side_name(side))
+		_log("%s 补给：入场区尚未就绪，跳过断补判定" % side_name(side))
 		return
 	var reachable := supply_map(side)
 	var oos := 0

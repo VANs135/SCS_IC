@@ -44,7 +44,7 @@ static func apply(state, view: Dictionary) -> bool:
 			state.unit_state[uid] = {
 				"hex": "", "step_loss": false, "dg": false, "oos": false,
 				"mp_spent": 0.0, "moved": false, "attacked": false,
-				"defended": false, "defend_exempt": false, "air_dropped_turn": -1,
+				"defended": false, "defend_exempt": false,
 				"entry_turn": -1, "no_move_turn": -1, "barraged_turn": -1,
 				"start_in_ezoc": false, "eliminated": false,
 			}
@@ -71,8 +71,6 @@ static func apply(state, view: Dictionary) -> bool:
 			st["mp_spent"] = float(src.get("mpSpent", 0.0))
 		if src.has("barragedTurn"):
 			st["barraged_turn"] = int(src.get("barragedTurn", -1))
-		if src.has("airDroppedTurn"):
-			st["air_dropped_turn"] = int(src.get("airDroppedTurn", -1))
 		if src.has("entryTurn"):
 			st["entry_turn"] = int(src.get("entryTurn", -1))
 		if src.has("noMoveTurn"):

@@ -43,13 +43,6 @@ var edge_marks: Array = []
 var edge_image_markers: Array = []
 ## 战斗阶段可打的敌格：单独存一份，环压在算子之上，带守军的格子也能一眼看出。
 var combat_hexes: Array = []
-## INS 2.1: DZ/LZ 标记（格 -> {kind, sel, image}），以及选中标记的历史格提示。
-var dz_marks: Dictionary = {}
-var dz_ghost := ""
-## 历史 DZ 原文有「A or B」两格时，把可选的格都压一层金色，点哪格选哪格。
-var dz_choices: Array = []
-## DZ/LZ 原版标记贴图缓存：res 路径 -> Texture2D。
-var dz_mark_textures: Dictionary = {}
 ## Initial setup: legal hexes for the selected `w/i N` group. Lime wash + ring,
 ## matching the Smolensk setup highlighting instead of the amber movement range.
 var setup_hexes: Dictionary = {}
@@ -72,9 +65,6 @@ var choice_hexes: Array = []
 var advance_hexes: Array = []
 ## 战后选择窗里当前点选/聚焦的那处堆叠：只在窗口未确认时亮一圈亮金环。
 var choice_focus_hex: String = ""
-## 2.1d 滑翔机修正：散落格与它的六邻格（含散落格本身 = 不修正）。
-var dz_adjust_hexes: Array = []
-var dz_adjust_from: String = ""
 ## INS 3.3：被玩家延迟的德军增援组，沿地图外缘摆出来给对手看。
 var held_reinf: Array = []
 ## 地图上印刷的回合记录轨：几何（地图像素）、双方回合标记贴图、每格援军数量。
@@ -99,9 +89,8 @@ var _march_t := 0.0
 ## host uid -> [{uid, anchor}]：被携带者缩小贴到携带者算子上。
 var carried_badges: Dictionary = {}
 
-## 空降落盘：单位先出现在格子上方，再落到格里。按 hex 记录已经过的动画时间。
-const LANDING_TIME := 0.50
-var landing_anims: Dictionary = {}
+## 印面/标记贴图缓存：res 路径 -> Texture2D。
+var mark_textures: Dictionary = {}
 
 var _unit_bucket := {}
 
@@ -111,8 +100,6 @@ var _unit_bucket := {}
 var overlay_zoc: Dictionary = {}
 var overlay_zoc_alt: Dictionary = {}
 var overlay_supply: Dictionary = {}
-## INS 1.12a(d): enemy 3-hex road-march exclusion, shown only while air-dropping.
-var airdrop_warn: Dictionary = {}
 var work_markers: Array = []
 ## 空中弹幕已安排的飞机：{hex, texture}。贴在目标格下沿，避免只剩琥珀框看不出机种。
 var air_orders: Array = []
@@ -180,10 +167,10 @@ func setup(game_state, texture: Texture2D, counters: Dictionary) -> void:
 	counter_textures = counters
 	printed_tracks = null
 	if state.profile != null and state.profile.has_method("printed_tracks"):
-		printed_tracks = PrintedTracks.new(state.profile.printed_tracks(state), dz_texture)
+		printed_tracks = PrintedTracks.new(state.profile.printed_tracks(state), mark_texture)
 	ammo_track_view = null
 	if state.profile != null and state.profile.has_method("ammo_track_layout"):
-		ammo_track_view = PrintedTracks.new(state.profile.ammo_track_layout(state), dz_texture)
+		ammo_track_view = PrintedTracks.new(state.profile.ammo_track_layout(state), mark_texture)
 	sync_map_box_marks()
 	_out_area.clear()
 	if state.profile != null and state.profile.has_method("in_play_area"):
@@ -353,9 +340,6 @@ func clear_selection_highlights() -> void:
 	choice_hexes.clear()
 	advance_hexes.clear()
 	choice_focus_hex = ""
-	dz_adjust_hexes.clear()
-	dz_adjust_from = ""
-	dz_choices.clear()
 
 
 ## 格边标记（工兵可选作业边）：只换不叠，每次进/退工兵态整批替换。
@@ -381,9 +365,6 @@ func clear_selection() -> void:
 	choice_hexes.clear()
 	advance_hexes.clear()
 	choice_focus_hex = ""
-	dz_adjust_hexes.clear()
-	dz_adjust_from = ""
-	dz_choices.clear()
 	edge_marks.clear()
 	edge_image_markers.clear()
 	queue_redraw()
@@ -415,28 +396,12 @@ func cancel_march() -> void:
 	_march_t = 0.0
 	if battle_fx != null:
 		battle_fx.on_march_end()
-	set_process(not landing_anims.is_empty())
+	set_process(false)
 	queue_redraw()
 
 
 func is_marching() -> bool:
 	return not march_path.is_empty()
-
-
-## 空降落盘：该格的算子从上方约 2.6 格高落下，带地面阴影和一圈淡绿冲击环。
-## 调用方（GameState.unit_air_dropped 的外壳）在 `resolve_air_drop()` 之后调用。
-func play_landing(hx: String) -> void:
-	if state == null or not state.hexes.has(hx):
-		return
-	landing_anims[hx] = {"t": 0.0}
-	set_process(true)
-	queue_redraw()
-
-
-func _landing_progress(hx: String) -> float:
-	if not landing_anims.has(hx):
-		return -1.0
-	return clampf(float(landing_anims[hx].get("t", 0.0)) / LANDING_TIME, 0.0, 1.0)
 
 
 func _process(delta: float) -> void:
@@ -450,19 +415,9 @@ func _process(delta: float) -> void:
 				battle_fx.on_march_end()
 			queue_redraw()
 			march_finished.emit()
-	if not landing_anims.is_empty():
-		var finished: Array = []
-		for hx in landing_anims:
-			var anim: Dictionary = landing_anims[hx]
-			anim["t"] = float(anim.get("t", 0.0)) + delta
-			if float(anim["t"]) >= LANDING_TIME:
-				finished.append(hx)
-		for hx in finished:
-			landing_anims.erase(hx)
-		queue_redraw()
 	# A march_finished handler may immediately start another march; only stop
-	# processing after both animation queues are truly empty.
-	set_process(not march_path.is_empty() or not landing_anims.is_empty())
+	# processing after the march queue is truly empty.
+	set_process(not march_path.is_empty())
 
 
 func _march_point() -> Vector2:
@@ -481,43 +436,6 @@ func _hex_center(hx: String) -> Vector2:
 	if h.is_empty():
 		return Vector2.ZERO
 	return map_to_screen(Vector2(float(h["cx"]), float(h["cy"])))
-
-
-## Ground contact for a landing counter: a soft elliptical shadow, a low green
-## wash and an expanding ring. Drawn before the counter so the latter stays on top.
-func _draw_landing_effects(c3: Vector2, r: float, w: float, p: float) -> void:
-	var q := clampf(p, 0.0, 1.0)
-	var shadow_a := lerpf(0.12, 0.42, q) * (1.0 - 0.18 * q)
-	draw_set_transform(c3 + Vector2(0, w * 0.46), 0.0, Vector2(1.0, 0.34))
-	draw_circle(Vector2.ZERO, w * 0.58, Color(0.02, 0.02, 0.01, shadow_a))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if q > 0.22:
-		var wash := clampf((q - 0.22) / 0.78, 0.0, 1.0)
-		draw_colored_polygon(HexGrid.hex_corners(c3, r * 0.94),
-			Color(0.46, 0.82, 0.46, 0.14 * (1.0 - wash)))
-	if q > 0.08:
-		var k := clampf((q - 0.08) / 0.92, 0.0, 1.0)
-		var ring_r := w * (0.52 + 1.15 * k)
-		var ring_a := (1.0 - k) * 0.78
-		draw_set_transform(c3 + Vector2(0, w * 0.16), 0.0, Vector2(1.0, 0.40))
-		draw_arc(Vector2.ZERO, ring_r, 0.0, TAU, 40,
-			Color(0.58, 0.94, 0.62, ring_a), maxf(1.8, w * 0.065), true)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if q > 0.72:
-		var impact := clampf((q - 0.72) / 0.28, 0.0, 1.0)
-		draw_set_transform(c3 + Vector2(0, w * 0.16), 0.0, Vector2(1.0, 0.40))
-		draw_arc(Vector2.ZERO, w * (0.48 + 0.35 * impact), 0.0, TAU, 40,
-			Color(0.86, 0.96, 0.72, 0.50 * (1.0 - impact)),
-			maxf(1.4, w * 0.045), true)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if q > 0.50:
-		var d := clampf((q - 0.50) / 0.50, 0.0, 1.0)
-		for i in 4:
-			var ang := TAU * float(i) / 4.0 + 0.35
-			var dist := w * (0.55 + 0.75 * d)
-			var mote := c3 + Vector2(cos(ang), sin(ang) * 0.38) * dist
-			draw_circle(mote, maxf(0.9, w * 0.05 * (1.0 - d)),
-				Color(0.90, 0.84, 0.58, 0.52 * (1.0 - d)))
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -1160,11 +1078,6 @@ func _draw() -> void:
 			continue
 		draw_colored_polygon(HexGrid.hex_corners(csu, r * 0.97), overlay_supply[hx])
 
-	# 空降阶段：德军 3 格警戒圈（1.12a(d) 道路行军起点限制）。只提示落点
-	# 后续会受什么影响，不把该格判成不可空投。
-	if not airdrop_warn.is_empty():
-		_draw_wash(airdrop_warn, 0.94, view_rect, false)
-
 	# Initial setup: the selected group's legal `w/i N` hexes. This is a live
 	# choice set, so it sits above the terrain overlays and below the counters.
 	if not setup_hexes.is_empty():
@@ -1215,48 +1128,6 @@ func _draw() -> void:
 				draw_string(ThemeDB.fallback_font, c2 + Vector2(-r2 * 0.22, r2 * 0.08), "VP",
 					HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(r2 * 0.26)), Color(1, 1, 1, 0.95))
 
-	# DZ/LZ 标记：用原版标记贴图（75×75）贴到格心，选中加黄环；历史格给一圈细环。
-	if dz_ghost != "" and state.hexes.has(dz_ghost):
-		var hg = state.hexes[dz_ghost]
-		var cg := map_to_screen(Vector2(float(hg["cx"]), float(hg["cy"])))
-		if view_rect.has_point(cg):
-			draw_polyline(HexGrid.hex_polyline(cg, r * 0.96), Color(0.55, 0.62, 0.78, 0.55), 1.2, true)
-	# 历史 DZ 的「A or B」：两格都给金色底 + 粗边，玩家点其中一格即选定。
-	for hx in dz_choices:
-		if not state.hexes.has(hx):
-			continue
-		var hc = state.hexes[hx]
-		var cc := map_to_screen(Vector2(float(hc["cx"]), float(hc["cy"])))
-		if not view_rect.has_point(cc):
-			continue
-		draw_colored_polygon(HexGrid.hex_corners(cc, r * 0.90), Color(1.0, 0.82, 0.30, 0.22))
-		draw_polyline(HexGrid.hex_polyline(cc, r * 0.96), Color(1.0, 0.84, 0.38, 0.95), 2.8, true)
-		draw_string(ThemeDB.fallback_font, cc + Vector2(-r * 0.30, r * 0.08), "DZ",
-			HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(r * 0.26)), Color(1, 0.92, 0.70, 0.95))
-	for hx in dz_marks:
-		if not state.hexes.has(hx):
-			continue
-		var hm = state.hexes[hx]
-		var cm := map_to_screen(Vector2(float(hm["cx"]), float(hm["cy"])))
-		if not view_rect.has_point(cm):
-			continue
-		var info: Dictionary = dz_marks[hx]
-		var mark_w := maxf(14.0, r * 1.30)
-		var mark_tex := dz_texture(str(info.get("image", "")))
-		if mark_tex != null:
-			draw_texture_rect(mark_tex, Rect2(cm - Vector2(mark_w, mark_w) * 0.5,
-				Vector2(mark_w, mark_w)), false)
-		else:
-			var is_lz := str(info.get("kind", "DZ")) == "LZ"
-			var col := Color(0.52, 0.74, 1.0, 0.95) if is_lz else Color(1.0, 0.70, 0.24, 0.95)
-			draw_colored_polygon(HexGrid.hex_corners(cm, r * 0.50), Color(col.r, col.g, col.b, 0.20))
-			draw_polyline(HexGrid.hex_polyline(cm, r * 0.54), Color(col.r, col.g, col.b, 0.85), 1.4, true)
-			draw_string(ThemeDB.fallback_font, cm + Vector2(-r * 0.38, r * 0.26),
-				"LZ" if is_lz else "DZ", HORIZONTAL_ALIGNMENT_LEFT, -1,
-				maxi(8, int(r * 0.42)), Color(col.r, col.g, col.b, 0.95))
-		if bool(info.get("sel", false)):
-			draw_polyline(HexGrid.hex_polyline(cm, r * 0.99), Color(1.0, 0.88, 0.35, 0.98), 2.6, true)
-
 
 	# Units: 一次遍历单位生成 hex -> ids 桶，别再对 2044 格逐个 hex_units()。
 	var bucket := {}
@@ -1306,20 +1177,9 @@ func _draw() -> void:
 			if not done_units.has(str(id)):
 				all_done = false
 				break
-		var w: float = maxf(14.0, r * 1.35)
-		var land_p := _landing_progress(hx)
+		var draw_w: float = maxf(14.0, r * 1.35)
 		var draw_c := c3
-		var draw_w := w
 		var fade := 1.0
-		if land_p >= 0.0 and battle_fx == null:
-			_draw_landing_effects(c3, r, w, land_p)
-			var fall := pow(1.0 - land_p, 2.0)
-			draw_c = c3 + Vector2(0, -r * 2.60 * fall)
-			var grow := 1.0 - pow(1.0 - land_p, 3.0)
-			draw_w = w * (0.84 + 0.16 * grow)
-			if land_p > 0.84:
-				draw_w *= 1.0 + 0.045 * sin(((land_p - 0.84) / 0.16) * PI)
-			fade = clampf(land_p / 0.12, 0.0, 1.0)
 		var rect := Rect2(draw_c - Vector2(draw_w, draw_w) * 0.5, Vector2(draw_w, draw_w))
 		var setup_glow := maxf(2.0, r * 0.09)
 		if has_setup:
@@ -1395,19 +1255,6 @@ func _draw() -> void:
 		var co := map_to_screen(Vector2(float(ho["cx"]), float(ho["cy"])))
 		draw_polyline(HexGrid.hex_polyline(co, r * 0.99), Color(0.95, 0.28, 0.16, 0.55), 5.0, true)
 		draw_polyline(HexGrid.hex_polyline(co, r * 0.86), Color(1.0, 0.42, 0.22, 0.95), 2.2, true)
-
-	# 2.1d 滑翔机修正：散落格与六邻格都描一圈，点哪落哪；点散落格 = 不修正。
-	for hx in dz_adjust_hexes:
-		if not state.hexes.has(hx):
-			continue
-		var hj = state.hexes[hx]
-		var cj := map_to_screen(Vector2(float(hj["cx"]), float(hj["cy"])))
-		draw_colored_polygon(HexGrid.hex_corners(cj, r * 0.90), Color(0.30, 0.85, 1.0, 0.16))
-		draw_polyline(HexGrid.hex_polyline(cj, r * 0.96), Color(0.35, 0.90, 1.0, 0.95), 2.6, true)
-	if dz_adjust_from != "" and state.hexes.has(dz_adjust_from):
-		var hf = state.hexes[dz_adjust_from]
-		var cf := map_to_screen(Vector2(float(hf["cx"]), float(hf["cy"])))
-		draw_polyline(HexGrid.hex_polyline(cf, r * 1.02), Color(1.0, 0.88, 0.35, 1.0), 3.2, true)
 
 	# 战后选择：撤退落点青环、可推进落点蓝圈。
 	for hx in choice_hexes:
@@ -1636,11 +1483,11 @@ func _draw_para_markers(r: float, view_rect: Rect2) -> void:
 
 
 ## DZ/LZ 贴图：先走 res://，编辑器没导入时用 Image.load_from_file 兜底（headless 也能读）。
-func dz_texture(path: String) -> Texture2D:
+func mark_texture(path: String) -> Texture2D:
 	if path == "":
 		return null
-	if dz_mark_textures.has(path):
-		return dz_mark_textures[path] as Texture2D
+	if mark_textures.has(path):
+		return mark_textures[path] as Texture2D
 	var tex: Texture2D = null
 	if ResourceLoader.exists(path):
 		var res = load(path)
@@ -1650,7 +1497,7 @@ func dz_texture(path: String) -> Texture2D:
 		var img := Image.load_from_file(ProjectSettings.globalize_path(path))
 		if img != null:
 			tex = ImageTexture.create_from_image(img)
-	dz_mark_textures[path] = tex
+	mark_textures[path] = tex
 	return tex
 
 

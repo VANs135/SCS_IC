@@ -840,8 +840,7 @@ func _do_replacement(side: String, kind: String, payload: Dictionary) -> Diction
 	if prof == null or not prof.has_method("replacement_left"):
 		return {"ok": false, "error": Proto.ERR_UNSUPPORTED,
 			"detail": "本作品没有联机补充兵流程"}
-	if int(state.phase) != GameState.Phase.REINFORCEMENT \
-			or state.setup_active or state.dz_active:
+	if int(state.phase) != GameState.Phase.REINFORCEMENT or state.setup_active:
 		return {"ok": false, "error": Proto.ERR_ILLEGAL,
 			"detail": "当前不是增援阶段补充兵窗口"}
 	if side != str(state.active_side):
@@ -883,7 +882,7 @@ func _do_replacement(side: String, kind: String, payload: Dictionary) -> Diction
 func _do_end_phase(side: String) -> Dictionary:
 	var prof = state.profile
 	if int(state.phase) == GameState.Phase.REINFORCEMENT \
-			and not state.setup_active and not state.dz_active and prof != null:
+			and not state.setup_active and prof != null:
 		if prof.has_method("replacement_need_choice") \
 				and bool(prof.replacement_need_choice(state, side)):
 			return {"ok": false, "error": Proto.ERR_ILLEGAL,
@@ -1030,7 +1029,6 @@ func view_for(seat: String) -> Dictionary:
 			"startInEzoc": bool(st.get("start_in_ezoc", false)),
 			"mpSpent": float(st.get("mp_spent", 0.0)),
 			"barragedTurn": int(st.get("barraged_turn", -1)),
-			"airDroppedTurn": int(st.get("air_dropped_turn", -1)),
 			"entryTurn": int(st.get("entry_turn", -1)),
 			"noMoveTurn": int(st.get("no_move_turn", -1)),
 			"roadMarched": bool(st.get("road_marched", false)),
@@ -1197,11 +1195,6 @@ func _ai_commit(before: Dictionary, events: Array, boundary: bool = false) -> Di
 func pump_ai_beat() -> Dictionary:
 	if state == null or ai_sides.is_empty() or bool(state.game_over):
 		return {"ok": true, "acted": false}
-	# 0) AI 方空降初设 DZ/LZ（INS 2.1b）：先于初设和阶段动作完成，
-	#    否则 AI 会在 dz_active 未收口时直接开始走回合。
-	if bool(state.dz_active):
-		if _is_ai_side(str(state.dz_side)):
-			return _ai_dz_beat(str(state.dz_side))
 		return {"ok": true, "acted": false}
 	# 1) AI 方初设：自动铺开 + 确认（与单机 PVE _maybe_auto_setup_ai 同口径）。
 	if bool(state.setup_active) and _is_ai_side(str(state.setup_side)):
@@ -1299,7 +1292,7 @@ func pump_ai_beat() -> Dictionary:
 func _ai_settle_reinforcement(side: String) -> void:
 	if state.profile == null or int(state.phase) != GameState.Phase.REINFORCEMENT:
 		return
-	if bool(state.setup_active) or bool(state.dz_active):
+	if bool(state.setup_active):
 		return
 	var prof = state.profile
 	if prof.has_method("air_breakdown_limit") and state.barrage != null \
@@ -1310,25 +1303,6 @@ func _ai_settle_reinforcement(side: String) -> void:
 			and bool(prof.replacement_need_choice(state, side)) \
 			and prof.has_method("apply_replacements"):
 		prof.apply_replacements(state, side)
-
-
-func _ai_dz_beat(side: String) -> Dictionary:
-	var cmd = _ai.get(side)
-	if cmd == null or not cmd.has_method("resolve_dz"):
-		return {"ok": true, "acted": false}
-	var before := snapshot()
-	var log_from: int = state.log_lines.size()
-	if not bool(cmd.resolve_dz()):
-		var why := str(state.notice)
-		_restore(before)
-		if why == "":
-			why = "AI 空降初设 DZ/LZ 放置未完成"
-		_ai_stalled = true
-		return {"ok": false, "acted": false, "detail": why}
-	var events: Array = state.log_lines.slice(log_from)
-	if events.is_empty():
-		events.append("%s 完成 DZ/LZ 放置" % state.side_name(side))
-	return _ai_commit(before, events, true)
 
 
 func _ai_setup_beat(side: String) -> Dictionary:
@@ -1598,26 +1572,6 @@ func _capture_state() -> Dictionary:
 		"choices": state.reinforcement_choices.duplicate(true),
 		"hold": bool(state.reinforcement_hold_pending),
 	}
-	s["dz"] = {
-		"active": bool(state.dz_active),
-		"markers": state.dz_markers.duplicate(true),
-		"airdrop": state.airdrop.duplicate(true),
-		"side": str(state.dz_side),
-		"mode": str(state.dz_mode),
-		"selected": str(state.dz_selected),
-		"setupHold": bool(state.dz_setup_hold),
-		"altMarker": str(state.dz_alt_marker),
-		"altOptions": state.dz_alt_options.duplicate(),
-		"choice": str(state.dz_choice),
-	}
-	s["airState"] = {
-		"noPoints": bool(state.air_no_points),
-		"points": state.air_points.duplicate(),
-		"spent": state.air_spent.duplicate(),
-		"done": state.air_done.duplicate(true),
-		"gliderPending": state.air_glider_pending.duplicate(true),
-		"dropSelected": str(state.drop_selected),
-	}
 	return s
 
 
@@ -1657,24 +1611,6 @@ func _restore(snap: Dictionary) -> void:
 	var reinf: Dictionary = s.get("reinf", {})
 	state.reinforcement_choices = (reinf.get("choices", []) as Array).duplicate(true)
 	state.reinforcement_hold_pending = bool(reinf.get("hold", false))
-	var dz: Dictionary = s.get("dz", {})
-	state.dz_active = bool(dz.get("active", false))
-	state.dz_markers = (dz.get("markers", []) as Array).duplicate(true)
-	state.airdrop = (dz.get("airdrop", {}) as Dictionary).duplicate(true)
-	state.dz_side = str(dz.get("side", ""))
-	state.dz_mode = str(dz.get("mode", ""))
-	state.dz_selected = str(dz.get("selected", ""))
-	state.dz_setup_hold = bool(dz.get("setupHold", false))
-	state.dz_alt_marker = str(dz.get("altMarker", ""))
-	state.dz_alt_options = (dz.get("altOptions", []) as Array).duplicate()
-	state.dz_choice = str(dz.get("choice", ""))
-	var air_state: Dictionary = s.get("airState", {})
-	state.air_no_points = bool(air_state.get("noPoints", state.air_no_points))
-	state.air_points = (air_state.get("points", state.air_points) as Dictionary).duplicate()
-	state.air_spent = (air_state.get("spent", state.air_spent) as Dictionary).duplicate()
-	state.air_done = (air_state.get("done", {}) as Dictionary).duplicate(true)
-	state.air_glider_pending = (air_state.get("gliderPending", {}) as Dictionary).duplicate(true)
-	state.drop_selected = str(air_state.get("dropSelected", ""))
 
 
 func _restore_rng(rng: RandomNumberGenerator, pair) -> void:

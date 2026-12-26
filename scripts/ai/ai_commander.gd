@@ -80,13 +80,6 @@ func report() -> String:
 	return str(brain.report())
 
 
-## INS 2.1b：AI 方初设前的 DZ/LZ 放置/二选一。
-func resolve_dz() -> bool:
-	if brain != null and brain.has_method("resolve_dz"):
-		return bool(brain.resolve_dz())
-	return false
-
-
 ## 作品层空中规划器（FJ 空中弹幕/空降等）的待选作答：与单机 AI 同一套选法。
 func answer_air_pending(pending: Dictionary, mod) -> Dictionary:
 	if brain != null and brain.has_method("_answer_air_pending"):

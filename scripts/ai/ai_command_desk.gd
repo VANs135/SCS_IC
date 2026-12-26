@@ -39,8 +39,6 @@ func _phase_advice(s: GameState, selected: String) -> String:
 			return _advice_barrage(s)
 		GameState.Phase.ROAD_MARCH:
 			return _advice_road_march(s, selected)
-		GameState.Phase.AIR_DROP:
-			return _advice_airdrop(s)
 		GameState.Phase.COMBAT:
 			return _advice_combat(s)
 		GameState.Phase.REORGANIZATION:
@@ -151,48 +149,6 @@ func _advice_road_march(s: GameState, selected: String) -> String:
 			and int(s.profile.road_march_enemy_distance()) > 0:
 		line += "（距敌 %d 格内不能道路行军）" % int(s.profile.road_march_enemy_distance())
 	return line + "；道路行军不能以堆叠结束。托管阶段会自动开路。"
-
-
-func _air_planner_of(s: GameState):
-	if s.profile != null and s.profile.has_method("air_planner"):
-		return s.profile.air_planner(s)
-	return null
-
-
-func _advice_airdrop(s: GameState) -> String:
-	var planner = _air_planner_of(s)
-	if planner != null:
-		var info: Dictionary = planner.controls()
-		if info.has("pending"):
-			var pending: Dictionary = info.get("pending", {})
-			if not pending.is_empty():
-				return "空降阶段：有防空/散落/落点待定，建议按高亮格处理，或点「托管阶段」交我结算。"
-			if not bool(info.get("planning", false)):
-				return "空降阶段：本阶段已结算，可直接结束。"
-			var planned: Dictionary = info.get("planned", {})
-			if not planned.is_empty():
-				return "空降已排 %d 条待结算，建议直接结算；托管阶段可自动完成投放与结算。" % planned.size()
-			var droppable := 0
-			for row in planner.airdrop_rows():
-				for uid in row.get("units", []):
-					if bool(planner.airdrop_can_drop(str(uid)).get("ok", false)):
-						droppable += 1
-			if droppable <= 0:
-				return "空降阶段：本回合没有可投放的部队，可直接结束阶段。"
-			return "空降阶段：%d 枚可投放，建议按历史方案落向桥梁/渡口并避开敌防空；托管阶段可整批自动安排。" % droppable
-	var pending: Dictionary = s.airdrop_pending()
-	if not pending.is_empty():
-		return "空降阶段：%s 的落点尚待修正，建议选靠近目标的落点；托管阶段会自动处理。" % s.unit_name(str(pending.get("uid", "")))
-	if not s.airdrop_has_work():
-		return "空降阶段：本回合没有可投放的部队，可直接结束阶段。"
-	var ready := 0
-	for row in s.airdrop_rows():
-		for uid in row.get("units", []):
-			if bool(s.airdrop_can_drop(str(uid)).get("ok", false)):
-				ready += 1
-	if ready <= 0:
-		return "空降阶段：没有可执行空降的部队，可直接结束阶段。"
-	return "空降阶段：%d 枚可空降，建议优先落向关键目标附近；托管阶段可逐枚自动投放。" % ready
 
 
 static func _strength(s: GameState, h: String) -> String:

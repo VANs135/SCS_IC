@@ -665,52 +665,6 @@ func unit_in_supply(_state, _uid: String) -> bool:
 	return false
 
 
-## 空降阶段的名册窗是否常开：作品有逐枚挑选的空降/空运计划时置真，
-## 外壳不再给「空降名册」折叠按钮，也不允许关窗。
-func airdrop_window_pinned() -> bool:
-	return false
-
-
-## 空降名册是否在落完一枚后自动选中同一排的下一枚，方便连续点图放置。
-## 逐枚挑选的作品（INS/FJ）置真；整批结算的作品保持手动选。
-func airdrop_auto_advance() -> bool:
-	return false
-
-
-## 空降散落选择的 UI 叫法；按作品原文翻译，外壳不替作品定名。
-func scatter_label() -> String:
-	return "散射"
-
-
-## 空降散落落点（不动棋子）：{ok, landing, off_map, direction, steps}。
-## UI 用它在掷骰后先把落点画出来，滑翔机再决定要不要挪一格。
-func air_drop_scatter_hex(_state, _dz_hex: String, _dir_roll: int,
-		_dist_roll: int) -> Dictionary:
-	return {}
-
-
-## 空降散落/损失执行。返回空字典表示本作不实现空降。
-## adjust_dir 走方位、adjust_hex 走具体格（滑翔机「可以」再挪一格，见 INS 2.1d）。
-func resolve_air_drop(_state, _uid: String, _dz_hex: String, _dir_roll: int,
-		_dist_roll: int, _loss_roll: int, _is_glider: bool = false,
-		_adjust_dir: String = "", _adjust_hex: String = "") -> Dictionary:
-	return {}
-
-
-## 2.1g：弹药点散落。距离是 2d6 求和（不是单位散落的距离骰/2）。
-func air_drop_ammo_scatter(_state, _dz_hex: String, _dir_roll: int, _distance: int) -> Dictionary:
-	return {}
-
-
-## 2.1h：1ABN 的滑翔点第一次动用时（含投弹药点），Pilot 免费到场。
-## 按标记 id 判归属；返回空字典＝本作无此规则。
-func on_glider_landed(_state, _marker_id: String) -> Dictionary:
-	return {}
-
-
-## 2.1g：弹药点归属哪个师的弹药池（按最近友军所属师）。
-func ammo_pool_for_division(_division: String) -> String:
-	return ""
 
 
 ## 1.8a/b：这一门炮当前是否被禁止开火（INS：会师后的空降炮兵脱离 XXX 线即禁）。
@@ -902,9 +856,6 @@ func road_march_enemy_distance() -> int:
 	return -1
 
 
-## 1.12b(d)：本回合空投的单位道路行军最多走几格。-1 = 不限。
-func road_march_air_dropped_max_hexes() -> int:
-	return -1
 
 
 ## ROS 1.7: reconstruction returns to A-C (German) / F-G (Soviet). Empty means
@@ -913,10 +864,6 @@ func reconstruction_areas(_side: String) -> Array:
 	return []
 
 
-## 2.1-2.4 空降 / DZ-LZ / 投送点：作品自己返回流程对象；没有空降的作品返回 null。
-## 状态容器仍在 GameState，流程与判定不留在 core。
-func make_airdrop(_state):
-	return null
 
 
 ## 1.15 / 3.2 桥标记：作品自己返回桥流程对象；没有桥标记的作品返回 null。
@@ -929,14 +876,11 @@ func make_offmap(_state):
 	return null
 
 
-## 空降编成的显示名：返回空串表示"按原名显示"。
+## 编成（师/旅）的显示名：返回空串表示"按原名显示"。
 func division_label(_division: String) -> String:
 	return ""
 
 
-## 空降名册的编成顺序：返回空数组表示"不排序"。
-func division_order() -> Array:
-	return []
 
 
 ## 编制级 AI 指挥：按大编制列出本剧本到场（含在盘、待入场、已损失）的单位。

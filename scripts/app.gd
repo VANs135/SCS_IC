@@ -163,23 +163,6 @@ var undo_button: Button
 var end_button: Button
 var setup_auto_button: Button
 var setup_ferry_button: Button
-## INS 2.1: DZ 放置窗与空降名册窗。
-var dz_window: PanelContainer
-var dz_list: VBoxContainer
-var dz_hint: Label
-var dz_ok_button: Button
-var dz_hist_button: Button
-var air_window: PanelContainer
-var air_list: VBoxContainer
-var air_title: Label
-var air_points_label: Label
-## 散射/地形损失等本方盘面选格的补充文字，不和空袭安排混在同一段。
-var air_pending_label: Label
-## 飘散窗右侧的当前单位贴图示意；只在本方待选飘散时出现。
-var air_body_row: HBoxContainer
-var air_text_col: VBoxContainer
-var air_scatter_preview_frame: PanelContainer
-var air_scatter_preview: TextureRect
 ## 防空属于防守方，单独一张窗口；不能和进攻方空袭窗口共用。
 var air_aa_window: PanelContainer
 var air_aa_title: Label
@@ -198,17 +181,6 @@ var _air_aa_hold_side := ""
 var _aa_sig := ""
 ## PVE：防空属于 AI 时，由它自己决定，不把防守方的窗口交给玩家。
 var _ai_aa_queued := false
-var air_plan_mode: OptionButton
-var air_plan_actions: HBoxContainer
-var air_plan_resolve: Button
-var air_plan_history: Button
-var air_plan_focus: Button
-var air_plan_pass: Button
-var air_plan_review: Button
-var _air_scatter_focus := ""
-var _air_cells := {}
-var _air_selected := ""
-var _air_list_page := ""
 var evacuate_button: Button
 var _work_rule_actions: Array = []
 ## 1.7b 撤标后异地重放：先进入选格模式，盘面高亮射程内可放格，再点格落标。
@@ -216,9 +188,6 @@ var _standing_pick_uid := ""
 var _standing_pick_hexes: Array = []
 ## 盘面右键 / 触摸长按弹出的作品专规动作菜单。只保留这一处入口。
 var rule_popup: PopupMenu
-var air_tabs: HBoxContainer
-var air_open_button: Button
-var air_close_button: Button
 ## 3.3: 德军增援入场区平移（入场 / 顺一区 / 逆一区）。按入场区分页，页内是算子图面。
 var reinf_window: PanelContainer
 var reinf_open_button: Button
@@ -252,14 +221,6 @@ var bridge_counter_label: Label
 var counters: Dictionary = {}
 ## 缩放后的贴图缓存：同一张标记图不必每次刷新都 get_image/resize/新建 ImageTexture。
 var _tex_resize_cache: Dictionary = {}
-## DZ/LZ 放置窗的重建签名：状态没变就不重摆按钮，避免点击时反复上传标记贴图。
-var _dz_window_sig := ""
-## 空降 1.12a(d) 警戒圈：按回合状态缓存，只在局面真的变化时重算。
-var _airdrop_warn_key := ""
-var _airdrop_warn_cache: Dictionary = {}
-var _air_sig := ""
-var _air_open := true
-var _air_tab := ""
 
 var _weather_timer: Timer
 var _weather_hold: Timer
@@ -606,8 +567,7 @@ func _ready() -> void:
 	_build_toast()
 	_build_dialog()
 	_build_result_card()
-	_build_dz_window()
-	_build_air_window()
+	_build_rule_actions()
 	_build_air_aa_window()
 	_build_air_pick()
 	_build_air_split()
@@ -668,7 +628,6 @@ func _ready() -> void:
 	board.setup(state, map_tex, counters_loaded)
 	_reload_work_markers()
 	board.turn_marker_textures = turn_markers
-	state.unit_air_dropped.connect(_on_unit_air_dropped)
 	state.fx_event.connect(_on_fx_event)
 	board.hex_clicked.connect(_on_hex_clicked)
 	board.hex_double_clicked.connect(_on_hex_double_clicked)
@@ -1645,7 +1604,7 @@ func _formation_ai_can_act() -> bool:
 	if not state.retreat_path_pending.is_empty() or not state.retreat_loss_pending.is_empty() \
 			or not state._retreat_resolution.is_empty():
 		return false
-	for w in [reinf_window, air_pick_window, air_window, air_aa_window, dz_window,
+	for w in [reinf_window, air_pick_window, air_aa_window,
 			bridge_window, repl_window, air_split_window, guide_window, dialog,
 			track_window, menu_popup]:
 		if is_instance_valid(w) and w.visible:
@@ -1923,215 +1882,8 @@ func _build_setup_auto() -> void:
 	add_child(setup_ferry_button)
 
 
-func _build_dz_window() -> void:
-	dz_window = PanelContainer.new()
-	dz_window.position = Vector2(10, 52)
-	dz_window.size = Vector2(258, 300)
-	dz_window.add_theme_stylebox_override("panel", _style(
-		Color(0.086, 0.078, 0.063, 0.97), Color(0.42, 0.34, 0.20, 1.0), 8))
-	dz_window.visible = false
-	add_child(dz_window)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 7)
-	margin.add_theme_constant_override("margin_right", 7)
-	margin.add_theme_constant_override("margin_top", 5)
-	margin.add_theme_constant_override("margin_bottom", 5)
-	dz_window.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	margin.add_child(box)
-	var head := HBoxContainer.new()
-	box.add_child(head)
-	var title := Label.new()
-	title.text = "DZ / LZ 放置"
-	title.add_theme_font_size_override("font_size", 10)
-	title.add_theme_color_override("font_color", Color(0.95, 0.84, 0.58))
-	head.add_child(title)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(spacer)
-	var close := Button.new()
-	close.text = "×"
-	close.flat = true
-	close.focus_mode = Control.FOCUS_NONE
-	close.add_theme_font_size_override("font_size", 10)
-	close.pressed.connect(func(): dz_window.visible = false)
-	head.add_child(close)
-	dz_hint = Label.new()
-	dz_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dz_hint.custom_minimum_size = Vector2(196, 0)
-	dz_hint.add_theme_font_size_override("font_size", 8)
-	dz_hint.add_theme_color_override("font_color", Color(0.72, 0.68, 0.58))
-	box.add_child(dz_hint)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	dz_list = VBoxContainer.new()
-	dz_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dz_list.add_theme_constant_override("separation", 2)
-	scroll.add_child(dz_list)
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 4)
-	box.add_child(foot)
-	var hist := Button.new()
-	hist.text = "按历史格"
-	hist.focus_mode = Control.FOCUS_NONE
-	hist.add_theme_font_size_override("font_size", 8)
-	hist.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hist.pressed.connect(_auto_dz_historical)
-	foot.add_child(hist)
-	dz_hist_button = hist
-	dz_ok_button = Button.new()
-	dz_ok_button.text = "确认放置"
-	dz_ok_button.focus_mode = Control.FOCUS_NONE
-	dz_ok_button.add_theme_font_size_override("font_size", 8)
-	dz_ok_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dz_ok_button.pressed.connect(_confirm_dz)
-	foot.add_child(dz_ok_button)
 
-
-func _build_air_window() -> void:
-	air_window = PanelContainer.new()
-	air_window.position = Vector2(10, 52)
-	air_window.size = Vector2(312, 362)
-	air_window.add_theme_stylebox_override("panel", _style(
-		Color(0.075, 0.070, 0.063, 0.97), Color(0.36, 0.31, 0.20, 1.0), 8))
-	air_window.visible = false
-	add_child(air_window)
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 7)
-	margin.add_theme_constant_override("margin_right", 7)
-	margin.add_theme_constant_override("margin_top", 5)
-	margin.add_theme_constant_override("margin_bottom", 5)
-	air_window.add_child(margin)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
-	margin.add_child(box)
-	var head := HBoxContainer.new()
-	box.add_child(head)
-	air_title = Label.new()
-	air_title.text = "可用空降"
-	air_title.add_theme_font_size_override("font_size", 10)
-	air_title.add_theme_color_override("font_color", Color(0.95, 0.84, 0.58))
-	head.add_child(air_title)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(spacer)
-	air_close_button = Button.new()
-	air_close_button.text = "×"
-	air_close_button.flat = true
-	air_close_button.focus_mode = Control.FOCUS_NONE
-	air_close_button.add_theme_font_size_override("font_size", 10)
-	air_close_button.pressed.connect(func():
-		air_window.visible = false
-		_air_open = false
-		_refresh())
-	head.add_child(air_close_button)
-	air_points_label = Label.new()
-	# Give the wrapping label a real width before its first layout. Otherwise
-	# one character per line can push the roster beyond the bottom of the app.
-	air_points_label.custom_minimum_size.x = 145
-	air_points_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	air_points_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	air_points_label.add_theme_font_size_override("font_size", 8)
-	air_points_label.add_theme_color_override("font_color", Color(0.90, 0.80, 0.58))
-	air_body_row = HBoxContainer.new()
-	air_body_row.add_theme_constant_override("separation", 1)
-	box.add_child(air_body_row)
-	air_text_col = VBoxContainer.new()
-	air_text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	air_text_col.add_theme_constant_override("separation", 2)
-	air_body_row.add_child(air_text_col)
-	air_text_col.add_child(air_points_label)
-	air_scatter_preview_frame = PanelContainer.new()
-	air_scatter_preview_frame.custom_minimum_size = Vector2(78, 73)
-	air_scatter_preview_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	air_scatter_preview_frame.visible = false
-	var preview_style := _style(Color(0.060, 0.052, 0.045, 0.95), Color(0.36, 0.31, 0.20), 4)
-	preview_style.content_margin_left = 2
-	preview_style.content_margin_right = 2
-	preview_style.content_margin_top = 2
-	preview_style.content_margin_bottom = 2
-	air_scatter_preview_frame.add_theme_stylebox_override("panel", preview_style)
-	air_scatter_preview = TextureRect.new()
-	air_scatter_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	air_scatter_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	air_scatter_preview.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	air_scatter_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	air_scatter_preview_frame.add_child(air_scatter_preview)
-	air_body_row.add_child(air_scatter_preview_frame)
-	air_pending_label = Label.new()
-	air_pending_label.custom_minimum_size.x = 145
-	air_pending_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	air_pending_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	air_pending_label.add_theme_font_size_override("font_size", 9)
-	air_pending_label.add_theme_color_override("font_color", Color(0.74, 0.70, 0.60))
-	air_pending_label.visible = false
-	air_text_col.add_child(air_pending_label)
-	air_plan_mode = OptionButton.new()
-	air_plan_mode.hide()
-	box.add_child(air_plan_mode)
-	air_plan_actions = HBoxContainer.new()
-	air_plan_actions.hide()
-	box.add_child(air_plan_actions)
-	air_plan_resolve = Button.new()
-	air_plan_resolve.text = "结算入场"
-	air_plan_resolve.pressed.connect(func():
-		_planned_air_controller().resolve_orders()
-		_refresh())
-	air_plan_actions.add_child(air_plan_resolve)
-	air_plan_history = Button.new()
-	air_plan_history.text = "历史落点"
-	air_plan_history.pressed.connect(func():
-		var count: int = _planned_air_controller().queue_historical()
-		_toast("已安排 %d 枚算子" % count)
-		_refresh())
-	air_plan_actions.add_child(air_plan_history)
-	air_plan_focus = Button.new()
-	air_plan_focus.text = "定位落点"
-	air_plan_focus.tooltip_text = "把视角对到候选落点的中央格"
-	air_plan_focus.pressed.connect(func(): _focus_air_option(_air_scatter_focus))
-	air_plan_focus.hide()
-	air_plan_actions.add_child(air_plan_focus)
-	air_plan_pass = Button.new()
-	air_plan_pass.pressed.connect(func():
-		_planned_air_controller().confirm_choice("")
-		_refresh())
-	air_plan_actions.add_child(air_plan_pass)
-	air_plan_review = Button.new()
-	air_plan_review.toggle_mode = true
-	air_plan_review.pressed.connect(func():
-		state.drop_selected = ""
-		_refresh())
-	air_plan_actions.add_child(air_plan_review)
-	for button in [air_plan_history, air_plan_focus, air_plan_resolve, air_plan_pass, air_plan_review, air_plan_mode]:
-		_choice_button(button, button == air_plan_resolve)
-		button.add_theme_font_size_override("font_size", 11)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size.y = 24
-	air_tabs = HBoxContainer.new()
-	air_tabs.add_theme_constant_override("separation", 3)
-	box.add_child(air_tabs)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	air_list = VBoxContainer.new()
-	air_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	air_list.add_theme_constant_override("separation", 1)
-	scroll.add_child(air_list)
-
-	air_open_button = Button.new()
-	air_open_button.text = "可用空降"
-	# 收起后的入口固定在左侧：窗口本身也在左侧，避免按钮跳到右上角。
-	air_open_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	air_open_button.offset_left = 10
-	air_open_button.offset_top = 44
-	air_open_button.offset_right = 104
-	air_open_button.offset_bottom = 78
-	air_open_button.focus_mode = Control.FOCUS_NONE
+func _build_rule_actions() -> void:
 	# 撤离是选中单位的单步主操作，保留右上按钮，不塞进右键补充分菜单。
 	evacuate_button = Button.new()
 	evacuate_button.text = "撤离选中算子"
@@ -2155,17 +1907,7 @@ func _build_air_window() -> void:
 	rule_popup.add_theme_stylebox_override("panel", _top_style())
 	rule_popup.id_pressed.connect(_on_rule_action)
 	add_child(rule_popup)
-	air_open_button.add_theme_font_size_override("font_size", 9)
-	air_open_button.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82))
-	air_open_button.add_theme_stylebox_override("normal", _style(
-		Color(0.141, 0.118, 0.090, 1.0), Color(0.267, 0.212, 0.133, 1.0), 7))
-	air_open_button.add_theme_stylebox_override("hover", _style(
-		Color(0.22, 0.17, 0.10, 1.0), Color(0.545, 0.416, 0.204, 1.0), 7))
-	air_open_button.visible = false
-	air_open_button.pressed.connect(func():
-		_air_open = true
-		_refresh())
-	add_child(air_open_button)
+
 
 
 ## 防空是防守方的窗口，和进攻方的空袭窗口分开。这里不放空袭架次、名册或
@@ -2766,522 +2508,8 @@ func _window_row(text: String, selected: bool) -> Button:
 	return b
 
 
-func _refresh_dz_window() -> void:
-	var on := state != null and state.dz_active
-	# 私有放置窗只给本机可操作方；联机时对方 DZ 不在本机显示。
-	if on and not _side_can_see(str(state.dz_side)):
-		on = false
-	dz_window.visible = on
-	if not on:
-		_dz_window_sig = ""
-		return
-	var sig := "%s|%s|%s|%s|%s|%s|%s" % [
-		str(state.dz_side), str(state.dz_mode), str(state.dz_alt_marker),
-		str(state.dz_alt_options), str(state.dz_selected),
-		str(state.dz_markers), str(state.dz_ready())]
-	if sig == _dz_window_sig:
-		return
-	_dz_window_sig = sig
-	for c in dz_list.get_children():
-		dz_list.remove_child(c)
-		c.queue_free()
-	# 5.2/5.3/5.9 历史 DZ 原文「A45.05 or A39.11」：不自动选主格，给玩家点高亮的两格。
-	if str(state.dz_alt_marker) != "":
-		dz_hint.text = "%s：原文可选 %s。点盘面高亮格，选完自动确认；初设结束前点已放标记可改选。" % [
-			str(state.dz_marker(str(state.dz_alt_marker)).get("nameZh", "DZ")),
-			" 或 ".join(state.dz_alt_options)]
-		dz_hist_button.visible = false
-		dz_ok_button.visible = false
-		for hx in state.dz_alt_options:
-			var choice_hex := str(hx)
-			var row := _window_row("DZ → %s" % choice_hex, false)
-			row.custom_minimum_size = Vector2(0, 26)
-			row.pressed.connect(func():
-				if _is_net():
-					_net_submit("air_dz_place",
-						{"marker": str(state.dz_alt_marker), "hex": choice_hex})
-					return
-				var res: Dictionary = state.dz_place(str(state.dz_alt_marker), choice_hex)
-				if bool(res.get("ok", false)):
-					_toast("历史 DZ → %s" % choice_hex)
-				else:
-					_toast(str(res.get("reason", "不能放在这里")))
-				if state.setup_active:
-					_setup_focus_current()
-				_maybe_auto_setup_ai()
-				_refresh())
-			dz_list.add_child(row)
-		_fit_dz_window()
-		return
-	# 5.9/5.10/5.11：盟军先二选一（自由初设 / 历史初设），选定后不能改。
-	if state.dz_mode == "choice":
-		dz_hint.text = "空降初设二选一，选定后不能换。历史方案：按历史格放 DZ、无空投点、按增援表抵达。"
-		dz_hist_button.visible = false
-		dz_ok_button.visible = false
-		var a := _window_row("1) 自由初设（2.1b 放置 DZ/LZ）", false)
-		a.custom_minimum_size = Vector2(0, 26)
-		a.pressed.connect(func():
-			if _is_net():
-				_net_submit("air_dz_choose", {"choice": "free"})
-				return
-			state.dz_choose("free")
-			_refresh())
-		dz_list.add_child(a)
-		var b2 := _window_row("2) 历史初设（按历史 DZ）", false)
-		b2.custom_minimum_size = Vector2(0, 26)
-		b2.pressed.connect(func():
-			if _is_net():
-				_net_submit("air_dz_choose", {"choice": "historical"})
-				return
-			state.dz_choose("historical")
-			if state.setup_active:
-				_setup_focus_current()
-			_maybe_auto_setup_ai()
-			_refresh()
-			if not state.setup_active and _is_pve() and not state.game_over \
-					and state.active_side == ai_side:
-				_ai_turn())
-		dz_list.add_child(b2)
-		_fit_dz_window()
-		return
-	dz_hist_button.visible = true
-	dz_ok_button.visible = true
-	dz_hist_button.disabled = state.dz_placed_count() >= state.dz_markers.size()
-	# 2.1a：DZ/LZ 按空降编成（师/旅）分行。一行就是一个编成，行内放该编成的各枚
-	# 标记贴图；不再把 12 枚标记平铺成 12 条长文字，窗口高度也随之收紧。
-	var groups: Dictionary = {}
-	var first_order: Array = []
-	for m in state.dz_markers:
-		var div := str(m.get("division", ""))
-		if not groups.has(div):
-			groups[div] = []
-			first_order.append(div)
-		(groups[div] as Array).append(m)
-	var ordered: Array = []
-	var seen: Dictionary = {}
-	if state.profile != null and state.profile.has_method("division_order"):
-		for div in state.profile.division_order():
-			var key := str(div)
-			if groups.has(key) and not seen.has(key):
-				ordered.append(key)
-				seen[key] = true
-	for div in first_order:
-		var key2 := str(div)
-		if groups.has(key2) and not seen.has(key2):
-			ordered.append(key2)
-			seen[key2] = true
-	for div in ordered:
-		dz_list.add_child(_dz_group_row(str(div), groups[str(div)]))
-	var rewind_hint := "点已放标记可回手重放。" if str(state.dz_mode) == "planned" \
-		else "历史固定格不可改；原文给多选的标记，初设结束前可点已放标记改选。"
-	dz_hint.text = "已放置 %d/%d。点编成内的标记，再点地图格；%s同师 DZ 需在共同格 20 格内且互不相邻。" % [
-		state.dz_placed_count(), state.dz_markers.size(), rewind_hint]
-	dz_ok_button.disabled = not state.dz_ready()
-	_fit_dz_window()
-
-
-## 一个编成一行：左侧师/旅名，右侧按原贴图排列该编成的 DZ/LZ 标记。
-func _dz_group_row(div: String, markers: Array) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
-	row.custom_minimum_size = Vector2(0, 30)
-	var name_label := Label.new()
-	name_label.text = _air_tab_label(div)
-	name_label.tooltip_text = div
-	name_label.custom_minimum_size = Vector2(56, 30)
-	name_label.clip_text = true
-	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	name_label.add_theme_font_size_override("font_size", 8)
-	name_label.add_theme_color_override("font_color", Color(0.90, 0.84, 0.68))
-	row.add_child(name_label)
-	var chips := HBoxContainer.new()
-	chips.add_theme_constant_override("separation", 2)
-	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(chips)
-	for m in markers:
-		chips.add_child(_dz_marker_chip(m))
-	return row
-
-
-## 单枚 DZ/LZ：原版贴图 + 悬停名字/落点。已放亮、未定暗；选中金边。
-func _dz_marker_chip(m: Dictionary) -> Button:
-	var b := Button.new()
-	var mid := str(m.get("id", ""))
-	var hx := str(m.get("hex", ""))
-	var kind := str(m.get("kind", "DZ"))
-	var zh := str(m.get("nameZh", m.get("name", mid)))
-	var selected := mid == str(state.dz_selected)
-	b.custom_minimum_size = Vector2(30, 30)
-	b.focus_mode = Control.FOCUS_NONE
-	b.clip_text = true
-	b.tooltip_text = "%s · %s\n%s · %s" % [kind, zh, _air_tab_label(str(m.get("division", ""))),
-		hx if hx != "" else "未定"]
-	b.add_theme_font_size_override("font_size", 7)
-	b.add_theme_color_override("font_color", Color(0.92, 0.88, 0.78))
-	var tex := _load_texture(str(m.get("image", ""))) if str(m.get("image", "")) != "" else null
-	if tex != null:
-		b.icon = tex
-		b.expand_icon = false
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_theme_constant_override("icon_max_width", 26)
-	else:
-		b.text = "直属" if kind == "LZ/DZ" else zh
-	var bg := Color(0.110, 0.098, 0.078, 1.0)
-	var border := Color(0.24, 0.20, 0.13, 1.0)
-	if selected:
-		bg = Color(0.26, 0.20, 0.10, 1.0)
-		border = Color(1.0, 0.78, 0.28, 1.0)
-	elif hx != "":
-		border = Color(0.38, 0.32, 0.20, 1.0)
-	var normal := _style(bg, border, 4)
-	if selected:
-		normal.border_width_left = 2
-		normal.border_width_right = 2
-		normal.border_width_top = 2
-		normal.border_width_bottom = 2
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", _style(
-		Color(0.22, 0.17, 0.10, 1.0), Color(0.545, 0.416, 0.204, 1.0), 4))
-	b.add_theme_stylebox_override("pressed", _style(
-		Color(0.16, 0.12, 0.08, 1.0), Color(1.0, 0.78, 0.28, 1.0), 4))
-	b.modulate = Color(1, 1, 1, 1) if selected or hx != "" else Color(0.82, 0.82, 0.82, 0.92)
-	b.pressed.connect(func():
-		state.dz_select(mid)
-		_refresh())
-	return b
-
-
-## DZ 窗高度随分行数收紧：地图是主体，不为一列长清单常驻 300px 空白。
-func _fit_dz_window() -> void:
-	var rows := dz_list.get_child_count()
-	dz_window.size = Vector2(210, clampf(118.0 + float(rows) * 30.0, 178.0, 300.0))
-
-
-func _air_tab_label(div: String) -> String:
-	if state != null and state.profile != null:
-		var lab := str(state.profile.division_label(div))
-		if lab != "":
-			return lab
-	if div == "":
-		return "其它"
-	return div
-
-
-## 这一行落点所属编成有没有弹药池（波兰旅没炮兵、没弹药标记，池为空）。
-func _air_row_has_ammo_pool(row: Dictionary) -> bool:
-	if state.profile == null or not state.profile.has_method("ammo_pool_for_division"):
-		return true
-	var div := str(row.get("div", ""))
-	if div == "":
-		div = _air_tab
-	return str(state.profile.ammo_pool_for_division(div)) != ""
-
-
-## 按空降师归并名册行（行的落点可能是规划 DZ，也可能是增援表指定的历史落点）。
-func _air_groups() -> Array:
-	var out: Array = []
-	var index := {}
-	for row in state.airdrop_rows():
-		var div := str(row.get("div", ""))
-		if index.has(div):
-			(out[int(index[div])]["rows"] as Array).append(row)
-			continue
-		index[div] = out.size()
-		out.append({"div": div, "label": _air_tab_label(div), "rows": [row]})
-	var order := {}
-	if state != null and state.profile != null:
-		var seq: Array = state.profile.division_order()
-		for i in range(seq.size()):
-			order[str(seq[i])] = i
-	out.sort_custom(func(a, b): return int(order.get(str(a.get("div", "")), 9)) \
-		< int(order.get(str(b.get("div", "")), 9)))
-	return out
-
-
 func _counter_texture(uid: String) -> Texture2D:
 	return panel._counter_texture(uid)
-
-
-## 算子图面按钮：选中时加琥珀边，点数不够时压暗。
-func _style_air_counter(cell: PanelContainer, selected: bool) -> void:
-	var sb := _style(
-		Color(0.26, 0.20, 0.10, 1.0) if selected else Color(0.11, 0.10, 0.08, 1.0),
-		Color(1.0, 0.78, 0.28, 1.0) if selected else Color(0.30, 0.25, 0.15, 1.0),
-		4)
-	if selected:
-		for side in ["left", "right", "top", "bottom"]:
-			sb.set("border_width_" + side, 3)
-	cell.add_theme_stylebox_override("panel", sb)
-
-
-func _air_counter(uid: String, selected: bool, px := 46) -> Control:
-	var planner = _planned_air_controller()
-	var can: Dictionary = planner.airdrop_can_drop(uid) if planner != null else state.airdrop_can_drop(uid)
-	var enabled := bool(can.get("ok", false))
-	var cell := PanelContainer.new()
-	cell.custom_minimum_size = Vector2(px, px)
-	cell.mouse_filter = Control.MOUSE_FILTER_STOP
-	_style_air_counter(cell, selected)
-	if planner != null:
-		_air_cells[uid] = cell
-	var d: Dictionary = state.unit_defs.get(uid, {})
-	var nm := str(d.get("nameZh", d.get("name", uid)))
-	var head_info: Dictionary = planner.supply_head_info(uid) \
-		if planner != null and planner.has_method("supply_head_info") else {}
-	var tex := _counter_texture(uid)
-	if tex == null and planner != null:
-		var marker_path: String = planner.reserve_image(uid)
-		if marker_path != "":
-			tex = _load_texture(marker_path)
-	if tex != null:
-		var tr := TextureRect.new()
-		tr.texture = tex
-		# 图面填入固定尺寸的格，选中边框向内占位，避免整排被撑高。
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_SCALE
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(tr)
-	else:
-		var l := Label.new()
-		l.text = uid
-		l.add_theme_font_size_override("font_size", 7)
-		cell.add_child(l)
-	if not head_info.is_empty():
-		nm = str(head_info["name"])
-	cell.tooltip_text = "%s%s" % [nm, "" if enabled else "（%s）" % str(can.get("reason", ""))]
-	if not head_info.is_empty():
-		cell.tooltip_text = "%s → 只能落在 %s（%s）" % [nm, str(head_info["field"]), str(head_info["hex"])]
-	if not enabled:
-		cell.modulate.a = 0.38
-	else:
-		cell.gui_input.connect(func(ev: InputEvent):
-			if ev is InputEventMouseButton and ev.pressed \
-					and ev.button_index == MOUSE_BUTTON_LEFT:
-				var picked := false
-				if planner != null:
-					picked = planner.airdrop_select(uid)
-				else:
-					picked = state.airdrop_select(uid)
-				# 2.1a 注：这类算子可以落在任一盟军 DZ/LZ，提示改落区的操作方式。
-				var mod_info = planner if planner != null else state.airdrop_mod
-				var hi: Dictionary = mod_info.supply_head_info(uid) \
-					if picked and mod_info != null and mod_info.has_method("supply_head_info") else {}
-				if picked and not hi.is_empty():
-					_toast("%s：点 %s（%s）放机场补给站" % [
-						str(hi["name"]), str(hi["field"]), str(hi["hex"])])
-				elif picked and state.airdrop_any_zone(uid):
-					_toast("%s 可落在任一盟军 DZ/LZ：点另一枚标记的格即可改落区" % nm)
-				_refresh())
-	return cell
-
-
-func _refresh_air_window() -> void:
-	_air_aa_hold = false
-	_air_aa_hold_side = ""
-	if end_button != null:
-		end_button.visible = true
-	if undo_button != null:
-		undo_button.visible = true
-	if _lift_chip != null:
-		_lift_chip.visible = true
-	if state == null:
-		air_aa_window.visible = false
-		air_window.visible = false
-		return
-	evacuate_button.visible = state != null and state.profile != null \
-		and state.profile.has_method("can_evacuate") and state.profile.can_evacuate(state, selected_unit)
-	var planner = _planned_air_controller()
-	var pending: Dictionary = planner.controls().get("pending", {}) if planner != null else {}
-	# 防空作答期间窗口不能被每帧刷新先藏再显：按钮的按下状态会丢，
-	# 表现就是“窗口在、炮卡也在，但怎么点都没反应”。
-	var aa_now := str(pending.get("type", "")) in ["aa", "aaGuns"] \
-		and (state.phase == GameState.Phase.PRE_BARRAGE or state.phase == GameState.Phase.AIR_DROP)
-	if not aa_now:
-		air_aa_window.visible = false
-		_aa_sig = ""
-	# 防空由防守方操作：只开防空窗口，进攻方的空袭窗口整张收起。
-	if aa_now:
-		air_window.visible = false
-		air_open_button.visible = false
-		air_close_button.visible = false
-		# 不把进攻方的名册留在屏下：防空窗关闭后再刷新时重新建。
-		for c in air_list.get_children():
-			air_list.remove_child(c)
-			c.queue_free()
-		_air_cells.clear()
-		_air_selected = ""
-		_air_sig = ""
-		# 上一步是进攻方安排；交到防守方时不要把这条消息留在屏幕上。
-		if toast != null:
-			toast.visible = false
-			toast_timer.stop()
-		_air_aa_hold = true
-		_air_aa_hold_side = str(pending.get("side", ""))
-		if _air_aa_hold_side == "":
-			_air_aa_hold_side = state.unit_side(str(pending.get("uid", "")))
-		# 两方交接：进攻方的撤回和结束阶段控件在防守方作答期间整个收起。
-		if end_button != null:
-			end_button.visible = false
-		if undo_button != null:
-			undo_button.visible = false
-		if _lift_chip != null:
-			_lift_chip.visible = false
-		air_aa_window.visible = _side_can_see(_air_aa_hold_side)
-		_refresh_air_aa_window(pending)
-		# PVE 里防空若是 AI 自己的，玩家不给它点盘面；下一帧由 AI 作答，
-		# 也不把 AI 的防空窗口闪给玩家。联机对手侧只隐藏，不代答。
-		if _is_pve() and not _is_net() and not _side_can_see(_air_aa_hold_side) and not _ai_running:
-			_queue_ai_aa_answer()
-		return
-	# AI/对手的空袭、空降名册是它的私有安排，不给本机看。
-	if not _side_can_see(str(state.active_side)):
-		air_window.visible = false
-		air_open_button.visible = false
-		air_close_button.visible = false
-		return
-	var on := state != null and state.phase == GameState.Phase.AIR_DROP \
-		and not state.setup_active and not state.dz_active and state.airdrop_has_work()
-	# 空中弹幕在本阶段常驻；FJ 的空降名册是逐枚安排的操作面，也常驻。
-	var pinned := planner != null and state.phase == GameState.Phase.PRE_BARRAGE
-	var pinned_drop := state.phase == GameState.Phase.AIR_DROP and state.profile != null \
-		and state.profile.has_method("airdrop_window_pinned") \
-		and bool(state.profile.airdrop_window_pinned())
-	if pinned_drop:
-		pinned = true
-		on = state.airdrop_has_work() and not state.setup_active and not state.dz_active
-	elif pinned:
-		on = planner != null and planner.has_work() and not state.setup_active and not state.dz_active
-	var must_answer := not pending.is_empty()
-	air_close_button.visible = not pinned and not must_answer
-	air_open_button.visible = on and not pinned and not _air_open and not must_answer
-	air_window.visible = on and (pinned or _air_open or must_answer)
-	if not air_window.visible:
-		return
-	if planner != null:
-		_refresh_air_planning(planner)
-		return
-	air_plan_mode.hide()
-	air_plan_actions.hide()
-	air_pending_label.visible = false
-	air_pending_label.text = ""
-	air_tabs.show()
-	air_title.text = "%s · 空降 · 第 %d 回合" % [state.side_name(state.active_side), state.turn]
-	# 2.1c: 第 1 回合整批进场，名册最长；后续回合点数少，窗口收紧。
-	if state.turn == 1:
-		air_window.size = Vector2(312, 362)
-	else:
-		air_window.size = Vector2(312, 252)
-	var pt := state.airdrop_points_text()
-	air_points_label.text = ("%s　" % pt if pt != "" else "") + (
-		"点 ＋弹药 → 掷落点" if state.airdrop_ammo_only_window()
-		else ("点算子 → 点其落点" if not state.air_no_points else "点算子 → 点指定落点"))
-	if state.profile != null:
-		var warn_n := int(state.profile.road_march_enemy_distance())
-		if warn_n > 0:
-			air_points_label.text += "\n红晕 = 德军 %d 格警戒：落此本回合不能道路行军" % warn_n
-	var divs := _air_groups()
-	if divs.is_empty():
-		return
-	if _air_tab == "" or not divs.any(func(x): return str(x.get("div", "")) == _air_tab):
-		_air_tab = str(divs[0].get("div", ""))
-	var sig := "%d|%s|%s|%s|%d|%s" % [state.turn, state.airdrop_points_text(),
-		str(state.drop_selected), _air_tab, state.air_done.size(), str(state.dz_markers)]
-	if sig == _air_sig:
-		return
-	_air_sig = sig
-	_build_air_tabs(divs)
-
-	for c in air_list.get_children():
-		air_list.remove_child(c)
-		c.queue_free()
-	var active_rows: Array = []
-	for d in divs:
-		if str(d.get("div", "")) == _air_tab:
-			active_rows = d.get("rows", [])
-			break
-	for row in active_rows:
-		var hx := str(row.get("hex", ""))
-		var ids: Array = row.get("units", [])
-		var ammo_only := bool(row.get("ammoOnly", false))
-		if hx == "" or (ids.is_empty() and not ammo_only):
-			continue
-		var row_head := HBoxContainer.new()
-		row_head.add_theme_constant_override("separation", 4)
-		air_list.add_child(row_head)
-		var head := Label.new()
-		head.text = "%s %s · %s" % [str(row.get("kind", "DZ")), hx,
-			"仅弹药" if ammo_only else "%d 个" % ids.size()]
-		if bool(row.get("anyZone", false)):
-			var zone := str(row.get("zone", ""))
-			head.text += " · %s（可换盟军 DZ/LZ）" % zone if zone != "" else " · 可换盟军 DZ/LZ"
-		head.add_theme_font_size_override("font_size", 8)
-		head.add_theme_color_override("font_color", Color(0.95, 0.80, 0.45))
-		row_head.add_child(head)
-		# 2.1g：滑翔 LZ/DZ 上可以把这枚滑翔点换成一点弹药，不再落一架滑翔机。
-		# 剧本明写「不用弹药空投」时（5.5/5.6）不给这个口子；没有弹药池的编成
-		# （波兰旅：没炮兵、没标记）也不给。5.9/5.10/5.11 历史方案在 T4+ 只留
-		# 弹药窗口时，U 也用同一条按钮，不再要求名册里还有算子。
-		var has_ammo_points := state.airdrop_available_points("airDrop") > 0 \
-			or state.airdrop_available_points("glider") > 0
-		if str(row.get("kind", "")) == "LZ/DZ" \
-				and has_ammo_points \
-				and _air_row_has_ammo_pool(row) \
-				and (state.profile == null
-					or not state.profile.has_method("airdrop_ammo_allowed")
-					or state.profile.airdrop_ammo_allowed()):
-			var ammo := Button.new()
-			ammo.text = "＋弹药"
-			ammo.focus_mode = Control.FOCUS_NONE
-			ammo.custom_minimum_size = Vector2(44, 16)
-			ammo.add_theme_font_size_override("font_size", 8)
-			ammo.add_theme_color_override("font_color", Color(0.96, 0.88, 0.62))
-			ammo.add_theme_stylebox_override("normal", _style(
-				Color(0.22, 0.17, 0.09, 1.0), Color(0.55, 0.42, 0.20, 1.0), 4))
-			ammo.add_theme_stylebox_override("hover", _style(
-				Color(0.28, 0.22, 0.11, 1.0), Color(0.85, 0.66, 0.28, 1.0), 4))
-			var mid := str(row.get("marker", ""))
-			ammo.pressed.connect(func(): _drop_ammo_point(mid))
-			row_head.add_child(ammo)
-		if ids.is_empty():
-			continue
-		var hs := ScrollContainer.new()
-		hs.custom_minimum_size = Vector2(0, 55)
-		hs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		hs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-		air_list.add_child(hs)
-		var hb := HBoxContainer.new()
-		hb.add_theme_constant_override("separation", 3)
-		hs.add_child(hb)
-		for uid in ids:
-			hb.add_child(_air_counter(str(uid), str(uid) == str(state.drop_selected)))
-
-
-func _build_air_tabs(divs: Array) -> void:
-	for c in air_tabs.get_children():
-		air_tabs.remove_child(c)
-		c.queue_free()
-	for d in divs:
-		var tb := Button.new()
-		tb.text = str(d.get("label", ""))
-		tb.focus_mode = Control.FOCUS_NONE
-		tb.add_theme_font_size_override("font_size", 10 if d.has("units") else 8)
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var active := str(d.get("div", "")) == _air_tab
-		tb.add_theme_stylebox_override("normal", _style(
-			Color(0.22, 0.17, 0.09, 1.0) if active else Color(0.11, 0.10, 0.08, 1.0),
-			Color(0.85, 0.66, 0.28, 1.0) if active else Color(0.26, 0.22, 0.14, 1.0), 4))
-		tb.add_theme_stylebox_override("hover", _style(
-			Color(0.26, 0.20, 0.10, 1.0), Color(0.65, 0.50, 0.24, 1.0), 4))
-		tb.add_theme_color_override("font_color",
-			Color(1.0, 0.90, 0.62) if active else Color(0.80, 0.76, 0.66))
-		var div_key := str(d.get("div", ""))
-		tb.pressed.connect(func():
-			if div_key != _air_tab and _planned_air_controller() != null:
-				state.drop_selected = ""
-			_air_tab = div_key
-			_air_sig = ""
-			_refresh())
-		air_tabs.add_child(tb)
 
 
 func _planned_air_controller():
@@ -3429,7 +2657,7 @@ func _on_hex_long_pressed(hx: String, at: Vector2) -> void:
 	if state == null or state.game_over or _ai_running:
 		return
 	if _marching or choice_card.visible or bridge_window.visible or _eng_mode or _air_mode \
-			or state.setup_active or state.dz_active or _pending_choice != {}:
+			or state.setup_active or _pending_choice != {}:
 		return
 	var own := _own_ids(state.hex_units(hx))
 	if own.is_empty():
@@ -3706,254 +2934,6 @@ func _sync_aa_highlight() -> void:
 		board.selected_hex = str(state.unit_state[_aa_sel_uid]["hex"])
 		board.selected_units = _aa_sel.duplicate()
 	board.queue_redraw()
-
-
-func _refresh_air_planning(mod) -> void:
-	var info: Dictionary = mod.controls()
-	var pending: Dictionary = info["pending"]
-	var scatter_pending: bool = pending.get("type", "") == "scatter"
-	var planned: Dictionary = info["planned"]
-	var selected: String = state.drop_selected
-	var choices: Dictionary = mod.airdrop_choices(selected) if selected != "" else {}
-	var current := _air_plan_choice() if selected == _air_selected else ""
-	air_plan_mode.clear()
-	for mode in choices:
-		var index := air_plan_mode.item_count
-		air_plan_mode.add_item(str(choices[mode]))
-		air_plan_mode.set_item_metadata(index, mode)
-		if str(mode) == current:
-			air_plan_mode.select(index)
-	if not choices.is_empty() and air_plan_mode.selected < 0:
-		air_plan_mode.select(0)
-	air_plan_mode.visible = choices.size() > 1 and not scatter_pending
-	air_title.text = "%s %s · 第 %d 回合" % [
-		state.side_name(state.active_side), str(info.get("title", "空中入场")), state.turn]
-	var compact := state.phase == GameState.Phase.PRE_BARRAGE
-	air_plan_actions.visible = info["planning"] or scatter_pending
-	air_plan_resolve.visible = info["planning"] and not scatter_pending
-	air_plan_resolve.text = str(info.get("resolveLabel", "结算入场"))
-	air_plan_resolve.disabled = planned.is_empty()
-	air_plan_history.visible = info["historical"] and not scatter_pending
-	air_plan_review.visible = info["planning"] and not planned.is_empty() and not scatter_pending
-	if not air_plan_review.visible:
-		air_plan_review.button_pressed = false
-	air_plan_review.text = "返回待命" if air_plan_review.button_pressed else "已安排 %d" % planned.size()
-	# 防空走独立的防守方窗口；这里只剩散射/地形损失这类本方待选。
-	air_plan_pass.visible = pending.get("type", "") == "scatter"
-	var scatter_options: Array = pending.get("options", []) if pending.get("type", "") == "scatter" else []
-	if pending.has("landing_options"):
-		scatter_options = pending["landing_options"]
-	var scatter_forced: bool = pending.get("type", "") == "scatter" and scatter_options.is_empty()
-	air_plan_focus.visible = scatter_pending and not scatter_options.is_empty()
-	_air_scatter_focus = _air_scatter_center_hex(scatter_options) if air_plan_focus.visible else ""
-	air_plan_pass.text = "返航" if scatter_forced else "中止入场"
-	var points: String = mod.airdrop_points_text()
-	var message := str(pending.get("title", ""))
-	if message == "":
-		message = str(info.get("chooseLabel", "选择算子、入场方式和地图落点")) if info["planning"] else "结算完毕"
-	var has_pending_choices := false
-	if pending.get("type", "") == "scatter":
-		has_pending_choices = not scatter_forced
-	elif not pending.is_empty():
-		has_pending_choices = not (pending.get("options", []) as Array).is_empty()
-	if has_pending_choices:
-		# 待选格已经在盘面上高亮；窗口只给“点盘面”，不再列格号按钮。
-		message += "\n点盘面蓝色高亮格选择。"
-		if pending.get("type", "") == "scatter":
-			message += "\n可用“定位落点”查看候选区中央。"
-	# 空袭窗口只写进攻方安排和本方待选；防空属于防守方，不在这里出现。
-	var air_head := "空袭" if str(info.get("title", "")) == "空中弹幕" else "空降"
-	var summary := "%s\n%s" % [air_head, points]
-	if scatter_pending and points != "":
-		# 紧凑窗：点数并到首行，正文与右侧算子图高度对齐。
-		summary = "%s · %s" % [air_head, points]
-	if pending.is_empty() and info["planning"]:
-		var choose := str(info.get("chooseLabel", ""))
-		if choose != "":
-			summary += "\n" + choose
-	air_points_label.text = summary
-	air_points_label.add_theme_color_override("font_color", Color(0.90, 0.80, 0.58))
-	var pending_text := ""
-	if not pending.is_empty():
-		var scatter_label := "散射"
-		if state.profile != null and state.profile.has_method("scatter_label"):
-			scatter_label = str(state.profile.scatter_label())
-		var pending_head := scatter_label if pending.get("type") == "scatter" else (
-			"地形损失" if pending.get("type") == "terrainLoss" else "待选")
-		pending_text = ("%s\n%s" if scatter_pending else "\n%s\n%s") % [pending_head, message]
-		if scatter_forced:
-			pending_text += "\n无法降落，必须返航。"
-	air_pending_label.text = pending_text
-	air_pending_label.visible = pending_text != ""
-	air_pending_label.add_theme_color_override("font_color",
-		Color(0.98, 0.34, 0.30) if scatter_forced else Color(0.72, 0.82, 1.0))
-	var preview_uid := str(pending.get("uid", "")) if scatter_pending else ""
-	var preview_tex: Texture2D = _counter_texture(preview_uid) if preview_uid != "" else null
-	air_scatter_preview_frame.visible = preview_tex != null
-	air_scatter_preview.texture = preview_tex
-	# 有算子图时文字列不再吃满整行，算子紧贴文字右侧；没有图时恢复整行。
-	air_text_col.size_flags_horizontal = (
-		Control.SIZE_SHRINK_BEGIN if preview_tex != null else Control.SIZE_EXPAND_FILL)
-	_refresh_planned_air_list(mod, info, points, compact)
-	# 高度以当前页计。散射和地形损失点盘面，不按地图上的备选格数留空。
-	var scroll := air_list.get_parent() as ScrollContainer
-	var limit := clampf(size.y - air_window.position.y - 32, 210, 376)
-	var height := 0.0
-	if pending.get("type") == "terrainLoss":
-		height = 112.0 + 28.0 * pending["units"].size()
-	elif pending.get("type") == "scatter":
-		height = 136.0
-	elif info["planning"] and not compact:
-		if air_plan_review.button_pressed:
-			height = 96.0 + 28.0 * planned.size()
-		else:
-			var rows := ceili(_air_cells.size() / 6.0)
-			height = 120.0 + 49.0 * rows + (28.0 if air_plan_mode.visible else 0.0)
-	# 8 列 × 2 行足以容纳 15 架飞机，其他控件按实际最小尺寸排布。
-	if pending.get("type") == "scatter":
-		scroll.custom_minimum_size.y = 0.0
-	elif compact and info["planning"]:
-		scroll.custom_minimum_size.y = 2 * 36 + 3
-	else:
-		scroll.custom_minimum_size.y = 0
-	var win_w := 265.0 if pending.get("type") == "scatter" else 340.0
-	air_window.size = Vector2(win_w, minf(height, limit))
-
-
-func _focus_air_option(hx: String) -> void:
-	if board == null or hx == "":
-		return
-	board.focus_hex(hx)
-	board.queue_redraw()
-
-
-## 飘散候选格的“中央落点”：按候选格的地图坐标取重心，再选离重心最近的格。
-## 这样只留一个定位按钮时，视角落在候选区中间，而不是第一枚。
-func _air_scatter_center_hex(opts: Array) -> String:
-	if opts.is_empty() or state == null:
-		return ""
-	var sum := Vector2.ZERO
-	var n := 0
-	for raw in opts:
-		var hx := str(raw)
-		if not state.hexes.has(hx):
-			continue
-		var h: Dictionary = state.hexes[hx]
-		sum += Vector2(float(h.get("cx", 0.0)), float(h.get("cy", 0.0)))
-		n += 1
-	if n == 0:
-		return str(opts[opts.size() / 2])
-	var center := sum / float(n)
-	var best := ""
-	var best_d := INF
-	for raw in opts:
-		var hx := str(raw)
-		if not state.hexes.has(hx):
-			continue
-		var h: Dictionary = state.hexes[hx]
-		var d := center.distance_squared_to(Vector2(float(h.get("cx", 0.0)), float(h.get("cy", 0.0))))
-		if d < best_d:
-			best_d = d
-			best = hx
-	return best if best != "" else str(opts[opts.size() / 2])
-
-
-func _refresh_planned_air_list(mod, info: Dictionary, points: String, compact: bool) -> void:
-	var selected: String = state.drop_selected
-	var planned: Dictionary = info["planned"]
-	var pending: Dictionary = info["pending"]
-	var sig := str([state.turn, state.active_side, state.phase, info, points,
-		state.air_done.size(), air_plan_review.button_pressed])
-	if sig == _air_sig and (selected.is_empty() or _air_cells.has(selected)):
-		if selected != _air_selected:
-			if _air_cells.has(_air_selected):
-				_style_air_counter(_air_cells[_air_selected], false)
-			if _air_cells.has(selected):
-				_style_air_counter(_air_cells[selected], true)
-			_air_selected = selected
-		return
-	_air_sig = sig
-	_air_cells.clear()
-	_air_selected = selected
-	var pages: Array = []
-	var available: Array = []
-	if info["planning"] and not air_plan_review.button_pressed:
-		for row in mod.airdrop_rows():
-			var units: Array = row["units"].filter(func(uid): return not planned.has(uid))
-			if units.is_empty():
-				continue
-			if compact:
-				available.append_array(units)
-				continue
-			var key := str(row["div"])
-			pages.append({"div": key, "label": "%s · %d" % [row["label"], units.size()], "units": units})
-			if selected in units:
-				_air_tab = key
-	if not pages.is_empty():
-		if not pages.any(func(page): return page.div == _air_tab):
-			_air_tab = pages[0].div
-		for page in pages:
-			if page.div == _air_tab:
-				available = page.units
-				break
-	air_tabs.visible = not pages.is_empty() and pending.get("type", "") != "scatter"
-	_build_air_tabs(pages)
-	var list_page := str([state.turn, state.active_side, state.phase, pending.get("type", ""),
-		air_plan_review.button_pressed, _air_tab])
-	if list_page != _air_list_page:
-		(air_list.get_parent() as ScrollContainer).scroll_vertical = 0
-		_air_list_page = list_page
-	for child in air_list.get_children():
-		air_list.remove_child(child)
-		child.queue_free()
-	if pending.get("type") == "terrainLoss":
-		for uid in pending["units"]:
-			var loss := Button.new()
-			_choice_button(loss, false)
-			loss.custom_minimum_size.y = 24
-			loss.add_theme_font_size_override("font_size", 11)
-			loss.text = state.unit_name(uid)
-			loss.pressed.connect(func():
-				mod.confirm_choice(uid)
-				_refresh())
-			air_list.add_child(loss)
-		return
-	if pending.get("type") == "scatter":
-		# 候选格只在盘面高亮；窗口只留一个“定位落点”按钮，见 air_plan_focus。
-		return
-	if not pending.is_empty():
-		# 目标格/散射格只从盘面点；窗口不再生成带格号的按钮。
-		return
-	if not info["planning"]:
-		return
-	if air_plan_review.button_pressed:
-		for uid in planned:
-			var cancel := Button.new()
-			_choice_button(cancel, false)
-			cancel.custom_minimum_size.y = 24
-			var marker: String = mod.reserve_image(uid)
-			var label: String = state.unit_name(uid) if marker == "" else uid
-			cancel.text = "撤销 %s" % label
-			cancel.add_theme_font_size_override("font_size", 11)
-			cancel.pressed.connect(func():
-				mod.cancel_order(uid)
-				_refresh())
-			air_list.add_child(cancel)
-		return
-	if available.is_empty():
-		return
-	var grid := GridContainer.new()
-	grid.columns = 8 if compact else 6
-	grid.add_theme_constant_override("h_separation", 3)
-	grid.add_theme_constant_override("v_separation", 3)
-	air_list.add_child(grid)
-	for uid in available:
-		grid.add_child(_air_counter(uid, uid == selected, 36 if compact else 46))
-
-
-func _air_plan_choice() -> String:
-	var index := air_plan_mode.selected
-	return str(air_plan_mode.get_item_metadata(index)) if index >= 0 else ""
 
 
 ## 3.3：德军增援分组决策窗。左侧一行一组：入场 / 顺一区 / 逆一区。
@@ -4258,7 +3238,7 @@ func _build_repl_window() -> void:
 func _repl_active() -> bool:
 	var p = state.profile if state != null else null
 	return state != null and state.phase == GameState.Phase.REINFORCEMENT \
-		and not state.setup_active and not state.dz_active \
+		and not state.setup_active \
 		and p != null and p.has_method("replacement_left") \
 		and _side_can_see(str(state.active_side))
 
@@ -4375,7 +3355,7 @@ func _repl_counter_row(title: String, recs: Array, clickable: bool) -> void:
 func _refresh_repl_window() -> void:
 	var p = state.profile if state != null else null
 	var phase_on := state != null and state.phase == GameState.Phase.REINFORCEMENT \
-		and not state.setup_active and not state.dz_active \
+		and not state.setup_active \
 		and p != null and p.has_method("replacement_left")
 	var on := phase_on and _side_can_see(str(state.active_side))
 	if phase_on and not on:
@@ -4738,7 +3718,7 @@ func _track_counter(uid: String) -> Control:
 func _refresh_reinf_window() -> void:
 	# 增援可以在独立阶段处理，也可以在移动阶段开头处理。
 	var on := state != null and state.reinforcement_hold_pending \
-		and not state.game_over and not state.setup_active and not state.dz_active
+		and not state.game_over and not state.setup_active
 	if on and not _side_can_see(str(state.active_side)):
 		on = false
 	# 新一轮增援待选重新默认展开；同一轮里收起后保持收起，等玩家点「增援单位」再开。
@@ -5178,36 +4158,6 @@ func _reinf_decide(index: int, action: String) -> void:
 	_reinf_sig = ""
 	_refresh()
 	if _is_pve() and not state.game_over and state.active_side == ai_side:
-		_ai_turn()
-
-
-func _auto_dz_historical() -> void:
-	if state == null or not state.dz_active:
-		return
-	if _is_net():
-		_net_submit("air_dz_historical", {})
-		return
-	var n: int = state.dz_place_historical()
-	_toast("按历史格放了 %d 个 DZ/LZ" % n)
-	_refresh()
-
-
-func _confirm_dz() -> void:
-	if state == null or not state.dz_active:
-		return
-	if _is_net():
-		_net_submit("air_dz_confirm", {})
-		return
-	if not state.dz_confirm():
-		_toast("还有标记没有放置")
-		return
-	_toast("DZ/LZ 放置完成")
-	if state.setup_active:
-		_setup_focus_current()
-	_maybe_auto_setup_ai()
-	_refresh()
-	if not state.setup_active and _is_pve() and not state.game_over \
-			and state.active_side == ai_side:
 		_ai_turn()
 
 
@@ -6864,305 +5814,6 @@ func _is_move_phase() -> bool:
 
 
 # ---------------------------------------------------------------- initial setup
-## 2.1b 自由放置阶段：点盘面上已放下的 DZ/LZ 标记，把它收回放置窗重新选格。
-## 历史初设只有剧本原文给多选（historicalAlt）的标记才允许改，固定格不走这条。
-func _on_dz_unplace_hex(hx: String) -> bool:
-	if state == null:
-		return false
-	if not _side_can_see(str(state.dz_side)):
-		# 标记双方可见，但改选/收回只归空降方本席。
-		return false
-	if not state.dz_active and not (state.dz_mode == "historical" and state.setup_active):
-		return false
-	var mid := ""
-	for m in state.dz_markers:
-		if str(m.get("hex", "")) == hx:
-			mid = str(m.get("id", ""))
-			break
-	if mid == "":
-		return false
-	if not state.dz_rechoosable(mid):
-		return false
-	if _is_net():
-		if _net_submit("air_dz_unplace", {"marker": mid}):
-			_toast("已收回 DZ/LZ，等裁判更新")
-		return true
-	var res: Dictionary = state.dz_unplace(mid)
-	if not bool(res.get("ok", false)):
-		_toast(str(res.get("reason", "不能收回这个 DZ/LZ")))
-		return true
-	state.dz_select(mid)
-	_toast("已收回 %s，重新点地图格" % str(state.dz_marker(mid).get("nameZh", mid)))
-	_refresh()
-	return true
-
-
-func _on_dz_hex(hx: String) -> bool:
-	if state == null or not state.dz_active:
-		return false
-	if not _side_can_see(str(state.dz_side)):
-		# 敌方席没有放置窗，也不能被“先选一个 DZ/LZ”的提示挡住盘面。
-		return false
-	if str(state.dz_selected) == "":
-		_toast("先在左侧选一个 DZ/LZ 标记")
-		return true
-	if _is_net():
-		if _net_submit("air_dz_place", {"marker": str(state.dz_selected), "hex": hx}):
-			_select_next_empty_dz()
-			_refresh()
-		return true
-	var res: Dictionary = state.dz_place(str(state.dz_selected), hx)
-	if bool(res.get("ok", false)):
-		if bool(res.get("confirmed", false)):
-			_toast("历史 DZ → %s，已确认" % hx)
-			if state.setup_active:
-				_setup_focus_current()
-			_maybe_auto_setup_ai()
-			_refresh()
-			return true
-		for m in state.dz_markers:
-			if str(m.get("hex", "")) == "":
-				state.dz_select(str(m.get("id", "")))
-				break
-		_toast("DZ 放置 → %s" % hx)
-	else:
-		_toast(str(res.get("reason", "不能放在这里")))
-	_refresh()
-	return true
-
-
-func _select_next_empty_dz() -> void:
-	if state == null or not state.dz_active:
-		return
-	if str(state.dz_alt_marker) != "":
-		return
-	for m in state.dz_markers:
-		if str(m.get("hex", "")) == "":
-			state.dz_select(str(m.get("id", "")))
-			return
-	state.dz_selected = ""
-
-
-func _dir_cn(dir: String) -> String:
-	match dir:
-		"N": return "北"
-		"NE": return "东北"
-		"SE": return "东南"
-		"S": return "南"
-		"SW": return "西南"
-		"NW": return "西北"
-	return dir
-
-
-## 空降名册当前行：只取与这枚算子同一 DZ / 同一入场方式的一排。
-## 自动连放只在这一排内轮转，避免落完 A DZ 后把选择跳到 B DZ，玩家再点旧格。
-func _airdrop_row_units(uid: String) -> Array:
-	if state == null:
-		return []
-	var planner = _planned_air_controller()
-	var rows: Array = planner.airdrop_rows() if planner != null else state.airdrop_rows()
-	for row in rows:
-		var units: Array = row.get("units", [])
-		if units.has(uid):
-			return units.duplicate()
-	return []
-
-
-## 落下一枚后自动选中同一排的下一枚；没有可投的就清空，让玩家自己换排。
-func _advance_airdrop_selection(uid: String, row_units: Array) -> String:
-	if state == null or state.profile == null or row_units.size() < 2:
-		return ""
-	if not state.profile.has_method("airdrop_auto_advance") \
-			or not bool(state.profile.airdrop_auto_advance()):
-		return ""
-	var idx := row_units.find(uid)
-	if idx < 0:
-		return ""
-	var planner = _planned_air_controller()
-	for step in range(1, row_units.size()):
-		var cand := str(row_units[(idx + step) % row_units.size()])
-		if cand == uid:
-			continue
-		var can: Dictionary = planner.airdrop_can_drop(cand) if planner != null \
-			else state.airdrop_can_drop(cand)
-		if not bool(can.get("ok", false)):
-			continue
-		var picked: bool = planner.airdrop_select(cand) if planner != null \
-			else state.airdrop_select(cand)
-		if picked:
-			return cand
-	return ""
-
-
-func _drop_next_note(nxt: String) -> String:
-	return "；已选 %s，继续点落点" % state.unit_name(nxt) if nxt != "" else ""
-
-
-## FJ 空降/空运先排单、最后统一结算；结算前点盘面上的占位单位，就是把它
-## 从已安排名单里收回名册，重新选落点。结算开始后 planned_uid_at 返回空。
-## 只有空降窗收起时才允许回手：窗口展开时点同一格应继续加投，不能抢点击。
-func _on_withdraw_planned_hex(hx: String) -> bool:
-	if state == null or state.phase != GameState.Phase.AIR_DROP:
-		return false
-	if _air_open or (air_window != null and air_window.visible):
-		return false
-	var planner = _planned_air_controller()
-	if planner == null or not planner.has_method("planned_uid_at"):
-		return false
-	if not bool(planner.controls().get("planning", false)):
-		return false
-	var uid := str(planner.planned_uid_at(hx))
-	if uid == "":
-		return false
-	if not planner.cancel_order(uid):
-		return false
-	planner.airdrop_select(uid)
-	# 回手后把名册重新展开，玩家直接在窗口里看到这枚并改落点。
-	_air_open = true
-	_toast("已收回 %s，可重新安排落点" % state.unit_name(uid))
-	_refresh()
-	return true
-
-
-## 2.1d: 选中算子后点它所属的 DZ 格，系统掷方向/距离/损失三颗骰。
-func _on_drop_hex(hx: String) -> bool:
-	if state == null or str(state.drop_selected) == "":
-		return false
-	var uid := str(state.drop_selected)
-	var next_pool := _airdrop_row_units(uid)
-	var planner = _planned_air_controller()
-	if planner != null:
-		var planned: Dictionary = planner.queue_order(uid, hx, _air_plan_choice())
-		if bool(planned.get("ok", false)):
-			var nxt := _advance_airdrop_selection(uid, next_pool)
-			_toast("已安排 %s → %s%s%s" % [state.unit_name(uid), hx,
-				str(planned.get("note", "")), _drop_next_note(nxt)])
-		else:
-			_toast(str(planned["reason"]))
-		_refresh()
-		return true
-	if state.phase != GameState.Phase.AIR_DROP:
-		return false
-	var dhx := state.airdrop_hex_for(uid)
-	if dhx != hx:
-		# 2.1a 注（波兰 AT 连）：可以落在任一盟军 DZ/LZ，点哪枚标记就换到哪枚。
-		var zone: Dictionary = state.airdrop_marker_at(uid, hx)
-		if zone.is_empty() or not state.airdrop_select_zone(uid, str(zone.get("id", ""))):
-			_toast("只能投到该算子指定的落点（%s）" % dhx)
-			return true
-		dhx = hx
-	var res: Dictionary = state.airdrop_drop(uid)
-	if not bool(res.get("ok", false)):
-		_toast(str(res.get("reason", "不能空降")))
-		return true
-	# 滑翔机先停在散落格等玩家决定要不要再挪一格。
-	if bool(res.get("pending", false)):
-		_toast("滑翔机可修正一格：点高亮格，点 %s 不动" % str(res.get("hex", "")))
-		_refresh()
-		return true
-	_show_drop_result(uid, res)
-	var nxt := _advance_airdrop_selection(uid, next_pool)
-	if nxt != "":
-		_toast("已选下一枚 %s，继续点落点" % state.unit_name(nxt))
-	_refresh()
-	return true
-
-
-## 空军/空降待定：盘面点高亮格即提交；滑翔机修正落点也走这条。
-func _on_glider_adjust_hex(hx: String) -> bool:
-	var planner = _planned_air_controller()
-	if planner != null and not planner.controls()["pending"].is_empty():
-		var pending: Dictionary = planner.controls().get("pending", {})
-		if str(pending.get("type", "")) == "aaGuns":
-			_toast("先在防空窗口里选炮或取消")
-			return true
-		var choice: Dictionary = planner.choose_aa_hex(hx) \
-			if str(pending.get("type", "")) == "aa" and planner.has_method("choose_aa_hex") \
-			else planner.confirm_choice(hx)
-		if not choice["ok"]:
-			_toast(str(choice["reason"]))
-		_refresh()
-		return true
-	if state == null or state.phase != GameState.Phase.AIR_DROP:
-		return false
-	var pend: Dictionary = state.airdrop_pending()
-	if pend.is_empty():
-		return false
-	if not (pend.get("options", []) as Array).has(hx):
-		_toast("只能落在高亮格")
-		return true
-	var uid := str(pend.get("uid", ""))
-	var next_pool := _airdrop_row_units(uid)
-	var res: Dictionary = state.airdrop_confirm_adjust(hx)
-	if not bool(res.get("ok", false)):
-		_toast(str(res.get("reason", "不能落在这里")))
-		return true
-	_show_drop_result(uid, res)
-	var nxt := _advance_airdrop_selection(uid, next_pool)
-	if nxt != "":
-		_toast("已选下一枚 %s，继续点落点" % state.unit_name(nxt))
-	_refresh()
-	return true
-
-
-## 空降判定卡：方向/距离/落点/损失骰。
-func _show_drop_result(uid: String, res: Dictionary) -> void:
-	var lines: Array[String] = []
-	lines.append(state.unit_name(uid))
-	var dir := str(res.get("direction", ""))
-	var landing := str(res.get("landing", ""))
-	lines.append("方向 %d（%s）· 距离 %d → %d 格" % [
-		int(res.get("dir_roll", 0)), _dir_cn(dir),
-		int(res.get("dist_roll", 0)), int(res.get("steps", 0))])
-	if bool(res.get("off_map", false)):
-		lines.append("散落出图 → 消灭")
-	elif bool(res.get("destroyed", false)):
-		lines.append("落点不可空降 → 消灭")
-	else:
-		var lv := int(res.get("terrain_level", -1))
-		lines.append("落点 %s%s · 地形空降等级 %d · 损失骰 %d" % [
-			landing, "（修正一格）" if bool(res.get("adjusted", false)) else "",
-			lv, int(res.get("loss_roll", 0))])
-		var loss_txt := "损失 %d 步" % int(res.get("step_losses", 0))
-		if int(res.get("step_losses", 0)) == 0:
-			loss_txt = "无损失"
-		if bool(res.get("in_ezoc", false)):
-			loss_txt += "（含 EZOC +1）"
-		lines.append(loss_txt)
-	_show_result_card("空降判定", lines, [
-		int(res.get("dir_roll", 0)), int(res.get("dist_roll", 0)),
-		int(res.get("loss_roll", 0))], 3.0)
-
-
-## 2.1g：花一枚滑翔点换一点弹药。方向与距离两颗骰定散落位置，落在最近友军
-## 所属的弹药池里；敌方更近、等距输币或没有可归属的师就丢。
-func _drop_ammo_point(marker_id: String) -> void:
-	if state == null or marker_id == "":
-		return
-	# 2.1g：空投点或滑翔点都可换 1 点炮兵弹药；有滑翔点时沿用旧口径。
-	var kind := "glider" if state.airdrop_available_points("glider") > 0 else "airDrop"
-	var res: Dictionary = state.airdrop_ammo_point(kind, marker_id)
-	if not bool(res.get("ok", false)):
-		_toast(str(res.get("reason", "不能投弹药点")))
-		return
-	var dir := str(res.get("direction", ""))
-	var lines: Array[String] = []
-	lines.append("方向 %d（%s）· 距离 %d" % [int(res.get("dir_roll", 0)), _dir_cn(dir),
-		int(res.get("dist_roll", 0))])
-	lines.append("落点 %s" % str(res.get("landing", "")))
-	if bool(res.get("lost", false)):
-		lines.append("丢失：%s" % str(res.get("reason", "")))
-	else:
-		lines.append("%s +1 · 余 %d" % [str(res.get("pool", "")), int(res.get("total", 0))])
-	var pilots: Array = res.get("pilots", [])
-	if not pilots.is_empty():
-		lines.append("Pilot 到场 ×%d" % pilots.size())
-	_show_result_card("弹药点", lines,
-		[int(res.get("dir_roll", 0)), int(res.get("dist_roll", 0))])
-	_air_sig = ""
-	_refresh()
-
-
 func _on_setup_hex(hx: String) -> bool:
 	if state == null or not state.setup_active:
 		return false
@@ -7318,24 +5969,9 @@ func _confirm_setup_side() -> void:
 		_ai_turn()
 
 
-## PVE only: 盟军由 AI 代打时，先完成 2.1b 的 DZ/LZ 方案与落格；
-## 否则 dz_active 会一直挂着，AI 后续直接进回合把初设和放置都跳过。
-func _maybe_auto_dz_ai() -> void:
-	if state == null or not state.dz_active or not _is_pve() or _is_net():
-		return
-	if ai == null or str(state.dz_side) != ai_side:
-		return
-	var guard := 0
-	while state.dz_active and guard < 8:
-		if not bool(ai.resolve_dz()):
-			break
-		guard += 1
-
-
 ## PVE only: the responder places its own `w/i N` groups and confirms, so the
 ## human is never asked to set up both sides. SOLO/hot-seat keeps both manual.
 func _maybe_auto_setup_ai() -> void:
-	_maybe_auto_dz_ai()
 	# 联机 PVE 的 AI 初设走裁判 `_ai_setup_beat`，客机不本地铺算子。
 	if state == null or not state.setup_active or not _is_pve() or _is_net():
 		return
@@ -7375,9 +6011,6 @@ func _on_hex_clicked(hx: String) -> void:
 		return
 	# 防空选炮期间，盘面点炮所在格也能加选/减选，和炮卡是同一套选择状态。
 	if _on_aa_gun_hex(hx):
-		return
-	# 滑翔机待定落点期间，盘面只剩“点高亮格”这一种点击。
-	if _on_glider_adjust_hex(hx):
 		return
 	# 3.3：窗口里选好单位后，点盘面高亮格就是放入场格。
 	if _on_reinf_pick_hex(hx):
@@ -7430,14 +6063,6 @@ func _on_hex_clicked(hx: String) -> void:
 	# 提示用的结算卡不该挡住盘面操作：点地图即视为收起它。
 	if result_card != null and result_card.visible:
 		_hide_result_card()
-	if _on_dz_unplace_hex(hx):
-		return
-	if _on_dz_hex(hx):
-		return
-	if _on_withdraw_planned_hex(hx):
-		return
-	if _on_drop_hex(hx):
-		return
 	# 初设指定渡口也要接盘面点击：工兵态必须先于初设落位处理，
 	# 否则点对岸会被初设改放逻辑吃掉。
 	if _eng_mode:
@@ -7491,13 +6116,6 @@ func _on_hex_clicked(hx: String) -> void:
 			_resolve_combat_target(hx)
 			return
 	_select_hex(hx, false)
-
-
-func _on_unit_air_dropped(_uid: String, hx: String) -> void:
-	# 保留旧落盘记录以兼容既有回归测试；BattleFx 存在时盘面不再画旧的下落动画，
-	# 真正的随机伞降/滑翔机/机降视觉由 fx_event("landing") 触发。
-	if board != null:
-		board.play_landing(hx)
 
 
 func _on_fx_event(kind: String, payload: Dictionary) -> void:
@@ -7554,9 +6172,6 @@ func _on_hex_double_clicked(hx: String) -> void:
 				% str(_net_pending_barrage.get("target", "")))
 			return
 	if _ai_running and not _air_mode:
-		return
-	if state.dz_active or (state.phase == GameState.Phase.AIR_DROP \
-			and str(state.drop_selected) != ""):
 		return
 	if _eng_mode:
 		# 工兵态下双击不走路：格边选择只认单击。
@@ -7760,7 +6375,7 @@ func _air_phase_hint(side: String) -> String:
 ## 打开拆分窗决定这一回合拆几枚正牌。返回还有拆分待决定的行动方，否则空串。
 func _air_split_pending_side() -> String:
 	if state == null or state.profile == null or state.phase_key() != "reinforcement" \
-			or state.setup_active or state.dz_active:
+			or state.setup_active:
 		return ""
 	if not state.profile.has_method("air_breakdown_limit") or state.barrage == null:
 		return ""
@@ -8576,13 +7191,6 @@ func _undo() -> void:
 func _ai_turn() -> void:
 	if _ai_running or ai == null or state == null or state.game_over:
 		return
-	if state.dz_active:
-		_maybe_auto_dz_ai()
-		if state.dz_active or state.setup_active:
-			if state.setup_active:
-				_setup_focus_current()
-			_refresh()
-			return
 	_ai_running = true
 	state.set_undo_enabled(false)
 	_ai_last_report = ""
@@ -10308,15 +8916,6 @@ func _chip_style(bg: Color, border: Color) -> StyleBoxFlat:
 
 ## "苏军 · 补给", but "德军炮击" already names its side, so do not repeat it.
 func _phase_chip_text() -> String:
-	if state.dz_active:
-		if str(state.dz_alt_marker) != "":
-			return "历史 DZ · %s 待选 %s" % [
-				str(state.dz_marker(str(state.dz_alt_marker)).get("nameZh", "波兰旅")),
-				" / ".join(state.dz_alt_options)]
-		if state.dz_mode == "choice":
-			return "空降初设 · %s 待选方案" % state.side_name(state.dz_side)
-		return "DZ 放置 · %s 已放置 %d/%d" % [state.side_name(state.dz_side),
-			state.dz_placed_count(), state.dz_markers.size()]
 	if state.setup_active:
 		var side := state.side_name(state.setup_side)
 		var total := state.setup_unit_count(state.setup_side)
@@ -10330,13 +8929,6 @@ func _phase_chip_text() -> String:
 	# 7.3 空战是双方共享段（归属先手方那一段），顶栏不写成某一方的阶段。
 	if state.phase == GameState.Phase.AIR_WAR:
 		return "%s（双方）" % phase
-	if state.phase == GameState.Phase.AIR_DROP and state.airdrop_has_work():
-		if _air_open and _planned_air_controller() != null:
-			return "%s · 空中入场" % side
-		var pt := state.airdrop_points_text()
-		return ("%s · %s" % [side, pt]) if pt != "" else "%s · 空降" % side
-	if state.phase == GameState.Phase.AIR_DROP and state.airdrop_enabled():
-		return "%s · 空降（本回合无批次）" % side
 	if phase.begins_with(side):
 		return phase
 	return "%s · %s" % [side, phase]
@@ -10589,32 +9181,11 @@ func _refresh() -> void:
 	board.overlay_zoc = layers["a"]
 	board.overlay_zoc_alt = layers["b"]
 	board.overlay_supply = {} if state.setup_active else _supply_overlay()
-	board.airdrop_warn = _airdrop_warn_overlay()
 	board.setup_hexes = _setup_candidate_overlay() if state.setup_active else {}
 	board.setup_units = _setup_unit_highlight() if state.setup_active else _repl_highlight()
-	# DZ/LZ 标记是双方可见的盘面信息（INS 2.1）；只有放置/改选窗口和
-	# 选中态按席位过滤。联机房主坐德军席时也要看到盟军已落下的标记。
-	var dz_own := str(state.dz_side) != "" and _side_can_see(str(state.dz_side))
-	var marks := {}
-	for m in state.dz_markers:
-		var mhx := str(m.get("hex", ""))
-		if mhx != "":
-			marks[mhx] = {"kind": str(m.get("kind", "DZ")),
-				"image": str(m.get("image", "")),
-				"sel": dz_own and str(m.get("id", "")) == str(state.dz_selected)}
-	board.dz_marks = marks
-	board.dz_ghost = ""
-	board.dz_choices = []
-	if dz_own and str(state.dz_alt_marker) != "":
-		board.dz_choices = (state.dz_alt_options as Array).duplicate()
 	# 3.2 爆破判定：德军（或 PVE 里的德军 AI）在盟军进入桥端时决定。
 	_maybe_ai_bridge()
 	_fill_bridge_window()
-	if dz_own and state.dz_active and str(state.dz_selected) != "" \
-			and str(state.dz_alt_marker) == "":
-		var sm: Dictionary = state.dz_marker(str(state.dz_selected))
-		if str(sm.get("hex", "")) == "":
-			board.dz_ghost = str(sm.get("historicalHex", ""))
 	board.highlights = {}
 	# 7.4 地面打击：出击中的机可打的格 = 全部敌格（首格）或相邻未打过敌格（续击）。
 	if state.phase == GameState.Phase.GROUND_STRIKES and not state.setup_active:
@@ -10641,10 +9212,6 @@ func _refresh() -> void:
 	# 点格就把能打的离图炮并进候选列表；不进炮击阶段就不画。
 	board.offmap_hexes = state.offmap_coverage(state.active_side) \
 		if (_is_barrage_phase() and not state.setup_active and state.offmap != null) else []
-	if state.phase == GameState.Phase.AIR_DROP and str(state.drop_selected) != "":
-		var dhx := state.airdrop_hex_for(str(state.drop_selected))
-		if dhx != "":
-			board.highlights[dhx] = Color(1.0, 0.70, 0.24, 0.38)
 	var air_planner = _planned_air_controller()
 	board.air_orders = []
 	if air_planner != null:
@@ -10679,25 +9246,6 @@ func _refresh() -> void:
 	board.para_markers = []
 	board.aa_markers = []
 	board.edge_image_markers = []
-	if state.airdrop_mod != null and state.airdrop_mod.has_method("map_markers"):
-		for marker in state.airdrop_mod.map_markers():
-			var texture := _load_texture(str(marker["image"]))
-			if texture == null:
-				continue
-			# 工兵桥标已带共享边 a–b：直接压到格边，并按 a→b 旋转箭头。
-			if marker.has("a") and marker.has("b"):
-				board.edge_image_markers.append({"a": str(marker["a"]),
-					"b": str(marker["b"]), "texture": texture})
-				continue
-			# 伞降/机降占位标记单独一层：几个算子就摆几个贴图，落地时自动消失。
-			# 机降用真实算子图面，收起空降窗后点它即可回手。
-			var kind := str(marker.get("kind", ""))
-			if kind in ["para", "airland"]:
-				board.para_markers.append({"hex": marker["hex"], "texture": texture})
-			elif kind == "aa":
-				board.aa_markers.append({"hex": marker["hex"], "texture": texture})
-			else:
-				board.work_markers.append({"hex": marker["hex"], "texture": texture})
 	# 已完工的桥也走同一层格边图：作品层给了 marker 才画，没给的仍用线+菱形。
 	for work in state.engineer_works:
 		var bridge_img := str(work.get("marker", ""))
@@ -10717,17 +9265,7 @@ func _refresh() -> void:
 		_reinf_hexes = []
 	for hx in _reinf_hexes:
 		board.highlights[hx] = Color(1.0, 0.82, 0.32, 0.26)
-	# 2.1d 滑翔机修正：散落格 + 六邻格描圈，点哪落哪。
-	var pend: Dictionary = state.airdrop_pending()
-	if not pend.is_empty():
-		board.dz_adjust_hexes = (pend.get("options", []) as Array).duplicate()
-		board.dz_adjust_from = str(pend.get("hex", ""))
-	else:
-		board.dz_adjust_hexes = []
-		board.dz_adjust_from = ""
-	_refresh_dz_window()
 	_refresh_air_split_window()
-	_refresh_air_window()
 	_refresh_airbox_window()
 	_refresh_spec_window()
 	_refresh_land_window()
@@ -10925,35 +9463,6 @@ func _zoc_color(side: String) -> Color:
 		c = state.profile.side_color(side)
 	c = c.lightened(0.28)
 	return Color(c.r, c.g, c.b, 0.11)
-
-
-## 空降阶段给德军 1.12a(d) 的 3 格警戒圈压一层暗红：落在这里的单位当回合
-## 仍能落地，但后续道路行军会被起点距敌限制拦下。只做提示，不改落点判定。
-func _airdrop_warn_overlay() -> Dictionary:
-	if state == null or state.phase != GameState.Phase.AIR_DROP or state.profile == null:
-		_airdrop_warn_key = ""
-		_airdrop_warn_cache = {}
-		return {}
-	if not _is_human_side(str(state.active_side)):
-		_airdrop_warn_key = ""
-		_airdrop_warn_cache = {}
-		return {}
-	var radius := int(state.profile.road_march_enemy_distance())
-	if radius <= 0:
-		_airdrop_warn_key = ""
-		_airdrop_warn_cache = {}
-		return {}
-	var key := "%s|%d|%s|%d|%d" % [
-		str(state.scenario.get("scenarioId", "")), int(state.state_revision),
-		str(state.active_side), int(state.turn), radius]
-	if key == _airdrop_warn_key:
-		return _airdrop_warn_cache
-	var out := {}
-	for hx in state.enemy_road_march_warning_hexes(state.active_side, radius):
-		out[str(hx)] = Color(0.86, 0.24, 0.14, 0.12)
-	_airdrop_warn_key = key
-	_airdrop_warn_cache = out
-	return out
 
 
 ## Supply view: a light green wash over the traced supply net, green for the
@@ -13499,7 +12008,7 @@ func _net_reinf_active() -> bool:
 			or not bool(_net_decision_data.get("mine", false)):
 		return false
 	return state.reinforcement_hold_pending \
-		and not state.game_over and not state.setup_active and not state.dz_active \
+		and not state.game_over and not state.setup_active \
 		and _side_can_see(str(state.active_side))
 
 
@@ -13508,9 +12017,6 @@ func _net_after_refresh() -> void:
 		return
 	if choice_card != null and not _net_choice_active() and choice_card.visible:
 		_net_close_choice_card()
-	# 盟军 DZ/LZ 放置窗是联机操作面，不能被联机待选收尾一刀切隐藏；
-	# 先跳过，最后按当前席位和状态重新开合。
-	var keep_dz := state != null and state.dz_active and _side_can_see(str(state.dz_side))
 	var keep_repl := repl_window != null and repl_window.visible and _repl_active()
 	var keep_reinf := _net_reinf_active()
 	var keep_bridge := _net_decision_kind == "bridge" \
@@ -13522,10 +12028,8 @@ func _net_after_refresh() -> void:
 	var keep_pick := _air_mode and air_pick_window != null and air_pick_window.visible \
 		and _air_pick_hex != "" and _side_can_see(_air_pick_side) \
 		and not _net_interrupt_blocks()
-	for w in [bridge_window, reinf_window, dz_window, air_window, air_aa_window,
+	for w in [bridge_window, reinf_window, air_aa_window,
 			air_pick_window, air_split_window, repl_window]:
-		if keep_dz and w == dz_window:
-			continue
 		if keep_repl and w == repl_window:
 			continue
 		if keep_reinf and w == reinf_window:
@@ -13540,8 +12044,6 @@ func _net_after_refresh() -> void:
 			w.visible = false
 	if not keep_reinf and reinf_open_button != null:
 		reinf_open_button.visible = false
-	if keep_dz:
-		_refresh_dz_window()
 	if keep_repl:
 		_refresh_repl_window()
 	if keep_reinf:

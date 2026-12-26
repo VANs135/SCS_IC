@@ -130,39 +130,6 @@ func begin_half_turn() -> void:
 	pending_combat = {}
 
 
-## INS 2.1b：AI 方在初设前完成 DZ/LZ 放置。二选一取自由方案（保留空投点），
-## 再用历史格铺满；历史方案里的二选一（如波兰旅 A45.05/A39.11）取首个合法格。
-## 返回 true 表示本次改动了 DZ 状态，调用方应刷新后视需要继续。
-func resolve_dz() -> bool:
-	if state == null or not state.dz_active or str(state.dz_side) != side \
-			or not unit_scope.is_empty() or state.airdrop_mod == null:
-		return false
-	var log_from: int = state.log_lines.size()
-	var mode_before := str(state.dz_mode)
-	var placed_before: int = state.dz_placed_count()
-	if str(state.dz_mode) == "choice":
-		if not state.dz_choose("free"):
-			return false
-	if state.dz_active and str(state.dz_alt_marker) != "":
-		var opts: Array = state.dz_alt_options
-		if opts.is_empty():
-			return false
-		var res: Dictionary = state.dz_place(str(state.dz_alt_marker), str(opts[0]))
-		if not bool(res.get("ok", false)):
-			return false
-	if state.dz_active and str(state.dz_mode) == "planned":
-		state.dz_place_historical()
-		if not state.dz_ready() or not state.dz_confirm():
-			return false
-	elif state.dz_active and str(state.dz_mode) == "historical":
-		if not state.dz_ready() or not state.dz_confirm():
-			return false
-	return state.log_lines.size() != log_from \
-		or state.dz_placed_count() != placed_before \
-		or str(state.dz_mode) != mode_before \
-		or not state.dz_active
-
-
 ## One atomic decision. "acted" means the caller should refresh and call again;
 ## false means this phase has nothing left, so the caller ends it.
 func step() -> Dictionary:
@@ -195,13 +162,6 @@ func step() -> Dictionary:
 				return {"acted": true}
 		if _step_barrage():
 			return {"acted": true}
-		return {"acted": false}
-	if ph == GameState.Phase.AIR_DROP:
-		if scoped:
-			return {"acted": false}
-		var dropped := _step_airdrop()
-		if not dropped.is_empty():
-			return dropped
 		return {"acted": false}
 	if ph == GameState.Phase.AIR_WAR:
 		if scoped:
@@ -775,81 +735,6 @@ func _step_planned_air() -> Dictionary:
 		counts["air"] += 1
 		log_lines.append("空中弹幕结算")
 		return {"acted": true}
-	return {}
-
-
-## 空降：按剧本自带的历史方案整批安排，再逐条结算。飘散和地形损失由
-## 进攻方选，AI 自己答；防空属于防守方，玩家防守时返回 waiting，交给盘面。
-func _step_airdrop() -> Dictionary:
-	var mod = _air_planner()
-	if mod == null:
-		# INS 的空降流程走作品自己的 airdrop_mod（不是 FJ 那套 planning 控制器）。
-		return _step_ins_airdrop()
-	var info: Dictionary = mod.controls()
-	if not info.has("pending"):
-		return {}
-	var pending: Dictionary = info.get("pending", {})
-	if not pending.is_empty():
-		return _answer_air_pending(pending, mod)
-	if not bool(info.get("planning", false)):
-		return {}
-	var planned: Dictionary = info.get("planned", {})
-	if planned.is_empty():
-		var made := int(mod.queue_historical())
-		if made == 0:
-			# 没有历史方案时退回逐格：每个还能出动的算子去它自己的落点。
-			for row in mod.airdrop_rows():
-				for uid in row.get("units", []):
-					if not bool(mod.airdrop_can_drop(str(uid)).get("ok", false)):
-						continue
-					var hx := str(mod.airdrop_hex_for(str(uid)))
-					if hx == "":
-						continue
-					var choices: Dictionary = mod.airdrop_choices(str(uid))
-					var mode := str(choices.keys()[0]) if not choices.is_empty() else "paradrop"
-					if bool(mod.queue_order(str(uid), hx, mode).get("ok", false)):
-						made += 1
-		if made == 0:
-			return {}
-		counts["air"] += 1
-		log_lines.append("空降安排 %d" % made)
-		return {"acted": true}
-	if bool(mod.resolve_orders()):
-		counts["air"] += 1
-		log_lines.append("空降结算")
-		return {"acted": true}
-	return {}
-
-
-## INS 空降：作品层按 2.1d 逐枚掷方向/距离/损失，滑翔机还会挂起等修正。
-## AI 只调用玩家点盘面时走的那几个方法；一次只处理一枚，动画/刷新由外壳负责。
-func _step_ins_airdrop() -> Dictionary:
-	if state == null or state.phase != GameState.Phase.AIR_DROP:
-		return {}
-	if state.airdrop_mod == null:
-		return {}
-	var pending: Dictionary = state.airdrop_pending()
-	if not pending.is_empty():
-		var options: Array = pending.get("options", [])
-		if options.is_empty():
-			return {}
-		var fixed: Dictionary = state.airdrop_confirm_adjust(str(options[0]))
-		if bool(fixed.get("ok", false)):
-			counts["air"] += 1
-			log_lines.append("空降修正 %s → %s" % [
-				state.unit_name(str(pending.get("uid", ""))), str(options[0])])
-			return {"acted": true}
-		return {}
-	for row in state.airdrop_rows():
-		for uid in row.get("units", []):
-			var can: Dictionary = state.airdrop_can_drop(str(uid))
-			if not bool(can.get("ok", false)):
-				continue
-			var res: Dictionary = state.airdrop_drop(str(uid))
-			if bool(res.get("ok", false)):
-				counts["air"] += 1
-				log_lines.append("空降 %s" % state.unit_name(str(uid)))
-				return {"acted": true}
 	return {}
 
 

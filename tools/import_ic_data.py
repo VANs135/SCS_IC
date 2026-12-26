@@ -212,7 +212,8 @@ for it in items:
     playable = natural != "Ocean"
     if playable:
         playable_count += 1
-    # 7.6c 海岸格：live coastal（311_coastal.py 口径：陆格且邻 Ocean，或行≥42 且邻 sea_line）。
+    # 7.6c 海岸格：live coastal 字段（2026-12-26 起由用户在编辑器自标，113 格；旧 311_coastal.py
+    # 的「陆格邻 Ocean 或 行≥42 邻 sea_line」口径已被 313_clear_coastal.py 撤掉）。
     coastal = 1 if int(it.get("coastal", 0) or 0) else 0
     if coastal:
         coastal_count += 1
@@ -349,7 +350,7 @@ meta = {
         "terrain_model": "3.1b 多地形：terrains = live terrains_present 集合 + 聚落；地形 MP 取集合最高，natural 为有效地形",
         "terrain_set_sizes": {str(k): v for k, v in sorted(terrain_set_sizes.items())},
         "terrains_present_conflict": tp_conflict,
-        "coastal_note": "7.6c 海岸格：live coastal 字段（邻 Ocean 或 行≥42 且邻 sea_line），landings.is_coastal 优先读它",
+        "coastal_note": "7.6c 海岸格：读 live coastal 字段（2026-12-26 起用户在编辑器自标，113 格），landings.is_coastal 优先读它；字段缺失才退回「六邻有 Ocean」",
         "border_pairs": {k: len(v) for k, v in BORDER_PAIRS.items()},
         "border_asym": {k: len(v) for k, v in BORDER_ASYM.items()},
         "border_unclassified_directed": _unclassified_border,

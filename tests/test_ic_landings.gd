@@ -449,6 +449,8 @@ func _test_coastal_field() -> void:
 	check("meta coastal_hexes agrees with the hex field", int(meta.get("coastal_hexes", -1)), ones)
 	check_true("map has coastal hexes", ones > 0)
 	# 行≥42 贴 sea_line 的岸格（六邻无 Ocean）：旧推算法会漏，现在照 coastal 字段认。
+	# live 库 313_clear_coastal.py 把这类格清空（用户改为自标）后数据里可能没有现成的；
+	# 此时借一个六邻无 Ocean 的普通陆格临时打 coastal 标记，仍验同一口径。
 	var sea_only := ""
 	for k in gs.hexes:
 		var h: Dictionary = gs.hexes[k]
@@ -463,6 +465,21 @@ func _test_coastal_field() -> void:
 		if not has_ocean:
 			sea_only = str(k)
 			break
+	if sea_only == "":
+		for k in gs.hexes:
+			var h2: Dictionary = gs.hexes[k]
+			if int(h2.get("coastal", 0)) != 0:
+				continue
+			var has_ocean2 := false
+			for nb in h2.get("nb", []):
+				var nk2 := str(nb)
+				if nk2 != "" and gs.hexes.has(nk2) and str(gs.hexes[nk2].get("natural", "")) == "Ocean":
+					has_ocean2 = true
+					break
+			if not has_ocean2:
+				sea_only = str(k)
+				h2["coastal"] = 1
+				break
 	check_true("there is a coastal hex with no Ocean neighbour (sea-line beach)", sea_only != "")
 	if sea_only != "":
 		check("7.6c sea-line beach is coastal via the data field", bool(mod.is_coastal(gs, sea_only)), true)

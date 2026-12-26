@@ -168,9 +168,10 @@ func _test_data_streams() -> void:
 		if not hx.has(str(k)):
 			all_ports = false
 	check_true("... plus every Port hex (%d)" % ports, ports > 0 and all_ports)
-	# map.json 带入 country（5.3b 用）
+	# map.json 带入 country（5.3b 用）；国别 2.0 校准：柏林 38.10/39.11 = West Berlin，38.11/39.10 = East Germany
 	check("map hexes carry country (West Germany)", str(a.hexes["23.27"].get("country", "")), "West Germany")
-	check("... East Germany", str(a.hexes["38.10"].get("country", "")), "East Germany")
+	check("... East Germany", str(a.hexes["38.11"].get("country", "")), "East Germany")
+	check("... West Berlin (3.1e)", str(a.hexes["38.10"].get("country", "")), "West Berlin")
 
 
 # ---------------------------------------------------------------- 5.3b 类目池

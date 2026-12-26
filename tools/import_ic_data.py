@@ -22,6 +22,12 @@ DB = SRC / "works-ic"
 TERR = SRC / "map" / "_terr"
 CAL = SRC / "map" / "_标定"
 OUT = ROOT / "data" / "works" / "ic"
+# live works-ic 的元数据（版本/状态/数据审计）是 L3 源头；导入时原样带入 data pack，
+# 不再在导入器里写死过期版本号与“后续缺口”备注。
+SRC_WORK = {}
+if (DB / "work.json").exists():
+    with open(DB / "work.json", encoding="utf-8") as _f:
+        SRC_WORK = json.load(_f)
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / "scenarios").mkdir(exist_ok=True)
 
@@ -1013,6 +1019,14 @@ for sid in scen_ids:
         "airUnits": air_units,
         "specialMarkers": special_markers,
         "specialUnits": special_units,
+        # 勘误/备选初设（S3 等）与审计溯源：原样透传，不在导入器里丢字段。
+        "alternateSetup": s.get("alternateSetup", []),
+        "alternateSetupNote": s.get("alternateSetupNote", ""),
+        "errataApplied": s.get("errataApplied", []),
+        "errataAppliedViaInherit": s.get("errataAppliedViaInherit", {}),
+        "victoryNote": s.get("victoryNote", ""),
+        "firstSideNote": s.get("firstSideNote", ""),
+        "notes": s.get("notes", []),
         "source": s.get("source", {}),
     }
     dump(OUT / ("scenario_%s.json" % sid.replace(".", "_")), out)
@@ -1057,8 +1071,13 @@ log("MAP_GAPS %s" % json.dumps(gaps, ensure_ascii=False))
 # ---------------------------------------------------------------- work.json
 work = {
     "workId": "iron-curtain", "name": "Iron Curtain", "nameZh": "铁幕",
-    "series": "SCS", "seriesVersion": "1.8", "rulesVersion": "1.10",
-    "dataVersion": "2026-12-26-ic-batch6-map",
+    "series": SRC_WORK.get("series", "SCS"),
+    "seriesVersion": str(SRC_WORK.get("seriesVersion", "1.8")),
+    "rulesVersion": str(SRC_WORK.get("rulesVersion", "1.10")),
+    "dataVersion": str(SRC_WORK.get("dataVersion", "")),
+    "status": str(SRC_WORK.get("status", "")),
+    "dataAudit": SRC_WORK.get("dataAudit", {}),
+    "rulesAudit": SRC_WORK.get("rulesAudit", {}),
     "eraSplit": 1945,
     "mapHexCount": len(hexes),
     "scenarios": scen_ids,
@@ -1069,8 +1088,11 @@ work = {
         "rules": "res://scripts/works/ic/rules.gd",
         "tables": "res://scripts/works/ic/tables.gd",
         "airwar": "res://scripts/works/ic/airwar.gd",
+        "landings": "res://scripts/works/ic/landings.gd",
+        "munitions": "res://scripts/works/ic/munitions.gd",
+        "runup": "res://scripts/works/ic/runup.gd",
     },
-    "notes": "IC 专规集接入：双年代 TEM/TEC/CRT、四轨、Run-Up 张力轨、地形/道路年份/渡口/柏林/禁入国、堆叠2+直升机、空移、突袭需exploit、天气Fair/Soup、1945简式补给(CRT DRM)、1962三段骰CRT、VP城市/崩溃判定、空战7.3+地面打击7.4规则引擎(airwar)。核化/化学、登陆、Run-Up续掷骰、入场类别与空战界面为后续缺口（数据已入库）。",
+    "notes": str(SRC_WORK.get("notes", "")),
 }
 dump(OUT / "work.json", work)
 

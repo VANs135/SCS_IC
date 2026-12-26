@@ -46,6 +46,24 @@ func _init() -> void:
 	# 地图库由用户持续修订：格数跟 work.json 的 mapHexCount 对账，不写死某一版数字。
 	var wj = JSON.parse_string(FileAccess.get_file_as_string("res://data/works/ic/work.json"))
 	check("map hex_count", gs.hexes.size(), int((wj as Dictionary).get("mapHexCount", -1)))
+	# 导入器收口：work.json 元数据必须来自 works-ic 源（不再写死旧版本/旧备注）。
+	var dv := str((wj as Dictionary).get("dataVersion", ""))
+	check_true("work dataVersion from source (%s)" % dv, dv != "" and dv != "2026-12-26-ic-batch6-map")
+	check("work status from source", str((wj as Dictionary).get("status", "")), "four-layers-ready")
+	check_true("work dataAudit round >= 3", int(((wj as Dictionary).get("dataAudit") as Dictionary).get("round", 0)) >= 3)
+	# S3 备选初设与勘误透传（10.5 / 10.6）。
+	for sid_alt in ["10.5", "10.6"]:
+		var sd_alt: Dictionary = JSON.parse_string(
+			FileAccess.get_file_as_string("res://data/works/ic/scenario_%s.json" % sid_alt.replace(".", "_")))
+		var alt: Array = sd_alt.get("alternateSetup", [])
+		check("%s alternateSetup kept" % sid_alt, alt.size(), 1)
+		if alt.size() == 1:
+			check("%s alt unit" % sid_alt, str((alt[0] as Dictionary).get("unit", "")), "IC5660")
+			check("%s alt hex" % sid_alt, str((alt[0] as Dictionary).get("hex", "")), "27.28")
+		check_true("%s alternateSetupNote kept" % sid_alt,
+			str(sd_alt.get("alternateSetupNote", "")).contains("S3"))
+		check_true("%s errata fields kept" % sid_alt,
+			sd_alt.has("errataApplied") and sd_alt.get("errataApplied") is Array)
 	# geometry: a known neighbour pair must be distance 1 (pointy-top cube)
 	var k0 := "39.10"
 	var nb0: String = str(gs.hexes[k0]["nb"][0])

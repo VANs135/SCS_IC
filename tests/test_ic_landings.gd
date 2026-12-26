@@ -83,7 +83,9 @@ func _test_pool() -> void:
 	var nato: Array = mod.pool_for("nato")
 	var wp: Array = mod.pool_for("wp")
 	check("10.3 nato box size", nato.size(), 2)
-	check("10.3 wp box size", wp.size(), 4)
+	# 勘误 S2：10.3 Special Assets 的 22 旅（IC5853 WG 22/1Geb Mtn Bde）归 NATO，且非空降/陆战/突击队，不入登陆池；
+	# WP 池原误绑的 IC5231（Czech 22 AB Bde）撤出，剩 3 枚。
+	check("10.3 wp box size", wp.size(), 3)
 	var by_iid := {}
 	for e in nato + wp:
 		by_iid[str(e.get("iid", ""))] = e
@@ -137,7 +139,7 @@ func _test_one_landing() -> void:
 	var r: Dictionary = gs.profile.landing_do(gs, "wp", "IC5549", hx, "amp")
 	check_true("marine amphibious landing ok", bool(r.get("ok", false)))
 	check("landed unit is on the map", gs.hex_units(hx).has("IC5549"), true)
-	check("pool shrinks by one", mod.pool_for("wp").size(), 3)
+	check("pool shrinks by one", mod.pool_for("wp").size(), 2)
 	check("landed flag set", bool(mod.landed.get("IC5549", false)), true)
 	check("beach landed recorded", mod.beach_landed.has("IC5549"), true)
 	# 7.6d：落地即永久失去登陆能力（不在盒里，也不能再登陆）

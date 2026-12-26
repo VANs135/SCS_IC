@@ -5,7 +5,7 @@ SCS 1.8 通规内核 + 《Iron Curtain（SCS #23，铁幕）》一本的独立�
 
 - 作品 id：`iron-curtain`（`data/works/ic/`，`scripts/works/ic/`）
 - 双方：`nato`（北约）/ `wp`（华约）
-- 默认剧本：`10.3`（1962 苏军进攻，直接开战，最易验证）
+- 默认剧本：`10.3`（1962 苏军进攻，默认验证剧本；所有剧本均从 Run-Up 开局）
 - 剧本：10.1–10.8（`data/works/ic/work.json` 的 `scenarios`；10.9–10.12 规则书无正文，未列入）。英文名与回合段见 `data/catalog/works.json`：
 
 | 剧本 | 年代 / 进攻方 | 回合 |
@@ -67,7 +67,7 @@ pwsh -File tools\check-master-discipline.ps1
 pwsh -File tools\check-series-provenance.ps1
 ```
 
-- IC 用例（`test_ic_*`）：work / crt / airwar / airwar_ui / ai_airwar / ai_victory / citypoints / entry / landings / special_munitions / runup / runup_ui / options_ui / reinf_window / reinf_window_ui / window_fit / staff_portrait / home_side / odds_rank / map_tracks / map_col0 / battle_fx / residue（battle_fx / residue / home_side 守四作残壳不回潮与主菜单纯 IC 化）。
+- IC 用例（`test_ic_*`）：work / crt / airwar / airwar_ui / ai_airwar / ai_victory / citypoints / entry / landings / special_munitions / runup / runup_ui / options_ui / reinf_window / reinf_window_ui / window_fit / staff_portrait / home_side / odds_rank / map_tracks / map_col0 / mapmove / supply_rhine / stacking / hexside_airmobile / full_game / battle_fx / residue（battle_fx / residue / home_side 守四作残壳不回潮与主菜单纯 IC 化；`full_game` 守 8 本整局流程）。
 - AI 判胜/简报：`scripts/works/ic/profile.gd` 的 `ai_victory` / `ai_brief` 覆盖 10.x cityPoints 与 8.x victoryReasons（柏林触发 + 五条理由 + 8.2a 海道）；`test_ic_ai_victory` 守战役计划层契约。
 - 通用 L1 用例只留了不依赖四作夹具的那些；四作残壳已清（程序内只剩 SCS 1.8 通规 + 铁幕一本），四作夹具的旧用例留在 `E:\Project_SCS\SCS` 那个程序里。
 

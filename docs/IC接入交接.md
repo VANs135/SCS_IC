@@ -1,110 +1,121 @@
-# Iron Curtain（SCS #23）接入交接 · Godot 4.8 新工程
+# Iron Curtain（SCS #23）接入交接 · Godot 4.8 独立工程
 
-2026-12-25 · 仓库 `E:\Project_SCS\SCS_IC`（Godot 4.8.stable）
+2026-12-26 · 仓库 `E:\Project_SCS\SCS_IC`（Godot 4.8.stable）
 
 ## 1. 这是什么
 
-在既有 SCS 通规集程序（`E:\Project_SCS\SCS`，Godot 4.7.2）基础上，复制引擎到独立新工程
-`SCS_IC` 并升级到 **Godot 4.8**，接入《铁幕》专规集，成为可开局的第五本作品。
-通规集内核、装配层、其余四作（罗斯托夫/INS/FJ/AFB）原样保留，默认作品仍是 `rostov-41`。
-
-> **2026-12-26 拆分**：本仓已拆成 **只带 Iron Curtain 一本** 的独立程序——四作的
-> `scripts/works/*`、`data/works/*`、四作素材（算子/地图/标记/立绘）、四作工具与四作用例全部移出，
-> 留在 `E:\Project_SCS\SCS`（四作那个程序）。下面第 1 节「其余四作原样保留 / 默认作品 rostov-41」
-> 是拆分前的状态；拆分后 `WorkRegistry.default_id()` 就是 `iron-curtain`，默认剧本 `10.3`。
-> 拆分与本轮浮窗收紧的逐项记录见 `docs/待办事项-IC-2026-12-25.md` 末尾「2026-12-26 拆分」。
+`SCS_IC` 是**纯《Iron Curtain（铁幕）》一本**的独立程序：SCS 1.8 通规内核 + IC 作品层 + IC 数据包。
+原四作（Autumn for Barbarossa / Fallschirmjäger / It Never Snows / Rostov '41）及其素材、工具、测试
+留在 `E:\Project_SCS\SCS`（Godot 4.7.2），本仓不再包含。
 
 - 作品 id：`iron-curtain`，数据目录 `data/works/ic/`，作品脚本 `scripts/works/ic/`
-- 剧本：10.1–10.8（规则书有正文）；10.9–10.12 仅模块存档、规则书无正文，**未列入** scenarios
-- 默认剧本：`10.3`（1962 苏军进攻，直接开战，最易验证）
+- 默认作品：`iron-curtain`；默认剧本：`10.3`
 - 双方：`nato`（北约）/ `wp`（华约）
+- 剧本：10.1–10.8（规则书有正文）；10.9–10.12 仅模块存档、规则书无正文，未列入 scenarios
+- 全部剧本按 6.0 / 1.2a 从 Run-Up 开局（张力 0），到 6.3 开战再进入战争回合
 
 ## 2. 数据来源与隔离
 
-用户正在修改铁幕地图库。本工程从 **冻结快照** 装配，与用户后续修改隔离：
+用户继续在外部维护 IC live 地图/数据库；本工程只读工程内**冻结快照**，不读也不写 live：
 
-- 快照清单：`_工作文件/ic/快照清单.md`（来源→位置→版本）
-- 数据源：`Iron_Curtain/数据库/works-ic`（规则/算子/图表/剧本/增援）+ 地图产物 `_terr/_标定`
-- 地图贴图 `assets/map/ic.png`，算子图 `assets/counters/ic/`（1487）+ `markers/`（119）
-- 导入器：`tools/import_ic_data.py`（只写本作品目录，打印计数，缺口如实登记；`hexNotInMap` 同时登记初设与胜利点表的缺格）
-- 地图库版本：当前快照 **2017 格 / 1756 playable / 113 coastal / 11620 条有向邻接**（2026-12-26 第七批用户补 00 列（B=0 东页边半格）26 格并补 23 个可玩格国别后的状态，逐格哈希见 `_工作文件/ic/src/map/_snapshot.json`）。用户仍在改 live 地图库：`sync_ic_map_snapshot.py --check` 报差异时**不要**在用户改到一半时覆盖快照，等用户改完再 `sync_ic_map_snapshot.py` → `import_ic_data.py` 重导。
+- live 地图库（只读源）：`E:\Project_SCS\Iron_Curtain\图片素材\map\_数据库\{_terr,_标定}`
+- live 作品库（只读源）：`E:\Project_SCS\Iron_Curtain\数据库\works-ic`
+- 工程快照：`_工作文件/ic/src/map`、`_工作文件/ic/src/works-ic`（清单 `_工作文件/ic/快照清单.md`）
+- 引擎数据包：`data/works/ic/`（由 `tools/import_ic_data.py` 生成）
+- 地图贴图 `assets/map/ic.png`，算子 `assets/counters/ic/`（+ `pack_iron-curtain.res`）、标记 `assets/markers/`
 
-## 3. 已实现（可玩）
+当前地图快照（`syncedAt=2026-12-26T23:45:35`）：2017 格 / 1825 playable / 117 coastal（可玩格）/
+`country` 16 种；8 本剧本 `hexNotInMap=[]`。仍有 67 个可玩格缺 `country`、`48.20` port=0、
+`major_river` 尚不足以替换 8.2 的 `B>=30` 近似；细化清单见《地图数据库侧说明与待修正-2026-12-26》。
 
-### 几何（通用 L1 增强，非作品分支）
-- `scripts/core/hexgrid.gd` 按 `meta.orientation` 含 "pointy" 切换 pointy-top：
-  pixel→cube 距离公式 + 角点 +30°。其余作品（flat-top）不受影响。
-- 校验：2017 格、11620 条有向邻接，**邻接距离往返误差 0**。
-
-### 数据包（`data/works/ic/`）
-- `map.json`：2017 格（1756 playable / 16 国别齐全），nb 六向邻接 + hexsides 复合 token + 双轴地形（自然+聚落）
-- `units.json`：1038 战斗单位（字段规范化：bool/int 去 null，减损面 back_attack/defense/movement）
-- 8 本剧本：初设→units、增援→批次、胜利→城市清单/崩溃理由；继承关系（10.2←10.1 等）
-- 10 套图表：TEM、双年代 TEC/CRT、道路年份、四轨、核化、化学、空损
-- `entry_areas.json`：东缘 A–D 全属 WP；`markers.json`、`rules.json`、`profile.json`、`map_boxes.json`（印面盒/轨：TURN 10 格 / TENSION 0..5 / WEATHER / AIRSUP 5 档）
-
-### 作品层（`scripts/works/ic/`）
-- `profile.gd`：侧别/配色、堆叠 2（commando/air 豁免）、双年代 phase_order、
-  Run-Up 阶段门控（仅增援+移动）、张力掷骰+张力 5 开战、战争回合 NATO 崩溃检定、
-  地形 MP（mech/leg）、道路年份分级（movement_step_cost 精确）、渡口/柏林/禁入国、
-  多地形取最高、空移（忽略 EZOC/敌军、1MP/格）、突袭需 exploit、
-  1945 简式补给（战斗瞬间 OOS→CRT DRM）、VP（城市分/崩溃理由）、格号归一、回合轨、
-  印面盒/轨标记联动（`map_box_marks`：TURN / TENSION / WEATHER / AIRSUP 按 state 落槽，标定见 `data/works/ic/map_boxes.json`）、
-  work_state 快照（mode/tension/air_sup/weather/runup_turn/war_turn）
-- `rules.gd`：条款/图表加载、张力轨、空优轨、道路年份、崩溃理由（地理）、
-  1945 OOS DRM、**1962 三段骰 CRT 结算**（逐堆攻方损/逐单位守方损/单次撤退骰）
-- `tables.gd`：TEM/TEC/CRT 双年代取表器（年代分界数据驱动 eraSplit）
-
-### 通用 L1 钩子（沿用既有 has_method 模式，无作品分支）
-- `roll_combat`：新增 `roll_combat_work` 作品级结算入口（空返=回退通规 CRT）
-- `_combat_strengths`：新增 `combat_roll_modifier_at(state,target,ids,overrun)` 优先变体
-  （FJ 的三参 `combat_roll_modifier` 不受影响）
-- 1962 强制逐单位损失经 `protected_from_combat_loss`（仅战斗损失，撤退折损走独立队列不受影响）
-
-## 4. 验证
-
-- 装配测试 `test_work_modules`：**PASS fails=0**（五作）
-- IC 专项 `tests/test_ic_work.gd`：**40 项全过 fails=0**
-- 加载冒烟（8 本逐本载入+推进阶段）：**fails=0**
-- 门禁：层界 **通过**、系列溯源 **通过**、母版纪律 **IC 零新增违规**
-- 算子整包 `pack_iron-curtain.res`：1553 张全覆盖，`test_counter_pack` **fails=0**
-- 全量非 AI 回归（`_工作文件/run_all_no_ai.ps1`，Godot 4.8，302 个测试文件）：
-  截至交接已完成 173 项，**除下列 3 项外全绿**；完整运行后台继续，汇总见 `_工作文件/r99_all_tests.log` 的 TOTAL 行。
-  大量联机跨进程测试（net_accept/net_board/net_ins 等）通过，证明通用 L1 改动未破坏联机同步。
-
-### 既有问题（源仓库同样存在，非本次引入）
-- `test_barrage_system`：8 FAILURES（FakeState 缺 can_barrage；已用源仓库 4.7.2 复跑确认同样 8 FAILURES）
-- `test_home_menu`：1 FAIL（pve AI 档位 got=4 want=3，源仓库联机/AI 改造中的失配；作品计数检查通过）
-- `test_counter_pack`：回归早期 IC 整包未烘时红 2 项；**烘焙 pack_iron-curtain.res 后复跑 fails=0**（已修）
-- 母版纪律门禁：18 条违规全在 ins/rostov/afb（源仓库既有字面量），IC 脚本零违规
-
-## 5. 已知缺口（数据已入库，专用执行器/窗口后续接）
-
-- **空战**：任务盒（Superiority/Strike）翻面选定、潜在损失掷骰与恢复自动结算（airWar/air_loss 数据已入）
-- **核化/化学打击**：声明阶段、打击表结算、永久/逐回合标记（nuclear/chemical 数据已入）
-- **两栖/空降登陆**：Special Assets Box 出发、地形/天气/空优门控（landings 数据已入）
-- **Run-Up 逐堆续掷骰**：每堆移动后掷 1 骰、掷 1 结束阶段的 UI 自动化（当前阶段门控+张力轨已接）
-- **1945 战争增援精确时序**：Run-Up 长度可变，战争增援按名义 5+回合排程（开战实际回合偏移待接）
-- **分类入场选择**：NATO 按 POMCUS/Port/本国城市等类别选入场格（当前用 OOA 印面 location）
-- **地图缺口**：用户已补齐 B=35（第三批）与 B=0/00 列（第七批），8 本剧本 `hexNotInMap` 均 `[]`、`MAP_GAPS` `[]`（30.0 Wrocław 落位，10.6/10.8 Wrocław 1 VP 恢复；8 大城误判/沿海 Ocean 误判如仍有由用户地图库自行继续修）
-- **崩溃理由战略项**：核化/化学释放不对称、北方海路威胁（依赖特种弹药执行器）；地理项（鲁尔三城/莱茵河西）已接
-
-## 6. 运行
+刷新链路：
 
 ```powershell
 cd E:\Project_SCS\SCS_IC
-& 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe' --path .
-# 主菜单选 Iron Curtain → 剧本 10.3 开局
+py -3 tools/sync_ic_map_snapshot.py --check   # 只读比对 live 与快照
+py -3 tools/sync_ic_map_snapshot.py           # live → 快照（不写 live）
+py -3 tools/import_ic_data.py                 # 快照 → data/works/ic（同时重导 works-ic）
+```
+
+导入器现状（批次 22 收口）：`work.json` 的 `series/seriesVersion/rulesVersion/dataVersion/status/
+dataAudit/rulesAudit/notes` 直接读自 `works-ic/work.json`；剧本透传 `alternateSetup/
+alternateSetupNote/errataApplied/errataAppliedViaInherit/victoryNote/firstSideNote/notes`；
+`work.modules` 含 `landings/munitions/runup` 路径；`hexNotInMap` 同时登记初设与胜利点缺格。
+
+## 3. 已实现（可玩）
+
+### 通规内核与界面（`scripts/core` / `ui` / `ai` / `net` / `app.gd`）
+- 流程/堆叠/ZOC/移动/战斗/撤退/推进/进击/补给/VP/回合轨/增援窗/撤销与存档快照。
+- 两段/通用界面：主菜单、设置、盘面、操作手册、参谋本地对话与立绘、盒轨标记（`map_box_marks` 按
+  state 落 TURN / TENSION / WEATHER / AIRSUP 四轨）、五扇 IC 浮窗（`airbox/spec/land/ic_opt/runup`，按内容收紧）。
+- 主菜单纯 IC 化（北约/华约卡、PVE 选边、版本行 Godot 4.8）。
+
+### IC 作品层（`scripts/works/ic/`）
+- `profile.gd`：侧别/配色、堆叠 2（commando/air 豁免）、Run-Up 阶段门控、张力掷骰+6.3 开战、
+  战争回合 NATO 崩溃检定 8.1、地形 MP/道路年份/渡口/柏林/禁入国、多地形取最高、空移、
+  1945 简式补给 DRM、VP（城市分/崩溃理由）、增援入口 5.3/9.1/POMCUS/2.3b 选项、map_box_marks、
+  work_state 快照、AI 判胜 `ai_victory` / 简报 `ai_brief`。
+- `rules.gd`：条款/图表加载、张力轨、空优轨、道路年份、8.2 崩溃五理由（含 8.2a 海道、8.3 核袭占格）、
+  1945 OOS DRM、1962 三段骰 CRT 结算、`west_of_rhine_hexes` 包装（当前 B>=30 近似）。
+- `tables.gd`：TEM/TEC/CRT 双年代取表器（`eraSplit` 数据驱动）。
+- `airwar.gd`：7.3 空战四步 + 7.4 地面打击（五盒名册、热座保密指派、空优/潜在损失/损失结算/Recovery/增援）。
+- `munitions.gd`：7.5 核化/化学释放、打击、标记、7.5d 进场检定与回合末移除 Chem。
+- `landings.gd`：7.6 / 2.3b Special Assets Box 空降/两栖登陆、5.1a 堆叠口径、空优门控。
+- `runup.gd`：6.0–6.3 逐堆移动+续掷骰 6.0f、整备 6.2a、6.0c 铁幕限制、6.1 张力轨、6.3 开战。
+
+### IC 数据（`data/works/ic/`）
+- `map.json` / `units.json`（1038 战斗单位）/ 8 本 `scenario_10_*.json` / 10 套图表 /
+  `rules.json` / `profile.json` / `tracks.json` / `roads.json` / `nuclear.json` / `chemical.json` /
+  `air_loss.json` / `entry_areas.json` / `markers.json` / `map_boxes.json` / `pomcus.json`。
+- 当前重导版本：`dataVersion=2026-12-26a`、`status=four-layers-ready`、`dataAudit.round=3`。
+
+## 4. 验证
+
+```powershell
+$godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe'
+& $godot --headless --path E:\Project_SCS\SCS_IC --script res://tests/test_ic_full_game.gd
+```
+
+- `test_ic_full_game`（批次 23 新增）：8 本剧本 × 2 种子共 16 局，从 Run-Up → 开战 → 10 战争回合 → `game_over` 全流程断言，`pass=304 fails=0`。
+- 定向回归：`test_ic_work` 61、`test_ic_entry` 151、`test_ic_landings` 94、`test_ic_citypoints` 45、
+  `test_ic_special_munitions` 250、`test_ic_runup` 218、`test_ic_ai_victory` 301、`test_ic_map_tracks` 114 全 PASS。
+- 全量无 AI：`_工作文件\run_all_no_ai.ps1`（跳过 `test_ai`，不跑 `ai-selfplay`）；批次 22/23 后
+  `_工作文件/r99_all_tests.log` 的 TOTAL 行为 `PASS=2621 FAIL=1 ERR=0`（46 支；`test_ic_ai_airwar`
+  自身汇总 `passes=36` 不计入 `PASS ` 行统计）。唯一失败是 `test_ic_map_col0` 的
+  `map known_gaps 空`：live 地图 67 个可玩格 `country_assign` 未标（数据侧待补，不弱化断言）。
+- 门禁：`tools/check-layer-edges.ps1`、`tools/check-series-provenance.ps1`、`tools/check-master-discipline.ps1` 均通过（exit 0）。
+- 解析探针：`_工作文件/parse_all.gd`（`PARSE total=115 bad=0`）。
+- 无头冒烟：`& $godot --headless --path E:\Project_SCS\SCS_IC --quit-after 60`（exit 0，无脚本错误）。
+
+## 5. 仍未决 / 已知边界
+
+- **地图侧**：67 格缺 `country`（含渡口 56.15/56.16，导致 `test_ic_map_col0` 1 红）、`48.20` port=0、
+  莱茵河 `major_river` 未闭合（8.2 河西仍按 `B>=30`）、Elbe-Seitenkanal 9 条边为 L3 常量。
+- **联机**：IC 联机入口待拍板（`net_caps.gd::scenario_gate` 对剧本放行，但 `match_session.gd`
+  尚无 IC 专规裁判命令；是补齐专规联机命令还是关闭 IC 联机入口，等用户决定）。
+- **数据/规则**：`rules.json` S3 勘误元数据仍标 `10.3`（实际落 10.5/10.6）；S3 `alternateSetup`
+  目前仅数据透传，引擎尚未消费/显示；AI 保守策略不主动释放核/化武、不改 9.1/2.3b 选项。
+- **发行**：Windows/Android 独立导出包尚未真机验证。
+- 参谋只走本地（军情/拟案/托管在本机计算，不联网）。
+
+## 6. 运行与重烘
+
+```powershell
+& 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64.exe' --path E:\Project_SCS\SCS_IC
 ```
 
 重烘整包（改算子图后）：
+
 ```powershell
-& 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe' --headless --path . --script res://tools/bake_counter_pack.gd
+& 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe' --headless --path E:\Project_SCS\SCS_IC --script res://tools/bake_counter_pack.gd
 ```
 
 ## 7. 纪律
 
-- 一个值只有一个来源；作品印值住 data/works/ic 或作品脚本；年代分界 eraSplit 住数据
-- L2 无剧本号/年份字面量（母版纪律 IC 零违规）；L1 钩子通用无作品分支
-- `_工作文件/`（快照/探针/回归日志）不提交；只提交主要程序与正式数据
-- 未经授意不跑 ai-selfplay、不推送远端
+- 一个值只有一个来源；作品印值住 `data/works/ic` 或 `scripts/works/ic`；数据层不再硬编码会过期的快照值。
+- L1 通规层（`scripts/core`、`ui`、`ai`、`net`、`app.gd`、`work_profile.gd`）不写作品名/剧本号/年份；
+  阵营名走 `profile.side_name()` / `WorkCatalog`。
+- `_工作文件/`（快照/探针/回归日志）不提交；只提交主要程序、测试与正式文档。
+- 未经授意不跑 `ai-selfplay`；用户明确说“推送”才 `git push`。
+- 历史台账：`docs/待办事项-IC-2026-12-25.md`；数据库侧两份说明：`docs/地图数据库侧说明与待修正-2026-12-26.md`、
+  `docs/剧本与单位数据库侧说明与待修正-2026-12-26.md`。

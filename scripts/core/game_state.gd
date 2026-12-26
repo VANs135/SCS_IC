@@ -369,6 +369,9 @@ func load_work(work_id: String, scenario_id: String = "", game_seed: int = 0) ->
 	if profile != null:
 		# 出图判定要问 profile.in_play_area()，先把剧本塞进去再建出图格。
 		profile.scenario = scenario
+		# 作品可把 crt.json 容器（如同一作品分年代两套表）压成当前剧本该查的那一张。
+		if profile.has_method("crt_for_scenario"):
+			crt = profile.crt_for_scenario(crt_data, scenario)
 	_build_exit_hexes()
 	entry_hex_set.clear()
 	for letter in entry_areas:
@@ -4923,9 +4926,23 @@ func alternate_result(hx: String) -> bool:
 	return profile.alternate_result_applies(terrain_names(hx), tec)
 
 
+## 逐行掷骰表（rows[i].odds 是赔率名、没有 2d6 网格列）：例如三段骰 CRT。
+func crt_is_odds_rows() -> bool:
+	var rows: Array = crt.get("rows", [])
+	if rows.is_empty() or not (rows[0] is Dictionary):
+		return false
+	var first: Dictionary = rows[0]
+	return first.has("odds") and not first.has("die")
+
+
 func column_name(index: int) -> String:
 	if crt.is_empty():
 		return ""
+	if crt_is_odds_rows():
+		var orows: Array = crt.get("rows", [])
+		if index < 0 or index >= orows.size():
+			return ""
+		return str((orows[index] as Dictionary).get("odds", ""))
 	var cols: Array = crt.get("columns", [])
 	if index < 0 or index + 1 >= cols.size():
 		return ""
@@ -4942,6 +4959,9 @@ func combat_outcome_runs(index: int) -> Array:
 
 ## 同 combat_outcome_runs，但保留骰段起止，UI 的「上行骰点 / 下行结果」两行表要用。
 func combat_outcome_spans(index: int, modifier: int = 0) -> Array:
+	# 逐行掷骰表没有 2d6 骰点分布可画，返回空数组让卡片收起网格。
+	if crt_is_odds_rows():
+		return []
 	var cname := column_name(index)
 	var rows: Array = crt.get("rows", [])
 	if cname == "" or rows.is_empty():
@@ -4973,44 +4993,89 @@ func _result_span(from_roll: int, to_roll: int, res: String) -> String:
 	return "%d-%d %s" % [from_roll, to_roll, res]
 
 
+## 印面赔率标签 → 比值："2:1"、"4:1 or more"（或 "4:1+"）、"1:4 or less"。
+## 含 "shift only" 的行只是地形位移专用行，不参与基列匹配。
+func _parse_odds_label(label: String) -> Dictionary:
+	var s := label.strip_edges().to_lower()
+	if not s.contains(":") or s.contains("shift"):
+		return {"skip": true}
+	var head := s.replace("(", " ").split(" ")[0]
+	var open_top := s.contains("or more") or s.contains("+") or s.contains("以上")
+	var open_low := s.contains("or less") or s.contains("以下")
+	var parts := head.split(":")
+	if parts.size() != 2:
+		return {"skip": true}
+	var a := parts[0].strip_edges().trim_suffix("+")
+	var b := parts[1].strip_edges().trim_suffix("+")
+	if not a.is_valid_float() or not b.is_valid_float() or float(b) <= 0.0:
+		return {"skip": true}
+	return {"ratio": float(a) / float(b), "open_top": open_top, "open_low": open_low, "skip": false}
+
+
+## 当前 CRT 的赔率档位表：2d6 表取 "die" 之后的列头；逐行掷骰表取 rows[i].odds。
+func odds_buckets() -> Array:
+	var out: Array = []
+	if crt_is_odds_rows():
+		var rows: Array = crt.get("rows", [])
+		for i in rows.size():
+			var p: Dictionary = _parse_odds_label(str((rows[i] as Dictionary).get("odds", "")))
+			if not bool(p.get("skip", true)):
+				p["index"] = i
+				out.append(p)
+		# 表行是自高到低印的（4:1 or more → 1:4 or less），统一按比值升序，列位另存 index。
+		out.sort_custom(func(a, b): return float(a["ratio"]) < float(b["ratio"]))
+		return out
+	var cols: Array = crt.get("columns", [])
+	for i in range(1, cols.size()):
+		var p: Dictionary = _parse_odds_label(str(cols[i]))
+		if not bool(p.get("skip", true)):
+			p["index"] = i - 1
+			out.append(p)
+	return out
+
+
+## 按印面赔率列/行取战力比列位。SCS 7.4 常规取整（3:4 → 1:1，5:2 → 3:1，9:6 → 2:1），
+## 不是兵棋常见的“一律向守方取整”；档位全部读 crt 数据，作品印 6 列就给 6 列。
 func attack_column(attack: float, defense: float) -> Dictionary:
-	# Returns 0..N-1 for the table columns after "die". Base SCS has 1:3..5:1+;
-	# AFB prints an extra 6:1+ column, so the last column is read from the data.
-	var max_idx: int = 6
-	if not crt.is_empty():
-		max_idx = maxi(0, (crt.get("columns", []) as Array).size() - 2)
 	if attack <= 0.0:
 		return {"index": -1, "auto": true, "odds": "自动 A1"}
+	var buckets := odds_buckets()
+	if buckets.is_empty():
+		return {"index": -1, "auto": true, "odds": "自动 A1"}
+	var top: Dictionary = buckets[buckets.size() - 1]
 	if defense <= 0.0:
-		return {"index": max_idx, "auto": false, "odds": column_name(max_idx)}
-	var ratio := attack / defense
-	if ratio < 1.0 / 3.0:
-		return {"index": -1, "auto": true, "odds": "小于 1:3"}
-	# SCS 7.4 uses standard rounding (3:4 -> 1:1, 5:2 -> 3:1, 9:6 -> 2:1),
-	# not the wargame convention of always rounding in the defender's favour.
+		return {"index": int(top["index"]), "auto": false, "odds": column_name(int(top["index"]))}
+	if attack / defense < float(buckets[0]["ratio"]):
+		# 印面有 "1:4 or less" 这类兜底行时，比表底还低也落这一行；否则按自动 A1。
+		if bool(buckets[0].get("open_low", false)):
+			return {"index": int(buckets[0]["index"]), "auto": false,
+				"odds": column_name(int(buckets[0]["index"]))}
+		return {"index": -1, "auto": true, "odds": "自动 A1"}
 	var high: float = maxf(attack, defense)
 	var low: float = minf(attack, defense)
 	var n: int = series.round_ratio(high / low) if series != null else int(floor(high / low + 0.5))
 	n = maxi(n, 1)
-	if attack >= defense:
-		var idx := 2
-		if n == 2: idx = 3
-		elif n == 3: idx = 4
-		elif n == 4: idx = 5
-		elif n >= 7: idx = max_idx
-		elif n >= 5:
-			# 5:1 is its own column when the table prints one; 6:1+ is the cap.
-			idx = 6
-			if n >= 6 and max_idx >= 7:
-				idx = 7
-			elif n >= 6:
-				idx = max_idx
-		return {"index": idx, "auto": false, "odds": column_name(idx)}
-	else:
-		var idx2 := 2
-		if n == 2: idx2 = 1
-		elif n >= 3: idx2 = 0
-		return {"index": idx2, "auto": false, "odds": ("1:%d" % n if n <= 3 else "1:3")}
+	var target := float(n) if attack >= defense else 1.0 / float(n)
+	var best: Dictionary = {}
+	var best_ratio := -1.0
+	var fallback: Dictionary = {}
+	var fallback_ratio := INF
+	for b in buckets:
+		var r := float(b["ratio"])
+		if absf(r - target) < 0.0001:
+			return {"index": int(b["index"]), "auto": false, "odds": column_name(int(b["index"]))}
+		if attack >= defense:
+			if r < target and r > best_ratio:
+				best = b
+				best_ratio = r
+		elif r > target and r < fallback_ratio:
+			fallback = b
+			fallback_ratio = r
+	var pick: Dictionary = best if attack >= defense else fallback
+	if pick.is_empty():
+		pick = top if attack >= defense else buckets[0]
+	var idx := int(pick["index"])
+	return {"index": idx, "auto": false, "odds": column_name(idx)}
 
 
 ## SCS 7.2d: a unit can be attacked only once per Combat Phase. A hex is
@@ -5496,6 +5561,8 @@ func roll_combat(target_hx: String, attacker_ids: Array, is_overrun: bool = fals
 			defended_hexes[target_hx] = true
 			for uid in hex_units(target_hx):
 				unit_state[uid]["defended"] = true
+			# 记号：本次结果由作品自己的掷骰程序给出（卡片据此不画 2d6 网格/不写「自动」）。
+			wd["work_resolved"] = true
 			_log("战斗 %s（作品结算）：%s" % [target_hx, str(wd.get("result", ""))])
 			fx_event.emit("combat", wd)
 			return wd
@@ -5636,12 +5703,15 @@ func parse_combat_result(result: String, alternate: bool = false) -> Dictionary:
 		return out
 	var re := RegEx.new()
 	# # 步损可为 0 并被省略（罗斯托夫 CRT 印 Ar1 / Dr1：只退一格、不吃步损）。
-	re.compile("([AD])(\\d*)(?:r(\\d+))?(?:d(\\d+))?")
+	# 裸 r（无数字）按 SCS 通规记 1 格撤退，作品可用 retreat_steps 放大（IC 1945 CRT 的 r = 3 格）。
+	re.compile("([AD])(\\d*)(?:r(\\d*))?(?:d(\\d+))?")
 	for m in re.search_all(result):
 		var who := m.get_string(1)
 		var loss_s := m.get_string(2)
 		var loss := int(loss_s) if loss_s != "" else 0
-		var retreat := int(m.get_string(3)) if m.get_string(3) != "" else 0
+		var retreat := 0
+		if m.get_string(0).contains("r"):
+			retreat = int(m.get_string(3)) if m.get_string(3) != "" else 1
 		var alt_step := m.get_string(4)
 		if who == "A":
 			out["atk_loss"] = int(out["atk_loss"]) + loss

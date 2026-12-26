@@ -35,7 +35,7 @@ SCS 1.8 通规内核 + 《Iron Curtain（SCS #23，铁幕）》一本的独立�
 | 系列常量 | `data/series/scs-1.8.json` | 通规常量（ZOC +2MP、突袭 2MP、取整、阶段骨架、OOS 效果…），`SeriesRules` 读取 |
 | L2 IC 作品层 | `scripts/works/ic/`（profile / rules / tables / airwar / landings / munitions / runup） | 铁幕专规：`profile.gd` 是钩子入口；`airwar.gd` 7.3–7.4 空战；`munitions.gd` 核化 / 化学；`landings.gd` 7.6；`runup.gd` 6.0–6.3 |
 | L3 IC 数据 | `data/works/ic/`（`work.json`、`units.json`、`map.json`、`tables/`、`scenario_10_*.json`、`markers.json`、增援表） | 由 `tools/import_ic_data.py` 从冻结快照导入（见 `docs/IC接入交接.md`） |
-| 素材 | `assets/map/ic.png`、`assets/counters/ic/`（+ `pack_iron-curtain.res`）、`assets/markers/`（GR_AIR / SU_AIR / Clear 等根目录标记）、`assets/fx/`、`assets/fonts/`、`assets/staff/advisor.jpg` | 只带 IC 需要的 |
+| 素材 | `assets/map/ic.png`、`assets/counters/ic/`（+ `pack_iron-curtain.res`）、`assets/markers/`（GR_AIR / SU_AIR / Clear 等根目录标记）、`assets/fx/`、`assets/fonts/`、`assets/staff/advisor.jpg`、`assets/staff/portraits/`（4 张参谋立绘：美军 / 苏军装甲兵上校 × 早期年代 / 现代，384×512 透明底） | 只带 IC 需要的 |
 | 测试 | `tests/test_ic_*.gd` + 不依赖四作夹具的通用 L1 用例 | 见下 |
 | 工具 | `tools/`（导入 / 地图快照 / 三门禁 / 手牌整包） | 四作专用工具已随四作移走 |
 
@@ -48,6 +48,7 @@ SCS 1.8 通规内核 + 《Iron Curtain（SCS #23，铁幕）》一本的独立�
 - **入场类别 5.3a / 5.3b / 9.1 / 2.3b**：点名格 / 5.3b 按国别许可格 / 9.1 POMCUS 可选 / 2.3b 候选二选一；窗口 `ic_opt_window`。
 - **6.0c 铁幕格边 / 3.1f 国界限制 / 4.3d 三对白路双边**：`runUp.curtainEdges` 与国别数据驱动。
 - **VP 台账 / 战略目标**：`vp` 格、战略目标与胜负阈值都在数据里。
+- **战斗结算 CRT（4.3g / 7.2）**：通规 `load_work` 调作品钩子 `crt_for_scenario()` 把 `crt.json` 容器压成当前剧本年代的**单张表**再赋给 `state.crt`。早期年代走传统 2d6 表（通规 7.0/8.0/9.0/10.0；`r` = 守方撤退 3 格、No Retreat 地形忽略 `r`、OOS DRM ±2/+1/0/−2、守方地形左移一列、低于表底自动 A1）；之后年代走三段骰程序（7.2：逐攻方堆 / 逐守方单位 / 一次撤退骰，守方地形下移一行，Shift Only 行只由该位移进入；突袭 5.2a 同用）。赔率列/行一律按印面标签取（`state.attack_column()`，SCS 7.4 常规取整；`state.crt_is_odds_rows()` / `column_name()` 兼容逐行掷骰表）。
 
 > 5 扇 IC 浮窗（airbox / spec / land / ic_opt / runup）都**按内容收紧**：高度 = 标题 + 说明 + 按钮行 + 清单内容，最多到视口剩余高（多出部分由清单滚动）；内容少时不再拉成 520 高的大白块。`tests/test_ic_window_fit.gd` 守这条。
 
@@ -75,6 +76,7 @@ pwsh -File tools\check-series-provenance.ps1
   `works["iron-curtain"]`（9 节），由 `OperationManual.work("iron-curtain")` 装入操作手册窗口。
 - 参谋人设：`data/ai/staff_persona.json` 为铁幕口吻（北约 / 华约、铁幕、空优 / 特种弹药 / 登陆 / Special Assets Box），
   由 `scripts/ai/staff_persona.gd` 读取。
+- 参谋立绘：`scripts/ui/staff_portrait.gd` 按 阵营（nato→美军 / wp→苏军）× 剧本年代（10.1、10.2 → 早期年代；10.3–10.8 → 现代）选 `assets/staff/portraits/` 里四张之一，未知输入回 `advisor.jpg`；原图取自 `E:\Project_SCS\美工\DeepSeek娘\Q版军装\13–16_*装甲兵上校*.jpg`（美工目录只在 `E:\Project_SCS\美工` 干活，仓内只放成品 PNG）。
 - `web/staff_api.mjs`（站长 DeepSeek 参谋，原为 INS 5.12 专用）尚未改写为 IC 口径，IC 内不可达，留待下一批决定改写或移除。
 
 ## 文档

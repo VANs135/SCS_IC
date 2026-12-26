@@ -1115,10 +1115,11 @@ func combat_shift(terrain: String, tec: Dictionary) -> int:
 
 
 func hex_combat_shift(terrain_names: Array, _tec: Dictionary) -> int:
-	if era() <= era_split():
-		return IcTablesScript.combat_shift_left(rules.combat_tec(era_split()), terrain_names)
-	# 1962 row shift is applied inside the work resolver.
-	return 0
+	# 早期年代（era ≤ eraSplit）：守方地形左移一列（-1）；之后：向下移一行（+1，"Shift Only" 行由此进入）；
+	# 结算里 resolve_1962 用同一判据，预览/预判与结算因此对得上。
+	if not IcTablesScript.defender_terrain(rules.combat_tec(era()), terrain_names):
+		return 0
+	return -1 if era() <= era_split() else 1
 
 
 func hex_barrage_mod(_terrain_names: Array, _tec: Dictionary) -> int:
@@ -1190,13 +1191,38 @@ func _trace_oos(state, hx: String, side: String) -> bool:
 	return true
 
 
-## 1962-1989 three-roll CRT via the generic work-resolver hook.
+## 当前剧本年代该查的那张 CRT（crt.json 容器 → 单表）：早期年代 → 2d6 表（4.3g），
+## 之后 → 三段骰表（7.2）。由通规 load_work 的 crt_for_scenario 钩子调用。
+func crt_for_scenario(crt_data: Dictionary, _scenario: Dictionary) -> Dictionary:
+	return IcTablesScript.crt_for_era(crt_data, era(), era_split())
+
+
+## 1962-1989 three-roll CRT via the generic work-resolver hook. 5.2a「Normal SCS
+## requirements apply」：突袭一样按 7.2 的三段骰程序结算，不排除。
 func roll_combat_work(state, target_hx: String, attacker_ids: Array, is_overrun: bool) -> Dictionary:
-	if era() <= era_split() or is_overrun:
+	if era() <= era_split():
 		return {}
 	var d := rules.resolve_1962(state, target_hx, attacker_ids, is_overrun, era())
 	_loss_plan = d.get("ic_protect", {})
 	return d
+
+
+## 早期年代 CRT 图例：r = 守方撤退 3 格（No Retreat 地形时忽略该 r）。通规裸 r 记 1 格，这里放大。
+func retreat_steps(_weather: String, steps: int) -> int:
+	return steps * 3 if era() <= era_split() else steps
+
+
+## 早期年代：No Retreat 地形里的守军不吃 r（4.3g 沿用该 CRT 图例）。之后年代在 resolve_1962 内判。
+func retreating_units(state, ids: Array) -> Array:
+	if era() > era_split():
+		return ids
+	var out: Array = []
+	for uid in ids:
+		var hx := str(state.unit_state.get(uid, {}).get("hex", ""))
+		if IcTablesScript.no_retreat_terrain(rules.combat_tec(era()), state.terrain_names(hx)):
+			continue
+		out.append(uid)
+	return out
 
 
 func protected_from_combat_loss(_state, uid: String) -> bool:

@@ -329,7 +329,12 @@ func resolve_1962(state, target_hx: String, attacker_ids: Array, is_overrun: boo
 	var def_terrain := IcTables.defender_terrain(tec, tnames)
 	var no_retreat := IcTables.no_retreat_terrain(tec, tnames)
 	var rows: Array = crt62.get("rows", [])
-	var pidx := _odds_printed_index(atk, def)
+	# 7.2「odds determined normally using the SCS rules」：取整与列位交给通规 attack_column
+	# （读 state.crt = 1962-1989 表；"1:1 (Shift Only)" 行不参与基列匹配）。
+	var base: Dictionary = state.attack_column(atk, def)
+	var pidx := int(base.get("index", -1))
+	if pidx < 0:
+		pidx = rows.size() - 1
 	if def_terrain:
 		pidx = mini(pidx + 1, rows.size() - 1)
 	var row: Dictionary = rows[pidx] if pidx >= 0 and pidx < rows.size() else {}
@@ -392,27 +397,6 @@ func resolve_1962(state, target_hx: String, attacker_ids: Array, is_overrun: boo
 		"def_loss": def_failed.size(), "def_retreat": def_retreat,
 		"ic_protect": protect, "ic_no_retreat": no_retreat,
 	}
-
-
-## Map an odds ratio to the printed CRT row index (the Shift-Only row sits
-## between 1:1 and 1:2 and is only reached by a defender-terrain shift).
-func _odds_printed_index(atk: float, def: float) -> int:
-	if def <= 0.0:
-		return 0
-	var ratio := atk / def
-	if ratio >= 4.0:
-		return 0
-	if ratio >= 3.0:
-		return 1
-	if ratio >= 2.0:
-		return 2
-	if ratio >= 1.0:
-		return 3
-	if ratio >= 0.5:
-		return 5
-	if ratio >= 1.0 / 3.0:
-		return 6
-	return 7
 
 
 ## Loss range test. "(1-3)" = roll a 1, then reroll; loss if reroll in 1-3.

@@ -225,7 +225,12 @@ func _advice_combat(s: GameState) -> String:
 		return "战斗阶段：当前没有可发起的攻击，可直接结束阶段。"
 	if best_col < 2:
 		return "若在 %s 发起战斗（%s），目前兵力比不足 1:1，建议继续集结。" % [place(s,best),_strength(s,best)]
-	var odds := s.column_name(mini(best_col,s.crt.columns.size()-2))
+	var crt_cols: Array = s.crt.get("columns", []) as Array
+	var crt_rows: Array = s.crt.get("rows", []) as Array
+	var max_col := maxi(0, crt_cols.size() - 2) if not crt_cols.is_empty() else maxi(0, crt_rows.size() - 1)
+	var odds := s.column_name(clampi(best_col, 0, max_col))
+	if odds == "":
+		odds = "优势"
 	return "有 %d 处可以组织战斗，建议优先攻击 %s（%s，计入地形后约 %s）。" % [
 		good, place(s,best), _strength(s,best), odds]
 

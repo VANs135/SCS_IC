@@ -3,12 +3,24 @@ extends Button
 signal actor_changed
 
 ## 替换显示层即可接入 Live2D。按钮、触摸区域和命令确认不依赖角色资源。
-## SCS_IC 只带 IC 一本：没有按作品/剧本分的立绘，任何输入都落到默认参谋图。
+## SCS_IC 只带 IC 一本：参谋立绘按 阵营（nato/wp）× 年代（1945/1962+）选一张，
+## 未知作品/阵营/剧本落回默认参谋图。
 const DEFAULT_TEXTURE := preload("res://assets/staff/advisor.jpg")
 const TEXTURES := {
+	"us_armor_colonel_1945": preload("res://assets/staff/portraits/us_armor_colonel_1945.png"),
+	"us_armor_colonel_1989": preload("res://assets/staff/portraits/us_armor_colonel_1989.png"),
+	"soviet_armor_colonel_1945": preload("res://assets/staff/portraits/soviet_armor_colonel_1945.png"),
+	"soviet_armor_colonel_1989": preload("res://assets/staff/portraits/soviet_armor_colonel_1989.png"),
 }
 const LABELS := {
+	"us_armor_colonel_1945": "美军装甲兵上校 · 1945",
+	"us_armor_colonel_1989": "美军装甲兵上校 · 1989",
+	"soviet_armor_colonel_1945": "苏军装甲兵上校 · 1945",
+	"soviet_armor_colonel_1989": "苏军装甲兵上校 · 1989",
 }
+## IC 10.1 / 10.2 是 1945 年，其余剧本（10.3–10.8）都是 1962 及以后。
+const SCENARIO_1945 := ["10.1", "10.2"]
+const FAMILY_BY_SIDE := {"nato": "us", "wp": "soviet"}
 const INK := Color("#211d17")
 const BRASS := Color("#e7c781")
 const TAG_HEIGHT := 15.0
@@ -20,8 +32,15 @@ var _speaking := false
 
 ## Work / scenario / viewed side -> portrait id. Empty means the fallback advisor
 ## image is used (unknown work, side or scenario).
-static func select_id(_work_id: String, _scenario_id: String, _side: String, _seed_value: int = 0) -> String:
-	return ""
+static func select_id(work_id: String, scenario_id: String, side: String, _seed_value: int = 0) -> String:
+	if work_id != "iron-curtain":
+		return ""
+	var family := str(FAMILY_BY_SIDE.get(side, ""))
+	if family == "":
+		return ""
+	var era_tag := "1945" if scenario_id in SCENARIO_1945 else "1989"
+	var id := "%s_armor_colonel_%s" % [family, era_tag]
+	return id if TEXTURES.has(id) else ""
 
 
 static func label_for(id: String) -> String:

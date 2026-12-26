@@ -6383,13 +6383,17 @@ func _show_combat_card(title: String, d: Dictionary) -> void:
 	result_crt_head.text = "CRT"
 	result_crt_note.text = ""
 	result_crt_note.visible = result_crt_note.text != ""
-	# 战力比不足 1:3 时是自动结算，没有可查的表列，整块网格收起。
+	# 战力比不足 1:3 是自动结算，没有可查的表列；逐行掷骰表（如三段骰）没有 2d6 网格，网格一并收起。
+	var spans: Array = state.combat_outcome_spans(col, modifier) if col >= 0 else []
 	if col < 0:
 		result_crt_grid.visible = false
 		result_crt_head.text = "自动结算"
+	elif spans.is_empty():
+		result_crt_grid.visible = false
+		result_crt_head.text = "按本作掷骰程序结算"
 	else:
 		result_crt_grid.visible = true
-		_fill_crt(result_crt_grid, state.combat_outcome_spans(col, modifier), roll + modifier)
+		_fill_crt(result_crt_grid, spans, roll + modifier)
 	# 只写着「CRT」的表头没有信息量，网格自己会说话；自动结算时才保留那句。
 	result_crt_head.visible = result_crt_head.text != "CRT"
 	for c in result_combat_dice.get_children():
@@ -6403,7 +6407,8 @@ func _show_combat_card(title: String, d: Dictionary) -> void:
 			result_combat_dice.add_child(die)
 			die.roll(int(rolled[i]), 0.24 + 0.05 * float(i), 0.03 * float(i))
 	else:
-		result_dice_sum.text = "自动"
+		# 作品自己的掷骰程序（非 2d6）出的结果不是「自动」，骰点栏留空。
+		result_dice_sum.text = "" if bool(d.get("work_resolved", false)) else "自动"
 	result_result.text = res if res != "" else "—"
 	result_result_hint.text = ""
 	var printed := state.parse_combat_result(res, bool(d.get("alternate", false)))
@@ -6451,11 +6456,14 @@ func _update_preview_card() -> void:
 	preview_atk_cap.text = "攻 %s" % state.side_name(atk_side)
 	preview_atk.text = "%.1f" % float(pv.get("attack", 0.0))
 	preview_odds_cap.text = "战力比" + _shift_text(shift)
-	# 预判返回的是未左移的基列，这里先叠上地形位移再看表。
+	# 预判返回的是未移位的基列，这里先叠上地形位移再看表。逐行掷骰表的上限是行数，不是 2d6 列数。
 	var base_col := int(pv.get("column", -1))
 	var eff_col := base_col
+	var dice_table := not state.crt_is_odds_rows()
+	var crt_rows: Array = state.crt.get("rows", []) as Array
+	var max_col := maxi(0, (state.crt.get("columns", []) as Array).size() - 2) if dice_table else maxi(0, crt_rows.size() - 1)
 	if base_col >= 0:
-		eff_col = clampi(base_col + shift, -1, 6)
+		eff_col = clampi(base_col + shift, -1, max_col)
 	var eff_name := state.column_name(eff_col)
 	var auto_col := base_col < 0 or eff_col < 0
 	preview_odds.text = "自动 A1" if auto_col else (eff_name if eff_name != "" else str(pv.get("odds", "")))
@@ -6472,6 +6480,10 @@ func _update_preview_card() -> void:
 		preview_crt_grid.visible = false
 		preview_crt_head.text = "自动结算 · 战力比不足 1:3"
 		preview_crt_note.text = "按规则直接结算：攻方 A1"
+	elif not dice_table:
+		# 逐行掷骰表（三段骰）没有 2d6 结果网格：只报行首赔率与掷骰方式。
+		preview_crt_grid.visible = false
+		preview_crt_note.text = "未投骰 · 按本作战斗程序逐堆/逐单位掷骰"
 	else:
 		preview_crt_grid.visible = true
 		_fill_crt(preview_crt_grid, state.combat_outcome_spans(eff_col, modifier), 0)

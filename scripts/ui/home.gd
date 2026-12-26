@@ -995,7 +995,7 @@ func _ai_difficulty_panel(parent: Control, pos: Vector2, width: float, detailed:
 	var btn_h := 0.0
 	if detailed:
 		_add(card, _label("AI 难度", 9.5, C_TEXT), Vector2(14, 5), Vector2(100, 18))
-		_add(card, _label("史实档按历史作战方向行动，沿用正常规则与掷骰", 8, C_MUTED),
+		_add(card, _label("新兵直取最近敌军，老兵兼顾目标与风险，王牌留后手", 8, C_MUTED),
 			Vector2(14, 23), Vector2(width - 28, 14))
 		x = 14.0
 		y = 43.0

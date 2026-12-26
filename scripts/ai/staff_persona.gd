@@ -3,13 +3,8 @@ extends RefCounted
 
 ## 本机与网页参谋共用同一份人设、任务约束与上下文上限。
 const PATH := "res://data/ai/staff_persona.json"
-const WORK_NAMES := {
-	"it-never-snows": "不下雪",
-	"fallschirmjaeger": "空降猎兵",
-	"autumn-for-barbarossa": "巴巴罗萨之秋",
-	"rostov-41": "罗斯托夫 41",
-}
-const SIDE_NAMES := {"allied": "盟军", "german": "德军", "soviet": "苏军", "axis": "轴心"}
+const WORK_NAMES := {"iron-curtain": "铁幕"}
+const SIDE_NAMES := {"nato": "北约", "wp": "华约"}
 const HISTORY_LABELS := {"march": "行军", "consult": "军情", "interpret": "拟令", "operation": "编组命令"}
 
 static var _cache: Dictionary = {}

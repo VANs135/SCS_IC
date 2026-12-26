@@ -1298,9 +1298,7 @@ func _open_consultation() -> void:
 		func(uid, h):
 			w.close()
 			_locate_victory(uid, h),
-		func(event):
-			w.close()
-			staff_dock.recommend_for(event),
+		Callable(),
 		state)
 	w.open_sections("参谋室", "DeepSeek Flash  ·  盟军  ·  命令由您下达", [{"content": ui}])
 
@@ -4252,11 +4250,7 @@ func _fill_bridge_window() -> void:
 		and state.profile.has_method("bridge_blast_side") else ""
 	bridge_title.text = "3.2 爆破判定" if blast_side == "" \
 		else "%s · 3.2 爆破判定" % state.side_name(blast_side)
-	var img := str(b.get("image", ""))
-	if img != "":
-		bridge_tex.texture = _load_texture("res://assets/markers/ins/" + img)
-	else:
-		bridge_tex.texture = null
+	bridge_tex.texture = null
 	var rng_arr: Array = b.get("roll", [4, 6])
 	if rng_arr.is_empty():
 		rng_arr = [4, 6]

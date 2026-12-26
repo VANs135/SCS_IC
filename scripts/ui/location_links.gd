@@ -1,21 +1,8 @@
 extends RefCounted
 
 ## 把参谋/AI 文本里的格号、地图地名和单位番号变成可点击链接。
-## 只识别当前对局里真实存在且不歧义的格、地名与在场单位；别名词表复用 Objective.ALIASES。
-const Objective = preload("res://scripts/ai/staff_objective.gd")
-const Campaign = preload("res://scripts/ai/staff_campaign.gd")
+## 只识别当前对局里真实存在且不歧义的格、地名与在场单位。
 const MIN_UNIT_NAME := 3
-
-const EXTRA_ALIASES := {
-	"多德雷赫特": "Dordrecht", "穆尔代克": "Moerdijk", "穆尔代伊克": "Moerdijk", "海牙": "Den Haag"
-}
-const INS_BRIDGE_ALIASES := {
-	"安恒公路桥": "arnhem", "安恒桥": "arnhem", "阿纳姆桥": "arnhem", "阿纳姆公路桥": "arnhem",
-	"奈梅亨公路桥": "nijmegen", "奈梅亨大桥": "nijmegen", "奈梅亨桥": "nijmegen",
-	"马斯河格拉夫桥": "grave", "格拉夫桥": "grave", "格拉沃桥": "grave", "马斯河桥": "grave",
-	"松镇桥": "son", "松桥": "son", "Son桥": "son",
-	"费赫尔桥": "veghel", "韦赫尔桥": "veghel", "Veghel桥": "veghel"
-}
 
 var _state: GameState
 var _sig := ""
@@ -173,16 +160,6 @@ func _build(s: GameState) -> void:
 		if pts.is_empty() and b.has("hex"):
 			pts.append(str(b["hex"]))
 		_collect(places, name, _valid_hexes(s, pts))
-	if s.profile.work_id == "it-never-snows":
-		_ins_bridges(places, s)
-	for alias in Objective.ALIASES:
-		var target := _norm(str(Objective.ALIASES[alias]))
-		if places.has(target):
-			_collect(places, alias, places[target].hexes)
-	for alias in EXTRA_ALIASES:
-		var target := _norm(str(EXTRA_ALIASES[alias]))
-		if places.has(target):
-			_collect(places, alias, places[target].hexes)
 	for key in places:
 		var row: Dictionary = places[key]
 		var hx := _focus_hex(s, row.hexes)
@@ -276,28 +253,6 @@ func _add_site(places: Dictionary, s: GameState, site: Dictionary) -> void:
 	if pts.is_empty() and site.has("hex"):
 		pts.append(str(site["hex"]))
 	_collect(places, name, _valid_hexes(s, pts))
-
-
-func _ins_bridges(places: Dictionary, s: GameState) -> void:
-	for code in Campaign.BRIDGES:
-		var spec: Array = Campaign.BRIDGES[code]
-		var bid := str(spec[0])
-		var label := str(spec[1])
-		var b: Dictionary = s.bridge_by_id(bid) if s.has_method("bridge_by_id") else {}
-		if b.is_empty() and s.bridge_catalog.has(bid):
-			b = s.bridge_catalog[bid]
-		var pts := []
-		for span in b.get("spans", []):
-			_span_hexes(span, pts)
-		if pts.is_empty() and b.has("hex"):
-			pts.append(str(b["hex"]))
-		pts = _valid_hexes(s, pts)
-		if pts.is_empty():
-			continue
-		_collect(places, label, pts)
-		for alias in INS_BRIDGE_ALIASES:
-			if INS_BRIDGE_ALIASES[alias] == code:
-				_collect(places, alias, pts)
 
 
 func _span_hexes(span, out: Array) -> void:

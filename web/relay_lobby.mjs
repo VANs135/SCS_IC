@@ -18,10 +18,7 @@ const ST_CLOSED = 'closed';
 
 /** 各作品阵营表（与 scripts/works/<work>/profile.gd 的 side_ids 一致）。 */
 const WORK_SIDES = {
-  'rostov-41': ['axis', 'soviet'],
-  'it-never-snows': ['allied', 'german'],
-  'fallschirmjaeger': ['axis', 'allied'],
-  'autumn-for-barbarossa': ['axis', 'soviet'],
+  'iron-curtain': ['nato', 'wp'],
 };
 const ONLINE_TTL_MS = 10000;
 const ROOM_IDLE_MS = 30 * 60 * 1000;
@@ -57,10 +54,8 @@ function sidesFor(workId) {
 }
 
 function otherSide(side) {
-  if (side === 'axis') return 'soviet';
-  if (side === 'soviet') return 'axis';
-  if (side === 'allied') return 'german';
-  if (side === 'german') return 'allied';
+  if (side === 'nato') return 'wp';
+  if (side === 'wp') return 'nato';
   return '';
 }
 
@@ -73,7 +68,7 @@ function opponentFor(workId, side) {
 }
 
 function validSideName(side) {
-  return side === 'axis' || side === 'soviet' || side === 'allied' || side === 'german';
+  return side === 'nato' || side === 'wp';
 }
 
 function seatFilled(seat) {

@@ -489,9 +489,9 @@ func _show_briefing() -> void:
 	card.show()
 	var s: GameState = _host.state
 	_checkpoint = _state_checkpoint()
-	_withdraw.visible = Orders.available(s)
+	_withdraw.visible = false
 	_report.text = "军情研判" if _host._may_ask_model() else "军情"
-	input.placeholder_text = "输入目标，如「夺取埃因霍温」" if _withdraw.visible else ("如「82师抢占奈梅亨大桥」" if _campaign_available() else "输入命令，如「前往 地名」")
+	input.placeholder_text = "输入命令，如「前往 地名」"
 	_sync_draft_label()
 	_clear_plan()
 	_interpret_button.visible = _campaign_available()
@@ -691,8 +691,7 @@ func _current() -> bool:
 
 
 func _campaign_available() -> bool:
-	var s: GameState = _host.state
-	return s.profile.work_id == "it-never-snows" and s.active_side == "allied" and not s.setup_active and _host._formation_ai_available()
+	return false
 
 
 func accept_mission(job: Dictionary) -> void:
@@ -770,22 +769,6 @@ func _brief() -> void:
 		_host._open_consultation()
 	else:
 		_shortcut("汇报军情")
-
-
-func recommend_for(event: Dictionary) -> void:
-	if not _host._can_draft_march():
-		_host._toast("请先完成当前移动或待处理的判定")
-		return
-	_show_briefing()
-	_command = "优先处理这项军情"
-	input.text = _command
-	_plans = _host._staff_orders.propose(_host.state, event)
-	if _plans.is_empty():
-		_say("司令，暂无可用于北撤、接防或护路的部队。")
-		return
-	_show_plan()
-	if not _plans[0].priority:
-		_note.text = "暂时没有直接对应的调动，请核对备选方案。"
 
 
 func _interpret() -> void:

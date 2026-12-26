@@ -5,7 +5,6 @@ const Proto = preload("res://scripts/net/protocol.gd")
 const Manifest = preload("res://scripts/net/content_manifest.gd")
 const Flow = preload("res://scripts/core/decision_flow.gd")
 const NetCaps = preload("res://scripts/net/net_caps.gd")
-const NetAirdrop = preload("res://scripts/net/airdrop_net.gd")
 const AiCommanderScript = preload("res://scripts/ai/ai_commander.gd")
 
 ## 单盘裁判：一条命令队列、任意席位数（每方 1–4）、一个序号。
@@ -45,7 +44,6 @@ var decision_counter := 0
 var interrupt := {}             # 1.6b 插入态：{side, kind, turn, phase}
 var pending_barrage := {}       # 1.6b/1.6e 已宣布未结算的炮击：{side, target, picks, units, air, airBreakdown}
 var receipts := {}              # commandId -> {seq, digest, kind}
-var last_air := {}              # 最近一次空降命令的公开结果，供双方盘面提示
 var last_engineer := {}         # 最近一次工兵作业结果，供本席弹提示/掷骰卡
 var store = null                # NetMatchStore 或 null（纯内存测试）
 var last_error := ""
@@ -81,7 +79,6 @@ func setup_new(game_state, seat_map: Dictionary, store_ref = null,
 	interrupt = {}
 	pending_barrage = {}
 	receipts = {}
-	last_air = {}
 	last_engineer = {}
 	store = store_ref
 	_ai_turn_mark = {}
@@ -249,10 +246,8 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 			and not (kind == "engineer" and str((payload as Dictionary).get("kind", "")) == "setup_ferry") \
 			and side != str(state.active_side):
 		# 1.6b：作品允许的打断方在自己的空袭阶段也能出手，不能只看 active_side。
-		# FJ 的防空待选由盟军作答，同样不能按 active_side=axis 挡回去。
 		if kind != "air_strike" or not _air_phase_allows(side):
-			if not NetAirdrop.side_can_act(state, side, kind):
-				return _fail(Proto.ERR_WRONG_SEAT)
+			return _fail(Proto.ERR_WRONG_SEAT)
 	var before := snapshot()
 	var apply := _apply_command(kind, side, payload)
 	if not bool(apply.get("ok", false)):
@@ -273,11 +268,6 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 		# 检查点失败不回滚已提交命令：日志仍然完整，load_latest 会继续用旧检查点 + 日志。
 		if store != null:
 			store.write_checkpoint(seq, snapshot())
-	var air_last = apply.get("last", {})
-	last_air = {}
-	if air_last is Dictionary and not (air_last as Dictionary).is_empty():
-		last_air = (air_last as Dictionary).duplicate(true)
-		last_air["seq"] = seq
 	var eng_last = apply.get("engineer", {})
 	last_engineer = {}
 	if eng_last is Dictionary and not (eng_last as Dictionary).is_empty():
@@ -407,8 +397,6 @@ func _apply_command(kind: String, side: String, payload: Dictionary) -> Dictiona
 			return _begin_air_interrupt(side)
 		"air_interrupt_end":
 			return _end_air_interrupt(side)
-		"air_drop", "air_adjust", "air_dz_choose", "air_dz_place", "air_dz_unplace", "air_dz_historical", "air_dz_confirm", "air_plan", "air_plan_cancel", "air_plan_historical", "air_plan_resolve", "air_choice":
-			return NetAirdrop.handle(state, side, kind, payload)
 		"end_phase":
 			return _do_end_phase(side)
 	return {"ok": false, "error": Proto.ERR_UNKNOWN_KIND}
@@ -1087,7 +1075,7 @@ func view_for(seat: String) -> Dictionary:
 		"barrage": state.barrage.snapshot() if state.barrage != null else {},
 		"reinfDue": state.due_reinforcements.duplicate(true),
 		"reinf": _public_reinf(side),
-		"air": NetAirdrop.view_for(state, side, last_air),
+		"air": {},
 		"lastEngineer": last_engineer.duplicate(true),
 		"work": _view_work(seat),
 		"vp": vp,
@@ -1098,64 +1086,9 @@ func view_for(seat: String) -> Dictionary:
 	}
 
 
-## FJ 的专规动态层（战俘护卫、黄金、卡车载员、持续炮击、运河桥、桥控等）
-## 不是通用单位字段；镜像给双方，客户端才能用同一套专规菜单和盘面提示。
-func _view_work(seat: String = "") -> Dictionary:
-	var side := seat_side(seat) if seat != "" else ""
-	if str(work_id) == "autumn-for-barbarossa":
-		if state.profile != null and state.profile.has_method("replacement_net_view"):
-			return {"workState": state.profile.public_work_state(),
-				"replacement": state.profile.replacement_net_view(state, side)}
-		return {}
-	if str(work_id) == "it-never-snows":
-		# INS 的胜负与终局面板会读逐回合 VP 账、撤出日志、增援日志和损失表；
-		# 这些是裁判推进出来的公开动态层，客机镜像必须拿到，否则终局
-		# compute_vp() 会按本地空账重算出与裁判不同的比分/理由。
-		return {
-			"vpLedger": state.vp_ledger.duplicate(true),
-			# 1.8a 会师记录决定空降师此后用哪条补给线。
-			"workState": state.profile.capture_work_state() \
-				if state.profile != null and state.profile.has_method("capture_work_state") else {},
-			"eliminated": state.eliminated.duplicate(true),
-			"exitLog": state.exit_log.duplicate(true),
-			"reinforcementLog": state.reinforcement_log.duplicate(true),
-			# INS 1.15：渡口、桥接单位的桥、浮桥就位与爆桥状态都改格边通行；
-			# 客机做移动预判、补给迹线、工兵候选和盘面标记都依赖这些公开动态。
-			"engineerWorks": state.engineer_works.duplicate(true),
-			"bridges": state.bridges.duplicate(true),
-			"pontoonReady": bool(state.pontoon_ready),
-			"ferryCrossings": state.ferry_crossings.duplicate(true),
-			"bridgeQueue": state.bridge_queue.duplicate(true),
-		}
-	if str(work_id) == "rostov-41":
-		# 罗斯托夫胜负读进入分（entered）、德军损失（eliminated）和
-		# “曾同时控制”记录（_coheld）；全部由裁判算好下发，客机才能
-		# 在新胜利条件详情窗里显示与裁判一致的当前比分。
-		return {
-			"entered": state.entered.duplicate(true),
-			"eliminated": state.eliminated.duplicate(true),
-			"workState": state.profile.capture_work_state() \
-				if state.profile != null and state.profile.has_method("capture_work_state") else {},
-		}
-	if str(work_id) != "fallschirmjaeger":
-		return {}
-	var ledger := {}
-	for key in ["pow", "goldCarrier", "truckStart", "truckLoads", "unloadedPassengers",
-			"reorganized", "adHocAwardsSpent", "shipWithdrawals", "unloadedMunitions",
-			"destroyedRefinery", "fjEngineer", "fjFire", "bridgeApproaches", "bridgeControl"]:
-		if not state.vp_ledger.has(key):
-			continue
-		var value = state.vp_ledger[key]
-		if value is Dictionary or value is Array:
-			ledger[key] = value.duplicate(true)
-		else:
-			ledger[key] = value
-	return {
-		"vpLedger": ledger,
-		"engineerWorks": state.engineer_works.duplicate(true),
-		"eliminated": state.eliminated.duplicate(true),
-		"exitLog": state.exit_log.duplicate(true),
-	}
+## Iron Curtain 没有需要镜像到客机的专规动态层：客机用自己那份 GameState 和公开字段即可。
+func _view_work(_seat: String = "") -> Dictionary:
+	return {}
 
 
 ## 增援入场窗复用单人界面：只把「是否停窗 + 本回合待处理组」发给归属方，

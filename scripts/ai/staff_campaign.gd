@@ -2,7 +2,6 @@ extends RefCounted
 
 ## 编制任务跨行动阶段保留。临时命令压在原令之上，到期或达成后重新检查原令。
 const Objective = preload("res://scripts/ai/staff_objective.gd")
-const Assault = preload("res://scripts/ai/ins_assault.gd")
 const NAMES := {"1abn":"英军第1空降师","82abn":"第82空降师","101abn":"第101空降师","xxx_corps":"第30军","polish":"波兰旅"}
 const DIVISIONS := {"1abn":"1st British Airborne Division","82abn":"82nd US Airborne Division",
 	"101abn":"101st US Airborne Division","polish":"1st Polish Airborne Brigade"}
@@ -426,13 +425,7 @@ func _assess(s: GameState, o: Dictionary, ids: Array) -> Dictionary:
 				supplied = front != "" and s.profile._xxx_corps_map(s,null,front).has(front)
 				done = supplied
 			"clear":
-				var advancing: bool = o.tasks.any(func(t):return t.code in ["link","place"] or t.has("marker"))
-				line = Assault.contact(s,ids,task,advancing)
-				if advancing:
-					if task.get("vanguard_turn",0) != s.turn:
-						task.vanguard_turn = s.turn
-						task.vanguard = {}
-					vanguard = task.vanguard
+				line = task.get("line", [])
 				todo = line
 				done = not ids.is_empty() and line.is_empty()
 				if not line.is_empty():

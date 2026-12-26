@@ -9,7 +9,7 @@ extends RefCounted
 ## 计划字段由作品 profile 提供：
 ##   win_plans: [{id, owner, side, label, mode: all|count|score, requires, count,
 ##                negate, negate_plans, tier, latest_turn, no_losses,
-##                stop_extra_exit, historical}]
+##                stop_extra_exit}]
 ##   paths: [{id, side, hexes, weight, met, win, kind, deadline_turn, ongoing,
 ##            exit_path, progress}]，其中 met 始终表示“path.side 达成该路径”。
 
@@ -28,9 +28,7 @@ var latest_actions: Array = []
 var emergency_mult := 1.0
 var emergency_hexes: Array = []
 var exit_goal_met := false
-var historical := preload("res://scripts/ai/historical_plan.gd").new()
 var corridor := preload("res://scripts/ai/ai_corridor_plan.gd").new()
-var traffic := preload("res://scripts/ai/ai_road_analysis.gd").new()
 var operations := preload("res://scripts/ai/ai_operations.gd").new()
 
 var _rev := -999999
@@ -51,7 +49,6 @@ var _latest_by_plan: Dictionary = {}
 func setup(p_state: GameState, p_side: String, p_difficulty := "veteran") -> void:
 	operations = preload("res://scripts/ai/ai_operations.gd").new()
 	corridor = preload("res://scripts/ai/ai_corridor_plan.gd").new()
-	historical = preload("res://scripts/ai/historical_plan.gd").new()
 	_prev_primary_id = ""
 	_prev_primary_label = ""
 	change_log.clear()
@@ -99,8 +96,6 @@ func _rebuild() -> void:
 	for p in victory.get("paths", []):
 		if p is Dictionary and str(p.get("id", "")) != "":
 			_paths_meta[str(p.get("id", ""))] = p
-	if difficulty == "historical":
-		historical.rebuild(state, side, _paths_meta)
 	_compile_plans()
 	_goal_w.clear()
 	_hold_w.clear()
@@ -153,11 +148,7 @@ func _rebuild() -> void:
 	_build_goals()
 	_build_latest_actions()
 	_build_reserves()
-	traffic.rebuild(state)
-	corridor.historical = difficulty == "historical"
 	corridor.rebuild(state, side, primary, _paths_meta, reserves)
-	if corridor.active:
-		corridor.roads = traffic.assess(state, corridor.cuts)
 	update_operations()
 
 
@@ -358,7 +349,7 @@ func _evaluate_plan(plan: Dictionary) -> void:
 	plan["feasible"] = feasible
 	var priority := float(int(plan.get("tier", 1)) * 100)
 	if bool(plan.get("historical", false)):
-		priority += 350.0 if difficulty == "historical" and plan.get("owner") == side and feasible else 2.0
+		priority += 2.0
 	var pp3 := _progress_for_path(str(plan.get("progress_path", "")))
 	if not pp3.is_empty():
 		var need3 := int(pp3.get("need", 0))
@@ -821,7 +812,6 @@ func plan_state() -> Dictionary:
 		"required_exit": corridor.required.keys(),
 		"expected_relief": corridor.expected_relief.duplicate(true) if corridor.active else {},
 		"roads": corridor.roads.duplicate(true),
-		"road_points": traffic.points.duplicate(true),
 		"orders": corridor.orders.duplicate(true),
 		"exit_timing": corridor.timing.duplicate(true) if corridor.active else {},
 		"primary": primary.duplicate(true),

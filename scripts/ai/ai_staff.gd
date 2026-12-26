@@ -3,7 +3,6 @@ extends RefCounted
 ## 玩家参谋只接收经本地规则确认的事实。接口预留给异步返回的表述，
 ## 选兵、路线、执行与确认均留在本地，不解析模型给出的命令。
 const Risk = preload("res://scripts/ai/ai_corridor_risk.gd")
-const Campaign = preload("res://scripts/ai/staff_campaign.gd")
 const STYLE := "以战地参谋口吻向指挥官简报。只用所给部队、地点、军情、建议与后果。用自然的军事用语，不提游戏机制、时间步数、计分或胜负等级。提到地点时先写地名，后接全角括号坐标，如 地名（9.15）；没有地名时只写坐标。"
 const FORBIDDEN := ["回合", "阶段", "小胜", "大胜", "胜利", "胜负", "分数", "计分", "玩家", "算子",
 	"出图", "出板", "堆叠", "行动点", "移动力", "掷骰", "格子", "战果等级", "游戏", "剧本", "点数",
@@ -14,7 +13,7 @@ static func location(h: String) -> String:
 	return h.replace("_Top.", "").replace("_Bot.", "")
 
 
-## 展示用坐标：AFB 的 A.1.2 写作 A1.2；与指令台现有的短坐标一致。
+## 展示用坐标：A.1.2 写作 A1.2；与指令台现有的短坐标一致。
 static func display_coord(h: String) -> String:
 	var name := location(h)
 	if name.length() > 1 and name[1] == "." and name[0].to_upper() in ["A", "B", "C", "D", "E", "F"]:
@@ -79,16 +78,6 @@ static func _bridge_covers(s: GameState, b: Dictionary, hx: String) -> bool:
 
 
 static func _bridge_name(s: GameState, hx: String) -> String:
-	if s.profile != null and s.profile.work_id == "it-never-snows":
-		for code in Campaign.BRIDGES:
-			var spec: Array = Campaign.BRIDGES[code]
-			var bid := str(spec[0])
-			var label := str(spec[1])
-			var b: Dictionary = s.bridge_by_id(bid) if s.has_method("bridge_by_id") else {}
-			if b.is_empty() and s.bridge_catalog.has(bid):
-				b = s.bridge_catalog[bid]
-			if _bridge_covers(s, b, hx):
-				return label
 	for b in s.bridges:
 		if b is Dictionary:
 			var name := str(b.get("name", "")).strip_edges()

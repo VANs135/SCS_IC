@@ -69,9 +69,18 @@ pwsh -File tools\check-series-provenance.ps1
 - IC 用例（`test_ic_*`）：work / airwar / ai_airwar / entry / landings / special_munitions / runup / options_ui / reinf_window / window_fit 及对应界面用例。
 - 通用 L1 用例只留了不依赖四作夹具的那些；四作夹具的旧用例留在 `E:\Project_SCS\SCS` 那个程序里。
 
+## IC 文本
+
+- 操作说明：`data/manual/operations.json`。`general` 为 SCS 1.8 盘面操作（不点作品名），IC 专章在
+  `works["iron-curtain"]`（9 节），由 `OperationManual.work("iron-curtain")` 装入操作手册窗口。
+- 参谋人设：`data/ai/staff_persona.json` 为铁幕口吻（北约 / 华约、铁幕、空优 / 特种弹药 / 登陆 / Special Assets Box），
+  由 `scripts/ai/staff_persona.gd` 读取。
+- `web/staff_api.mjs`（站长 DeepSeek 参谋，原为 INS 5.12 专用）尚未改写为 IC 口径，IC 内不可达，留待下一批决定改写或移除。
+
 ## 文档
 
 - `docs/IC接入交接.md`：IC 接入的契约、数据来源、隔离与边界。
 - `docs/待办事项-IC-2026-12-25.md`：IC 逐项台账（含未决项与已知缺口）。
 - `docs/通规集.md`、`docs/通规-专规边界.md`：通规条目与分层纪律。
-- `docs/` 里其余四作文档是历史留存，以 `E:\Project_SCS\SCS` 那个程序为准。
+- 四作专属的历史文档、审查与旧界面截图已于 2026-12-26 移出本仓（原件以 `E:\Project_SCS\SCS` 那个程序为准）；
+  其余通用引擎文档（联机、大厅、参谋、PVE AI 等）仍在 `docs/`。

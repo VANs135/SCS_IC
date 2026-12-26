@@ -9,7 +9,6 @@ var objective := Objective.new()
 const Planner = preload("res://scripts/ai/ai_campaign_planner.gd")
 const TITLES := {"advance": "向前推进", "cover": "接防要地", "withdraw": "优先北撤", "split": "分兵推进"}
 var _planner := Planner.new()
-var _corridor := Orders.new()
 
 
 static func location(h: String) -> String:
@@ -255,16 +254,6 @@ func report(s: GameState, selected: String) -> String:
 	var phase_advice := _phase_advice(s, selected)
 	if phase_advice != "":
 		return "司令，" + phase_advice
-	if Orders.available(s):
-		var marks: Dictionary = s.profile.victory_counter_marks(s)
-		var watch: Dictionary = s.profile.victory_watch(s, marks)
-		var events := Staff.consultation(s, watch, selected)
-		if own:
-			for event in events:
-				if event.get("uid") == selected:
-					return "司令，" + Staff.reply(event)
-		elif not events.is_empty():
-			return "司令，" + Staff.reply(events[0])
 	_ensure(s)
 	var ops = _planner.operations
 	if own:
@@ -355,52 +344,21 @@ func draft(s: GameState, selected: String, command: String) -> Dictionary:
 	var split := _mentions(line, ["分兵", "兼顾"]) or (evacuation and guard)
 	var cautious := _mentions(line, ["稳", "谨慎", "避开", "保全"])
 	var advance := _mentions(line, ["推进", "前进", "进军", "主攻"])
-	var family := _mentions(line, ["掷弹兵", "爱尔兰"])
 	var job := objective.parse(s,line,goal)
 	if job.has("error"):
 		return _response(job.error)
 	if not job.is_empty():
-		if evacuation or split or (family and not (own and (("掷弹兵" in line and "Gren" in s.unit_name(selected)) or ("爱尔兰" in line and "Irish" in s.unit_name(selected))))):
+		if evacuation or split:
 			return _response("请先点选要派出的部队，再单独指定要去的地点。")
 		job.cautious = cautious
 		var span := preload("res://scripts/ai/staff_campaign.gd").duration_of(line)
 		job.expires = s.turn+span-1 if span > 0 else -1
-		if named or family or (own and goal != ""):
+		if named or (own and goal != ""):
 			job.ids = [selected]
 		return mission_plan(s,job)
-	var eligible := func(uid: String):
-		if named and uid != selected:
-			return false
-		if family:
-			var unit := s.unit_name(uid)
-			return ("掷弹兵" in line and "Gren" in unit) or ("爱尔兰" in line and "Irish" in unit)
-		return true
-	if family and (not Orders.available(s) or (goal != "" and (not own or not eligible.call(selected)))):
-		return _response("请先在地图上点选该部，再指定行军目的地。")
 	if goal == "" and not evacuation and not guard and not split \
 			and not advance and not _mentions(line, ["拟案", "方案", "建议"]):
 		return _response("我还没弄清您的意图。请指定地点，或让我拟一份推进、接防方案。")
-	if goal == "" and Orders.available(s) and (not advance or evacuation or split or guard or family):
-		var options := _corridor.propose(s, {"uid": selected if own else ""}, eligible)
-		var picked := []
-		for option in options:
-			var aim := str(option.aim)
-			if split and aim != "split" or not split and ((evacuation and aim != "withdraw") or (guard and aim != "cover")):
-				continue
-			var moves := []
-			for m in option.moves:
-				if not cautious or not m.caution:
-					moves.append(m)
-			if moves.is_empty() or (split and not (moves.any(func(m):return m.role == "exit") and moves.any(func(m):return m.role != "exit"))):
-				continue
-			option.moves = moves
-			option.ids = moves.map(func(m):return m.uid)
-			option.aim = aim
-			picked.append(option)
-		if not picked.is_empty():
-			return _response("", picked)
-		if evacuation or split or named or family:
-			return _response("当前没有符合命令的行军路线。建议先检查道路和接防兵力。")
 	if evacuation or split:
 		return _response("我无法确认这条撤离或分兵命令的路线。请先指定一个集结地点。")
 	_ensure(s)

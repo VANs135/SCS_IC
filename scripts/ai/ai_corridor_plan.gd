@@ -32,7 +32,6 @@ var _relays := {}
 var expected_relief := {}
 var _arrival_times := {}
 var _candidates := []
-var historical := false
 var _timed := false
 var _scores := {}
 
@@ -212,12 +211,6 @@ func _compare() -> void:
 			var effective := int(base.index) + _s.defender_shift(h)
 			if not base.auto and effective >= 2:
 				score += (3.0 + mini(3,effective-2)) * (2.0 if h in _ring else 1.0)
-		# 史实近卫纵队以打通正面、继续北进为先。临近出图期限仍按余量调度。
-		if historical and _s.turn < _deadline - 1:
-			if id == "split_and_advance":
-				score += 3.0
-			elif id == "rush_exit" and _ring.any(func(h):return _s.control_of(h) != _side):
-				score -= 6.0
 		_candidates.append({"plan_id": id, "orders": jobs, "delayed": delayed,
 			"commitments": diverted, "screens": screens, "attack_ratios": ratios})
 		_scores[id] = score

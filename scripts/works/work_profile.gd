@@ -212,6 +212,39 @@ func stacking_limit_for(_hex_features: Dictionary, _side: String) -> int:
 	return stacking_limit()
 
 
+## Extra stacking slots beyond stacking_limit_for(). A work whose rule reads
+## "N units plus one special unit" returns that number of bonus slots here;
+## a unit is eligible for a bonus slot when uses_stacking_extra_slot() is true.
+func stacking_extra_slots(_side: String = "") -> int:
+	return 0
+
+
+## Unit-level eligibility for the work's extra stacking slot(s).
+func uses_stacking_extra_slot(_udef: Dictionary) -> bool:
+	return false
+
+
+## Whether a unit definition counts toward stacking at all (Air units and
+## Commandos may be ignored). Kept as a definition-level predicate; per-unit
+## exemptions (e.g. reinforcements in entry locations) use
+## unit_ignored_for_stacking().
+func counts_for_stacking(_udef: Dictionary) -> bool:
+	return true
+
+
+## Per-unit exemption that changes during play (e.g. a reinforcement sitting
+## in its entry location). Such a unit neither occupies a slot nor takes part
+## in overstack resolution.
+func unit_ignored_for_stacking(_state, _uid: String) -> bool:
+	return false
+
+
+## Whether a reinforcement placed by _place_batch() at `hx` is in one of its
+## Entry locations and therefore exempt from stacking while it stays there.
+func reinforcement_entry_unlimited(_state, _side: String, _uid: String, _hx: String) -> bool:
+	return false
+
+
 ## A printed "Full Hex Bridge" is the work's terrain name. The core
 ## only knows the bridges engineers build; the work answers the printed ones.
 func is_full_hex_bridge_hex(_hx: String, _hex_data: Dictionary) -> bool:
@@ -235,6 +268,12 @@ func overstack_check_phases(_side: String = "") -> Array:
 ## How many units may use a ferry in one turn (0 = work has no ferries).
 func ferry_capacity_per_turn() -> int:
 	return 0
+
+
+## Standard SCS ferry crossing spends the rest of the unit's movement. A work
+## whose ferry carries an explicit MP surcharge returns false to keep moving.
+func ferry_crossing_ends_movement() -> bool:
+	return true
 
 
 ## 2.1e: a unit dropping into some terrain cannot move or road march this turn.
@@ -743,6 +782,26 @@ func attack_entry_allowed(state, uid: String, from_hx: String, target_hx: String
 	return state.can_enter_for_zoc(uid, from_hx, target_hx)
 
 
+## 移动/撤退忽略地形与格边花费（IC 5.2 Air Mobile：每格 1 MP、格边无花费）。
+func movement_ignores_terrain(_state, _uid: String) -> bool:
+	return false
+
+
+## 9.1d：撤退结算时忽略敌 ZOC 落损（IC 5.2/7.1 Air Mobile 豁免）。
+func retreat_ignores_enemy(_state, _uid: String) -> bool:
+	return false
+
+
+## 5.2a：单位层面的突袭限制（例如 Air Mobile 不能从敌占格突袭到敌占格）。
+func overrun_unit_block_reason(_state, _uid: String, _target_hx: String) -> String:
+	return ""
+
+
+## 突袭进入目标格的地形/格边判定，默认沿用普通 ZOC 进入判据。
+func overrun_entry_allowed(state, uid: String, from_hx: String, target_hx: String) -> bool:
+	return state.can_enter_for_zoc(uid, from_hx, target_hx)
+
+
 func retreat_eliminates_unit(_state, _uid: String, _hex: String, _outward: Array) -> bool:
 	return false
 
@@ -804,6 +863,11 @@ func weather_roll_for(_turn: int) -> Dictionary:
 ## 看攻击方构成才决定得出来的战斗位移（作品层可覆写）。
 func combat_shift_for(_state, _attacker_ids: Array, _defender_hx: String) -> int:
 	return 0
+
+
+## 3.1c / 7.2d：守方是否处于 No Retreat（格内地形或 3.1a 格边地形）。
+func combat_no_retreat(_state, _target_hx: String, _attacker_ids: Array) -> bool:
+	return false
 
 
 ## 阶段开始钩子：作品在这里取「阶段开始那一刻」的快照。

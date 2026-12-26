@@ -32,13 +32,82 @@ static func tem_row(tem: Dictionary, terrain: String) -> Dictionary:
 
 ## TEM movement cost for a terrain (mech vs leg column). Road/river rows are
 ## hexside effects handled elsewhere; here we answer in-hex terrain only.
+## "P" is Prohibited: regular ground movement may not enter at all (Air Mobile
+## flies over it but may not stop there, handled by profile.move_block_reason).
 static func terrain_mp(tem: Dictionary, terrain: String, motorized: bool) -> float:
 	var r := tem_row(tem, terrain)
 	if r.is_empty():
 		return 1.0
 	var col := "mp_mech" if motorized else "mp_leg"
-	var v := _num(str(r.get(col, r.get("mp_mech", "1"))))
+	var raw := str(r.get(col, r.get("mp_mech", "1"))).strip_edges()
+	if raw.to_upper() == "P":
+		return IMPASSABLE
+	var v := _num(raw)
 	return v if v >= 0.0 else 1.0
+
+
+static func terrain_prohibited(tem: Dictionary, terrain: String) -> bool:
+	var r := tem_row(tem, terrain)
+	if r.is_empty():
+		return false
+	return str(r.get("mp_mech", "")).strip_edges().to_upper() == "P" \
+		or str(r.get("mp_leg", "")).strip_edges().to_upper() == "P"
+
+
+static func any_terrain_prohibited(tem: Dictionary, terrain_names: Array) -> bool:
+	for t in terrain_names:
+		if terrain_prohibited(tem, str(t)):
+			return true
+	return false
+
+
+## 3.1h：沿路桥梁始终存在（不依赖道路是否升级，也不要求边上另印 bridge token）。
+## 只认 Road（road* token）；有 river / major_river 即按桥取消该格边的水障碍。
+static func edge_tokens(kind: String) -> Array:
+	var out: Array = []
+	for raw in str(kind).to_lower().split("+"):
+		var t := str(raw).strip_edges()
+		if t != "":
+			out.append(t)
+	return out
+
+
+static func is_road_bridge_edge(kind: String) -> bool:
+	var toks := edge_tokens(kind)
+	if toks.has("bridge"):
+		return true
+	var has_road := false
+	for t in toks:
+		if str(t).begins_with("road"):
+			has_road = true
+			break
+	if not has_road:
+		return false
+	return toks.has("river") or toks.has("major_river")
+
+
+## 3.1a / 7.2b / TEM: the combat Terrain row for a hexside token string.
+## A bridge (including 3.1h road+river automatic bridge) cancels river /
+## major-river / sea-line hexside terrain. Ferry is listed in the TEC as Attack
+## Not Allowed Across (not defender terrain); its row still answers the
+## No-Retreat check as false. Heavy hexside tokens win if combined.
+static func hexside_combat_terrain(kind: String) -> String:
+	var k := str(kind).to_lower()
+	if k == "":
+		return ""
+	if is_road_bridge_edge(k):
+		return ""
+	if k.contains("bridge"):
+		return ""
+	if k.contains("ferry"):
+		return "Ferry (hex 56.15)"
+	if k.contains("sea_line"):
+		return "Sea Line"
+	if k.contains("major_river"):
+		return "Major River"
+	if k.contains("river"):
+		return "River/Canal"
+	return ""
 
 
 static func _combat_row(tec: Dictionary, terrain: String) -> Dictionary:

@@ -12,6 +12,14 @@ extends WorkProfile
 
 const WORK_ID := "iron-curtain"
 const STACK_LIMIT := 2
+## 3.1j：Elbe-Seitenkanal 在 1975 年及以后才存在（印面编码 Yellow）；此前整条运河不生效。
+const ELBE_SEITENKANAL_MIN_YEAR := 1975
+## 3.1j 运河格边（取自印刷地图黄色运河线，按格边对规范键）。
+const ELBE_SEITENKANAL_EDGES := [
+	"39.19|40.18", "40.18|40.19", "40.18|41.19",
+	"41.19|42.18", "42.18|42.19", "42.18|43.19",
+	"43.18|43.19", "43.19|44.18", "44.18|44.19",
+]
 const HexGridScript = preload("res://scripts/core/hexgrid.gd")
 const IcTablesScript = preload("res://scripts/works/ic/tables.gd")
 const IcRulesScript = preload("res://scripts/works/ic/rules.gd")
@@ -132,15 +140,130 @@ func stacking_limit() -> int:
 	return STACK_LIMIT
 
 
-## 5.1c: commando and air units do not count for stacking.
+## 5.1a: Commando (printed `special_forces` subtype) and Air units are ignored
+## for stacking; Air Assault counts normally.
 func counts_for_stacking(udef: Dictionary) -> bool:
 	var cls := str(udef.get("class", "")).to_lower()
 	var typ := str(udef.get("type", "")).to_lower()
-	if cls == "air" or typ == "air" or cls == "commando" or typ == "commando":
-		return false
-	if bool(udef.get("air_mobile", false)) and cls == "air":
+	if cls in ["air", "commando", "special_forces"] or typ in ["air", "commando", "sf"]:
 		return false
 	return true
+
+
+## 5.1a: TWO Units plus ONE Attack Helicopter unit per hex.
+func stacking_extra_slots(_side: String = "") -> int:
+	return 1
+
+
+func uses_stacking_extra_slot(udef: Dictionary) -> bool:
+	var cls := str(udef.get("class", "")).to_lower()
+	return cls == "aviation" and bool(udef.get("air_mobile", false))
+
+
+## 5.1b: Reinforcements in their Entry locations ignore stacking entirely.
+func reinforcement_entry_unlimited(_state, _side: String, _uid: String, _hx: String) -> bool:
+	return true
+
+
+func _has_settlement(h: Dictionary) -> bool:
+	var settle = h.get("settle", "")
+	return settle != null and str(settle) != ""
+
+
+## 5.3a/b entry-location membership for one hex (no full-map scan).
+func _country_of(state, hx: String) -> String:
+	if state == null or not state.hexes.has(hx):
+		return ""
+	var raw := str((state.hexes[hx] as Dictionary).get("country", ""))
+	# 3.1e：早期年代两本剧本全柏林为苏联领土，没有 West Berlin。
+	if era() <= era_split() and raw == "West Berlin":
+		return "East Germany"
+	return raw
+
+
+func _is_forbidden_country(state, hx: String) -> bool:
+	# 3.1g：任何单位不得进入 Switzerland / Sweden 任意格。
+	var c := _country_of(state, hx)
+	return c == "Switzerland" or c == "Sweden"
+
+
+func _is_entry_location_hex(state, side: String, nation: String, hx: String) -> bool:
+	if state == null or not state.hexes.has(hx):
+		return false
+	var h: Dictionary = state.hexes[hx]
+	if not bool(h.get("playable", true)):
+		return false
+	if _is_forbidden_country(state, hx):
+		return false
+	if not _entry_last_ok(state, side, hx):
+		return false
+	if side == "wp":
+		if nation == "eg":
+			return _country_of(state, hx) == "East Germany" and _has_settlement(h)
+		for letter in state.entry_areas:
+			var rec: Dictionary = state.entry_areas.get(letter, {})
+			if str(rec.get("side", "")) != "wp":
+				continue
+			if state.entry_area_hexes(str(letter)).has(hx):
+				return true
+		return false
+	match nation:
+		"us", "ca":
+			return int(h.get("pomcus", 0) or 0) == 1
+		"uk":
+			return int(h.get("port", 0) or 0) == 1
+		"wg":
+			return _country_of(state, hx) == "West Germany" and _has_settlement(h)
+	return _country_of(state, hx) == str(HOME_COUNTRY.get(nation, ""))
+
+
+## 5.1b: a placed reinforcement (flagged by the core) stays exempt while it sits
+## in one of its Entry locations; it counts normally after moving out.
+func unit_ignored_for_stacking(state, uid: String) -> bool:
+	if state == null:
+		return false
+	var st: Dictionary = state.unit_state.get(uid, {})
+	if st.is_empty() or not bool(st.get("reinforced", false)):
+		return false
+	var hx := str(st.get("hex", ""))
+	if hx == "":
+		return false
+	var stored = st.get("entry_hexes", [])
+	if stored is Array and (stored as Array).has(hx):
+		return true
+	var udef: Dictionary = state.unit_def(uid)
+	return _is_entry_location_hex(state, str(udef.get("side", "")),
+		str(udef.get("nation", "")).to_lower(), hx)
+
+
+## 5.1c: tied strongest Attack Strength candidates; owner may pick which is top.
+func unit_rule_actions(state, uid: String, _barrage_target: String, _barrage_picked: Array) -> Array:
+	if state == null or uid == "":
+		return []
+	var side: String = str(state.unit_side(uid))
+	if side != state.active_side or not state.is_alive(uid):
+		return []
+	var hx: String = str(state.unit_state.get(uid, {}).get("hex", ""))
+	if hx == "" or not state.can_choose_stack_top(hx, side, uid):
+		return []
+	if state.stack_top(state.hex_units_side(hx, side)) == uid:
+		return []
+	return [{"id": "chooseStackTop", "uid": uid, "hex": hx, "label": "设为堆顶"}]
+
+
+func apply_rule_action(state, action: Dictionary) -> bool:
+	if state == null:
+		return false
+	if str(action.get("id", "")) != "chooseStackTop":
+		return false
+	var uid := str(action.get("uid", ""))
+	if uid == "" or not state.is_alive(uid):
+		return false
+	var hx: String = str(state.unit_state.get(uid, {}).get("hex", ""))
+	var side: String = str(state.unit_side(uid))
+	if side != state.active_side or hx == "":
+		return false
+	return bool(state.set_stack_top(hx, side, uid))
 
 
 # ---------------------------------------------------------------- phase flow
@@ -496,7 +619,8 @@ func _ic_city_hexes(state, side: String, country: String) -> Array:
 	for k in state.hexes:
 		var hx := str(k)
 		var h: Dictionary = state.hexes[hx]
-		if not bool(h.get("playable", true)) or str(h.get("country", "")) != country:
+		if not bool(h.get("playable", true)) or _is_forbidden_country(state, hx) \
+				or _country_of(state, hx) != country:
 			continue
 		var settle := str(h.get("settle", "")) if h.get("settle") != null else ""
 		if settle == "":
@@ -511,7 +635,8 @@ func _ic_flag_hexes(state, side: String, flag: String) -> Array:
 	for k in state.hexes:
 		var hx := str(k)
 		var h: Dictionary = state.hexes[hx]
-		if int(h.get(flag, 0) or 0) != 1 or not bool(h.get("playable", true)):
+		if int(h.get(flag, 0) or 0) != 1 or not bool(h.get("playable", true)) \
+				or _is_forbidden_country(state, hx):
 			continue
 		if _entry_last_ok(state, side, hx):
 			out.append(hx)
@@ -525,7 +650,8 @@ func _ic_country_hexes(state, side: String, country: String) -> Array:
 	for k in state.hexes:
 		var hx := str(k)
 		var h: Dictionary = state.hexes[hx]
-		if not bool(h.get("playable", true)) or str(h.get("country", "")) != country:
+		if not bool(h.get("playable", true)) or _country_of(state, hx) != country \
+				or _is_forbidden_country(state, hx):
 			continue
 		if _entry_last_ok(state, side, hx):
 			out.append(hx)
@@ -545,7 +671,8 @@ func _ic_wp_area_hexes(state, side: String, letter: String) -> Array:
 			continue
 		for hx in state.entry_area_hexes(lt):
 			var h := str(hx)
-			if state.hexes.has(h) and not out.has(h) and _entry_last_ok(state, side, h):
+			if state.hexes.has(h) and not _is_forbidden_country(state, h) \
+					and not out.has(h) and _entry_last_ok(state, side, h):
 				out.append(h)
 	return out
 
@@ -782,6 +909,32 @@ func suppresses_all_zoc(_state) -> bool:
 	return mode == "runup"
 
 
+## 3.1i：丹麦渡口双方可用、不可毁、无通用层每回合 4 个的额度上限。
+func ferry_capacity_per_turn() -> int:
+	return 9999
+
+
+## 3.1i：渡口按 TEC +3 MP 计，不是通用层的“耗完剩余 MA 并结束移动”。
+func ferry_crossing_ends_movement() -> bool:
+	return false
+
+
+## 3.1i：一次付清渡口全价（不能靠 3.1e 的“MA>0 至少走一格”赊账过河）。
+func step_requires_full_cost(state, _uid: String, from_hx: String, to_hx: String) -> bool:
+	return _edge_has_any_token(state, from_hx, to_hx, ["ferry"])
+
+
+## 7.1 / 3.1i：ZOC 永不跨渡口格边延伸；3.1g 中立国与 3.1e 西柏林出城同样不投射。
+func projects_zoc_into(state, uid: String, from_hx: String, to_hx: String) -> bool:
+	if _is_forbidden_country(state, to_hx):
+		return false
+	if _is_nato_west_berlin_exit(state, uid, from_hx, to_hx):
+		return false
+	if _edge_has_any_token(state, from_hx, to_hx, ["ferry"]):
+		return false
+	return state.can_enter_for_zoc(uid, from_hx, to_hx)
+
+
 ## 4.3e：10.1 的西方盟军 Run-Up 每次移动双倍 MA（数据驱动，不写剧本号）。
 func movement_allowance(state, uid: String, value: float) -> float:
 	if mode != "runup":
@@ -809,6 +962,13 @@ func reinforcement_window() -> bool:
 ## （live border_class = national）；3.1d-2 的接触线（border_loc_1945）在晚年代剧本里
 ## 不是国界也不是铁幕。第一战争回合（mode 转 "war"）起两段限制一并解除。
 func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bool:
+	if state != null:
+		# 3.1g：任何单位不得进入 Switzerland / Sweden。
+		if _is_forbidden_country(state, to_hx):
+			return false
+		# 3.1e：战后年代 NATO 单位在西柏林不得出城进入东德。
+		if _is_nato_west_berlin_exit(state, uid, from_hx, to_hx):
+			return false
 	if mode != "runup":
 		return true
 	if runup.crosses_curtain(state, from_hx, to_hx):
@@ -818,6 +978,15 @@ func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bo
 	if int(era()) <= era_split():
 		return true
 	return not _edge_has_any_token(state, from_hx, to_hx, ["border_national", "border"])
+
+
+func _is_nato_west_berlin_exit(state, uid: String, from_hx: String, to_hx: String) -> bool:
+	if state == null or era() <= era_split():
+		return false
+	if str(state.unit_side(uid)) != "nato":
+		return false
+	return _country_of(state, from_hx) == "West Berlin" \
+		and _country_of(state, to_hx) == "East Germany"
 
 
 ## 格边 token 判定：edge_kind 是 "+" 连接的小写 token 串（如 river+border_national）。
@@ -832,9 +1001,16 @@ func _edge_has_any_token(state, from_hx: String, to_hx: String, tokens: Array) -
 
 
 ## 6.0g：单位在 Run-Up 里可多次移动；开堆在第一次移动落地前记（path[0] 是起格）。
+## 7.5d / 5.2b：移动路径经过核/化标记格（含 Air Mobile 飞越）也要触发进入掷骰；
+## 终点仍由 on_unit_arrived 处理，munitions 的 (uid|kind|serial) 去重避免重复掷。
 func on_unit_path_entered(state, uid: String, path: Array) -> void:
 	if mode == "runup" and state.phase == state.Phase.MOVEMENT:
 		runup.note_move(state, uid, path)
+	if path.size() > 2:
+		for i in range(1, path.size() - 1):
+			special_enter(state, uid, str(path[i]))
+			if not state.is_alive(uid):
+				break
 
 
 func runup_finish_stack(state) -> Dictionary:
@@ -1003,6 +1179,9 @@ func road_mp(_tec: Dictionary, kind: String, _weather: String, _motorized: bool 
 
 func edge_cost(kind: String, _weather: String, udef: Dictionary = {}) -> float:
 	var k := kind.to_lower()
+	# 3.1h：沿路桥梁始终存在（road_white/gray/yellow + river/major_river）。
+	if IcTablesScript.is_road_bridge_edge(k):
+		return 0.0
 	if k.contains("bridge"):
 		return 0.0
 	if k.contains("ferry"):
@@ -1016,16 +1195,35 @@ func edge_cost(kind: String, _weather: String, udef: Dictionary = {}) -> float:
 	return 0.0
 
 
+func _edge_pair_key(a: String, b: String) -> String:
+	return a + "|" + b if a < b else b + "|" + a
+
+
+func _is_canal_edge(a: String, b: String) -> bool:
+	return ELBE_SEITENKANAL_EDGES.has(_edge_pair_key(a, b))
+
+
+## 3.1j：Elbe-Seitenkanal 只在 1975+ 存在；早年代把该格边的 river 效果整条抹掉。
+func _effective_edge_kind(state, from_hx: String, to_hx: String) -> String:
+	var kind := str(state.edge_kind(from_hx, to_hx))
+	if era() < ELBE_SEITENKANAL_MIN_YEAR and _is_canal_edge(from_hx, to_hx):
+		var toks: Array = IcTablesScript.edge_tokens(kind)
+		toks.erase("river")
+		return "+".join(PackedStringArray(toks))
+	return kind
+
+
 ## Precise step cost: multi-terrain takes the highest MP (3.1b); road class by
 ## print color + scenario year (3.1h / 4.3d); air-mobile pays a flat 1 per hex.
-## Ferry / engineer / blown-bridge cases fall through to the core (return null).
+## 3.1i ferry is a one-shot flat 3 MP crossing; engineer/blown-bridge cases fall
+## through to the core (return null).
 func movement_step_cost(state, uid: String, from_hx: String, to_hx: String):
 	var udef: Dictionary = state.unit_def(uid)
-	var ek: String = state.edge_kind(from_hx, to_hx).to_lower()
-	if ek.contains("ferry"):
-		return null
 	if bool(udef.get("air_mobile", false)):
 		return 1.0
+	var ek: String = _effective_edge_kind(state, from_hx, to_hx).to_lower()
+	if ek.contains("ferry"):
+		return 3.0
 	var motorized := bool(udef.get("motorized", false))
 	var tnames: Array = state.terrain_names(to_hx)
 	var terrain_cost := 0.0
@@ -1033,7 +1231,7 @@ func movement_step_cost(state, uid: String, from_hx: String, to_hx: String):
 		terrain_cost = maxf(terrain_cost, IcTablesScript.terrain_mp(tem, str(t), motorized))
 	if terrain_cost <= 0.0:
 		terrain_cost = 1.0
-	var edge := edge_cost(state.edge_kind(from_hx, to_hx), state.weather, udef)
+	var edge := edge_cost(ek, state.weather, udef)
 	if edge >= IMPASSABLE:
 		return IMPASSABLE
 	var best := terrain_cost + edge
@@ -1109,15 +1307,95 @@ func movement_ignores_enemy(_state, uid: String, _other: String = "") -> bool:
 	return bool(_state.unit_def(uid).get("air_mobile", false))
 
 
+## 5.2：Air Mobile 不受地形与格边花费影响，移动/撤退每格 1 MP。
+func movement_ignores_terrain(_state, uid: String) -> bool:
+	return bool(_state.unit_def(uid).get("air_mobile", false))
+
+
+## 5.2 / 7.1：Air Mobile 撤退无视敌 ZOC，永不适用 SCS 9.1d 落损。
+func retreat_ignores_enemy(_state, uid: String) -> bool:
+	return bool(_state.unit_def(uid).get("air_mobile", false))
+
+
+func _hex_is_prohibited(state, hx: String) -> bool:
+	if state == null or not state.hexes.has(hx):
+		return false
+	return IcTablesScript.any_terrain_prohibited(tem, state.terrain_names(hx))
+
+
+## 5.2：Air Mobile 可飞越敌军占格/Prohibited 地形，但绝不能停在那里。
+## 普通地面单位受 TEM 的 P 列（Ocean）限制，由 IcTables.terrain_mp 返回禁入。
+func move_block_reason(state, uid: String, hx: String) -> String:
+	if state == null:
+		return ""
+	if _is_forbidden_country(state, hx):
+		return "3.1g：禁止进入瑞士/瑞典"
+	var cur := str(state.unit_state.get(uid, {}).get("hex", ""))
+	if cur != "" and _is_nato_west_berlin_exit(state, uid, cur, hx):
+		return "3.1e：北约单位不得离开西柏林进入东德"
+	if not bool(state.unit_def(uid).get("air_mobile", false)):
+		return ""
+	if _hex_is_prohibited(state, hx):
+		return "5.2：空中机动单位不能停在禁入地形（Prohibited）"
+	if not state.enemy_units_at(hx, state.unit_side(uid)).is_empty():
+		return "5.2：空中机动单位不能停在敌军占格"
+	return ""
+
+
+## 3.1a / 7.2b：可跨 major_river / sea_line 攻击（守方格边地形生效）；
+## 仅 ferry / Ocean（Prohibited 目标格）/ 3.1g 中立国禁止攻击。
+func attack_entry_allowed(state, uid: String, from_hx: String, target_hx: String) -> bool:
+	if not state.hexes.has(target_hx):
+		return false
+	if not in_play_area(target_hx) and not state.is_exit_hex(target_hx):
+		return false
+	if _hex_is_prohibited(state, target_hx) or _is_forbidden_country(state, target_hx):
+		return false
+	var ek := _effective_edge_kind(state, from_hx, target_hx).to_lower()
+	if ek.contains("ferry") and not ek.contains("bridge"):
+		return false
+	if ek.contains("major_river") or ek.contains("sea_line"):
+		return true
+	return state.can_enter_for_zoc(uid, from_hx, target_hx)
+
+
 func can_attack_across_edge(kind: String, _weather: String) -> bool:
 	var k := kind.to_lower()
 	if k.contains("ferry"):
 		return false
-	if k.contains("major_river") and not k.contains("bridge"):
-		return false
-	if k.contains("sea") and not k.contains("bridge"):
-		return false
 	return true
+
+
+## 5.2a：Air Mobile 可从禁入格边发起突袭（ferry 仍属 Attack Not Allowed
+## Across，不算可越格边），但不能从 Prohibited 格或敌占格发起/从敌占格突袭敌占格。
+func overrun_unit_block_reason(state, uid: String, target_hx: String) -> String:
+	if not bool(state.unit_def(uid).get("air_mobile", false)):
+		return ""
+	var origin := str(state.unit_state.get(uid, {}).get("hex", ""))
+	if _hex_is_prohibited(state, origin):
+		return "5.2a：空中机动单位不能从禁入格发起突袭"
+	var side := str(state.unit_side(uid))
+	if not state.enemy_units_at(origin, side).is_empty() and not state.enemy_units_at(target_hx, side).is_empty():
+		return "5.2a：空中机动单位不能从敌占格突袭到敌占格"
+	return ""
+
+
+func overrun_entry_allowed(state, uid: String, from_hx: String, target_hx: String) -> bool:
+	if _is_forbidden_country(state, target_hx):
+		return false
+	if _is_nato_west_berlin_exit(state, uid, from_hx, target_hx):
+		return false
+	if bool(state.unit_def(uid).get("air_mobile", false)):
+		return not _hex_is_prohibited(state, target_hx)
+	return state.can_enter_for_zoc(uid, from_hx, target_hx)
+
+
+func overrun_special_entry(state, uid: String, target_hx: String) -> Variant:
+	if not bool(state.unit_def(uid).get("air_mobile", false)):
+		return null
+	if _hex_is_prohibited(state, target_hx):
+		return IcTablesScript.IMPASSABLE
+	return 1.0
 
 
 # ---------------------------------------------------------------- combat
@@ -1131,6 +1409,53 @@ func hex_combat_shift(terrain_names: Array, _tec: Dictionary) -> int:
 	if not IcTablesScript.defender_terrain(rules.combat_tec(era()), terrain_names):
 		return 0
 	return -1 if era() <= era_split() else 1
+
+
+## 3.1a：格边战斗地形只在「全部攻击单位都跨同一类格边地形」时生效；
+## 攻击方中有 Air Mobile 单位时一律抵消一切格边战斗地形效果。
+func hexside_combat_terrain(state, target_hx: String, attacker_ids: Array) -> String:
+	if attacker_ids.is_empty():
+		return ""
+	var common := ""
+	for raw in attacker_ids:
+		var uid := str(raw)
+		if bool(state.unit_def(uid).get("air_mobile", false)):
+			return ""
+		var from_hx := str(state.unit_state.get(uid, {}).get("hex", ""))
+		if from_hx == "" or from_hx == target_hx:
+			return ""
+		var t := IcTablesScript.hexside_combat_terrain(_effective_edge_kind(state, from_hx, target_hx))
+		if t == "":
+			return ""
+		if common == "":
+			common = t
+		elif common != t:
+			return ""
+	return common
+
+
+## 7.2b：格内 + 格边地形同时成立也只下移一次；格内地形已下移时这里不再加。
+func combat_shift_for(state, attacker_ids: Array, defender_hx: String) -> int:
+	var hs := hexside_combat_terrain(state, defender_hx, attacker_ids)
+	if hs == "":
+		return 0
+	var tec := rules.combat_tec(era())
+	if IcTablesScript.defender_terrain(tec, state.terrain_names(defender_hx)):
+		return 0
+	if not IcTablesScript.defender_terrain(tec, [hs]):
+		return 0
+	return -1 if era() <= era_split() else 1
+
+
+## 3.1c / 7.2d：守方格内或格边（3.1a）No Retreat 地形均使守方不掷撤退骰。
+func combat_no_retreat(state, target_hx: String, attacker_ids: Array) -> bool:
+	var tec := rules.combat_tec(era())
+	if IcTablesScript.no_retreat_terrain(tec, state.terrain_names(target_hx)):
+		return true
+	var hs := hexside_combat_terrain(state, target_hx, attacker_ids)
+	if hs != "" and IcTablesScript.no_retreat_terrain(tec, [hs]):
+		return true
+	return false
 
 
 func hex_barrage_mod(_terrain_names: Array, _tec: Dictionary) -> int:
@@ -1172,8 +1497,16 @@ func _def_side(state, hx: String) -> String:
 	return state.unit_side(us[0]) if not us.is_empty() else "wp"
 
 
+## 4.3h：EZOC 阻挡补给迹线，但格内有友军单位时该格 EZOC 被抵消。
+func _supply_trace_allowed(state, side: String, hx: String) -> bool:
+	if not state.is_enemy_zoc(hx, side):
+		return true
+	return not state.hex_units_side(hx, side).is_empty()
+
+
 ## Abbreviated trace: a hex is OOS if it cannot reach a friendly map-edge supply
-## hex through friendly/non-EZOC hexes. Simplified BFS over the neighbour table.
+## hex through non-EZOC hexes (a hex occupied by a friendly unit negates EZOC,
+## 4.3h). Simplified BFS over the neighbour table.
 func _trace_oos(state, hx: String, side: String) -> bool:
 	var sources := supply_sources(state.hexes, side)
 	if sources.is_empty():
@@ -1194,7 +1527,7 @@ func _trace_oos(state, hx: String, side: String) -> bool:
 					continue
 				if src_set.has(nk):
 					return false
-				if state.is_enemy_zoc(nk, side):
+				if not _supply_trace_allowed(state, side, nk):
 					continue
 				seen[nk] = true
 				next.append(nk)
@@ -1223,17 +1556,60 @@ func retreat_steps(_weather: String, steps: int) -> int:
 	return steps * 3 if era() <= era_split() else steps
 
 
-## 早期年代：No Retreat 地形里的守军不吃 r（4.3g 沿用该 CRT 图例）。之后年代在 resolve_1962 内判。
+## 2.1e：0 MA 地面单位永不撤退；早期年代 No Retreat 地形里的守军不吃 r
+## （4.3g 沿用该 CRT 图例）；之后年代的 No Retreat 在 resolve_1962 内判。
+## 2.1e：0 MA 单位永不撤退，也不能作为撤退移动的发起者。
+func can_retreat_unit(state, uid: String) -> bool:
+	var mv = state.unit_def(uid).get("movement", 0)
+	if mv == null:
+		return false
+	if mv is String and not str(mv).is_valid_float():
+		return false
+	return float(mv) > 0.0
+
+
 func retreating_units(state, ids: Array) -> Array:
-	if era() > era_split():
-		return ids
 	var out: Array = []
+	var early := era() <= era_split()
 	for uid in ids:
-		var hx := str(state.unit_state.get(uid, {}).get("hex", ""))
-		if IcTablesScript.no_retreat_terrain(rules.combat_tec(era()), state.terrain_names(hx)):
+		var mv = state.unit_def(str(uid)).get("movement", 0)
+		if mv is String and not str(mv).is_valid_float():
 			continue
-		out.append(uid)
+		if mv == null or float(mv) <= 0.0:
+			continue
+		var hx := str(state.unit_state.get(uid, {}).get("hex", ""))
+		if early and IcTablesScript.no_retreat_terrain(rules.combat_tec(era()), state.terrain_names(hx)):
+			continue
+		out.append(str(uid))
 	return out
+
+
+## 3.1g：被迫退入 Switzerland / Sweden 的单位直接移出（不按普通阻挡折损）。
+func retreat_eliminates_unit(state, uid: String, cur: String, outward: Array) -> bool:
+	var side := str(state.unit_side(uid))
+	var forced_neutral := false
+	for raw in outward:
+		var nb := str(raw)
+		if not state.hexes.has(nb):
+			continue
+		if _is_forbidden_country(state, nb):
+			if state.enemy_units_at(nb, side).is_empty() \
+					and state.stack_count(nb, side) == 0 \
+					and state.can_enter_for_zoc(uid, cur, nb) \
+					and not state.is_enclosed_hex(nb):
+				forced_neutral = true
+			continue
+		if state.is_enclosed_hex(nb):
+			continue
+		if not state.can_enter_for_zoc(uid, cur, nb):
+			continue
+		if move_block_reason(state, uid, nb) != "":
+			continue
+		if not state.enemy_units_at(nb, side).is_empty():
+			continue
+		# 还有普通可退格：不算被迫退入中立国。
+		return false
+	return forced_neutral
 
 
 func protected_from_combat_loss(_state, uid: String) -> bool:
@@ -1249,9 +1625,9 @@ func overrun_state(_terrain: String, _tec: Dictionary) -> int:
 	return 1
 
 
-func unit_overrun_allowed(_state, uid: String) -> bool:
-	# 5.2a: air-mobile cannot overrun hex-to-hex.
-	return not bool(_state.unit_def(uid).get("air_mobile", false))
+func unit_overrun_allowed(_state, _uid: String) -> bool:
+	# 5.2a：Air Mobile 可随堆叠参与 Overrun（限制见 overrun_unit_block_reason）。
+	return true
 
 
 # ---------------------------------------------------------------- supply
@@ -1262,22 +1638,14 @@ func supply_rules_ready(_side: String = "") -> bool:
 	return false
 
 
+## 4.3h：双方各自沿自己的友善地图边缘格补给（NATO 西缘 B=35，WP 东缘 B=1）。
 func supply_sources(hexes: Dictionary, side: String) -> Array:
 	var out: Array = []
-	if side == "wp":
-		for letter in entry_areas:
-			var area: Dictionary = entry_areas.get(letter, {})
-			if str(area.get("side", "")) != "wp":
-				continue
-			for hx in area.get("hexes", []):
-				if hexes.has(hx) and not out.has(hx):
-					out.append(hx)
-		return out
-	# NATO: friendly western map edge (B max columns) — abbreviated trace source.
+	var edge_b := 35 if side != "wp" else 1
 	for hx in hexes:
 		var h: Dictionary = hexes[hx]
-		if int(h.get("B", 0)) >= 34 and bool(h.get("playable", false)):
-			out.append(hx)
+		if int(h.get("B", 0)) == edge_b and bool(h.get("playable", false)):
+			out.append(str(hx))
 	return out
 
 

@@ -111,6 +111,9 @@ var ferry_crossings: Dictionary = {}
 ## SCS 4.0a：超堆叠要消灭哪几个由拥有者自选。没有拿到选择时只登记待选，
 ## 不按堆叠顺序替玩家消灭；阶段推进也停在这里，等拥有者决定。
 var overstack_pending: Array = []    # {side, hex, ids, excess, context}
+## 4.0c/5.1c 堆顶自选：同格最强 Attack Strength 并列时由拥有者指定哪一枚置顶。
+## 键 "side|hex" -> uid；只在该枚仍是本格并列最高攻之一时生效。
+var stack_top_picks: Dictionary = {}
 ## 4.0a：撤退造成的超堆叠不立即结算，延到下一个友军移动阶段末。
 ## side -> {hex: until_turn}。只影响撤退那条路径；阶段末/战斗瞬间仍按作品规则。
 var overstack_deferred: Dictionary = {}
@@ -133,6 +136,12 @@ var reinforcement_log: Array = []
 
 func _ferry_capacity() -> int:
 	return profile.ferry_capacity_per_turn() if profile != null else 0
+
+
+func _ferry_crossing_ends_movement() -> bool:
+	if profile == null or not profile.has_method("ferry_crossing_ends_movement"):
+		return true
+	return bool(profile.ferry_crossing_ends_movement())
 
 
 ## 1.14 / 1.15b：渡口唯一键。工兵渡口按工兵 uid，地图印刷渡口按 map_ferries 的
@@ -682,6 +691,7 @@ func _capture_state() -> Dictionary:
 		"ferry_crossings": ferry_crossings.duplicate(),
 		"overstack_pending": overstack_pending.duplicate(true),
 		"overstack_deferred": overstack_deferred.duplicate(true),
+		"stack_top_picks": stack_top_picks.duplicate(true),
 		"retreat_loss_pending": retreat_loss_pending.duplicate(true),
 		"retreat_resolution": _retreat_resolution.duplicate(true),
 		"retreat_path_pending": retreat_path_pending.duplicate(),
@@ -745,6 +755,7 @@ func _restore_state(snap: Dictionary) -> void:
 	ferry_crossings = (snap.get("ferry_crossings", ferry_crossings) as Dictionary).duplicate()
 	overstack_pending = (snap.get("overstack_pending", overstack_pending) as Array).duplicate(true)
 	overstack_deferred = (snap.get("overstack_deferred", {}) as Dictionary).duplicate(true)
+	stack_top_picks = (snap.get("stack_top_picks", {}) as Dictionary).duplicate(true)
 	retreat_loss_pending = (snap.get("retreat_loss_pending", []) as Array).duplicate(true)
 	_retreat_resolution = (snap.get("retreat_resolution", {}) as Dictionary).duplicate(true)
 	retreat_path_pending = (snap.get("retreat_path_pending", []) as Array).duplicate()
@@ -787,16 +798,19 @@ func stacking_limit() -> int:
 ## certain entry areas; works without such rules fall back to the
 ## printed limit. The core must ask the work, not hardcode 4/3.
 ## 这一格还能再进几枚同阵营算子（`ids` 自己不算占位）。无上限返回 99。
-## 移动范围亮灯与"点哪走哪"都靠它：格子亮着却进不去，玩家只会觉得点了没反应。
+## 口径与 4.0a 一致：不算被作品忽略的单位（航空/特种部队/入场格增援）。
+## 额外堆叠位（如 5.1a 的 Attack Helicopter）要按具体单位判，
+## 走 _stack_fits_ids()/_stack_fits_with_unit()，这里只报普通位剩余数。
 func stack_room_at(hx: String, side: String, ids: Array = []) -> int:
 	var limit := _stack_limit_at(hx, side)
 	if limit <= 0:
 		return 99
-	var existing := 0
+	var others: Array = []
 	for uid in hex_units_side(hx, side):
 		if not ids.has(uid):
-			existing += 1
-	return maxi(0, limit - existing)
+			others.append(uid)
+	var usage := _stack_usage(others)
+	return maxi(0, limit - int(usage.get("regular", 0)))
 
 
 ## 1.13：整格被海线围住（六边全 sea_line）；这是作品专规，由作品回答。
@@ -2417,31 +2431,36 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 		for hx in (unit_pools[uid] as Array):
 			if not all_hexes.has(hx):
 				all_hexes.append(hx)
-	var counts := {}
+	var usage := {}
 	var blocked := {}
 	for hx in all_hexes:
-		counts[hx] = 0
+		usage[hx] = {"regular": 0, "extra": 0, "ignored": 0}
 	for other in unit_state:
-		var pos: String = unit_state[other]["hex"]
-		if not counts.has(pos) or not is_alive(other):
+		var other_uid := str(other)
+		var pos: String = str(unit_state[other]["hex"])
+		if not usage.has(pos) or not is_alive(other_uid):
 			continue
-		if unit_side(other) != side:
+		if unit_side(other_uid) != side:
 			blocked[pos] = true
 		else:
-			counts[pos] += _stacking_units([other]).size()
+			_entry_usage_add(usage, pos, other_uid)
 	for u in batch.get("units", []):
 		var uid := str(u.get("unitId", ""))
 		if uid == "" or not unit_defs.has(uid) or unit_state.has(uid):
 			continue
 		var cand: Array = unit_pools.get(uid, pool)
-		var hx := _entry_hex(side, uid, cand, counts, blocked)
+		var hx := _entry_hex(side, uid, cand, usage, blocked)
 		if hx == "":
 			left.append(u)
 			continue
 		_place_unit(uid, hx, bool(u.get("stepLoss", false)))
+		# 5.1b：增援在 Entry locations 不适用堆叠；记住其入场池用于入场格免堆。
+		unit_state[uid]["reinforced"] = true
+		if cand.size() <= 20:
+			unit_state[uid]["entry_hexes"] = cand.duplicate()
 		_mark_entry_area_arrival(uid, hx)
-		if counts.has(hx):
-			counts[hx] += _stacking_units([uid]).size()
+		if usage.has(hx):
+			_entry_usage_add(usage, hx, uid)
 		landed.append(uid)
 		if first_hex == "":
 			first_hex = hx
@@ -2920,14 +2939,50 @@ func batch_unit_pools(side: String, batch: Dictionary, base_pool: Array) -> Dict
 	return out
 
 
-func _entry_hex(side: String, uid: String, candidates: Array, counts: Dictionary, blocked: Dictionary) -> String:
-	# Always start from printed order so ties resolve as before.
+func _entry_usage_add(usage: Dictionary, hx: String, uid: String) -> void:
+	if not usage.has(hx):
+		usage[hx] = {"regular": 0, "extra": 0, "ignored": 0}
+	var rec: Dictionary = usage[hx]
+	var kind := _stack_units_kind(uid)
+	if kind == "ignored":
+		rec["ignored"] = int(rec.get("ignored", 0)) + 1
+		return
+	rec["regular"] = int(rec.get("regular", 0)) + 1
+	if kind == "extra":
+		rec["extra"] = int(rec.get("extra", 0)) + 1
+
+
+func _entry_stack_ok(side: String, uid: String, hx: String, rec: Dictionary) -> bool:
+	# 5.1b：增援在 Entry locations 完全不查堆叠上限。
+	if profile != null and profile.has_method("reinforcement_entry_unlimited") \
+			and profile.reinforcement_entry_unlimited(self, side, uid, hx):
+		return true
+	var limit := _stack_limit_at(hx, side)
+	if limit <= 0:
+		return true
+	var kind := _stack_units_kind(uid)
+	if kind == "ignored":
+		return true
+	var regular := int(rec.get("regular", 0)) + 1
+	var extra := int(rec.get("extra", 0)) + (1 if kind == "extra" else 0)
+	return regular <= limit + mini(_stack_extra_slots(side), extra)
+
+
+func _entry_hex(side: String, uid: String, candidates: Array, usage: Dictionary, blocked: Dictionary) -> String:
+	# Always start from printed order so ties resolve as before; spread by the
+	# number of counters already in the hex (including ignored ones for spread).
 	var pool := candidates.duplicate()
-	pool.sort_custom(func(a, b): return counts[a] < counts[b])
+	pool.sort_custom(func(a, b):
+		var ra: Dictionary = usage.get(a, {"regular": 0, "extra": 0, "ignored": 0})
+		var rb: Dictionary = usage.get(b, {"regular": 0, "extra": 0, "ignored": 0})
+		var ta := int(ra.get("regular", 0)) + int(ra.get("ignored", 0))
+		var tb := int(rb.get("regular", 0)) + int(rb.get("ignored", 0))
+		return ta < tb)
 	for hx in pool:
 		if blocked.has(hx):
 			continue
-		if counts[hx] >= _stack_limit_at(hx, side):
+		var rec: Dictionary = usage.get(hx, {"regular": 0, "extra": 0, "ignored": 0})
+		if not _entry_stack_ok(side, uid, hx, rec):
 			continue
 		if terrain_mp_for(uid, hx) >= INF:
 			continue
@@ -3380,7 +3435,8 @@ func enemy_hex_set(side: String) -> Dictionary:
 	return out
 
 
-## 通规第 2 页、4.0c。与地图共用堆顶次序。隐藏单位不进入战前估算。
+## 通规第 2 页、4.0c；专规 5.1c：最强 Attack Strength 置顶，同值由拥有者自选。
+## 与地图共用堆顶次序。隐藏单位不进入战前估算。
 func stack_top(ids: Array, badges = null) -> String:
 	if ids.is_empty():
 		return ""
@@ -3388,12 +3444,67 @@ func stack_top(ids: Array, badges = null) -> String:
 		return str(ids[0])
 	if badges == null:
 		badges = profile.carried_badges(self) if profile != null and profile.has_method("carried_badges") else {}
+	var first_uid := str(ids[0])
+	var hx := str(unit_state.get(first_uid, {}).get("hex", ""))
+	var chosen := ""
+	if hx != "":
+		chosen = str(stack_top_picks.get("%s|%s" % [unit_side(first_uid), hx], ""))
+		if chosen != "" and not ids.has(chosen):
+			chosen = ""
+	var order := {}
+	for i in ids.size():
+		order[str(ids[i])] = i
 	var ordered := ids.duplicate()
-	ordered.sort_custom(func(a,b):
+	ordered.sort_custom(func(a, b):
+		var sa := str(a)
+		var sb := str(b)
 		var ha: bool = badges.has(a)
 		var hb: bool = badges.has(b)
-		return ha if ha != hb else printed_attack(a) > printed_attack(b))
+		if ha != hb:
+			return ha
+		var pa := printed_attack(sa)
+		var pb := printed_attack(sb)
+		if pa != pb:
+			return pa > pb
+		if chosen != "":
+			if sa == chosen and sb != chosen:
+				return true
+			if sb == chosen and sa != chosen:
+				return false
+		return int(order.get(sa, 0)) < int(order.get(sb, 0)))
 	return str(ordered[0])
+
+
+## 本格并列最高印刷攻击力的单位（同值时可从中自选堆顶）。
+func stack_top_candidates(hx: String, side: String) -> Array:
+	var ids := hex_units_side(hx, side)
+	if ids.is_empty():
+		return []
+	var best := -1
+	for uid in ids:
+		best = maxi(best, printed_attack(str(uid)))
+	var out: Array = []
+	for uid in ids:
+		if printed_attack(str(uid)) == best:
+			out.append(uid)
+	return out
+
+
+func can_choose_stack_top(hx: String, side: String, uid: String) -> bool:
+	if not is_alive(uid) or unit_side(uid) != side:
+		return false
+	if str(unit_state.get(uid, {}).get("hex", "")) != hx:
+		return false
+	var best := stack_top_candidates(hx, side)
+	return best.size() > 1 and best.has(uid)
+
+
+func set_stack_top(hx: String, side: String, uid: String) -> bool:
+	if not can_choose_stack_top(hx, side, uid):
+		return false
+	push_undo("选择堆顶 %s" % unit_name(uid))
+	stack_top_picks["%s|%s" % [side, hx]] = uid
+	return true
 
 
 ## 每格仅提供一枚可辨认的敌军。枚数与地图角标口径一致。
@@ -3439,10 +3550,94 @@ func stack_count(hx: String, side: String) -> int:
 	return _stacking_units(hex_units_side(hx, side)).size()
 
 
+## "ignored"（不占堆叠位）/ "extra"（可占额外堆叠位）/ "normal"。
+func _stack_units_kind(uid: String) -> String:
+	var placed := unit_state.has(uid)
+	if placed and not is_alive(uid):
+		return "ignored"
+	if profile == null:
+		return "normal"
+	var udef := unit_def(uid)
+	if profile.has_method("counts_for_stacking") and not profile.counts_for_stacking(udef):
+		return "ignored"
+	if placed and profile.has_method("unit_ignored_for_stacking") \
+			and profile.unit_ignored_for_stacking(self, uid):
+		return "ignored"
+	if profile.has_method("uses_stacking_extra_slot") and profile.uses_stacking_extra_slot(udef):
+		return "extra"
+	return "normal"
+
+
+## 统计一组同格单位的占位：regular = 全部占堆叠位的单位数，
+## extra = 其中可占额外位的单位数（如 5.1a Attack Helicopter）。
+func _stack_usage(ids: Array) -> Dictionary:
+	var regular := 0
+	var extra := 0
+	for raw in ids:
+		var uid := str(raw)
+		var kind := _stack_units_kind(uid)
+		if kind == "ignored":
+			continue
+		regular += 1
+		if kind == "extra":
+			extra += 1
+	return {"regular": regular, "extra": extra}
+
+
+func _stack_extra_slots(side: String = "none") -> int:
+	if profile != null and profile.has_method("stacking_extra_slots"):
+		return maxi(0, int(profile.stacking_extra_slots(side)))
+	return 0
+
+
+func _stack_capacity(usage: Dictionary, side: String, hx: String) -> int:
+	var limit := _stack_limit_at(hx, side)
+	if limit <= 0:
+		return 99
+	var extra_slots := _stack_extra_slots(side)
+	return limit + mini(extra_slots, int(usage.get("extra", 0)))
+
+
+func _stack_fits_ids(ids: Array, side: String, hx: String) -> bool:
+	var limit := _stack_limit_at(hx, side)
+	if limit <= 0:
+		return true
+	var usage := _stack_usage(ids)
+	return int(usage.get("regular", 0)) <= _stack_capacity(usage, side, hx)
+
+
+func _stack_fits_with_unit(hx: String, side: String, uid: String) -> bool:
+	var ids := hex_units_side(hx, side)
+	if not ids.has(uid):
+		ids.append(uid)
+	return _stack_fits_ids(ids, side, hx)
+
+
+func _stack_fits_adding(hx: String, side: String, add_regular: int = 1, add_extra: int = 0) -> bool:
+	var limit := _stack_limit_at(hx, side)
+	if limit <= 0:
+		return true
+	var usage := _stack_usage(hex_units_side(hx, side))
+	usage["regular"] = int(usage.get("regular", 0)) + add_regular
+	usage["extra"] = int(usage.get("extra", 0)) + add_extra
+	return int(usage.get("regular", 0)) <= _stack_capacity(usage, side, hx)
+
+
+func _stack_excess(ids: Array, side: String, hx: String) -> int:
+	var limit := _stack_limit_at(hx, side)
+	if limit <= 0:
+		return 0
+	var usage := _stack_usage(ids)
+	return maxi(0, int(usage.get("regular", 0)) - _stack_capacity(usage, side, hx))
+
+
 func _stacking_units(ids: Array) -> Array:
-	if profile == null or not profile.has_method("counts_for_stacking"):
-		return ids
-	return ids.filter(func(uid): return profile.counts_for_stacking(unit_def(str(uid))))
+	var out: Array = []
+	for raw in ids:
+		var uid := str(raw)
+		if _stack_units_kind(uid) != "ignored":
+			out.append(uid)
+	return out
 
 
 func set_control(hx: String, side: String) -> void:
@@ -3833,6 +4028,10 @@ func can_enter_for_zoc(uid: String, from_hx: String, to_hx: String, side_overrid
 	if respect_play_area and profile != null and profile.has_method("in_play_area") \
 			and not profile.in_play_area(to_hx) and not is_exit_hex(to_hx):
 		return false
+	# 5.2 Air Mobile：移动/战斗入场忽略地形与格边花费；不能停留的格由 move_block_reason 拦。
+	if profile != null and profile.has_method("movement_ignores_terrain") \
+			and profile.movement_ignores_terrain(self, uid):
+		return true
 	var ew := engineer_crossing_work(from_hx, to_hx)
 	var use_side := side_override
 	if use_side == "" and not ew.is_empty():
@@ -4030,8 +4229,9 @@ func _walk_field(uid: String, moving_count: int = 1) -> Dictionary:
 				continue
 			if profile != null and not profile.move_step_allowed(self, uid, cur_hex, nb):
 				continue
-			var ends_here := ferry_key(cur_hex, nb) != ""
-			if ends_here and (resulting_stack > _stack_limit_at(nb, side)
+			var ferry_crossing := ferry_key(cur_hex, nb) != ""
+			var ends_here := ferry_crossing and _ferry_crossing_ends_movement()
+			if ferry_crossing and (not _stack_fits_adding(nb, side, moving_count, 0)
 					or ferry_used(side, cur_hex, nb) + moving_count > _ferry_capacity()):
 				continue
 			var nc := cur_cost + c
@@ -4373,7 +4573,7 @@ func move_unit(uid: String, to_hx: String, dist: Dictionary = {}, field: Diction
 		if not _movement_stack_fits(hx, stack_count(hx, side) + 1):
 			return false
 	var crossed_ferry := _path_crosses_ferry(path)
-	if crossed_ferry and stack_count(to_hx, side) >= _stack_limit_at(to_hx, side):
+	if crossed_ferry and _stack_fits_with_unit(to_hx, side, uid) == false:
 		return false
 	push_undo("移动 %s" % unit_name(uid))
 	var st = unit_state[uid]
@@ -4387,6 +4587,8 @@ func move_unit(uid: String, to_hx: String, dist: Dictionary = {}, field: Diction
 	# 作品层路径经过钩子。
 	if profile != null:
 		profile.on_unit_path_entered(self, uid, path)
+		if not is_alive(uid):
+			return true
 	st["hex"] = to_hx
 	if phase == Phase.ROAD_MARCH:
 		# 1.12b: a road march costs no MA and does not use up the normal move
@@ -4396,7 +4598,7 @@ func move_unit(uid: String, to_hx: String, dist: Dictionary = {}, field: Diction
 		set_control(to_hx, unit_side(uid))
 		invalidate_zoc()
 		return true
-	if crossed_ferry:
+	if crossed_ferry and _ferry_crossing_ends_movement():
 		st["mp_spent"] = effective_ma(uid)  # no move after a Ferry
 	else:
 		st["mp_spent"] = float(st.get("mp_spent", 0.0)) + cost
@@ -4509,8 +4711,10 @@ func move_stack(ids: Array, to_hx: String, dists: Dictionary = {}) -> bool:
 		# 作品层路径经过钩子。
 		if profile != null:
 			profile.on_unit_path_entered(self, str(uid), path)
+			if not is_alive(str(uid)):
+				continue
 		st["hex"] = to_hx
-		if _path_crosses_ferry(path):
+		if _path_crosses_ferry(path) and _ferry_crossing_ends_movement():
 			st["mp_spent"] = effective_ma(uid)  # no move after a Ferry
 		else:
 			st["mp_spent"] = float(st.get("mp_spent", 0.0)) + float(costs[uid])
@@ -4959,7 +5163,13 @@ func _may_join_overrun(uid: String, target_hx: String) -> bool:
 	if not _unit_overrun_allowed(uid):
 		return false
 	var origin := str(unit_state[uid]["hex"])
-	if not can_attack_from(uid, target_hx) or not can_enter_for_zoc(uid, origin, target_hx) \
+	if profile != null and profile.has_method("overrun_unit_block_reason") \
+			and profile.overrun_unit_block_reason(self, uid, target_hx) != "":
+		return false
+	var entry_ok: bool = can_enter_for_zoc(uid, origin, target_hx)
+	if profile != null and profile.has_method("overrun_entry_allowed"):
+		entry_ok = bool(profile.overrun_entry_allowed(self, uid, origin, target_hx))
+	if not can_attack_from(uid, target_hx) or not entry_ok \
 			or not profile.overrun_approach_allowed(self, origin, target_hx):
 		return false
 	if phase == Phase.EXPLOITATION or profile.overrun_requires_exploit():
@@ -5010,7 +5220,7 @@ func overrun_targets_for(uid: String) -> Array:
 	if bool(st.get("start_in_ezoc", false)) and not zoc_exception \
 			and (series == null or series.overrun_prohibited_from_zoc()):
 		return out
-	if stack_count(str(st["hex"]), unit_side(uid)) > _stack_limit_at(str(st["hex"]), unit_side(uid)):
+	if not _stack_fits_ids(hex_units_side(str(st["hex"]), unit_side(uid)), unit_side(uid), str(st["hex"])):
 		return out
 	# 6.0：发起突袭的单位自己要付得起 2MP；同格的其他单位只有真的参战
 	# （目标格是堆叠、见 6.0b）才要求，所以逐个目标再判。
@@ -5021,6 +5231,9 @@ func overrun_targets_for(uid: String) -> Array:
 			continue
 		# 2.2：第 30 军不得突袭界外格。
 		if profile != null and profile.attack_block_reason(self, uid, nb) != "":
+			continue
+		if profile != null and profile.has_method("overrun_unit_block_reason") \
+				and profile.overrun_unit_block_reason(self, uid, nb) != "":
 			continue
 		if not overrun_allowed_hx(nb):
 			continue
@@ -5278,6 +5491,9 @@ func roll_combat(target_hx: String, attacker_ids: Array, is_overrun: bool = fals
 	var def_retreat := int(p["def_retreat"])
 	var atk_loss := int(p["atk_loss"])
 	var atk_retreat := int(p["atk_retreat"])
+	if def_retreat > 0 and profile != null and profile.has_method("combat_no_retreat") \
+			and profile.combat_no_retreat(self, target_hx, attacker_ids):
+		def_retreat = 0
 	if def_retreat > 0 and combat_retreat_units(hex_units(target_hx)).is_empty():
 		def_retreat = 0
 	if atk_retreat > 0 and combat_retreat_units(attacker_ids).is_empty():
@@ -5544,7 +5760,7 @@ func _find_entry_hex(side: String, uid: String, areas: Array = [], from_hexes: A
 	for hx in pool:
 		if not enemy_units_at(hx, side).is_empty():
 			continue
-		if stack_count(hx, side) >= _stack_limit_at(hx, side):
+		if not _stack_fits_with_unit(hx, side, uid):
 			continue
 		if terrain_mp_for(uid, hx) >= INF:
 			continue
@@ -5557,7 +5773,7 @@ func _find_entry_hex(side: String, uid: String, areas: Array = [], from_hexes: A
 					continue
 				if terrain_mp_for(uid, cand) >= INF:
 					continue
-				if stack_count(cand, side) >= _stack_limit_at(cand, side):
+				if not _stack_fits_with_unit(str(cand), side, uid):
 					continue
 				return cand
 	# 5.0c：内陆入场格被封时，从该指定格起 5 格内任意格入场。
@@ -5570,7 +5786,7 @@ func _find_entry_hex(side: String, uid: String, areas: Array = [], from_hexes: A
 					continue
 				if terrain_mp_for(uid, cand) >= INF:
 					continue
-				if stack_count(cand, side) >= _stack_limit_at(cand, side):
+				if not _stack_fits_with_unit(str(cand), side, uid):
 					continue
 				return cand
 	return ""
@@ -5702,7 +5918,8 @@ func _continue_retreat() -> void:
 				if profile.has_method("on_retreat_hop"):
 					profile.on_retreat_hop(self, uid, from, hop)
 				profile.on_unit_retreated(self, uid)
-			if is_enemy_zoc(hop, side):
+			if is_enemy_zoc(hop, side) and not (profile != null and profile.has_method("retreat_ignores_enemy") \
+					and profile.retreat_ignores_enemy(self, uid)):
 				if not ezoc.has(crossing):
 					ezoc[crossing] = []
 				ezoc[crossing].append(uid)
@@ -5806,10 +6023,15 @@ func retreat_next_hexes(uid: String, origin: String, at: String = "", projection
 	var closer: Array = []
 	var safe_closer := false
 	var original_distance := _supply_dist(side, cur)
-	var hostile: Dictionary = projection.zoc if not projection.is_empty() else zoc_hexes(other_side(side))
+	var ignore_zoc: bool = profile != null and profile.has_method("retreat_ignores_enemy") \
+		and profile.retreat_ignores_enemy(self, uid)
+	var hostile: Dictionary = {} if ignore_zoc else (projection.zoc if not projection.is_empty() else zoc_hexes(other_side(side)))
 	for nb in _retreat_outward_hexes(uid, cur, origin, projection):
 		if is_enclosed_hex(nb) or (ferry_blocked and _is_ferry_crossing(cur, nb)) \
 				or not can_enter_for_zoc(uid, cur, nb):
+			continue
+		if profile != null and profile.has_method("move_block_reason") \
+				and profile.move_block_reason(self, uid, nb) != "":
 			continue
 		legal.append(nb)
 		if original_distance > 0 and _supply_dist(side, nb) < original_distance:
@@ -5948,7 +6170,7 @@ func can_advance_if_clear(uid: String, cur: String, to_hx: String) -> bool:
 
 
 func _advance_terrain_ok(uid: String, cur: String, to_hx: String) -> bool:
-	if stack_count(to_hx, unit_side(uid)) >= _stack_limit_at(to_hx, unit_side(uid)):
+	if not _stack_fits_with_unit(to_hx, unit_side(uid), uid):
 		return false
 	if is_enclosed_hex(to_hx) or _is_ferry_crossing(cur, to_hx) \
 			or not can_enter_for_zoc(uid, cur, to_hx):
@@ -6527,12 +6749,23 @@ func overstack_owner_picks(side: String, context: String = "phase") -> Array:
 		if _is_overstack_deferred(side, str(hx), context):
 			continue
 		var ids := _stacking_units(by_hex[hx])
-		var limit := _stack_limit_at(hx, side)
-		if ids.size() > limit:
+		var excess := _stack_excess(ids, side, str(hx))
+		if excess > 0:
 			out.append({"side": side, "hex": hx, "ids": ids,
-				"excess": ids.size() - limit, "context": context})
+				"excess": excess, "context": context})
 	out.sort_custom(func(a, b): return str(a["hex"]) < str(b["hex"]))
 	return out
+
+
+## 4.0a/5.1a：拥有者选中的超额单位消灭后，剩余堆叠是否落在上限内。
+func overstack_choice_ok(side: String, hx: String, ids: Array, chosen: Array) -> bool:
+	var remaining: Array = []
+	for raw in ids:
+		var uid := str(raw)
+		if chosen.has(uid) or not is_alive(uid):
+			continue
+		remaining.append(uid)
+	return _stack_fits_ids(remaining, side, hx)
 
 
 ## 4.0a：超出堆叠上限要消灭哪几个由拥有者玩家自己选。chosen 必须是拥有者
@@ -6545,8 +6778,8 @@ func _apply_overstack_ids(side: String, ids: Array, context: String,
 	if _is_overstack_deferred(side, hx, context):
 		return {"ok": true}
 	ids = _stacking_units(ids)
-	var limit := _stack_limit_at(hx, side)
-	if ids.size() <= limit:
+	var excess := _stack_excess(ids, side, hx)
+	if excess <= 0:
 		_clear_overstack_deferred(side, hx)
 		_drop_overstack_pending(hx, side)
 		return {"ok": true, "eliminated": []}
@@ -6581,16 +6814,19 @@ func _apply_overstack_ids(side: String, ids: Array, context: String,
 		return {"ok": true, "dg": true}
 	if effect == "destroy":
 		_clear_overstack_deferred(side, hx)
-		var excess := ids.size() - limit
 		var doomed: Array = []
-		for uid in chosen:
+		for raw in chosen:
 			if doomed.size() >= excess:
 				break
-			if ids.has(str(uid)) and is_alive(str(uid)):
-				doomed.append(str(uid))
-		if doomed.size() < excess:
+			var pick := str(raw)
+			if ids.has(pick) and is_alive(pick) and not doomed.has(pick):
+				doomed.append(pick)
+		var valid_choice := doomed.size() == excess and overstack_choice_ok(side, hx, ids, doomed)
+		if not valid_choice:
 			if resolving:
-				return {"ok": false, "reason": "需要正好选出 %d 个超额单位" % excess}
+				if doomed.size() != excess:
+					return {"ok": false, "reason": "需要正好选出 %d 个超额单位" % excess}
+				return {"ok": false, "reason": "选中的超额单位消灭后仍超过堆叠上限"}
 			_queue_overstack_choice(side, hx, ids, excess, context)
 			_log("%s 在 %s 超堆叠（%d），等拥有者选择消灭 %d 个" % [
 				side_name(side), hx, ids.size(), excess])

@@ -6823,7 +6823,9 @@ func _ai_turn() -> void:
 
 
 ## SCS 4.0a：超堆叠要消灭谁由拥有者自己挑（托管/对手代打时取最弱的一批），
-## 不能留给 core 按堆叠顺序替它决定。
+## 不能留给 core 按堆叠顺序替它决定。按兵种额外位（5.1a）存在时，单纯取
+## 攻击力最弱的一枚可能把唯一占额外位的攻击直升机挑掉、剩余仍超堆叠，
+## 所以从弱到强枚举刚好 excess 枚的组合，取第一组能让剩余堆叠合法的。
 func _clear_overstack_for(side: String) -> bool:
 	var entries: Array = state.overstack_entries(side)
 	if entries.is_empty():
@@ -6833,15 +6835,30 @@ func _clear_overstack_for(side: String) -> bool:
 		var ids: Array = (e.get("ids", []) as Array).duplicate()
 		ids.sort_custom(func(a, b):
 			return state.printed_attack(str(a)) < state.printed_attack(str(b)))
-		var picks: Array = []
-		for i in int(e.get("excess", 0)):
-			if i >= ids.size():
-				break
-			picks.append(str(ids[i]))
-		var r: Dictionary = state.resolve_overstack_choice(str(e.get("hex", "")), side, picks)
+		var hx := str(e.get("hex", ""))
+		var picks: Array = _overstack_weakest_valid(ids, int(e.get("excess", 0)), 0, [], side, hx)
+		if picks.is_empty() and int(e.get("excess", 0)) > 0:
+			continue
+		var r: Dictionary = state.resolve_overstack_choice(hx, side, picks)
 		if bool(r.get("ok", false)):
 			acted = true
 	return acted
+
+
+func _overstack_weakest_valid(ids: Array, want: int, start: int, chosen: Array,
+		side: String, hx: String) -> Array:
+	if chosen.size() == want:
+		if want == 0 or state.overstack_choice_ok(side, hx, ids, chosen):
+			return chosen
+		return []
+	var need := want - chosen.size()
+	for i in range(start, ids.size() - need + 1):
+		var next := chosen.duplicate()
+		next.append(str(ids[i]))
+		var got := _overstack_weakest_valid(ids, want, i + 1, next, side, hx)
+		if not got.is_empty():
+			return got
+	return []
 
 
 func _ai_clear_overstack() -> void:
@@ -10093,7 +10110,14 @@ func _refresh_overstack() -> void:
 		cells.add_child(_oss_cell(str(uid)))
 	if choice_count != null:
 		choice_count.text = "%d/%d" % [_oss_pick.size(), int(e["excess"])]
-	choice_ok.disabled = _oss_pick.size() != int(e["excess"])
+	var count_ok := _oss_pick.size() == int(e["excess"])
+	var choice_valid := count_ok and state.overstack_choice_ok(
+		str(e.get("side", state.active_side)), str(e.get("hex", "")), e["ids"], _oss_pick)
+	choice_ok.disabled = not choice_valid
+	if choice_note != null:
+		choice_note.visible = count_ok and not choice_valid
+		if choice_note.visible:
+			choice_note.text = "选中单位消灭后仍超过堆叠上限"
 	_place_choice_card()
 
 
@@ -10153,6 +10177,10 @@ func _commit_overstack() -> void:
 	var excess := int(_oss_queue[0]["excess"])
 	if _oss_pick.size() != excess:
 		_toast("还需选择 %d 个超额单位" % maxi(0, excess - _oss_pick.size()))
+		return
+	if not state.overstack_choice_ok(str(_oss_queue[0].get("side", state.active_side)),
+			str(_oss_queue[0].get("hex", "")), _oss_queue[0]["ids"], _oss_pick):
+		_toast("选中单位消灭后仍超过堆叠上限")
 		return
 	if _is_net():
 		_net_answer({"units": _oss_pick.duplicate()})

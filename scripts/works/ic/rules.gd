@@ -302,9 +302,12 @@ func _west_of_rhine_hexes(state) -> int:
 	return seen.size()
 
 
-## 莱茵河走向近似：地图快照的 major_river 格边是碎片（不能连续割出西岸），
-## 沿用 B 列带近似（B 列自东向西编号：B=1 东缘、B=35 西缘 → B ≥ 30 算西岸）。
-## 精度限度：鲁尔三城（B=29..31）可能被判成“河西”，待地图库河网补全后再收紧。
+## 莱茵河走向近似（已知精度限制，地图库河网补全后再收紧）：
+## 现图 major_river 格边在过河口/运河处不连续（例如 37.32–36.31 仅标
+## `river`，North Sea 口部也无 major_river），按 major_river 割不出单连通
+## 西岸，因此暂按 B 列带近似（B 列自东向西编号：B=1 东缘、B=35 西缘 →
+## B ≥ 30 算西岸）。误差：鲁尔三城中 B=31 的 Essen/Düsseldorf 等东岸格会被
+## 判成“河西”，待地图库河网补全后再按实际莱茵河格边收紧。
 func _west_of_rhine(hx: String, state) -> bool:
 	if not state.hexes.has(hx):
 		return false
@@ -326,8 +329,14 @@ func resolve_1962(state, target_hx: String, attacker_ids: Array, is_overrun: boo
 	var def := float(strengths.defense)
 	var tec := combat_tec(era)
 	var tnames: Array = state.terrain_names(target_hx)
-	var def_terrain := IcTables.defender_terrain(tec, tnames)
-	var no_retreat := IcTables.no_retreat_terrain(tec, tnames)
+	# 3.1a / 7.2b：格边战斗地形（全部攻击堆跨同一类格边；攻击方含 Air Mobile 则抵消）。
+	var hs_terrain := ""
+	if state.profile != null and state.profile.has_method("hexside_combat_terrain"):
+		hs_terrain = str(state.profile.hexside_combat_terrain(state, target_hx, attacker_ids))
+	var def_terrain: bool = IcTables.defender_terrain(tec, tnames) \
+		or (hs_terrain != "" and IcTables.defender_terrain(tec, [hs_terrain]))
+	var no_retreat: bool = IcTables.no_retreat_terrain(tec, tnames) \
+		or (hs_terrain != "" and IcTables.no_retreat_terrain(tec, [hs_terrain]))
 	var rows: Array = crt62.get("rows", [])
 	# 7.2「odds determined normally using the SCS rules」：取整与列位交给通规 attack_column
 	# （读 state.crt = 1962-1989 表；"1:1 (Shift Only)" 行不参与基列匹配）。
@@ -349,7 +358,9 @@ func resolve_1962(state, target_hx: String, attacker_ids: Array, is_overrun: boo
 	var atk_protect := {}
 	for hx in stacks:
 		var group: Array = stacks[hx]
-		var top: String = str(group[0])
+		# 7.2a + 5.1c：每攻击堆只掷一次，损失由该堆实际参战的最强攻击力堆顶承担；
+		# 同值堆顶由拥有者自选（GameState.stack_top）。
+		var top: String = state.stack_top(group)
 		var r: int = state.roll_d6()
 		if _loss_hit(str(row.get("attacker_loss", "-")), r, state):
 			atk_failed[top] = true

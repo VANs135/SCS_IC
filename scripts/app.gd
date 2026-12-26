@@ -13327,7 +13327,7 @@ func _fill_runup_window(mod) -> void:
 		c.queue_free()
 	var side := str(state.active_side)
 	runup_title.text = "Run-Up · %s（6.0）" % state.side_name(side)
-	var info := "张力档 %d/5；本回合为 Run-Up 第 %d 回合。逐堆移动：每堆动完掷一次续掷骰（6.0e/f）。" % [
+	var info := "紧张度档 %d/5；本回合为 Run-Up 第 %d 回合。逐堆移动：每堆动完掷一次续掷骰（6.0e/f）。" % [
 		int(state.profile.tension), int(state.profile.runup_turn)]
 	info += "\nRun-Up 期间没有 ZOC（6.0d），不能越过铁幕国界（6.0c）。"
 	if side == "nato" and state.profile.has_method("era") and state.profile.has_method("era_split") \

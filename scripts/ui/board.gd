@@ -69,7 +69,7 @@ var choice_focus_hex: String = ""
 var held_reinf: Array = []
 ## 地图上印刷的回合记录轨：几何（地图像素）、双方回合标记贴图、每格援军数量。
 var turn_track: Dictionary = {}
-## 印面盒/轨（回合、张力、天气、空优…）上随状态联动的标记：由 profile.map_box_marks(state) 给。
+## 印面盒/轨（回合、紧张度、天气、空优…）上随状态联动的标记：由 profile.map_box_marks(state) 给。
 var map_box_marks: Array = []
 const PrintedTracks = preload("res://scripts/ui/printed_tracks.gd")
 var printed_tracks: PrintedTracks
@@ -1448,7 +1448,7 @@ func has_map_box_mark(box_id: String) -> bool:
 	return false
 
 
-## 印面盒/轨上的状态标记（回合 / 张力 / 天气 / 空优）：贴图压在印面槽位正中，
+## 印面盒/轨上的状态标记（回合 / 紧张度 / 天气 / 空优）：贴图压在印面槽位正中，
 ## 当前槽位再描一圈琥珀框。center/rect/size 都是原图像素，随缩放平移贴着印面走。
 func _draw_map_box_marks() -> void:
 	if map_box_marks.is_empty() or state == null:

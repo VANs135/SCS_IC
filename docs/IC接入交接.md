@@ -12,7 +12,7 @@
 - 默认作品：`iron-curtain`；默认剧本：`10.3`
 - 双方：`nato`（北约）/ `wp`（华约）
 - 剧本：10.1–10.8（规则书有正文）；10.9–10.12 仅模块存档、规则书无正文，未列入 scenarios
-- 全部剧本按 6.0 / 1.2a 从 Run-Up 开局（张力 0），到 6.3 开战再进入战争回合
+- 全部剧本按 6.0 / 1.2a 从 Run-Up 开局（紧张度 0），到 6.3 开战再进入战争回合
 
 ## 2. 数据来源与隔离
 
@@ -53,18 +53,20 @@ alternateSetupNote/errataApplied/errataAppliedViaInherit/victoryNote/firstSideNo
 - 主菜单纯 IC 化（北约/华约卡、PVE 选边、版本行 Godot 4.8）。
 
 ### IC 作品层（`scripts/works/ic/`）
-- `profile.gd`：侧别/配色、堆叠 2（commando/air 豁免）、Run-Up 阶段门控、张力掷骰+6.3 开战、
+- `profile.gd`：侧别/配色、堆叠 2（commando/air 豁免）、Run-Up 阶段门控、紧张度掷骰+6.3 开战、
+  顶栏时间/天气芯片 3.2（Run-Up「Run-Up N · 紧张度 N · 天气 晴朗」/ 战争回合「战争回合 N/10 · 天气 浓汤/晴朗」，
+  悬停与点开列出 3.2 效果）、
   战争回合 NATO 崩溃检定 8.1、地形 MP/道路年份/渡口/柏林/禁入国、多地形取最高、空移、
   1945 简式补给 DRM、VP（城市分/崩溃理由）、增援入口 5.3/9.1/POMCUS/2.3b 选项、map_box_marks、
   work_state 快照、AI 判胜 `ai_victory` / 简报 `ai_brief`。
-- `rules.gd`：条款/图表加载、张力轨、空优轨、道路年份、8.2 崩溃五理由（含 8.2a 海道、8.3 核袭占格）、
+- `rules.gd`：条款/图表加载、紧张度轨、空优轨、道路年份、8.2 崩溃五理由（含 8.2a 海道、8.3 核袭占格）、
   1945 OOS DRM、1962 三段骰 CRT 结算、`west_of_rhine_hex_set`（从 `33.31` 沿连续 `major_river`
   干流做割线，西侧五种国别可玩格 BFS = 146 格；数据缺失时退回 `B>=30` 兜底）。
 - `tables.gd`：TEM/TEC/CRT 双年代取表器（`eraSplit` 数据驱动）。
 - `airwar.gd`：7.3 空战四步 + 7.4 地面打击（五盒名册、热座保密指派、空优/潜在损失/损失结算/Recovery/增援）。
 - `munitions.gd`：7.5 核化/化学释放、打击、标记、7.5d 进场检定与回合末移除 Chem。
 - `landings.gd`：7.6 / 2.3b Special Assets Box 空降/两栖登陆、5.1a 堆叠口径、空优门控。
-- `runup.gd`：6.0–6.3 逐堆移动+续掷骰 6.0f、整备 6.2a、6.0c 铁幕限制、6.1 张力轨、6.3 开战。
+- `runup.gd`：6.0–6.3 逐堆移动+续掷骰 6.0f、整备 6.2a、6.0c 铁幕限制、6.1 紧张度轨、6.3 开战。
 
 ### IC 数据（`data/works/ic/`）
 - `map.json` / `units.json`（1038 战斗单位）/ 8 本 `scenario_10_*.json` / 10 套图表 /

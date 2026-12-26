@@ -460,12 +460,12 @@ dump(OUT / "crt.json", {"meta": {"note": "IC 双年代 CRT；profile 按剧本 e
                                  "source_pdf": "IC_Tables.pdf", "page": 1},
                         "y1945": crt45, "y1962_1989": crt62})
 
-# ---------------------------------------------------------------- 印面盒/轨（回合 / 张力 / 天气 / 空优）
+# ---------------------------------------------------------------- 印面盒/轨（回合 / 紧张度 / 天气 / 空优）
 # _标定/map_boxes.json 是印面四处盒/轨的外框与格位（图像像素，3630×5610）：
 #   TURN 1..10、TENSION 0..4、WEATHER SOUP/FAIR、AIRSUP 五档（TERRKEY 是静态图例）。
 # 6.1 / 6.3：Tension 轨 0..4 是白格，Level 5 另印成右侧红框「5 WAR OUTBREAK」（外框实测
 # x3421..3572 / y105..253）；map_boxes 只列了 0..4 白格，这里把 Level 5 补成 TENSION 的
-# 第 6 个槽（derived 标记来源），供张力标记到 5 时落位。原始 live/快照文件不改。
+# 第 6 个槽（derived 标记来源），供紧张度标记到 5 时落位。原始 live/快照文件不改。
 BOXES_SRC = CAL / "map_boxes.json"
 if BOXES_SRC.exists():
     boxes = load(BOXES_SRC)

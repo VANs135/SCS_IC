@@ -4301,7 +4301,7 @@
    ],
    "original": "5.0b",
    "corrected": "6.0f",
-   "impact": "张力轨上的条款指路改字。",
+   "impact": "紧张度轨上的条款指路改字。",
    "text": "6.0f",
    "affected_clause_ids": [
     "IC-6.0f"

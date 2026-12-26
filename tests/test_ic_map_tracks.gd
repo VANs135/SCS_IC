@@ -3,7 +3,7 @@ extends SceneTree
 ## Iron Curtain 印面盒/轨标记联动验收（6.0b / 6.1 / 3.2 / 7.3d）：
 ##  - map_boxes.json 四轨槽位 + markers.json 贴图 → profile.map_box_marks(state)；
 ##  - 回合标记按 Run-Up / War 面与 runup_turn / war_turn 落格（不用引擎回合号）；
-##  - 开战（张力骰到 5）→ 张力标记落 War Outbreak 格、回合标记翻 War 面回 Turn 1；
+##  - 开战（紧张度骰到 5）→ 紧张度标记落 War Outbreak 格、回合标记翻 War 面回 Turn 1；
 ##  - 天气骰 / 空优判定后标记落对应格；
 ##  - 盘面 counter_textures 装到标记贴图，board 重算标记，点回合格命中印面真实格位。
 ## 运行：godot --headless --path . --script tests/test_ic_map_tracks.gd
@@ -145,14 +145,14 @@ func _run() -> void:
 
 	prof.tension = 3
 	marks = prof.map_box_marks(gs)
-	check("张力 3 TENSION 槽=3", str(_mark(marks, "TENSION").get("slot", "")), "3")
-	check("张力 3 TENSION 中心", _centers(_mark(marks, "TENSION")), "3244,183")
-	check("张力 3 TENSION 框", _rects(_mark(marks, "TENSION")), "3197,150,3292,216")
+	check("紧张度 3 TENSION 槽=3", str(_mark(marks, "TENSION").get("slot", "")), "3")
+	check("紧张度 3 TENSION 中心", _centers(_mark(marks, "TENSION")), "3244,183")
+	check("紧张度 3 TENSION 框", _rects(_mark(marks, "TENSION")), "3197,150,3292,216")
 	prof.tension = 5
 	marks = prof.map_box_marks(gs)
-	check("张力 5 TENSION 槽=5", str(_mark(marks, "TENSION").get("slot", "")), "5")
-	check("张力 5 TENSION 中心", _centers(_mark(marks, "TENSION")), "3496,179")
-	check("张力 5 框=War Outbreak", _rects(_mark(marks, "TENSION")), "3421,105,3572,253")
+	check("紧张度 5 TENSION 槽=5", str(_mark(marks, "TENSION").get("slot", "")), "5")
+	check("紧张度 5 TENSION 中心", _centers(_mark(marks, "TENSION")), "3496,179")
+	check("紧张度 5 框=War Outbreak", _rects(_mark(marks, "TENSION")), "3421,105,3572,253")
 	prof.tension = 0
 
 	prof.weather_state = "Soup"
@@ -174,7 +174,7 @@ func _run() -> void:
 		check("空优 %d 中心" % int(i), _centers(am), air_want[i][1])
 	prof.air_sup_idx = 2
 
-	# ---------------- 3) 6.3 开战：张力骰把张力推到 5 → 立刻转 War（10.3 · era 1962）
+	# ---------------- 3) 6.3 开战：紧张度骰把紧张度推到 5 → 立刻转 War（10.3 · era 1962）
 	var gs3 := _load("10.3", [2])
 	var prof3 = gs3.profile
 	check("10.3 era=1962", prof3.era(), 1962)
@@ -189,7 +189,7 @@ func _run() -> void:
 	_check_invariants("开战", marks)
 	check("开战回合标记翻 War 面", str(_mark(marks, "TURN").get("image", "")), _face_of("1962", "war"))
 	check("开战回合格回 1", str(_mark(marks, "TURN").get("slot", "")), "1")
-	check("开战张力标记落 War Outbreak", str(_mark(marks, "TENSION").get("slot", "")), "5")
+	check("开战紧张度标记落 War Outbreak", str(_mark(marks, "TENSION").get("slot", "")), "5")
 
 	# 战争回合落格用 war_turn（不是引擎 state.turn）
 	prof3.war_turn = 5

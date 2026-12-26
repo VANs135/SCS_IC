@@ -678,7 +678,7 @@ func _test_outbreak() -> void:
 			runup_before += 1
 	check("6.2b war batches are held during the run-up", hold_before, 7)
 	check("run-up batches are not held", runup_before, 7)
-	# 6.1：张力 4 掷 6 → 5 档 → 立刻开战（跳过 Run-Up 回合末）。
+	# 6.1：紧张度 4 掷 6 → 5 档 → 立刻开战（跳过 Run-Up 回合末）。
 	prof.tension = 4
 	var epoch := int(a.turn)
 	prof.on_player_turn_end(a, "nato")
@@ -730,7 +730,7 @@ func _test_runup_extends_last_turn() -> void:
 	check("10.3 nominal lastTurn = 13 (3 run-up + 10 war)", int(a.scenario.get("lastTurn", 0)), 13)
 	check("10.3 opens in Run-Up", str(prof.get("mode")), "runup")
 	var second := str(prof._second_side())
-	# 把回合推到名义末回合 13（张力 0 档掷 1 → 不变），从这儿走真正的 end_phase → _end_player_turn。
+	# 把回合推到名义末回合 13（紧张度 0 档掷 1 → 不变），从这儿走真正的 end_phase → _end_player_turn。
 	a.turn = 13
 	prof.runup_turn = 13
 	prof.tension = 0

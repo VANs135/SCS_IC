@@ -314,7 +314,8 @@ func phase_end_block(state) -> String:
 
 
 func default_weather() -> String:
-	# IC weather (Fair/Soup) only affects air operations; ground game unaffected.
+	# IC 3.2 天气（晴朗 Fair / 浓汤 Soup）只影响空军与空降，地面结算固定按 Clear 走；
+	# 顶栏时间/天气芯片读下面的 time_label/time_tooltip/time_lines 显示当前天气与效果。
 	return "clear"
 
 
@@ -322,13 +323,40 @@ func has_weather() -> bool:
 	return false
 
 
+## 3.2 当前天气的中文名：Fair 晴朗 / Soup 浓汤。
+func weather_label() -> String:
+	return "浓汤" if weather_state == "Soup" else "晴朗"
+
+
 func time_label(state) -> String:
+	var wx := weather_label()
 	if mode == "runup":
-		return "Run-Up %d · 张力 %d" % [runup_turn, tension]
+		return "Run-Up %d · 紧张度 %d · 天气 %s" % [runup_turn, tension, wx]
 	var cap: int = int(airwar.war_turn_cap())
 	if cap > 0:
-		return "战争回合 %d/%d" % [war_turn, cap]
-	return "战争回合 %d" % war_turn
+		return "战争回合 %d/%d · 天气 %s" % [war_turn, cap, wx]
+	return "战争回合 %d · 天气 %s" % [war_turn, wx]
+
+
+## 3.2 天气芯片悬停提示：一行说清当前天气的生效面。
+func time_tooltip(_state) -> String:
+	if weather_state == "Soup":
+		return "3.2 天气：浓汤 Soup（仅带 W 的全天候飞机可用、不得空降）；点击查看影响"
+	return "3.2 天气：晴朗 Fair（全部空军可用、允许空降）；点击查看影响"
+
+
+## 3.2 天气芯片点开的说明行（只列当前天气与效果，不设按钮）。
+func time_lines(_state) -> Array:
+	var lines: Array = []
+	if weather_state == "Soup":
+		lines.append("3.2 天气：浓汤 Soup（仅带 W 全天候机可用，不得空降）")
+	else:
+		lines.append("3.2 天气：晴朗 Fair（全部空军可用，允许空降）")
+	if mode == "runup":
+		lines.append("Run-Up 不掷天气，按剧本初值；开战后每回合掷 1 骰")
+	lines.append("每战争回合开始掷 1 骰：1–2 浓汤，3–6 晴朗")
+	lines.append("不影响空中机动、两栖登陆、地面部队、战斗与核化打击")
+	return lines
 
 
 # ---------------------------------------------------------------- scenario / turns
@@ -347,10 +375,10 @@ func on_scenario_start(state) -> void:
 	collapse_turn = 0
 	collapse_roll = 0
 	collapse_reasons = 0
-	# 1.3：Run-Up 回合从第 1 回合起（张力从 0 起，6.1）。
+	# 1.3：Run-Up 回合从第 1 回合起（紧张度从 0 起，6.1）。
 	runup_turn = 1
 	war_turn = 1
-	# 6.0 / 1.2a：所有剧本都从 Run-Up 开局（张力 0）；开战（6.3）时才切到 war。
+	# 6.0 / 1.2a：所有剧本都从 Run-Up 开局（紧张度 0）；开战（6.3）时才切到 war。
 	mode = "runup"
 	if state != null:
 		state.weather = "clear"
@@ -1167,12 +1195,12 @@ func on_player_turn_end(state, side: String) -> void:
 	if mode == "runup":
 		# Tension roll at the end of each Run-Up turn (after the second side).
 		if side == _second_side():
-			# 6.1：每个 Run-Up 回合末按当前张力档掷 1 骰；进到第 5 档就跳过 Run Up
+			# 6.1：每个 Run-Up 回合末按当前紧张度档掷 1 骰；进到第 5 档就跳过 Run Up
 			# Turn End（不推进回合标记），立刻执行 6.3。
 			var roll: int = state.roll_d6()
 			var before := tension
 			tension = rules.tension_next(tension, roll)
-			state.log_event("Run-Up %d 结束：张力骰 %d，%d→%d" % [runup_turn, roll, before, tension])
+			state.log_event("Run-Up %d 结束：紧张度骰 %d，%d→%d" % [runup_turn, roll, before, tension])
 			if tension >= 5:
 				_outbreak(state)
 			else:
@@ -1204,7 +1232,7 @@ func _outbreak(state) -> void:
 	var r: Dictionary = runup.outbreak(state)
 	mode = "war"
 	war_turn = 1
-	state.log_event("张力达到 5（6.1）：执行 6.3 — 剩余 Run-Up 增援落地 %d 个（%d 批）、"
+	state.log_event("紧张度达到 5（6.1）：执行 6.3 — 剩余 Run-Up 增援落地 %d 个（%d 批）、"
 		% [int(r.get("placed", 0)), int(r.get("groups", 0))]
 		+ "战争增援重排 %d 批、回合标记重置为战争回合 1（末回合 %d）" % [
 			int(r.get("retimed", 0)), int(r.get("lastTurn", 0))])
@@ -2279,9 +2307,9 @@ func _box_mark(box_id: String, slot: Dictionary, image: String, highlight: bool)
 		"image": image, "highlight": highlight}
 
 
-## 印面四轨的标记落位（6.0b 回合轨 / 6.1 张力轨 / 3.2 天气轨 / 7.3d 空优轨）。
+## 印面四轨的标记落位（6.0b 回合轨 / 6.1 紧张度轨 / 3.2 天气轨 / 7.3d 空优轨）。
 ## 槽位坐标取 map_boxes.json（图像像素），贴图取 markers.json 的标记件；
-## 盘面按 state 重算：回合 / 张力 / 天气 / 空优一变，标记就落到新槽位。
+## 盘面按 state 重算：回合 / 紧张度 / 天气 / 空优一变，标记就落到新槽位。
 func map_box_marks(_state) -> Array:
 	var out: Array = []
 	if _box_slots.is_empty():
@@ -2294,7 +2322,7 @@ func map_box_marks(_state) -> Array:
 	var turn_img := _turn_marker_image(face)
 	if not turn_slot.is_empty() and turn_img != "":
 		out.append(_box_mark("TURN", turn_slot, turn_img, true))
-	# 6.1 / 6.3：张力 0..4 落印面白格；到 Level 5 立刻执行 6.3，标记停在 War Outbreak 红框。
+	# 6.1 / 6.3：紧张度 0..4 落印面白格；到 Level 5 立刻执行 6.3，标记停在 War Outbreak 红框。
 	var ten_slot := _box_slot("TENSION", str(clampi(tension, 0, 5)))
 	var ten_img := str(_track_images.get("tension", ""))
 	if not ten_slot.is_empty() and ten_img != "":

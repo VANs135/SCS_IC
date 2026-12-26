@@ -2,7 +2,7 @@ extends SceneTree
 
 ## Iron Curtain 8 本剧本整局流程验收（Run-Up → 开战 6.3 → 10 个战争回合 → 终局）。
 ## 驱动真实 GameState 的 end_phase() 相位链：Run-Up 增援/移动（6.0f 宣告结束）、
-## 开战/张力骰（6.1/6.3）、空战 7.3 四步、特种弹药 7.5 双方收尾、战争增援 5.3b/2.3b、
+## 开战/紧张度骰（6.1/6.3）、空战 7.3 四步、特种弹药 7.5 双方收尾、战争增援 5.3b/2.3b、
 ## 超堆叠检查与 8.1 崩溃检查，直到 lastTurn 后 game_over。
 ## 不移动/战斗/登陆/核袭（这些由各自定向测试覆盖）；本测试专门保证整局骨架不卡死。
 ## 运行：godot --headless --path . --script tests/test_ic_full_game.gd

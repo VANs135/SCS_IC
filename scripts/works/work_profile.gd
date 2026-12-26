@@ -546,10 +546,10 @@ func turn_track() -> Dictionary:
 	return {}
 
 
-## 印面盒/轨（回合记录、张力、天气、空优等）上随状态联动的标记。
+## 印面盒/轨（回合记录、紧张度、天气、空优等）上随状态联动的标记。
 ## 返回 Array[Dictionary]，每项：
 ##   "box": String      盒/轨 id（如 TURN / TENSION / WEATHER / AIRSUP，仅供调试与去重）
-##   "slot": String     槽位标签（回合格号、张力档位、天气名等）
+##   "slot": String     槽位标签（回合格号、紧张度档位、天气名等）
 ##   "rect": Rect2      槽位外框（原图像素，含格框）
 ##   "center": Vector2  标记同心（原图像素）
 ##   "size": float      标记边长（原图像素，随地图缩放）

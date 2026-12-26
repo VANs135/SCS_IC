@@ -1,7 +1,7 @@
 {
  "meta": {
   "title": "Map Tracks (Turn / Tension / Air Superiority / Weather)",
-  "title_zh": "地图四轨（回合 / 张力 / 空中优势 / 天气）",
+  "title_zh": "地图四轨（回合 / 紧张度 / 空中优势 / 天气）",
   "source_pdf": "WWIII-Map.png",
   "page": null,
   "schema": "ic-chart-db/2",

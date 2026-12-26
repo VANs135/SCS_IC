@@ -89,7 +89,6 @@ func _planning_level() -> String:
 ## 同值按候选原序，保证可重复。这里只决定“哪一枚吃这一步”，不碰规则结算。
 func choose_step_loss(candidates: Array) -> String:
 	var best := ""
-	var best_priority := 0
 	if planner != null:
 		planner.ensure()
 	var best_red := 0
@@ -100,21 +99,16 @@ func choose_step_loss(candidates: Array) -> String:
 		var uid := str(candidates[i])
 		if not state.is_alive(uid):
 			continue
-		var priority: int = planner.corridor.loss_priority(uid) if planner != null else 0
-		if best != "" and priority > best_priority:
-			continue
 		var red := 1 if state.is_step_lost(uid) else 0
 		var def := state.printed_defense(uid)
 		var atk := state.printed_attack(uid)
 		var mov := state.printed_movement(uid)
-		var better: bool = best == "" or priority < best_priority \
-			or red > best_red \
+		var better: bool = best == "" or red > best_red \
 			or (red == best_red and def < best_def) \
 			or (red == best_red and def == best_def and atk < best_atk) \
 			or (red == best_red and def == best_def and atk == best_atk and mov < best_move)
 		if better:
 			best = uid
-			best_priority = priority
 			best_red = red
 			best_def = def
 			best_atk = atk
@@ -230,17 +224,9 @@ func step() -> Dictionary:
 		return _step_runup()
 	if ph == GameState.Phase.ROAD_MARCH:
 		# 只走道路行军的合法范围，普通移动阶段另排一次队。
-		var acted := _step_move()
-		if not acted:
-			planner.corridor.finish_movement()
-		return {"acted": acted}
+		return {"acted": _step_move()}
 	if ph == GameState.Phase.MOVEMENT or ph == GameState.Phase.EXPLOITATION:
-		if _step_overrun():
-			return {"acted": true}
-		if _step_move():
-			return {"acted": true}
-		planner.corridor.finish_movement()
-		return {"acted": false}
+		return {"acted": _step_overrun() or _step_move()}
 	if ph == GameState.Phase.COMBAT:
 		if _step_combat():
 			return {"acted": true}
@@ -1114,13 +1100,11 @@ func _move_targets() -> Array:
 	return targets
 
 
-func _nearest(from_hx: String, havens: Array, uid := "") -> String:
+func _nearest(from_hx: String, havens: Array, _uid := "") -> String:
 	var best := ""
 	var best_d := 999.0
 	for hx in havens:
 		var d := float(HexGrid.distance(from_hx, str(hx)))
-		if uid != "" and planner != null:
-			d /= planner.operations.preference(uid, str(hx))
 		if d < best_d:
 			best_d = d
 			best = str(hx)
@@ -1134,11 +1118,7 @@ func _build_queue(targets: Array) -> void:
 	_queue_phase = state.phase
 	if planner != null:
 		planner.ensure()
-		planner.corridor.prepare_movement(planner.reserves, planner.difficulty)
-		if planner.corridor.active:
-			planner.update_operations()
 	var scoped := not unit_scope.is_empty()
-	var split: bool = planner != null and planner.corridor.active and not scoped
 	var rows: Array = []
 	for uid in state.unit_state:
 		var u := str(uid)
@@ -1153,19 +1133,14 @@ func _build_queue(targets: Array) -> void:
 		var crowded := state.phase != GameState.Phase.ROAD_MARCH and state.stack_room_at(hx, side, [u]) == 0
 		# 预留单位守已达成目标；超堆叠疏散时解除。编制级 AI 不做全方预留，
 		# 避免兄弟编制的任务/守备把本编制单位锁在原地。
-		if not scoped and not split and planner != null and planner.is_reserved(u) and not crowded:
+		if not scoped and planner != null and planner.is_reserved(u) and not crowded:
 			continue
-		var rank: int = planner.corridor.priority(u) if split else 0
-		if split and planner.corridor.is_column(u):
-			d = float(planner.corridor.timing.get(u, {}).get("mp", 9999))
-		rows.append({"uid": u, "d": d, "rank": rank, "crowded": crowded, "ma": state.effective_ma(u)})
+		rows.append({"uid": u, "d": d, "crowded": crowded, "ma": state.effective_ma(u)})
 	rows.sort_custom(func(a, b):
 		if a.crowded != b.crowded:
 			return a.crowded
 		if a.crowded and a.ma != b.ma:
 			return a.ma < b.ma
-		if a.rank != b.rank:
-			return a.rank < b.rank
 		return a.d < b.d)
 	for r in rows:
 		_queue.append(str(r["uid"]))
@@ -1178,8 +1153,6 @@ func _apply_move(uid: String, pick: String, reach: Dictionary, field: Dictionary
 		pending_move = {"uid": uid, "to": pick}
 	elif not state.move_unit(uid, pick, reach, field):
 		return false
-	if planner != null:
-		planner.corridor.record_move(uid, pick)
 	counts["move"] += 1
 	return true
 
@@ -1208,8 +1181,7 @@ func _step_move() -> bool:
 		var disperse := int(occupied.get(start, 0)) > 1 and state.stack_room_at(start, side, [uid]) == 0
 		if not scoped and planner != null and planner.is_reserved(uid) and not disperse:
 			continue
-		var goal := _nearest(start, planner.corridor.support_targets() if planner != null \
-			and planner.corridor.active and not scoped else targets, uid)
+		var goal := _nearest(start, targets, uid)
 		if goal == "" and not disperse:
 			continue
 		var goal_d := HexGrid.distance(start, goal) if goal != "" else 0
@@ -1218,11 +1190,6 @@ func _step_move() -> bool:
 			and int(unit.get("entry_turn", -1)) == state.turn and not unit.get("road_marched", false)
 		var field := state.walk_field(uid)
 		var reach: Dictionary = field.get("dist", {})
-		if not scoped and planner != null and planner.corridor.has_task(uid):
-			var dest: String = planner.corridor.destination(uid, start, reach, occupied, disperse)
-			if _apply_move(uid, dest, reach, field):
-				return true
-			continue
 		var pick := ""
 		var pick_d := 9999
 		var pick_stack := 0
@@ -1232,8 +1199,7 @@ func _step_move() -> bool:
 			if h == start:
 				continue
 			# 虚拟出口也可能在另一方的搜索范围内，不能把它当作普通落脚格。
-			if state.is_exit_hex(h) and (str(state.exit_rule.get("side", "")) not in ["", side] \
-					or (planner != null and planner.corridor.active)):
+			if state.is_exit_hex(h) and str(state.exit_rule.get("side", "")) not in ["", side]:
 				continue
 			var d := HexGrid.distance(h, goal) if goal != "" else 0
 			if d > pick_d or (not disperse and (d > goal_d or (d == goal_d and not leave_entry))):
@@ -1408,16 +1374,8 @@ func _overrun_options(uid: String) -> Array:
 	if options.is_empty() or planner == null or not unit_scope.is_empty():
 		return options
 	planner.ensure()
-	if not planner.corridor.active:
-		return options
 	if planner.is_reserved(uid):
 		return []
-	if planner.corridor.is_column(uid):
-		# 突袭先于移动调用。能直接出图的纵队不为一次可选突袭花掉最后的 MP。
-		var reach: Dictionary = state.walk_field(uid).get("dist", {})
-		for h in state.exit_hexes:
-			if reach.has(h):
-				return []
 	return options
 
 

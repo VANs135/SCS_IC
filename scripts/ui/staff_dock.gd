@@ -6,9 +6,6 @@ const Links = preload("res://scripts/ui/location_links.gd")
 const LocationText = preload("res://scripts/ui/location_text.gd")
 const Desk = preload("res://scripts/ai/ai_command_desk.gd")
 const Objective = preload("res://scripts/ai/staff_objective.gd")
-const Campaign = preload("res://scripts/ai/staff_campaign.gd")
-var _order_button: Button
-var _interpret_button: Button
 var missions := {}
 var _receipts := {}
 var _cancel_mission: Button
@@ -34,8 +31,6 @@ var _side := Label.new()
 var _body := VBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _moves := LocationText.new()
-var _support_button: Button
-var _support := {}
 var _note := Label.new()
 var _quick := HBoxContainer.new()
 var _actions := HBoxContainer.new()
@@ -183,8 +178,6 @@ func setup(host) -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 5)
 	_link_text(_body, response, PAPER, 12)
-	_support_button = _button(_body,"批准工兵支援",_approve_support,true)
-	_support_button.hide()
 	_link_text(_body, _moves, GOLD, 11)
 	_text(_body, _note, MUTED, 10)
 	col.add_child(_quick)
@@ -207,13 +200,10 @@ func setup(host) -> void:
 	input.max_length = 480
 	input.text_submitted.connect(func(_str): _draft())
 	input.text_changed.connect(_changed)
-	_interpret_button = _button(_compose, "AI 拟令", _interpret)
-	_interpret_button.tooltip_text = "请 DeepSeek 把原令整理成备选命令，发送前可核对"
 	_draft_button = _button(_compose, "推荐方案", _draft, true)
 	_draft_button.custom_minimum_size.x = 50
 	_draft_button.tooltip_text = "本地拟案，等待您批准；留空则推荐方案"
 	col.add_child(_auto)
-	_order_button = _button(_auto, "下令", _write_order)
 	_auto_phase = _button(_auto, "托管阶段", _start_auto.bind("phase"))
 	_auto_phase.tooltip_text = "由参谋代管当前阶段"
 	_auto_turn = _button(_auto, "托管回合", _start_auto.bind("turn"))
@@ -394,8 +384,6 @@ func _place() -> void:
 			height = 318
 		elif not _plans.is_empty():
 			height = 211 + 18 * _plans[_index].moves.size()
-			if _plans[_index].has("directives"):
-				height = 320
 		if _auto.visible:
 			height += 30
 		if _formation_row.visible:
@@ -452,17 +440,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _approve_support() -> void:
-	if _busy or not _current() or not _campaign_available() or not _host.campaign.approve_support(_host.state,_support):
-		_say("司令，情况有变，请重新查看任务进展。")
-		return
-	_host._sync_commands()
-	close()
-	_host._toast("支援命令已下达，架桥地点仍请您确认。")
-
-
 func _say(line: String) -> void:
-	_support_button.hide()
 	response.text = line
 	portrait.set_speaking(true)
 	_speech.start(clampf(line.length() / 12.0, 1.5, 6.0))
@@ -494,9 +472,7 @@ func _show_briefing() -> void:
 	input.placeholder_text = "输入命令，如「前往 地名」"
 	_sync_draft_label()
 	_clear_plan()
-	_interpret_button.visible = _campaign_available()
 	var march_ok: bool = _host._can_draft_march()
-	_order_button.visible = not march_ok and _campaign_available()
 	_auto_ui = false
 	_auto_sig = ""
 	_auto.show()
@@ -505,47 +481,22 @@ func _show_briefing() -> void:
 	_stop.hide()
 	_sync_formation_panel()
 	var job: Dictionary = missions.get(s.active_side,{})
-	var active: bool = _campaign_available() and not _host.campaign.orders.is_empty()
-	if active or (_campaign_available() and not _host.campaign.notes.is_empty()):
-		_say("司令，各部任务进展如下。")
-		_support = _host.campaign.support_offer(s)
-		if not _support.is_empty():
-			_say("司令，%s已毁。建议抽调第30军的%s前往桥岸，主力继续原任务。架桥地点请您确认。" % [_support.label,s.unit_name(_support.uid)])
-			_support_button.show()
-		_moves.text = _host.campaign.report()
-		if not job.is_empty():
-			_moves.text += "\n"+Objective.report(s,job)
-		if not active:
-			_host.campaign.notes.clear()
-		_moves.show()
-	elif not job.is_empty():
+	if not job.is_empty():
 		_say(Objective.report(s,job))
 	elif _receipts.has(s.active_side):
 		_say(_receipts[s.active_side])
 		_receipts.erase(s.active_side)
 	else:
 		_say(_desk.report(s, _host.selected_unit))
-	_quick.visible = march_ok and not active
-	_compose.visible = march_ok or active
-	if active:
-		_order_button.hide()
-		_form_status.hide()
+	_quick.visible = march_ok
+	_compose.visible = march_ok
 	_place()
 	if _compose.visible and not DisplayServer.is_touchscreen_available():
 		input.grab_focus()
 
 
-func _write_order() -> void:
-	_compose.show()
-	_order_button.hide()
-	input.grab_focus()
-	_place()
-
-
 func _enter_auto_ui() -> void:
-	_support_button.hide()
 	_auto_ui = true
-	_order_button.hide()
 	_cancel_mission.hide()
 	_clear_route()
 	_speech.stop()
@@ -654,10 +605,8 @@ func close() -> void:
 
 
 func _clear_plan() -> void:
-	_support_button.hide()
-	_support = {}
 	_clear_route()
-	_cancel_mission.visible = missions.has(_host.state.active_side) or (_campaign_available() and not _host.campaign.orders.is_empty())
+	_cancel_mission.visible = missions.has(_host.state.active_side)
 	_cancel_mission.text = "撤令"
 	_side.text = _host.state.side_name(_host.state.active_side)
 	_plans = []
@@ -686,12 +635,8 @@ func _changed(_text: String) -> void:
 
 
 func _current() -> bool:
-	return card.visible and _host._staff_dock_available() and (_host._can_draft_march() or _campaign_available()) \
+	return card.visible and _host._staff_dock_available() and _host._can_draft_march() \
 		and _checkpoint == _state_checkpoint()
-
-
-func _campaign_available() -> bool:
-	return false
 
 
 func accept_mission(job: Dictionary) -> void:
@@ -744,9 +689,6 @@ func _revoke() -> void:
 		_say("撤回本方全部任务命令？只收回一个编制时，可在下方选择该编制并收回指挥。")
 		return
 	missions.erase(_host.state.active_side)
-	if _campaign_available():
-		_host.campaign.clear()
-		_host._sync_commands()
 	_show_briefing()
 	_say("司令，原令已撤回。")
 
@@ -771,19 +713,6 @@ func _brief() -> void:
 		_shortcut("汇报军情")
 
 
-func _interpret() -> void:
-	if not _current() or not _campaign_available() or _busy or _review.visible:
-		return
-	var raw := input.text.strip_edges()
-	if raw == "" or "sk-" in raw.to_lower():
-		_say("请写明受令编制和作战意图，勿填写密钥。")
-		return
-	_clear_plan()
-	_command = raw
-	_plans = [{"interpret":true}]
-	_preview()
-
-
 func _draft() -> void:
 	if not _current() or _busy or _review.visible:
 		return
@@ -792,16 +721,6 @@ func _draft() -> void:
 	_command = input.text.strip_edges()
 	if _command == "":
 		_command = "请拟案"
-	if _campaign_available():
-		var directive: Dictionary = _host.campaign.parse(_host.state,_command)
-		if directive.has("error"):
-			_say(directive.error)
-			_place()
-			return
-		if directive.has("directives"):
-			_plans = [directive]
-			_show_plan()
-			return
 	if not _host._can_draft_march():
 		_say("请点明受令编制和目标，或在可以行军时再下达调动命令。")
 		return
@@ -828,15 +747,6 @@ func _show_plan(brief := "") -> void:
 	_note.text = "批准后按上列路线行军，到达即停止。"
 	_confirm.text = "批准任务" if plan.has("mission") else "批准执行"
 	_first.visible = not plan.has("mission") and plan.moves.size() > 1
-	_locate_button.visible = not plan.has("directives")
-	if plan.has("directives"):
-		_moves.text = Campaign.describe(plan)
-		if plan.get("interpreted",false):
-			_moves.text = "原令　" + _command + "\n拟令　" + _moves.text
-		_confirm.text = "同意改派并指挥" if plan.get("correction","") != "" else "批准并指挥"
-		_note.text = "批准后代管行军和交战。空降、工程与换阶段由您决定。"
-		if brief == "":
-			brief = "司令，请核对各部任务。各部将优先执行列在首位的任务。"
 	if plan.has("mission"):
 		var deadline := "到达为止" if plan.mission.get("expires",-1)<0 else "最迟第%d回合" % plan.mission.expires
 		_note.text = ("替换当前任务，" if missions.has(plan.side) else "批准后") + "自动行军，%s，接敌请示。" % deadline
@@ -900,13 +810,6 @@ func _approve(first_only := false) -> void:
 	var plan: Dictionary = _plans[_index]
 	if plan.has("interpret"):
 		return
-	if plan.has("directives"):
-		if not _campaign_available() or not _host.campaign.install(_host.state,plan):
-			return
-		_host._sync_commands()
-		close()
-		_host._toast("命令已下达，打开参谋可查看进展或撤令")
-		return
 	close()
 	_host._execute_staff_orders(plan, first_only)
 
@@ -914,8 +817,6 @@ func _approve(first_only := false) -> void:
 func _facts() -> Array:
 	if _plans[_index].has("interpret"):
 		return [{"kind":"interpret"}]
-	if _plans[_index].has("directives"):
-		return Campaign.facts(_plans[_index],_host.state)
 	return _plans.map(func(p):return Desk.fact(p, _host.state))
 
 
@@ -927,17 +828,6 @@ func _preview() -> void:
 	var lines := PackedStringArray()
 	if _plans[_index].has("interpret"):
 		lines.append("仅发送上面的原令，模型拟案后还需您核对批准。")
-	elif _plans[_index].has("directives"):
-		lines.append(Campaign.describe(_plans[_index]))
-		for e in _facts():
-			var f: Dictionary = e.field
-			var distances := []
-			for i in e.tasks.size():
-				var task: Dictionary = _plans[_index].directives[e.formation].tasks[i]
-				if f.distance[i]>=0:
-					distances.append("%s约%d格" % [task.label,f.distance[i]])
-			var road: String = {"na":"","open":"，先头通补","clear":"，需清障","screen":"，可派兵监视","unknown":"，通路待查"}[f.road]
-			lines.append("%s 在场%d支，断补%d支%s　%s" % [Campaign.NAMES[e.formation],f.present,f.oos,road,"、".join(distances)])
 	else:
 		for e in _facts():
 			var at_text := str(e.get("at_label", Desk.place(_host.state, str(e.get("at", "")))))
@@ -958,10 +848,6 @@ func _preview() -> void:
 		_key.visible = not _host._staff_client.has_key()
 		_forget.visible = _host._staff_client.has_session_key()
 	_disclosure.text = "仅发送意图、军情摘要和本局此前研判摘要，消耗%s。请勿填写个人信息。" % ("站点额度" if _key == null else "您的账户额度")
-	if _plans[_index].has("interpret"):
-		_disclosure.text = "发送原令和本局此前研判摘要给 DeepSeek，消耗%s。请勿填写个人信息。" % ("站点额度" if _key == null else "您的账户额度")
-	elif _plans[_index].has("directives"):
-		_disclosure.text = "发送原令、编制任务与期限、在场与断补数量、目标状态和直线距离、道路判断及此前研判摘要。消耗%s。" % ("站点额度" if _key == null else "您的账户额度")
 	_place()
 
 
@@ -1037,27 +923,8 @@ func _complete(result: int, status: int, _headers: PackedStringArray, body: Pack
 			_key.show()
 		_status.text = reply.error
 		return
-	if reply.has("drafts"):
-		var options: Array = _host.campaign.model_plans(_host.state,_command,reply.drafts)
-		if options.is_empty():
-			_status.text = "拟令未通过编制、目标或期限核对，请返回检查原令。"
-			_status.show()
-			_place()
-			return
-		_plans = options
-		_index = 0
-		_show_plan("司令，请核对原令与各部任务，选定后再批准。")
-		return
-	if reply.has("orders"):
-		for item in reply.orders:
-			var order: Dictionary = _plans[_index].directives[item.formation]
-			order.first = Campaign.priority_index(order,int(item.first) - 1)
-			order.posture = item.posture
-	if not reply.has("orders"):
-		_index = reply.index
+	_index = int(reply.index)
 	_show_plan(reply.brief)
 	_status.text = "DeepSeek 已选案" + (" · 使用本地简报" if reply.fallback else "")
-	if reply.has("orders"):
-		_status.text = "DeepSeek 已排序，请核对后批准。" + (" · 本地简报" if reply.fallback else "")
 	_status.show()
 	_place()

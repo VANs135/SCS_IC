@@ -2,7 +2,6 @@ extends RefCounted
 
 ## 玩家参谋只接收经本地规则确认的事实。接口预留给异步返回的表述，
 ## 选兵、路线、执行与确认均留在本地，不解析模型给出的命令。
-const Risk = preload("res://scripts/ai/ai_corridor_risk.gd")
 const STYLE := "以战地参谋口吻向指挥官简报。只用所给部队、地点、军情、建议与后果。用自然的军事用语，不提游戏机制、时间步数、计分或胜负等级。提到地点时先写地名，后接全角括号坐标，如 地名（9.15）；没有地名时只写坐标。"
 const FORBIDDEN := ["回合", "阶段", "小胜", "大胜", "胜利", "胜负", "分数", "计分", "玩家", "算子",
 	"出图", "出板", "堆叠", "行动点", "移动力", "掷骰", "格子", "战果等级", "游戏", "剧本", "点数",
@@ -228,8 +227,71 @@ static func diversion(s: GameState, ids: Array, target: String, marks: Dictionar
 	return {}
 
 
+## 只读预警：炮火、抢占空地与正面攻击分开，零攻击力不代表不能抢占。
+## 向目标逐格接近，按现有道路、桥梁、敌占格和控制区估价；只找直接威胁。
+static func _risk_approach(s: GameState, uid: String, start: String, target: String,
+		blocked: Dictionary, budget: float) -> float:
+	var pos := start
+	var cost := 0.0
+	var d := HexGrid.distance(pos, target)
+	while d > 0:
+		var next := ""
+		var best := GameState.INF
+		for nb in s._nb_list.get(pos, []):
+			if nb == "" or (blocked.has(nb) and nb != target) or s.is_exit_hex(nb) or HexGrid.distance(nb, target) >= d:
+				continue
+			if not s.profile.move_step_allowed(s, uid, pos, nb) or s._is_ferry_crossing(pos, nb):
+				continue
+			var step := s.step_cost(uid, pos, nb)
+			if step < best:
+				best = step
+				next = nb
+		if next == "" or cost + best > budget:
+			return INF
+		cost += best
+		pos = next
+		d = HexGrid.distance(pos, target)
+	return cost
+
+
+static func _threat_assess(s: GameState, side: String, open_hexes: Array, watched: Array) -> Dictionary:
+	var grabs := {}
+	var fire := {}
+	var blocked := {}
+	var enemies := s.observed_enemies(side).keys()
+	for uid in s.unit_state:
+		if not s.is_on_map(uid):
+			continue
+		if s.unit_side(uid) == side and s.unit_blocks_movement(uid):
+			blocked[s.unit_state[uid].hex] = true
+	for uid in enemies:
+		var pos := str(s.unit_state[uid].hex)
+		var power := s.effective_barrage(uid)
+		if power > 0:
+			for u in watched:
+				if not s.is_on_map(u):
+					continue
+				var hx := str(s.unit_state[u].hex)
+				if HexGrid.distance(pos, hx) <= s.printed_range(uid) and power > int(fire.get(hx, {}).get("power", 0)):
+					fire[hx] = {"uid": uid, "power": power}
+		var ma := s.effective_ma(uid)
+		if ma <= 0:
+			continue
+		var can_exploit := bool(s.unit_def(uid).get("exploit", false)) and not s.cannot_exploit(uid) \
+			and s.profile.exploitation_allowed(s.weather)
+		var budget := ma * (2 if can_exploit else 1)
+		for h in open_hexes:
+			var dist := HexGrid.distance(pos, h)
+			if dist == 0 or dist > 2 * budget or dist >= int(grabs.get(h, {}).get("distance", 9999)):
+				continue
+			var cost := _risk_approach(s, uid, pos, h, blocked, budget)
+			if cost != INF:
+				grabs[h] = {"uid": uid, "distance": dist, "cost": cost, "exploit": can_exploit}
+	return {"grabs": grabs, "fire": fire}
+
+
 static func risks(s: GameState, watch: Dictionary) -> Dictionary:
-	return Risk.assess(s, "allied", watch.empty, watch.pending)
+	return _threat_assess(s, s.active_side, watch.empty, watch.pending)
 
 
 static func risk_events(s: GameState, watch: Dictionary, risk: Dictionary) -> Array:

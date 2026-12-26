@@ -28,8 +28,6 @@ var latest_actions: Array = []
 var emergency_mult := 1.0
 var emergency_hexes: Array = []
 var exit_goal_met := false
-var corridor := preload("res://scripts/ai/ai_corridor_plan.gd").new()
-var operations := preload("res://scripts/ai/ai_operations.gd").new()
 
 var _rev := -999999
 var _turn := -999999
@@ -47,8 +45,6 @@ var _latest_by_plan: Dictionary = {}
 
 
 func setup(p_state: GameState, p_side: String, p_difficulty := "veteran") -> void:
-	operations = preload("res://scripts/ai/ai_operations.gd").new()
-	corridor = preload("res://scripts/ai/ai_corridor_plan.gd").new()
 	_prev_primary_id = ""
 	_prev_primary_label = ""
 	change_log.clear()
@@ -148,12 +144,6 @@ func _rebuild() -> void:
 	_build_goals()
 	_build_latest_actions()
 	_build_reserves()
-	corridor.rebuild(state, side, primary, _paths_meta, reserves)
-	update_operations()
-
-
-func update_operations() -> void:
-	operations.update(state, side, primary, _paths_meta, _goal_w, _hold_w, reserves, corridor, emergency_hexes)
 
 
 func _compile_plans() -> void:
@@ -808,12 +798,6 @@ func latest_action_turns() -> Array:
 func plan_state() -> Dictionary:
 	ensure()
 	return {
-		"operations": operations.snapshot(),
-		"required_exit": corridor.required.keys(),
-		"expected_relief": corridor.expected_relief.duplicate(true) if corridor.active else {},
-		"roads": corridor.roads.duplicate(true),
-		"orders": corridor.orders.duplicate(true),
-		"exit_timing": corridor.timing.duplicate(true) if corridor.active else {},
 		"primary": primary.duplicate(true),
 		"opponent_primary": opponent_primary.duplicate(true),
 		"latest_actions": latest_actions.duplicate(true),
@@ -830,8 +814,6 @@ func summary() -> String:
 	if primary.is_empty():
 		return "无战役计划"
 	var text := "计划：%s" % str(primary.get("label", primary.get("id", "")))
-	if operations.focus != "":
-		text += " · %s %s" % ["重点守备" if operations.holding else "主要方向", operations.focus]
 	if not latest_actions.is_empty():
 		var first: Dictionary = latest_actions[0]
 		text += " · 最晚 第 %d 回合：%s" % [int(first.get("latest_turn", 0)),

@@ -188,12 +188,6 @@ func _best_goal(uid: String, start: String, targets: Array) -> String:
 	return best
 
 
-func _corridor_lookahead(uid: String, h: String) -> float:
-	if _ace_budget_hit():
-		return 0.0
-	return minf(2.0, evaluator.attack_potential_at(uid, h) * ACE_LOOKAHEAD_WEIGHT)
-
-
 func _step_move() -> bool:
 	evaluator.ensure()
 	var targets: Array = _move_targets()
@@ -218,16 +212,6 @@ func _step_move() -> bool:
 			continue
 		var disperse: bool = int(occupied.get(start, 0)) > 1 and state.stack_room_at(start, side, [uid]) == 0
 		if uid in staff_reserved and not disperse:
-			continue
-		if not scoped and planner != null and planner.corridor.has_task(uid):
-			if planner.is_reserved(uid) and not disperse:
-				continue
-			var task_field := _walk_cached(uid)
-			var task_reach: Dictionary = task_field.get("dist", {})
-			var ahead := _corridor_lookahead if difficulty == "ace" else Callable()
-			var dest: String = planner.corridor.destination(uid, start, task_reach, occupied, disperse, evaluator, ahead)
-			if _apply_move(uid, dest, task_reach, task_field):
-				return true
 			continue
 		var may_exit: bool = evaluator.unit_may_exit(uid)
 		var unit_targets: Array = evaluator.goal_hexes(uid)
@@ -356,9 +340,6 @@ func _prepare_fire() -> void:
 	if planner != null:
 		planner.ensure()
 		reserved.append_array(planner.reserves.keys())
-		for job in planner.corridor.orders.values():
-			if job.role in ["assault","clear"]:
-				intent[job.target] = 4.0
 	_fire = Fire.prepare(state,side,intent,reserved,unit_scope)
 
 

@@ -114,8 +114,6 @@ var staff_auto_delay := 0.12
 ## 编制级 AI 指挥：按行动方存 {fid: {label, unit_ids, commander, core, sig, rev}}。
 ## 参谋室打开时暂停，收起后自动只操作被指派编制，玩家可同时操作其他编制。
 var _formation_ai: Dictionary = {}
-var campaign := preload("res://scripts/ai/staff_campaign.gd").new()
-var _commanded := {}
 var _formation_ai_ticking := false
 var formation_ai_delay := 0.12
 
@@ -1630,9 +1628,6 @@ func _toggle_formation_ai(fid: String) -> bool:
 	var bucket: Dictionary = _formation_ai.get(side, {})
 	bucket = bucket.duplicate()
 	if bucket.has(fid):
-		if side == "allied" and _commanded.has(fid):
-			campaign.remove(fid)
-			_commanded.erase(fid)
 		bucket.erase(fid)
 		if bucket.is_empty():
 			_formation_ai.erase(side)
@@ -1675,33 +1670,7 @@ func _toggle_formation_ai(fid: String) -> bool:
 func _staff_priorities(core) -> void:
 	if not (core is TacticalAI):
 		return
-	core.staff_campaign = campaign if state.active_side == "allied" and not campaign.orders.is_empty() else null
 	core.staff_reserved = staff_dock.missions.get(state.active_side,{}).get("ids",[]) if staff_dock != null else []
-
-
-func _sync_commands() -> void:
-	if state == null or state.active_side != "allied" or state.active_side != _viewer_side() or _is_net() or state.setup_active:
-		return
-	campaign.refresh(state)
-	var alert := campaign.take_alert()
-	if alert != "":
-		_toast(alert)
-	for fid in _commanded.keys():
-		if not campaign.orders.has(fid):
-			_formation_ai.get("allied",{}).erase(fid)
-			_commanded.erase(fid)
-	for fid in campaign.orders:
-		if not _formation_ai_assigned("allied",fid) and not campaign.groups.get(fid,[]).is_empty():
-			_toggle_formation_ai(fid)
-		if not _formation_ai_assigned("allied",fid):
-			continue
-		var entry: Dictionary = _formation_ai.allied[fid]
-		var ids: Array = campaign.groups.get(fid,[])
-		if not _commanded.has(fid) or entry.unit_ids != ids or _commanded[fid] != campaign.orders[fid].back():
-			entry.unit_ids = ids.duplicate()
-			entry.core.set_unit_scope(ids)
-			entry.sig = ""
-			_commanded[fid] = campaign.orders[fid].back()
 
 
 func _formation_ai_can_act() -> bool:
@@ -1985,12 +1954,6 @@ func _log_export_text() -> String:
 			ProjectSettings.get_setting("application/config/version", ""), ai_side, ai_difficulty,
 			str(state.seed_value)])
 	lines.append(state.log_text(true))
-	if _is_pve() and ai != null and ai.has_method("decision_history"):
-		var frames: Array = ai.decision_history()
-		if not frames.is_empty():
-			lines.append("\n===== AI 决策记录 v1 (JSONL) =====")
-			for frame in frames:
-				lines.append(JSON.stringify(frame))
 	return "\n".join(lines)
 
 
@@ -11001,7 +10964,6 @@ func _refresh() -> void:
 		_net_after_refresh()
 	if staff_dock != null:
 		staff_dock.update_mission()
-		_sync_commands()
 	_kick_formation_ai()
 
 

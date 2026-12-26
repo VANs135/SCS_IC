@@ -390,8 +390,6 @@ func unit_may_exit(uid: String) -> bool:
 	if str(state.exit_rule.get("side", "")) not in ["", side]:
 		return false
 	# 这里只决定 AI 是否主动撤出，规则层仍允许其他合法单位离图。
-	if planner != null and planner.corridor.active:
-		return planner.corridor.required.has(uid)
 	var filters: Array = brief.get("exit_filters", [])
 	if filters.is_empty():
 		return true
@@ -562,10 +560,6 @@ func goal_hexes(uid := "") -> Array:
 			if uid != "" and not unit_may_exit(uid):
 				continue
 		out.append(h)
-	if planner != null and uid != "":
-		var relief: String = planner.operations.relief_target(uid)
-		if relief != "" and _hold_w.has(relief) and relief not in out:
-			out.append(relief)
 	return out
 
 
@@ -611,8 +605,6 @@ func goal_priority(uid: String, from_hx: String, to_hx: String) -> float:
 			and state.enemy_units_at(to_hx, side).is_empty() \
 			and state.stack_count(to_hx, side) > 0:
 		sc *= 0.2
-	if planner != null and not is_exit:
-		sc *= planner.operations.preference(uid, to_hx)
 	return sc
 
 
@@ -717,16 +709,6 @@ func blocker_score(hx: String) -> float:
 			break
 	if all_dg:
 		score *= 0.2
-	if planner != null and planner.corridor.active and planner.corridor.roads.has(hx):
-		var info: Dictionary = planner.corridor.roads[hx]
-		if info.action == "bypass":
-			# 主干补给仍通，不为偏僻的次要阻击点牵走主力。仍保留火力压制价值。
-			score *= 0.45
-		elif info.action == "clear":
-			score += float(info.value) * 0.35
-	if planner != null and planner.corridor.cuts.get(hx, "") == "clear":
-		# 炮火先压制仍投射 ZOC 的拦路者，地面战斗要拔掉仍实占道路的单位。
-		score += 1.5 if state.phase in [GameState.Phase.BARRAGE, GameState.Phase.PRE_BARRAGE] else 6.0
 	# 5.8 类紧急恢复补给：拦路敌军（掐断目标补给的那几格）优先级显著提高。
 	if planner != null and planner.is_emergency():
 		score *= 1.0 + (float(planner.supply_priority_mult()) - 1.0) * 0.5

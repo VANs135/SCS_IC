@@ -357,7 +357,7 @@ func draft(s: GameState, selected: String, command: String) -> Dictionary:
 		if evacuation or split:
 			return _response("请先点选要派出的部队，再单独指定要去的地点。")
 		job.cautious = cautious
-		var span := preload("res://scripts/ai/staff_campaign.gd").duration_of(line)
+		var span := Objective.duration_of(line)
 		job.expires = s.turn+span-1 if span > 0 else -1
 		if named or (own and goal != ""):
 			job.ids = [selected]
@@ -369,16 +369,14 @@ func draft(s: GameState, selected: String, command: String) -> Dictionary:
 		return _response("我无法确认这条撤离或分兵命令的路线。请先指定一个集结地点。")
 	_ensure(s)
 	var targets := []
+	var holding := false
 	if guard:
 		targets.assign(_planner.hold_weights().keys())
 		if targets.is_empty():
 			return _response("目前没有需要接防的已占要地。请指定要守备的坐标。")
 	else:
-		if _planner.operations.focus != "":
-			targets.append(_planner.operations.focus)
-		for r in _planner.operations.alternatives:
-			if r.target not in targets:
-				targets.append(r.target)
+		targets.assign(_planner.goal_weights().keys())
+		holding = targets.is_empty()
 	var single := selected if named else ""
 	var plans := []
 	var used := {}
@@ -387,7 +385,7 @@ func draft(s: GameState, selected: String, command: String) -> Dictionary:
 		if m.is_empty() or used.has([m.uid, m.to]):
 			continue
 		used[[m.uid, m.to]] = true
-		var aim := "cover" if guard or (goal == "" and _planner.operations.holding) else "advance"
+		var aim := "cover" if guard or (goal == "" and holding) else "advance"
 		plans.append({"title": TITLES[aim] + " " + place(s, target), "aim": aim, "moves":[m], "side":s.active_side,
 			"turn":s.turn, "phase":s.phase, "revision":s.state_revision})
 		if plans.size() >= 3:
@@ -410,7 +408,7 @@ func mission_plan(s: GameState, job: Dictionary) -> Dictionary:
 	for uid in job.ids if assigned else s.unit_state.keys():
 		if not Orders._ready_unit(s,uid):
 			continue
-		if not assigned and (_planner.is_reserved(uid) or s.is_artillery(uid) or _planner.corridor.is_column(uid) \
+		if not assigned and (_planner.is_reserved(uid) or s.is_artillery(uid) \
 				or s.unit_class(uid) in ["leader","marker","ship"]):
 			continue
 		var start := str(s.unit_state[uid].hex)
@@ -466,15 +464,13 @@ func mission_plan(s: GameState, job: Dictionary) -> Dictionary:
 func _move(s: GameState, goal: String, single: String, cautious: bool, guard: bool, slots := {}, known_field := {}) -> Dictionary:
 	var pool := []
 	for u in [single] if single != "" else s.unit_state.keys():
-		if not Orders._ready_unit(s, u) or (single == "" and (_planner.is_reserved(u) or s.is_artillery(u) or _planner.corridor.is_column(u))):
+		if not Orders._ready_unit(s, u) or (single == "" and (_planner.is_reserved(u) or s.is_artillery(u))):
 			continue
 		var start := str(s.unit_state[u].hex)
 		var dist := HexGrid.distance(start, goal)
 		if dist <= 0 or dist >= 9000:
 			continue
 		var rank := float(dist) - minf(s.effective_ma(u), 12.0) * 0.15
-		if _planner.operations.preference(u, goal) > 1.0:
-			rank -= 2.0
 		pool.append({"uid":u, "rank":rank})
 	pool.sort_custom(func(a,b):return a.rank < b.rank)
 	var best := -INF

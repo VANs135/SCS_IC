@@ -95,6 +95,17 @@ static func _any(line: String, words: Array) -> bool:
 	return words.any(func(w):return w in line)
 
 
+## 命令里写明的执行期限（「本回合」= 1，「N 个回合」= N）；没写返回 0。
+static func duration_of(line: String) -> int:
+	if RegEx.create_from_string("(本|这|当前|这个|这一|仅一|仅1)(个)?回合").search(line):
+		return 1
+	var hit := RegEx.create_from_string("([0-9]{1,2}|一|两|二|三|四|五|六|七|八|九|十)(个)?回合").search(line)
+	if hit == null:
+		return 0
+	var count := hit.get_string(1).replace("两","二")
+	return maxi(1,int(count) if count.is_valid_int() else "一二三四五六七八九十".find(count)+1)
+
+
 static func title(m: Dictionary) -> String:
 	return m.verb + " " + m.name
 

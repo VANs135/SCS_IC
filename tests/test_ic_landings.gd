@@ -579,10 +579,52 @@ func _test_stacking_51a() -> void:
 	check_true("51a: Commando lands on a full stack (ignored for stacking)", bool(r_cmd.get("ok", false)))
 
 
+## 3.1g：登陆（空降/两栖）同样受中立法禁入约束，不能落瑞士或瑞典。
+func _test_neutral_forbidden_31g() -> void:
+	var gs := _load("10.3")
+	var mod = gs.profile.landing_module()
+	# 瑞典 56.10 是沿海 Open 空地（无城、无敌军）：若只看 7.6c 本可两栖登陆
+	check_true("56.10 is coastal, open and empty in Sweden",
+		mod.is_coastal(gs, "56.10") and _settle(gs.hexes["56.10"]) == "None"
+		and gs.hex_units("56.10").is_empty())
+	var r: Dictionary = gs.profile.landing_can(gs, "wp", "IC5549", "56.10", "amp")
+	check_true("3.1g: amphibious landing into Sweden refused", not bool(r.get("ok", false)))
+	_err_has("3.1g amphibious message", r, "3.1g")
+	var pool_n: int = mod.pool_for("wp").size()
+	var rdo: Dictionary = gs.profile.landing_do(gs, "wp", "IC5549", "56.10", "amp")
+	check_true("3.1g: landing_do refused", not bool(rdo.get("ok", false)))
+	_err_has("3.1g landing_do message", rdo, "3.1g")
+	check("3.1g: refused landing leaves unit in box", mod.pool_for("wp").size(), pool_n)
+	check("3.1g: refused landing leaves hex empty", gs.hex_units("56.10").is_empty(), true)
+	# 瑞典空降：把北约锚点放到 57.10（3 格内），目标 56.10 仍是 3.1g 先拦
+	gs.profile.air_sup_idx = 3
+	gs.profile.weather_state = "Fair"
+	var anchor := ""
+	for uid in gs.unit_state:
+		var u := str(uid)
+		if gs.unit_side(u) == "nato" and gs.is_alive(u):
+			anchor = u
+			break
+	check_true("found NATO anchor", anchor != "")
+	if anchor != "":
+		gs.unit_state[anchor]["hex"] = "57.10"
+	var r2: Dictionary = gs.profile.landing_can(gs, "nato", "IC5672", "56.10", "air")
+	check_true("3.1g: air drop into Sweden refused", not bool(r2.get("ok", false)))
+	_err_has("3.1g air drop message", r2, "3.1g")
+	# 瑞士 9.26：空降同样先被 3.1g 拦下
+	var r3: Dictionary = gs.profile.landing_can(gs, "nato", "IC5672", "9.26", "air")
+	check_true("3.1g: air drop into Switzerland refused", not bool(r3.get("ok", false)))
+	_err_has("3.1g Switzerland message", r3, "3.1g")
+	# eligible_hexes 是同一把尺：中立法格不进高亮/候选
+	var elig: Array = mod.eligible_hexes(gs, "wp", "IC5549", "amp", {"weather": "Fair", "sup_idx": 3})
+	check("3.1g: eligible amphibious hexes exclude Sweden 56.10", elig.has("56.10"), false)
+
+
 func _init() -> void:
 	_test_pool()
 	_test_one_landing()
 	_test_negative_rules()
+	_test_neutral_forbidden_31g()
 	_test_airdrop_rules()
 	_test_amphibious_rules()
 	_test_coastal_field()

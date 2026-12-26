@@ -282,16 +282,16 @@ func collapse_reason_count(state, berlin_hexes: Array, mun = null) -> int:
 	return n
 
 
-## 8.2a Bornholm 岛（53.5）：岛上无 NATO 单位、至少 1 个 WP 单位。
-func bornholm_wp_controlled(state) -> bool:
-	var has_wp := false
-	var has_nato := false
+## 8.2a Bornholm 岛（53.5）：岛上无 NATO 单位，且至少一格算 WP 占领（8.3 核袭占格）；
+## WP 核袭格（8.3a）仍须有 WP 单位幸存，化学不改变归属（8.3b）。
+func bornholm_wp_controlled(state, mun = null) -> bool:
 	for hx in BORNHOLM_HEXES:
-		if not state.hex_units_side(str(hx), "wp").is_empty():
-			has_wp = true
 		if not state.hex_units_side(str(hx), "nato").is_empty():
-			has_nato = true
-	return has_wp and not has_nato
+			return false
+	for hx in BORNHOLM_HEXES:
+		if wp_held_hex(state, str(hx), mun):
+			return true
+	return false
 
 
 ## 8.2a WP 占据的北岸 8 港（含 8.3 核袭占格），返回满足条件的格键列表。
@@ -306,7 +306,7 @@ func sea_lane_ports_held(state, mun = null) -> Array:
 ## 8.2a Northern Sea Lanes Threatened：Bornholm 岛在 WP 手 + Copenhagen（57.11）
 ## 被 WP 占 + 北岸 8 港占任意 6 个。
 func _sea_lanes_threatened(state, mun) -> bool:
-	if not bornholm_wp_controlled(state):
+	if not bornholm_wp_controlled(state, mun):
 		return false
 	if not wp_held_hex(state, COPENHAGEN_HEX, mun):
 		return false

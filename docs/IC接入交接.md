@@ -80,14 +80,15 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 ```
 
 - `test_ic_full_game`（批次 23 新增）：8 本剧本 × 2 种子共 16 局，从 Run-Up → 开战 → 10 战争回合 → `game_over` 全流程断言，`pass=304 fails=0`。
-- 定向回归：`test_ic_work` 67、`test_ic_entry` 151、`test_ic_landings` 94、`test_ic_citypoints` 45、
-  `test_ic_special_munitions` 250、`test_ic_runup` 220、`test_ic_ai_victory` 301、`test_ic_map_tracks` 114、
-  `test_ic_map_col0` 86、`test_ic_mapmove` 78、`test_ic_home_side` 53、`test_ic_supply_rhine` 32 全 PASS。
-- 全量无 AI：`_工作文件\run_all_no_ai.ps1`（跳过 `test_ai`，不跑 `ai-selfplay`）；批次 26 后
-  `_工作文件/r99_all_tests.log` 的 TOTAL 行为 `PASS=2666 FAIL=0 ERR=0`（46 支；`test_ic_ai_airwar`
+- 定向回归（批次 28 后）：`test_ic_work` 67、`test_ic_entry` 151、`test_ic_landings` 108、`test_ic_citypoints` 83、
+  `test_ic_special_munitions` 284、`test_ic_runup` 220、`test_ic_ai_victory` 301、`test_ic_map_tracks` 114、
+  `test_ic_map_col0` 86、`test_ic_mapmove` 78、`test_ic_home_side` 53、`test_ic_supply_rhine` 32、
+  `test_ic_reinf_window` 122、`test_ic_alt_setup` 133、`test_ic_options_ui` 70 全 PASS。
+- 全量无 AI：`_工作文件\run_all_no_ai.ps1`（跳过 `test_ai`，不跑 `ai-selfplay`）；批次 28 后
+  `_工作文件/r99_all_tests.log` 的 TOTAL 行为 `PASS=2885 FAIL=0 ERR=0`（46 支；`test_ic_ai_airwar`
   自身汇总 `passes=36` 不计入 `PASS ` 行统计；UI 测试自身 `pass=` 汇总同理）。
 - 门禁：`tools/check-layer-edges.ps1`、`tools/check-series-provenance.ps1`、`tools/check-master-discipline.ps1` 均通过（exit 0）。
-- 解析探针：`_工作文件/parse_all.gd`（`PARSE total=119 bad=0`）。
+- 解析探针：`_工作文件/parse_all.gd`（`PARSE total=120 bad=0`）。
 - 无头冒烟：`& $godot --headless --path E:\Project_SCS\SCS_IC --quit-after 60`（exit 0，无脚本错误）。
 
 ## 5. 仍未决 / 已知边界
@@ -100,8 +101,15 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   Run-Up / 空战 / 核化武 / 登陆 / 选项等专规动作尚未接入联机裁判命令），当前仅支持单机。
 - **数据/规则**：`rules.json` S3 勘误已改标 L3 作品/剧本 10.5 与 10.6（`affected_clause_ids`
   `IC-10.5` / `IC-10.6`，1983 取 IC5660 4-4-8，原文 5-5-9 仅留 `raw`）；10.5/10.6 `alternateSetup`
-  已改 4-4-8，但引擎尚未消费/显示备选初设（当前仅数据透传）；AI 保守策略不主动释放核/化武、不改
-  9.1/2.3b 选项。
+  已改 4-4-8，引擎已消费：作品选项窗新增“勘误 S3 备选初设：开/关”按钮（仅 Run-Up 第 1 回合、紧张度 0、
+  开局行动前可切换；开＝在 27.28 追加 IC5660 并保留正式初设 IC5722；PVE 下该阵营为 AI 时隐藏）。
+  开备选初设后，IC5660 已在图上，到 1983 OOA 战争第 4 回合“4 US Inf Div”批（回合 12）时该批只列其余 3 枚，
+  增援窗不显示/不接受 IC5660、自动或手动入场都不会覆盖/传送 27.28 的它；关备选初设时该批仍为完整 4 枚。
+  AI 保守策略不主动释放核/化武、不改 9.1/2.3b 选项。
+- **待确认口径（本轮核对原文后不臆改）**：
+  - 9.1 POMCUS 指定格被敌进入致 `_entry_last_ok` 失败时，当前回退到任意 POMCUS 格；9.1/5.3b 原文未明文允许或禁止。
+  - 8.3 核袭占格是否计入 8.2 第 5 条“莱茵河以西 ≥3 格非空移进击 WP 单位”（当前 `_west_of_rhine_hexes` 只数实际 WP 单位）。
+  - 3.1a/TEC[1] 混跨不同格边地形（如同时跨 river 与 ridge）当前视为不生效，原文可读为每类各自生效。
 - **发行**：`export_presets.cfg` 已收为纯 IC Windows 预设（输出 `_工作文件/发布/SCS-IC-PC.exe`）；
   本机 Godot 4.8 导出模板未安装，尚未实际导出 exe / 真机验证。
 - 参谋只走本地（军情/拟案/托管在本机计算，不联网）。

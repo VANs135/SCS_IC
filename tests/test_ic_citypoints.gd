@@ -62,6 +62,8 @@ func _test_baseline_and_control_only() -> void:
 		var gs := _load(sid)
 		var v0: Dictionary = gs.profile.compute_vp(gs)
 		check(sid + " baseline vp 0", int(v0.get("vp", -1)), 0)
+		check(sid + " live readout has no final result before game over", v0.has("result"), false)
+		check(sid + " live readout has no final summary before game over", v0.has("summary"), false)
 		# 只改 control、不放单位 → 不算「occupying」
 		for hx in _all_city_hexes(gs):
 			gs.set_control(str(hx), _winner_side(sid))
@@ -129,10 +131,70 @@ func _test_106_108_nato() -> void:
 		check(sid + " WP units do not count for NATO", int(v2.get("vp", -1)), 0)
 
 
+func _test_final_verdicts() -> void:
+	# 10.1：NATO 占满 6/11 → 北约胜，终局摘要给出占格、达标线与胜方
+	var gs := _load("10.1")
+	check("10.1 live vp_summary says 进行中", gs.vp_summary(), "进行中")
+	_put_units(gs, "nato", ["39.10", "39.11", "38.9", "38.10", "12.3", "13.3"])
+	gs.game_over = true
+	var v: Dictionary = gs.profile.compute_vp(gs)
+	check("10.1 final winner_side nato", str(v.get("winner_side", "")), "nato")
+	check_true("10.1 result announces 北约胜", str(v.get("result", "")).contains("北约胜"))
+	check_true("10.1 result shows 6/11 and need 6",
+		str(v.get("result", "")).contains("6/11") and str(v.get("result", "")).contains("需 6"))
+	check_true("10.1 summary shows VP 6", str(v.get("summary", "")).contains("VP 6"))
+	var s1: String = gs.vp_summary()
+	check_true("10.1 vp_summary announces winner + 6/11", s1.contains("北约胜") and s1.contains("6/11"))
+	check_true("10.1 vp_summary keeps details", s1.contains("Berlin +4"))
+	# 10.1：只占 5/11 → 未达标，华约胜
+	var gs2 := _load("10.1")
+	_put_units(gs2, "nato", ["39.10", "39.11", "38.9", "38.10", "12.3"])
+	gs2.game_over = true
+	var v2: Dictionary = gs2.profile.compute_vp(gs2)
+	check("10.1 below need: winner_side wp", str(v2.get("winner_side", "")), "wp")
+	check_true("10.1 below need: 华约胜 with 5/11",
+		str(v2.get("result", "")).contains("华约胜")
+		and str(v2.get("result", "")).contains("5/11")
+		and str(v2.get("result", "")).contains("需 6"))
+	check_true("10.1 below need: vp_summary announces 华约胜", gs2.vp_summary().contains("华约胜"))
+	# 10.2：苏军占 6/10 → 华约胜；只占 5/10 → 北约胜
+	var gs3 := _load("10.2")
+	_put_units(gs3, "wp", ["46.19", "46.20", "39.22", "35.31", "34.31", "35.29"])
+	gs3.game_over = true
+	var v3: Dictionary = gs3.profile.compute_vp(gs3)
+	check("10.2 final winner_side wp", str(v3.get("winner_side", "")), "wp")
+	check_true("10.2 result announces 华约胜 + 6/10",
+		str(v3.get("result", "")).contains("华约胜") and str(v3.get("result", "")).contains("6/10"))
+	var gs4 := _load("10.2")
+	_put_units(gs4, "wp", ["46.19", "46.20", "39.22", "35.31", "34.31"])
+	gs4.game_over = true
+	var v4: Dictionary = gs4.profile.compute_vp(gs4)
+	check("10.2 below need: winner_side nato", str(v4.get("winner_side", "")), "nato")
+	check_true("10.2 below need: 北约胜 + 华约 5/10",
+		str(v4.get("result", "")).contains("北约胜") and str(v4.get("result", "")).contains("华约")
+		and str(v4.get("result", "")).contains("5/10"))
+	# 10.6 / 10.8：NATO 6/10 → 北约胜；未达标 → 华约胜
+	for sid in ["10.6", "10.8"]:
+		var g := _load(sid)
+		_put_units(g, "nato", ["39.10", "32.13", "32.14", "30.9", "48.13", "24.7"])
+		g.game_over = true
+		var vg: Dictionary = g.profile.compute_vp(g)
+		check(sid + " final winner_side nato", str(vg.get("winner_side", "")), "nato")
+		check_true(sid + " result announces 北约胜 + 6/10",
+			str(vg.get("result", "")).contains("北约胜") and str(vg.get("result", "")).contains("6/10"))
+		var g0 := _load(sid)
+		g0.game_over = true
+		var v0g: Dictionary = g0.profile.compute_vp(g0)
+		check(sid + " 0/10 winner_side wp", str(v0g.get("winner_side", "")), "wp")
+		check_true(sid + " 0/10 result announces 华约胜 + 0/10",
+			str(v0g.get("result", "")).contains("华约胜") and str(v0g.get("result", "")).contains("0/10"))
+
+
 func _init() -> void:
 	_test_baseline_and_control_only()
 	_test_101_partial_berlin()
 	_test_102_soviets_occupy()
 	_test_106_108_nato()
+	_test_final_verdicts()
 	print("SUMMARY passes=%d fails=%d" % [passes, fails])
 	quit(1 if fails > 0 else 0)

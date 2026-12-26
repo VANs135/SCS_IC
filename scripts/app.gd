@@ -3395,6 +3395,8 @@ func _refresh_reinf_window() -> void:
 			grid.add_child(_reinf_counter(str(uid), idx, false, true))
 		for u in batch.get("units", []):
 			var uid := str(u.get("unitId", ""))
+			if uid != "" and state.unit_state.has(uid):
+				continue  # 已在图上（如备选初设先落）：不再作为待入场算子列出
 			grid.add_child(_reinf_counter(uid, idx, _reinf_sel_group == idx and _reinf_sel.has(uid)))
 		if bool(c.get("optional", false)) and int(c.get("entered", 0)) == 0:
 			# 可选增援是逐组规则决策：接受（带 VP 代价）或放弃；不叫自动入场。
@@ -12899,6 +12901,7 @@ var ic_opt_title: Label
 var ic_opt_info: Label
 var ic_opt_list: VBoxContainer
 var ic_opt_pomcus_btn: Button
+var ic_opt_alt_btn: Button
 var ic_opt_sig := ""
 
 
@@ -12926,6 +12929,29 @@ func _ic_opt_candidates(prof) -> Array:
 	return out
 
 
+## 备选初设（勘误 S3）涉及阵营：只让本机玩家决定己方初设，PVE 对手方（AI）的隐藏。
+func _ic_opt_alt_side(prof) -> String:
+	if prof == null or not prof.has_method("alternate_setup_entries") or state == null:
+		return ""
+	for e in prof.alternate_setup_entries():
+		if not (e is Dictionary):
+			continue
+		var uid := str(e.get("unit", e.get("unitId", "")))
+		if uid != "" and state.unit_defs.has(uid):
+			return str(state.unit_def(uid).get("side", ""))
+	return ""
+
+
+func _ic_opt_alt_visible(prof) -> bool:
+	if prof == null or not prof.has_method("alternate_setup_available"):
+		return false
+	if not bool(prof.alternate_setup_available()):
+		return false
+	if _is_pve() and ai_side != "" and _ic_opt_alt_side(prof) == ai_side:
+		return false
+	return true
+
+
 ## 选项是「设置项」不是行动：改完把撤回栈里各快照的 work_state 同步成新值，
 ## 否则玩家切完选项再按「撤回」，选项会跟着旧快照一起回滚。
 func _ic_opt_sync_undo(prof) -> void:
@@ -12933,7 +12959,8 @@ func _ic_opt_sync_undo(prof) -> void:
 		return
 	state.patch_undo_work_state(func(ws: Dictionary):
 		ws["pomcus_enabled"] = bool(prof.pomcus_enabled)
-		ws["special_choice"] = prof.special_choice.duplicate())
+		ws["special_choice"] = prof.special_choice.duplicate()
+		ws["alternate_setup_enabled"] = bool(prof.alternate_setup_enabled))
 
 
 func _ic_opt_fit() -> void:
@@ -12969,6 +12996,10 @@ func _build_ic_opt_window() -> void:
 	ic_opt_pomcus_btn = _airbox_btn("", false)
 	ic_opt_pomcus_btn.pressed.connect(_ic_opt_toggle_pomcus)
 	box.add_child(ic_opt_pomcus_btn)
+	ic_opt_alt_btn = _airbox_btn("", false)
+	ic_opt_alt_btn.visible = false
+	ic_opt_alt_btn.pressed.connect(_ic_opt_toggle_alt_setup)
+	box.add_child(ic_opt_alt_btn)
 	ic_opt_info = Label.new()
 	ic_opt_info.custom_minimum_size.x = 240
 	ic_opt_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -13012,6 +13043,25 @@ func _ic_opt_toggle_pomcus() -> void:
 	_refresh()
 
 
+## 勘误 S3 备选初设：开 = 把 alternateSetup 的单位加到指定格（正式初设保留），关 = 移除。
+func _ic_opt_toggle_alt_setup() -> void:
+	var prof = _ic_opt_mod()
+	if prof == null or not prof.has_method("set_alternate_setup") or state == null:
+		return
+	if not _ic_opt_alt_visible(prof):
+		return
+	var r: Dictionary = prof.set_alternate_setup(state, not bool(prof.alternate_setup_enabled))
+	if not bool(r.get("ok", false)):
+		_toast(str(r.get("error", "备选初设不可切换")))
+		ic_opt_sig = ""
+		_refresh()
+		return
+	_ic_opt_sync_undo(prof)
+	_toast("勘误 S3 备选初设：%s" % ("开" if bool(prof.alternate_setup_enabled) else "关"))
+	ic_opt_sig = ""
+	_refresh()
+
+
 ## 2.3b 二选一：某一枚候选在「进 Special Assets Box」与「普通增援（5.3b）」之间切换。
 func _ic_opt_toggle_special(uid: String) -> void:
 	var prof = _ic_opt_mod()
@@ -13049,8 +13099,11 @@ func _refresh_ic_opt_window() -> void:
 	for it in _ic_opt_candidates(prof):
 		bits.append("%s:%s%s" % [str(it.get("unitId", "")), str(it.get("choice", "")),
 			":a" if bool(it.get("arrived", false)) else ""])
-	var sig := "%d|%s|%s|%s" % [int(prof.era()), str(bool(prof.pomcus_enabled)),
-		str(state.phase_key()), ",".join(bits)]
+	var alt_vis := _ic_opt_alt_visible(prof)
+	var alt_on := alt_vis and bool(prof.alternate_setup_enabled)
+	var alt_lock := alt_vis and bool(prof.alternate_setup_locked(state))
+	var sig := "%d|%s|%d|%s|%s|%s" % [int(prof.era()), str(bool(prof.pomcus_enabled)),
+		int(state.phase), ",".join(bits), str(alt_on), str(alt_lock)]
 	if sig == ic_opt_sig:
 		return
 	ic_opt_sig = sig
@@ -13061,7 +13114,8 @@ func _refresh_ic_opt_window() -> void:
 
 
 func _fill_ic_opt_window(prof) -> void:
-	ic_opt_title.text = "作品选项（9.1 · 2.3b）"
+	var alt_vis := _ic_opt_alt_visible(prof)
+	ic_opt_title.text = "作品选项（9.1 · 2.3b · 备选初设）" if alt_vis else "作品选项（9.1 · 2.3b）"
 	var avail := true
 	if prof.has_method("pomcus_available"):
 		avail = bool(prof.pomcus_available())
@@ -13074,9 +13128,24 @@ func _fill_ic_opt_window(prof) -> void:
 		ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：不适用" % int(prof.era())
 		ic_opt_pomcus_btn.tooltip_text = "本年代印面 9.1 清单没有 POMCUS 站点 → 9.1 不适用，照 5.3b 入场"
 	_choice_button(ic_opt_pomcus_btn, on)
+	var alt_on := false
+	var alt_lock := false
+	ic_opt_alt_btn.visible = alt_vis
+	if alt_vis:
+		alt_on = bool(prof.alternate_setup_enabled)
+		alt_lock = bool(prof.alternate_setup_locked(state))
+		ic_opt_alt_btn.disabled = alt_lock
+		ic_opt_alt_btn.text = "勘误 S3 备选初设：%s%s" % [
+			"开" if alt_on else "关", "（开局行动后锁定）" if alt_lock else ""]
+		ic_opt_alt_btn.tooltip_text = "%s\n%s" % [
+			str(prof.alternate_setup_note()), str(prof.alternate_setup_summary(state))]
+		_choice_button(ic_opt_alt_btn, alt_on)
 	ic_opt_info.text = "9.1 默认关：开 → US/CA 增援按印面 9.1 点名 POMCUS 格入场，未列单位照 5.3b。\n" \
 		+ "2.3b：OOA 列 Special Assets 的候选逐枚二选一 —— 进盒（到达即入盒，当回合可登陆）" \
-		+ "或普通增援（回合末按 5.3b 进场，永久失去登陆能力）。"
+		+ "或普通增援（回合末按 5.3b 进场，永久失去登陆能力）。" \
+		+ (("\n勘误 S3 备选初设（默认关）：开 → %s；与正式初设并存；%s。" % [
+			str(prof.alternate_setup_summary(state)),
+			"开局行动后不可再改" if alt_lock else "开局行动后锁定"]) if alt_vis else "")
 	for c in ic_opt_list.get_children():
 		ic_opt_list.remove_child(c)
 		c.queue_free()

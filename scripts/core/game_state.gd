@@ -2593,6 +2593,8 @@ func can_place_reinforcement(index: int, hx: String, uid: String) -> Dictionary:
 			break
 	if not in_group:
 		return {"ok": false, "reason": "该单位不在这组"}
+	if unit_state.has(uid):
+		return {"ok": false, "reason": "该单位已在图上"}
 	if not reinforcement_entry_hexes(index).has(hx):
 		return {"ok": false, "reason": "不在本组入场格"}
 	var ups := batch_unit_pools(str(b.get("side", "")), b, _batch_base_pool(b))
@@ -2630,9 +2632,13 @@ func place_reinforcement_units(index: int, hx: String, uids: Array) -> Dictionar
 	var keep: Array = []
 	var gone: Array = b.get("placed_defs", [])
 	for u in b.get("units", []):
-		if uids.has(str(u.get("unitId", ""))):
+		var uid := str(u.get("unitId", "")) if u is Dictionary else ""
+		if uids.has(uid):
 			# 留着原始条目，玩家点灰贴图回手时按原样放回待放入场表。
 			gone.append(u)
+			continue
+		if uid != "" and unit_state.has(uid):
+			# 开局已在图上（如备选初设）：不是本批待入场单位，直接清出本批，不留待放。
 			continue
 		keep.append(u)
 	b["units"] = keep
@@ -2734,7 +2740,17 @@ func reinforcement_groups_for(side: String) -> Array:
 		if profile != null and profile.has_method("reinforcement_batch_hold") \
 				and bool(profile.reinforcement_batch_hold(self, b)):
 			continue
-		if (b.get("units", []) as Array).is_empty() and not bool(b.get("done", false)):
+		# 已在图上的单位不再算这批的待入场单位（例如开局初设/备选初设已经落下的算子）。
+		# 它既不计入窗口数量，也不再显示成可点选的增援算子；整批都已在图则跳过该组。
+		var pending := 0
+		for u in b.get("units", []):
+			if not (u is Dictionary):
+				continue
+			var uid := str(u.get("unitId", ""))
+			if uid == "" or not unit_state.has(uid):
+				pending += 1
+		var has_shown_placed := not (b.get("placed_uids", []) as Array).is_empty()
+		if pending == 0 and not bool(b.get("done", false)) and not has_shown_placed:
 			continue
 		var shiftable := _batch_shiftable(b)
 		var areas: Array = b.get("areas", [])
@@ -2747,7 +2763,7 @@ func reinforcement_groups_for(side: String) -> Array:
 		out.append({
 			"index": i,
 			"formation": str(b.get("formation", "")),
-			"count": (b.get("units", []) as Array).size(),
+			"count": pending,
 			"areas": areas.duplicate(),
 			"shift": int(b.get("shift", 0)),
 			"entered": int(b.get("entered", 0)),

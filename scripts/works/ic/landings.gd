@@ -158,6 +158,10 @@ func can_land(state, side: String, iid: String, hx: String, kind: String, ctx: D
 	var h: Dictionary = state.hexes.get(hx, {})
 	if h.is_empty() or not bool(h.get("playable", true)):
 		return {"ok": false, "error": "该格不在可推演地图内"}
+	# 3.1g: Switzerland / Sweden can never be entered (landing is an entry too).
+	if state.profile != null and state.profile.has_method("_is_forbidden_country") \
+			and bool(state.profile._is_forbidden_country(state, hx)):
+		return {"ok": false, "error": "3.1g：不能登陆进入瑞士或瑞典"}
 	# 7.6a: never into a hex holding an enemy unit (EZOC has no effect).
 	for uid in state.hex_units(hx):
 		if state.unit_side(str(uid)) != side:

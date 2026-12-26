@@ -159,6 +159,13 @@ func _reason_ok(gs: GameState, rules, mun, rid: String) -> bool:
 	return false
 
 
+func _ai_path_met(av: Dictionary, pid: String) -> bool:
+	for item in av.get("paths", []):
+		if item is Dictionary and str(item.get("id", "")) == pid:
+			return bool(item.get("met", false))
+	return false
+
+
 func _init() -> void:
 	_test_tables()
 	_test_inventory_and_order()
@@ -170,6 +177,7 @@ func _init() -> void:
 	_test_turn_end_chem_removal()
 	_test_reason_releases()
 	_test_reason_sea_lanes()
+	_test_bornholm_83_nuke()
 	_test_reason_ruhr_and_83()
 	_test_reason_west_of_rhine()
 	_test_collapse_check_roll()
@@ -541,6 +549,56 @@ func _test_reason_sea_lanes() -> void:
 	check_true("seaLanes false when one port has no WP unit", not _reason_ok(gs, rules, null, "northernSeaLanes"))
 
 
+## 8.3：NATO 核袭 Bornholm 后，即使岛上 WP 单位被消灭，该格仍算 WP 占领
+## （前提：岛上仍有 WP 的 8.2a 口径没有 NATO 单位）。
+func _test_bornholm_83_nuke() -> void:
+	var gs := _load("10_3")
+	var p = gs.profile
+	var rules = p.rules
+	var mod = p.special_module()
+	gs.eliminate_unit("IC5968")  # 10.3 开局 Bornholm 53.5 的 NATO 单位
+	var born_uid := ""
+	for uid in gs.unit_state:
+		var u := str(uid)
+		if gs.is_alive(u) and gs.unit_side(u) == "wp" and gs.unit_steps(u) == 1:
+			born_uid = u
+			break
+	check_true("found a 1-step WP unit for Bornholm", born_uid != "")
+	if born_uid == "":
+		return
+	var ports := ["44.24", "47.24", "46.28", "58.22", "46.20", "50.19"]
+	gs.unit_state[born_uid]["hex"] = "53.5"
+	var placed := _put_side_units(gs, "wp", ["57.11"] + ports, [born_uid])
+	check("Copenhagen + 6 ports occupied", placed.size(), 7)
+	check_true("baseline sea lanes true with WP Bornholm", _reason_ok(gs, rules, mod, "northernSeaLanes"))
+	check_true("baseline bornholm controlled (no mun)", rules.bornholm_wp_controlled(gs))
+	# NATO 核袭 53.5，骰 6 消灭 1 步 WP 单位
+	_fair_turn(gs, 1)
+	_ok("wp finish before NATO release", p.special_finish_side(gs, "wp"))
+	_ok("NATO release nuke", p.special_release(gs, "nato", "nuclear"))
+	_dice(gs, [6])
+	_ok("NATO nuke 53.5", p.special_strike(gs, "nato", "nuclear", "53.5"))
+	check_true("WP unit on Bornholm eliminated by roll 6", not gs.is_alive(born_uid))
+	check_true("53.5 carries NATO nuke marker", bool(mod.nuke_at("53.5").get("nato", false)))
+	check_true("8.3: legacy no-mun predicate stays false (no WP unit)",
+		not rules.bornholm_wp_controlled(gs))
+	check_true("8.3: NATO-nuked Bornholm counts as WP held with mun",
+		rules.bornholm_wp_controlled(gs, mod))
+	check_true("8.3: Northern Sea Lanes still threatened via nuked Bornholm",
+		_reason_ok(gs, rules, mod, "northernSeaLanes"))
+	var vp: Dictionary = p.compute_vp(gs)
+	check_true("VP details list Northern Sea Lanes ✔",
+		"，".join(vp.get("details", [])).contains("✔ Northern Sea Lanes 受威胁（8.2a）"))
+	check_true("AI victory sealanes:bornholm met via 8.3",
+		_ai_path_met(p.ai_victory(gs, "wp"), "sealanes:bornholm"))
+	# 岛上出现 NATO 单位 → 8.2a 的「no NATO units」不成立（即使该格已被核袭）
+	var nato_uid := _find_unit(gs, "nato")
+	gs.unit_state[nato_uid]["hex"] = "53.5"
+	check_true("8.2a: NATO unit on Bornholm blocks even nuked hex", not rules.bornholm_wp_controlled(gs, mod))
+	check_true("8.2a: Northern Sea Lanes reason false with NATO unit on Bornholm",
+		not _reason_ok(gs, rules, mod, "northernSeaLanes"))
+
+
 func _test_reason_ruhr_and_83() -> void:
 	# 开局鲁尔三城不全是 WP
 	var gs := _load("10_3")
@@ -699,6 +757,18 @@ func _test_collapse_check_roll() -> void:
 	p._collapse_check(gs)
 	check("rolled once", gs.cursor, 1)
 	check("dice 1 <= 1 -> collapse", gs.game_over, true)
+	check("collapse bookkeeping: collapsed flag", p.collapsed, true)
+	check("collapse bookkeeping: roll", p.collapse_roll, 1)
+	check("collapse bookkeeping: reasons", p.collapse_reasons, 1)
+	check("collapse bookkeeping: turn", p.collapse_turn, 1)
+	var vpC: Dictionary = p.compute_vp(gs)
+	check("collapse final winner_side wp", str(vpC.get("winner_side", "")), "wp")
+	check_true("collapse final result announces 华约胜 + roll",
+		str(vpC.get("result", "")).contains("华约胜") and str(vpC.get("result", "")).contains("骰 1 ≤ 理由 1"))
+	check_true("collapse final summary has VP", str(vpC.get("summary", "")).contains("VP 1"))
+	check_true("collapse vp_summary announces 华约胜", gs.vp_summary().contains("华约胜"))
+	check("collapse work_state keeps flag", bool(p.capture_work_state().get("collapsed", false)), true)
+	check("collapse work_state keeps roll", int(p.capture_work_state().get("collapse_roll", 0)), 1)
 	# 骰 2 > 1 → 不崩溃
 	var gs2 := _load("10_3")
 	var p2 = gs2.profile
@@ -715,6 +785,20 @@ func _test_collapse_check_roll() -> void:
 	_dice(gs2, [2])
 	p2._collapse_check(gs2)
 	check("dice 2 <= 2 -> collapse", gs2.game_over, true)
+	check("2nd collapse bookkeeping: roll 2", p2.collapse_roll, 2)
+	check("2nd collapse bookkeeping: reasons 2", p2.collapse_reasons, 2)
+	check_true("2nd collapse final result 华约胜", str(p2.compute_vp(gs2).get("result", "")).contains("华约胜"))
+	# 撑过战争第 10 回合 → 北约胜（终局摘要要宣布胜方）
+	var gsSurv := _load("10_3")
+	var pSurv = gsSurv.profile
+	gsSurv.profile.mode = "war"
+	gsSurv.turn = int(gsSurv.scenario.get("lastTurn", 13)) + 1
+	gsSurv.game_over = true
+	var vpN: Dictionary = pSurv.compute_vp(gsSurv)
+	check("survival final winner_side nato", str(vpN.get("winner_side", "")), "nato")
+	check_true("survival final result announces 北约胜 + turn cap",
+		str(vpN.get("result", "")).contains("北约胜") and str(vpN.get("result", "")).contains("第 10 回合"))
+	check_true("survival vp_summary announces 北约胜", gsSurv.vp_summary().contains("北约胜"))
 	# 4.2：NATO 侵略方剧本（10.6 cityPoints）无崩溃检定
 	var gs6 := _load("10_6")
 	var p6 = gs6.profile

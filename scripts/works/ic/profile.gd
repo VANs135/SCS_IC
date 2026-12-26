@@ -39,6 +39,13 @@ var pomcus: Dictionary = {}
 var pomcus_enabled := false
 var _pomcus_era := ""
 var _pomcus_by_unit: Dictionary = {}
+## 勘误 S3 备选初设（scenario.alternateSetup）：是否已启用；开局行动后锁定。
+var alternate_setup_enabled := false
+## 8.0 终局记账：NATO 崩溃是否发生、当次骰点/理由数/回合（work_state 快照，撤回同步）。
+var collapsed := false
+var collapse_turn := 0
+var collapse_roll := 0
+var collapse_reasons := 0
 ## Run-Up vs War mode and the four map tracks (work state, snapshotted).
 var mode := "war"
 var tension := 0
@@ -335,6 +342,11 @@ func on_scenario_start(state) -> void:
 	special_arrived.clear()
 	arrival_done.clear()
 	pomcus_enabled = false
+	alternate_setup_enabled = false
+	collapsed = false
+	collapse_turn = 0
+	collapse_roll = 0
+	collapse_reasons = 0
 	# 1.3：Run-Up 回合从第 1 回合起（张力从 0 起，6.1）。
 	runup_turn = 1
 	war_turn = 1
@@ -809,6 +821,107 @@ func special_candidates() -> Array:
 	return out
 
 
+## 勘误 S3 备选初设（scenario.alternateSetup）：可选，与正式初设并存，不替换正式初设。
+func alternate_setup_entries() -> Array:
+	var out: Array = []
+	var raw = scenario.get("alternateSetup", []) if scenario is Dictionary else []
+	if not (raw is Array):
+		return out
+	for e in raw:
+		if not (e is Dictionary):
+			continue
+		var uid := str(e.get("unit", e.get("unitId", "")))
+		var hx := str(e.get("hex", ""))
+		if uid != "" and hx != "":
+			out.append(e)
+	return out
+
+
+func alternate_setup_available() -> bool:
+	return not alternate_setup_entries().is_empty()
+
+
+func alternate_setup_note() -> String:
+	return str(scenario.get("alternateSetupNote", "")) if scenario is Dictionary else ""
+
+
+func alternate_setup_summary(state = null) -> String:
+	var parts: Array = []
+	for e in alternate_setup_entries():
+		var uid := str(e.get("unit", e.get("unitId", "")))
+		var hx := str(e.get("hex", ""))
+		var nm := str(e.get("unitName", uid))
+		if state != null and state.unit_defs.has(uid):
+			nm = state.unit_name(uid)
+		var adm := ""
+		if e.has("a") or e.has("d") or e.has("m"):
+			adm = "（%d-%d-%d）" % [int(e.get("a", 0)), int(e.get("d", 0)), int(e.get("m", 0))]
+		parts.append("%s %s%s" % [hx, nm, adm])
+	return "；".join(parts)
+
+
+## 备选初设只能在开局行动前切换：首回合 Run-Up、未出现任何行动/撤回点/单位动作。
+func alternate_setup_locked(state) -> bool:
+	if state == null:
+		return true
+	if mode != "runup" or runup_turn != 1 or tension != 0:
+		return true
+	if bool(state.setup_active):
+		return true
+	if str(state.active_side) != str(state.first_side):
+		return true
+	var first_turn := int(scenario.get("firstTurn", 1)) if scenario is Dictionary else 1
+	if int(state.turn) != first_turn:
+		return true
+	if state.undo_stack != null and not (state.undo_stack as Array).is_empty():
+		return true
+	for raw in state.unit_state:
+		var st = state.unit_state[raw]
+		if not (st is Dictionary):
+			continue
+		if bool(st.get("moved", false)) or bool(st.get("attacked", false)) \
+				or bool(st.get("defended", false)) or float(st.get("mp_spent", 0.0)) > 0.001:
+			return true
+	return false
+
+
+## 开关备选初设：开 → 把 alternateSetup 的单位放到指定格（不动正式初设其它单位）；
+## 关 → 从盘面移除该单位。仅开局行动前可改；失败返回 {ok:false, error}。
+func set_alternate_setup(state, on: bool) -> Dictionary:
+	if state == null:
+		return {"ok": false, "error": "没有对局"}
+	if not alternate_setup_available():
+		return {"ok": false, "error": "本剧本没有备选初设"}
+	if on == alternate_setup_enabled:
+		return {"ok": true, "changed": 0}
+	if alternate_setup_locked(state):
+		return {"ok": false, "error": "开局行动已开始，备选初设不可再改"}
+	var changed := 0
+	if on:
+		for e in alternate_setup_entries():
+			var uid := str(e.get("unit", e.get("unitId", "")))
+			var hx: String = normalize_hex(str(e.get("hex", "")), state.hexes)
+			if uid == "" or hx == "" or not state.hexes.has(hx) or not state.unit_defs.has(uid):
+				continue
+			if state.unit_state.has(uid):
+				continue
+			state._place_unit(uid, hx, false)
+			state.log_event("初设（勘误 S3 备选）：%s 落 %s" % [state.unit_name(uid), hx])
+			changed += 1
+		if changed == 0:
+			return {"ok": false, "error": "备选初设缺件或格号不在图内，未启用"}
+		alternate_setup_enabled = true
+	else:
+		for e in alternate_setup_entries():
+			var uid := str(e.get("unit", e.get("unitId", "")))
+			if uid != "" and state.unit_state.has(uid):
+				state.unit_state.erase(uid)
+				state.log_event("初设（勘误 S3 备选）取消：移除 %s" % state.unit_name(uid))
+				changed += 1
+		alternate_setup_enabled = false
+	return {"ok": true, "changed": changed}
+
+
 ## 2.3b：一个到期的 Special Assets 批 —— 进盒（当回合可用）或转普通增援（回合末按 5.3b 进场）。
 func _apply_special_batch(state, b: Dictionary) -> void:
 	var side := str(b.get("side", ""))
@@ -1116,6 +1229,10 @@ func _collapse_check(state) -> void:
 	var roll: int = state.roll_d6()
 	if roll <= reasons:
 		state.game_over = true
+		collapsed = true
+		collapse_turn = war_turn
+		collapse_roll = roll
+		collapse_reasons = reasons
 		state._log("NATO 崩溃（骰 %d ≤ 理由 %d）：华约胜。" % [roll, reasons])
 	else:
 		state._log("NATO 崩溃检定失败（骰 %d > 理由 %d）。" % [roll, reasons])
@@ -1128,6 +1245,9 @@ func capture_work_state() -> Dictionary:
 			"last_turn": int(scenario.get("lastTurn", 0)) if scenario is Dictionary else 0,
 			"special_choice": special_choice.duplicate(), "special_arrived": special_arrived.duplicate(true),
 			"arrival_done": arrival_done.duplicate(), "pomcus_enabled": pomcus_enabled,
+			"alternate_setup_enabled": alternate_setup_enabled,
+			"collapsed": collapsed, "collapse_turn": collapse_turn,
+			"collapse_roll": collapse_roll, "collapse_reasons": collapse_reasons,
 			"airwar": airwar.snapshot(), "munitions": munitions.snapshot(),
 			"landings": landings.snapshot(), "runup": runup.snapshot()}
 
@@ -1146,6 +1266,11 @@ func restore_work_state(s: Dictionary) -> void:
 	arrival_done = (s.get("arrival_done", {}) as Dictionary).duplicate() \
 		if s.get("arrival_done") is Dictionary else {}
 	pomcus_enabled = bool(s.get("pomcus_enabled", false))
+	alternate_setup_enabled = bool(s.get("alternate_setup_enabled", false))
+	collapsed = bool(s.get("collapsed", false))
+	collapse_turn = int(s.get("collapse_turn", 0))
+	collapse_roll = int(s.get("collapse_roll", 0))
+	collapse_reasons = int(s.get("collapse_reasons", 0))
 	# 6.3 开战会把末回合改成 epoch + 战争回合数；撤回跨开战的那一步时一并还原。
 	if s.has("last_turn") and scenario is Dictionary:
 		scenario["lastTurn"] = int(s.get("last_turn", scenario.get("lastTurn", 0)))
@@ -1816,7 +1941,7 @@ func _ai_victory_reasons(state, side: String, sc: Dictionary, v: Dictionary) -> 
 	for raw in rules.BORNHOLM_HEXES:
 		if state.hexes.has(str(raw)):
 			born_hexes.append(str(raw))
-	var born_ok: bool = rules.bornholm_wp_controlled(state)
+	var born_ok: bool = rules.bornholm_wp_controlled(state, munitions)
 	paths.append({"id": "sealanes:bornholm", "label": "博恩霍姆岛在 WP 手（无 NATO、至少 1 WP）",
 		"side": "wp", "hexes": born_hexes, "weight": 1.0, "kind": "island",
 		"win": true, "met": born_ok})
@@ -1984,15 +2109,36 @@ func compute_vp(state) -> Dictionary:
 		# 每个城市格计 1 点（按实际单位，不按 control；同一城市的多个格逐格计）。
 		var winner_side := _victory_winner_side(v)
 		var vp := 0
+		var total := 0
 		for loc in v.get("locations", []):
+			if not (loc is Dictionary):
+				continue
 			var got := 0
 			for hx in loc.get("hexes", []):
+				total += 1
 				if not state.hex_units_side(str(hx), winner_side).is_empty():
 					got += 1
 			if got > 0:
 				vp += got
 				details.append("%s +%d" % [loc.get("name", "?"), got])
-		return {"vp": vp, "details": details, "need": v.get("need"), "of": v.get("of")}
+		var need := int(v.get("need", total))
+		var of := int(v.get("of", total))
+		if of <= 0:
+			of = total
+		var out := {"vp": vp, "details": details, "need": need, "of": of}
+		if bool(state.game_over):
+			var other_side := "wp" if winner_side == "nato" else "nato"
+			var achieved := vp >= need
+			var win_side := winner_side if achieved else other_side
+			out["winner_side"] = win_side
+			out["summary"] = "VP %d%s" % [vp,
+				(("（%s）" % "，".join(details)) if not details.is_empty() else "")]
+			if achieved:
+				out["result"] = "%s胜（占 %d/%d 城市格，需 %d）" % [side_name(win_side), vp, of, need]
+			else:
+				out["result"] = "%s胜（%s 仅占 %d/%d 城市格，需 %d）" % [
+					side_name(win_side), side_name(winner_side), vp, of, need]
+		return out
 	# victoryReasons: report Berlin occupancy + reason count as the VP readout.
 	var berlin: Array = v.get("berlinTriggerHexes", [])
 	var bheld := 0
@@ -2007,7 +2153,24 @@ func compute_vp(state) -> Dictionary:
 			reasons += 1
 	details.append("柏林 %d/%d" % [bheld, berlin.size()])
 	details.append("崩溃理由 %d" % reasons)
-	return {"vp": reasons, "details": details}
+	var out2 := {"vp": reasons, "details": details}
+	if bool(state.game_over):
+		var last_turn := int(scenario.get("lastTurn", state.turn)) if scenario is Dictionary else int(state.turn)
+		var summary := "VP %d%s" % [reasons,
+			(("（%s）" % "，".join(details)) if not details.is_empty() else "")]
+		if collapsed:
+			var detail := "NATO 崩溃，战争第 %d 回合" % (collapse_turn if collapse_turn > 0 else war_turn)
+			if collapse_roll > 0:
+				detail += "，骰 %d ≤ 理由 %d" % [
+					collapse_roll, collapse_reasons if collapse_reasons > 0 else reasons]
+			out2["winner_side"] = "wp"
+			out2["summary"] = summary
+			out2["result"] = "华约胜（%s）" % detail
+		elif int(state.turn) > last_turn:
+			out2["winner_side"] = "nato"
+			out2["summary"] = summary
+			out2["result"] = "北约胜（战争第 %d 回合结束仍未崩溃）" % int(v.get("warTurns", war_turn_cap()))
+	return out2
 
 
 # ---------------------------------------------------------------- map boxes / tracks (6.0b / 6.1 / 3.2 / 7.3d)

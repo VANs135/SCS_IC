@@ -61,7 +61,7 @@ func _run() -> void:
 	check_true("IC: 9.1 button text reads 关",
 		app.ic_opt_pomcus_btn.text.contains("9.1") and app.ic_opt_pomcus_btn.text.contains("关"))
 	check("IC: 1983 has POMCUS stations → 9.1 enabled", app.ic_opt_pomcus_btn.disabled, false)
-	check("IC: window title is the generic 作品选项", app.ic_opt_title.text, "作品选项（9.1 · 2.3b）")
+	check("IC: window title is the generic 作品选项（含备选初设）", app.ic_opt_title.text, "作品选项（9.1 · 2.3b · 备选初设）")
 
 	# 9.1 开关：关 → 开 → 关
 	app.ic_opt_pomcus_btn.pressed.emit()
@@ -71,6 +71,21 @@ func _run() -> void:
 		str(prof._pomcus_hexes().get("IC5709", "")), "22.30")
 	app.ic_opt_pomcus_btn.pressed.emit()
 	check("IC: pressing 9.1 toggle again turns pomcus off", prof.pomcus_enabled, false)
+
+	# 勘误 S3 备选初设：10.5 有，默认关，点一下加 IC5660 到 27.28（与正式初设并存）
+	check_true("alt setup: button shown on 10.5", app.ic_opt_alt_btn.visible)
+	check_true("alt setup: button starts 关", app.ic_opt_alt_btn.text.contains("勘误 S3") and app.ic_opt_alt_btn.text.contains("关"))
+	check("alt setup: unlocked at start", app.ic_opt_alt_btn.disabled, false)
+	check("alt setup: starts off", prof.alternate_setup_enabled, false)
+	app.ic_opt_alt_btn.pressed.emit()
+	check("alt setup: click turns on", prof.alternate_setup_enabled, true)
+	check("alt setup: IC5660 placed at 27.28", str(gs.unit_state.get("IC5660", {}).get("hex", "")), "27.28")
+	check_true("alt setup: formal IC5722 kept", gs.hex_units("27.28").has("IC5722"))
+	check_true("alt setup: button text flips to 开", app.ic_opt_alt_btn.text.contains("开"))
+	app.ic_opt_alt_btn.pressed.emit()
+	check("alt setup: click again turns off", prof.alternate_setup_enabled, false)
+	check("alt setup: IC5660 removed", gs.unit_state.has("IC5660"), false)
+	check_true("alt setup: formal IC5722 still at 27.28", gs.hex_units("27.28").has("IC5722"))
 
 	# 2.3b 候选：列表与候选数一致，点一枚按钮切换预设
 	var cands: Array = prof.special_candidates()
@@ -95,6 +110,12 @@ func _run() -> void:
 
 	# review P2：撤回不能把刚设的选项一起回滚
 	gs.push_undo("占位动作")
+	app.ic_opt_sig = ""
+	app._refresh()
+	check("alt setup: button locked once an action happened", app.ic_opt_alt_btn.disabled, true)
+	check_true("alt setup: locked label shown", app.ic_opt_alt_btn.text.contains("锁定"))
+	app.ic_opt_alt_btn.pressed.emit()
+	check("alt setup: pressing locked button does not enable it", prof.alternate_setup_enabled, false)
 	app.ic_opt_pomcus_btn.pressed.emit()
 	(app.ic_opt_list.get_child(0).get_child(1) as Button).pressed.emit()
 	check("undo: precondition — 9.1 on", prof.pomcus_enabled, true)
@@ -105,6 +126,7 @@ func _run() -> void:
 	check("undo: 9.1 toggle survives undo (not rolled back by snapshot)", prof.pomcus_enabled, true)
 	check("undo: 2.3b preset survives undo", prof.special_choice_of(uid), "regular")
 	check_true("undo: 9.1 button text stays 开 after undo", app.ic_opt_pomcus_btn.text.contains("开"))
+	check_true("undo: alt setup button unlocked again after undo to pre-game", not app.ic_opt_alt_btn.disabled)
 	# 复位：关 9.1、候选回进盒
 	app.ic_opt_pomcus_btn.pressed.emit()
 	(app.ic_opt_list.get_child(0).get_child(1) as Button).pressed.emit()
@@ -135,6 +157,10 @@ func _run() -> void:
 	app.game_mode = "PVE"
 	app.ai_side = "wp"
 	check("PVE: _ic_opt_candidates keeps own side only", app._ic_opt_candidates(prof).size(), n_nato)
+	check("PVE: human NATO still sees alt setup (AI is WP)", app._ic_opt_alt_visible(prof), true)
+	app.ai_side = "nato"
+	check("PVE: alt setup hidden when AI is NATO", app._ic_opt_alt_visible(prof), false)
+	app.ai_side = "wp"
 	app.ic_opt_sig = ""
 	app._refresh_ic_opt_window()
 	check("PVE: options list drops the AI side's candidates", app.ic_opt_list.get_child_count(), n_nato)
@@ -176,6 +202,8 @@ func _run() -> void:
 	check("1945: options window opens", app3.ic_opt_window.visible, true)
 	check("1945: 9.1 button disabled (no POMCUS stations this era)", app3.ic_opt_pomcus_btn.disabled, true)
 	check_true("1945: 9.1 button text reads 不适用", app3.ic_opt_pomcus_btn.text.contains("不适用"))
+	check("1945: no alternate setup button", app3.ic_opt_alt_btn.visible, false)
+	check("1945: title keeps the plain options title", app3.ic_opt_title.text, "作品选项（9.1 · 2.3b）")
 	app3.ic_opt_pomcus_btn.pressed.emit()
 	check("1945: pressing the disabled 9.1 button keeps pomcus off", prof3.pomcus_enabled, false)
 	check("1945: 10.1 has no 2.3b candidates → single note label", app3.ic_opt_list.get_child_count(), 1)

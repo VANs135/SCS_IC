@@ -41,7 +41,7 @@ func _run() -> void:
 	check("10.1 wp -> 1945 Soviet", Portrait.select_id("iron-curtain", "10.1", "wp"), "soviet_armor_colonel_1945")
 	check("blank side falls back", Portrait.select_id("iron-curtain", "10.3", ""), "")
 	check("unknown side falls back", Portrait.select_id("iron-curtain", "10.3", "allied"), "")
-	check("other work falls back", Portrait.select_id("it-never-snows", "5.1", "allied"), "")
+	check("unknown work falls back", Portrait.select_id("unknown-work", "10.3", "nato"), "")
 	# 四张都在且都是透明底 384x512
 	check("portrait ids", Portrait.portrait_ids().size(), WANT_IDS.size())
 	for id in WANT_IDS:

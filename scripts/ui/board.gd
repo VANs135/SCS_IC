@@ -19,7 +19,7 @@ var map_texture: Texture2D
 ## 哪块地图本剧本不参战。空数组表示整图都在范围内。
 var _out_area: Array[Vector2] = []
 ## 压灰遮罩：按 1/6 地图分辨率把范围外格烘成一张 RGBA 贴图，_draw 只画一张
-## 贴图。INS 5.5 有 10896 个范围外格，逐格画多边形会把每帧顶到 16ms 以上。
+## 贴图。上万格的范围外格逐格画多边形会把每帧顶到 16ms 以上。
 var _out_mask: ImageTexture
 var counter_textures: Dictionary = {}
 var _pick_cells := {}
@@ -65,7 +65,7 @@ var choice_hexes: Array = []
 var advance_hexes: Array = []
 ## 战后选择窗里当前点选/聚焦的那处堆叠：只在窗口未确认时亮一圈亮金环。
 var choice_focus_hex: String = ""
-## INS 3.3：被玩家延迟的德军增援组，沿地图外缘摆出来给对手看。
+## 3.3：被玩家延迟的增援组，沿地图外缘摆出来给对手看。
 var held_reinf: Array = []
 ## 地图上印刷的回合记录轨：几何（地图像素）、双方回合标记贴图、每格援军数量。
 var turn_track: Dictionary = {}
@@ -73,7 +73,7 @@ var turn_track: Dictionary = {}
 var map_box_marks: Array = []
 const PrintedTracks = preload("res://scripts/ui/printed_tracks.gd")
 var printed_tracks: PrintedTracks
-## INS 1.8b：印刷图 D 幅上的 0–9 炮兵弹药记录轨；四组标记（德军/1AB/82/101）共用同一条轨。
+## 印刷图 D 幅上的 0–9 炮兵弹药记录轨；各组标记共用同一条轨。
 var ammo_track_view: PrintedTracks
 var turn_marker_textures: Dictionary = {}
 var status_marker_textures: Dictionary = {}
@@ -231,7 +231,7 @@ func _mask_cache_path() -> String:
 	return "user://area_mask/%s.png" % raw.md5_text()
 
 
-## 预算好的遮罩（上一局烘过就直接读，INS 5.12 这种大范围剧本省 0.2–0.4 s）。
+## 预算好的遮罩（上一局烘过就直接读，大范围剧本省 0.2–0.4 s）。
 func _load_cached_mask() -> ImageTexture:
 	var path := _mask_cache_path()
 	if path == "" or not FileAccess.file_exists(path):
@@ -637,7 +637,7 @@ func pick_track_turn(pos: Vector2) -> int:
 	return track_turn_at(turn_track, mp)
 
 
-## 单行轨（罗斯托夫）与双行轨（INS：1–9 在上、10–17 在下）共用。
+## 单行轨与双行轨（1–9 在上、10–17 在下）共用。
 ## `step_x/step_y` 是格距，含格间印刷缝隙；`cols/rows` 缺省为单行。
 static func track_turn_at(track: Dictionary, mp: Vector2) -> int:
 	if track.has("cards"):
@@ -1088,7 +1088,7 @@ func _draw() -> void:
 			draw_polyline(ring, Color(0.72, 0.96, 0.40, 0.95), 2.0, true)
 			draw_circle(cs, maxf(1.5, r * 0.045), Color(0.78, 0.98, 0.44, 0.85))
 
-	# VP markers. 有 locations 的剧本照旧用 locations；INS 没有 locations，
+	# VP markers. 有 locations 的剧本照旧用 locations；没有 locations 的，
 	# 从 victory.objectives 的 control_hexes / control_ring 反推目标格。
 	if show_vp:
 		if not _vp_cache_ready:
@@ -1522,8 +1522,8 @@ func _draw_turn_track() -> void:
 		var col := i % cols
 		var row := int(i / cols)
 		var cell := Rect2(origin + Vector2(sx * col, sy * row) * s, cell_size)
-		# 罗斯托夫轨上印着战役级援军图标，要盖掉换成当前剧本的到场算子；
-		# INS 的格子里是日期和天气，没有援军图标，不能盖。
+		# 有的轨上印着战役级援军图标，要盖掉换成当前剧本的到场算子；
+		# 有的格子是日期和天气、没有援军图标，不能盖。
 		if show_band:
 			var band := Rect2(cell.position + Vector2(6.0, chh * 0.50) * s,
 				Vector2(cw - 12.0, chh * 0.46) * s)

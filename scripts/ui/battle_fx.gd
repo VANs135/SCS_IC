@@ -212,7 +212,7 @@ func trigger_barrage(payload: Dictionary) -> void:
 	if target == "" or board == null or (not offmap and not board.state.is_alive(uid)):
 		return
 	if offmap:
-		# INS-2.5 场外炮兵：炮台不在盘上，统一从地图左侧边缘的炮兵阵地开火。
+		# 场外炮兵：炮台不在盘上，统一从地图左侧边缘的炮兵阵地开火。
 		var osc := _add_scene("offmap_arty", {"hx": target, "uid": uid, "payload": payload,
 			"group": str(payload.get("group", "")), "side": str(payload.get("side", ""))})
 		if not _pending_elim.is_empty():
@@ -921,7 +921,7 @@ func _draw_fire(s: Dictionary, t: float) -> void:
 	_flash_rect(C + shake, r * 1.35, flash_t * 0.5)
 
 
-# ---------------------------------------------------------------- 场景 04b INS 场外炮兵阵地（地图左缘三炮群射）
+# ---------------------------------------------------------------- 场景 04b 场外炮兵阵地（地图左缘三炮群射）
 ## 炮组固定贴在地图贴图的左侧边缘；同格同时有 N 个离图炮兵单位开火时，按 id 排成 N 个三炮炮组。
 func _offmap_lane_info(s: Dictionary) -> Vector2i:
 	var hx := str(s.get("hx", ""))
@@ -1090,7 +1090,7 @@ func _draw_arty(s: Dictionary, t: float) -> void:
 		_flash_rect(C, r * 1.35, exp(-ia * 12.0) * 0.55)
 
 
-# ---------------------------------------------------------------- 场景 10 ROS 火箭炮齐射（6 发）
+# ---------------------------------------------------------------- 场景 10 火箭炮齐射（6 发）
 func _draw_rocket(s: Dictionary, t: float) -> void:
 	var hx := str(s.get("hx", ""))
 	if not board.state.hexes.has(hx):
@@ -1429,7 +1429,7 @@ func _draw_advance(s: Dictionary, t: float) -> void:
 				k * (0.9 if heavy else 0.62), 0.85, 10, 0.85)
 
 
-# ---------------------------------------------------------------- 场景 20 FJ 舰炮齐射
+# ---------------------------------------------------------------- 场景 20 舰炮齐射
 func _draw_shipgun(s: Dictionary, t: float) -> void:
 	var hx := str(s.get("hx", ""))
 	if not board.state.hexes.has(hx):

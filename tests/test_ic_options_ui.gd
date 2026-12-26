@@ -4,7 +4,7 @@ extends SceneTree
 ##  - 底栏「作品选项」按钮只在带选项钩子的作品（IC profile）出现；
 ##  - 点开 → 9.1 历史 POMCUS 开关按钮在「关 ↔ 开」之间切换 profile.pomcus_enabled；
 ##  - 2.3b 候选逐枚列在窗里，点按钮在「进盒 ↔ 普通增援」之间切换 profile.special_choice；
-##  - 非 IC 作品（FJ）不出现该按钮、窗也不显。
+##  - 仅含 IC 一本，不再有「非 IC 作品不出现按钮」的跨作品用例。
 ##  - review 修正：撤回不回滚选项；1945（无站点）禁用 9.1；已到达候选置灰；
 ##    PVE 过滤对手方候选；联机客席无入口；选项窗与回合援军窗互斥；标题通用。
 ## 运行：godot --headless --path . --script tests/test_ic_options_ui.gd
@@ -164,19 +164,10 @@ func _run() -> void:
 	check_true("overlap: track window is shown", app.track_window.visible)
 	app.track_window.visible = false
 
-	# 非 IC 作品（FJ）：按钮不显、窗不显
+	# review P3-1：1945 剧本（10.1）无 POMCUS 站点 → 9.1 按钮禁用、点了也不生效
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
-	var app2 = await _boot(packed, "fallschirmjaeger", "")
-	check_true("FJ: '作品选项' button stays hidden", app2.ic_opt_btn != null and not app2.ic_opt_btn.visible)
-	check_true("FJ: options window stays hidden", not app2.ic_opt_window.visible)
-	check_true("FJ: _ic_opt_mod() is null", app2._ic_opt_mod() == null)
-	root.remove_child(app2)
-	app2.queue_free()
-	await process_frame
-
-	# review P3-1：1945 剧本（10.1）无 POMCUS 站点 → 9.1 按钮禁用、点了也不生效
 	var app3 = await _boot(packed, "iron-curtain", "10.1")
 	var prof3 = app3.state.profile
 	check("1945: pomcus_available() is false", prof3.pomcus_available(), false)

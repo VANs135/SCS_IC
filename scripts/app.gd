@@ -1,6 +1,6 @@
 extends Control
 
-## SCS: Rostov '41 — landscape shell.
+## SCS: landscape shell.
 ## Full-bleed map with a compact top status strip, a bottom command strip and a
 ## contextual stack panel on the left. The old fixed right column is gone.
 
@@ -37,7 +37,7 @@ var _hex_tip_until := 0
 var _staff_orders := StaffOrders.new()
 ## 炮击窗里的空军按“一枚空袭标记一项”列出来，和炮兵一起多选：
 ## 正牌 `air_strike#r1`、`air_strike#r2`…，拆分子 `air_strike#b1`…（1.9b 只出现在
-## 有拆分机制的作品；INS 的 1.11 没有拆分子）。旧值 `air_strike` 仍算正牌第 1 枚。
+## 有拆分机制的作品才有拆分子）。旧值 `air_strike` 仍算正牌第 1 枚。
 const BARRAGE_AIR := "air_strike"
 # 06/08 两张战斗卡共用：中上、同宽，左边留给战果/撤退/推进窗。
 const COMBAT_CARD_W := 272.0
@@ -386,7 +386,7 @@ var selected_units: Array = []
 var stack_all: Array = []
 var selected_unit := ""
 var stack_expanded := false
-## 道路行军/移动阶段点字母入场区（INS 印图 A–L）的堆叠：这里不是普通堆叠，
+## 道路行军/移动阶段点字母入场区的堆叠：这里不是普通堆叠，
 ## 左侧按“入场单位窗口”列全堆，默认一个都不选；道路行军一次只挑一枚，
 ## 移动阶段可自己多选后整批移动。入场是挑选单位，不是整堆全选后逐个去掉。
 ## 地图上的普通堆叠窗不变。
@@ -957,7 +957,7 @@ func _build_top_bar() -> void:
 	air_marks = air_h
 
 	# 1.8b 弹药池：德军一个池、盟军三个空降师池（XXX Corps 无限）。
-	# 罗斯托夫没有弹药池，初始为空，整枚芯片隐藏。
+	# 没有弹药池的作品初始为空，整枚芯片隐藏。
 	var ammo := PanelContainer.new()
 	ammo.custom_minimum_size = Vector2(8, 24)
 	var msb := StyleBoxFlat.new()
@@ -1288,7 +1288,7 @@ func _staff_auto_pause(token: int) -> bool:
 
 
 ## 增援阶段的非地面收尾：空袭拆分默认不拆（合法选择），补充兵交给
-## AFB 作品层既有的自动落地路径。完成/受阻都用字典返回，避免空转。
+## 作品层既有的自动落地路径。完成/受阻都用字典返回，避免空转。
 func _staff_auto_settle_reinforcement(side: String) -> Dictionary:
 	if state == null or state.phase != GameState.Phase.REINFORCEMENT:
 		return {"acted": false, "blocked": ""}
@@ -2597,7 +2597,7 @@ func _maybe_ai_bridge() -> void:
 	# 联机 PVE 的 AI 方爆桥由裁判代答（Flow.K_BRIDGE），本机不代打。
 	if state == null or not _is_pve() or _is_net():
 		return
-	# 3.2：爆桥决定方由作品回答（INS 是德军）；玩家指挥该方时窗口留给他。
+	# 3.2：爆桥决定方由作品回答；玩家指挥该方时窗口留给他。
 	var blast_side := str(state.profile.bridge_blast_side()) if state.profile != null else ""
 	if blast_side == "" or _viewer_side() == blast_side:
 		return
@@ -3727,7 +3727,7 @@ func _reinf_decide(index: int, action: String) -> void:
 		_ai_turn()
 
 
-## 模式提示条（指定空袭 / 待结算炮击）统一贴左下角，四作同一口径。
+## 模式提示条（指定空袭 / 待结算炮击）统一贴左下角，各作品同一口径。
 func _mode_banner_pos() -> Vector2:
 	return Vector2(10.0, maxf(52.0, get_viewport_rect().size.y - 46.0))
 
@@ -3967,8 +3967,8 @@ func _fill_weather() -> void:
 		weather_body.add_child(l)
 
 
-## 只有罗斯托夫 41 有会变的天气；其余三作天气恒为 Clear，顶栏改为作品时钟
-## （AFB 6 日/回合、FJ 昼间/夜间、INS 上午/下午），不把“晴”当成有效信息。
+## 有会变的天气的作品照常显示天气；天气恒为 Clear 的作品，顶栏改为作品时钟
+## （如按日、按昼夜或按上/下午推进），不把“晴”当成有效信息。
 func _is_weather_work() -> bool:
 	return state != null and state.profile != null and state.profile.has_weather()
 
@@ -4528,7 +4528,7 @@ func _fill_crt(grid: GridContainer, spans: Array, roll: int) -> void:
 			grid.add_child(_crt_cell("", 6, 10.0))
 		for i in n:
 			grid.add_child(_crt_cell("", 9, 12.0))
-	# INS 的结果串是 A1D1 / D1r2d1 这种 5-6 位，8 列排下来会溢出，按最长串降一号字。
+	# 结果串是 A1D1 / D1r2d1 这种 5-6 位，8 列排下来会溢出，按最长串降一号字。
 	var longest := 0
 	for span in spans:
 		longest = maxi(longest, str((span as Dictionary)["result"]).length())
@@ -4608,7 +4608,7 @@ func _shift_text(shift: int) -> String:
 
 
 ## 结果串翻成人话：A1 → 攻方损 1；D1r2 → 守方损 1 · 退 2；
-## INS 可用 A1D1（双方都翻）或 D1r2d1（城市替代结果），统一交给规则层解析。
+## 结果串可用 A1D1（双方都翻）或 D1r2d1（城市替代结果），统一交给规则层解析。
 func _result_hint(res: String, alternate: bool = false) -> String:
 	if res == "" or res == "-":
 		return "无损失"
@@ -4949,7 +4949,7 @@ func _load_texture(path: String, max_dim: int = 0) -> Texture2D:
 ## 双方的飞机标记贴图：德军 GR_AIR、苏军 SU_AIR，放在 assets/markers。
 func _load_air_markers() -> Dictionary:
 	# 每部作品的空军标记都从自己的 data/works/<work>/markers.json 取；
-	# 没有这张表（罗斯托夫等早期作品）才退回 assets/markers 里的旧图。
+	# 没有这张表才退回 assets/markers 里的旧图。
 	var out := {}
 	var cfg := {}
 	if state != null and state.profile != null:
@@ -5073,7 +5073,7 @@ func _load_status_markers() -> Dictionary:
 	return textures
 
 
-## 天气 chip 的原版标记图：Rostov 素材里的 Clear / Freeze / Mud（75×75）。
+## 天气 chip 的原版标记图：天气素材里的 Clear / Freeze / Mud（75×75）。
 ## 原模块三张图同像素（状态字是文字层），这里保留云/闪电/浮雕底图，
 ## 只重写红条上的 Clear/Freeze/Mud，保证三种天气在界面上真正可分。
 ## 贴图优先，缺失时退回 `_weather_icon()` 的文本符号。
@@ -5859,7 +5859,7 @@ func _on_air_chip_input(event: InputEvent) -> void:
 		if _air_mode:
 			_exit_air_mode()
 			return
-		# AFB 1.9b：增援阶段没有目标可点，空军按钮直接开同一张“可用空军”窗拆分。
+		# 1.9b：增援阶段没有目标可点，空军按钮直接开同一张“可用空军”窗拆分。
 		if _air_split_pending_side() != "":
 			_toggle_air_split_window()
 			return
@@ -5879,7 +5879,7 @@ func _air_side() -> String:
 		var locked := str(_net_interrupt.get("side", ""))
 		return locked if _is_human_side(locked) else ""
 	var active := str(state.active_side)
-	# 作品把行动方炮击阶段的空军并进炮击窗时（INS 1.11 / ROS 1.6e），
+	# 作品把行动方炮击阶段的空军并进炮击窗时，
 	# 顶栏留给德军这类插入方，不能因为行动方还有空袭余量就占掉插入入口。
 	var active_merged := _air_goes_with_barrage(active)
 	if not active_merged and _is_human_side(active) and state.air_remaining(active) > 0 \
@@ -5930,7 +5930,7 @@ func _air_phase_hint(side: String) -> String:
 	return "/".join(names)
 
 
-## AFB 1.9b：增援阶段的空军入口不是“点目标格”，而是先点顶栏空军按钮，
+## 1.9b：增援阶段的空军入口不是“点目标格”，而是先点顶栏空军按钮，
 ## 打开拆分窗决定这一回合拆几枚正牌。返回还有拆分待决定的行动方，否则空串。
 func _air_split_pending_side() -> String:
 	if state == null or state.profile == null or state.phase_key() != "reinforcement" \
@@ -6144,7 +6144,7 @@ func _movement_group(uid: String) -> String:
 	return state.profile.movement_group(state, uid)
 
 
-## 载具整组移动的领队（FJ：卡车；普通单位就是自己）。
+## 载具整组移动的领队（如卡车；普通单位就是自己）。
 func _movement_lead(uid: String) -> String:
 	if uid == "" or not _is_move_phase() or state.profile == null \
 			or not state.profile.has_method("movement_lead"):
@@ -6181,7 +6181,7 @@ func _selected_move_ids() -> Array:
 	return leads if not leads.is_empty() else ids
 
 
-## 整组一起选/一起放：FJ 卡车与乘员。
+## 整组一起选/一起放：卡车与乘员。
 func _movement_bundle(uid: String) -> Array:
 	if uid == "" or not _is_move_phase() or state.profile == null \
 			or not state.profile.has_method("movement_bundle"):
@@ -6378,7 +6378,7 @@ func _barrage_pick_cap() -> int:
 	return maxi(1, mini(cap, maxi(1, barrage_candidates.size())))
 
 
-## 这一格可以并进炮击窗的空军项：INS 1.11 的空袭就是黄圈炮击，和炮兵同一阶段、
+## 这一格可以并进炮击窗的空军项：空袭按黄圈炮击结算，和炮兵同一阶段、
 ## 同一结算顺序；一枚空袭标记算一项，所以这里按剩余枚数一项一项列出来。
 func _barrage_air_options(hx: String) -> Array:
 	var out: Array = []
@@ -7103,7 +7103,7 @@ func _exploit_ready_hexes() -> Array:
 	var out: Array = []
 	if state == null or state.phase != GameState.Phase.EXPLOITATION:
 		return out
-	# ROS 1.8 / 通规：天气禁止进击时，整阶段没有绿范围，也不该亮黄点。
+	# 通规：天气禁止进击时，整阶段没有绿范围，也不该亮黄点。
 	if state.profile != null and not state.profile.exploitation_allowed(state.weather):
 		return out
 	for uid in state.unit_state:
@@ -7887,7 +7887,7 @@ func _engineer_self_full_pairs(hx: String) -> Array:
 ## 可选作业边：渡口/桥都要求贴着的这条边是海线且还没有作业。被海线整格围住的
 ## 水面（Enclosed）架桥时按 1.15c 走「一对相对海线」，等于把整格接成 Full Hex Bridge。
 func _engineer_candidates(uid: String, kind: String) -> Array:
-	# 作品层可以先给候选格边（FJ 2.9 运河桥）；没有就退回 SCS 1.15 海线桥/渡口。
+	# 作品层可以先给候选格边；没有就退回 SCS 1.15 海线桥/渡口。
 	if state.profile != null and state.profile.has_method("engineer_candidates"):
 		var work_cands: Array = state.profile.engineer_candidates(state, uid, kind)
 		if not work_cands.is_empty():
@@ -7984,7 +7984,7 @@ func _engineer_click(hx: String) -> void:
 		_refresh()
 		return
 	var spans: Array = cand.get("spans", [])
-	# 作品层自己的工兵作业（FJ 2.9 运河桥）先执行；通规 1.15 的渡口/架桥
+	# 作品层自己的工兵作业先执行；通规 1.15 的渡口/架桥
 	# 仍走下面的核心分支，保留单机的掷骰结算卡和提示。
 	if state.profile != null and state.profile.has_method("engineer_apply") \
 			and kind not in ["ferry", "setup_ferry", "ferry_down", "bridge"]:
@@ -8582,7 +8582,7 @@ func _refresh() -> void:
 		entry_pick_open = false
 		entry_single_pick = false
 	# 只有影响 ZOC 的单位位置/掉步/DG/OOS 真的变了才清缓存；状态没变时
-	# 保留 ZOC/补给缓存，避免每次点击都重算 INS 全图。
+	# 保留 ZOC/补给缓存，避免每次点击都重算全图。
 	state.sync_zoc_cache_for_repaint()
 	# 1.6b/1.6e：已宣布未结算的炮击由裁判锁定名单。行动方席位把面板同步成
 	# 待结算状态；对手席位不显示炮击面板，只看待结算横幅与空军栏入口。
@@ -8699,7 +8699,7 @@ func _refresh() -> void:
 			and _net_interrupt.is_empty() and not _net_pending_barrage_mine()
 		mode_banner.visible = _air_mode or pending_banner
 		if _air_mode:
-			# 四作统一口径：模式提示条贴屏幕左下角，不压地图中部。
+			# 统一口径：模式提示条贴屏幕左下角，不压地图中部。
 			mode_banner.position = _mode_banner_pos()
 			mode_banner.size = Vector2(88, 26)
 			mode_banner_label.text = "指定空袭"
@@ -8846,7 +8846,7 @@ func _refresh() -> void:
 			and (_peek_hex != "" or not _panel_blocked()):
 		panel.visible = true
 		panel.position = _stack_panel_position()
-		# FJ：卡车/乘客/黄金并进一个移动组，堆叠窗只留主图这一行；
+		# 卡车/乘客/黄金并进一个移动组，堆叠窗只留主图这一行；
 		# stack_all / selected_units 仍是全组，盘面高亮和移动不能少人。
 		var shown_rows: Array = []
 		if selected_stacks.size() <= 1 and state.profile != null \
@@ -11034,7 +11034,7 @@ func _net_interrupt_blocks() -> bool:
 	return me != "" and str(_net_interrupt.get("side", "")) != me
 
 
-## 1.6b：只有“需要先宣布再结算”且有插入方的作品（罗斯托夫）才走两段炮击；
+## 1.6b：只有“需要先宣布再结算”且有插入方的作品才走两段炮击；
 ## 其他作品保持原来的原子 barrage 命令，不额外添一步确认。
 func _net_barrage_window() -> bool:
 	if not _is_net() or state == null or state.profile == null:

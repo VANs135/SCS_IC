@@ -6,7 +6,7 @@ const Proto = preload("res://scripts/net/protocol.gd")
 ## 把 GameState 里散落的待选事项收成一份「谁选、能选什么、选完怎么继续」的描述。
 ##
 ## 独立于菜单、弹窗和场景树：裁判（MatchSession）只认这里的 kind/owner/options，
-## 客户端按同一份描述画窗。首版覆盖罗斯托夫 2.2 实际会产出的待选：
+## 客户端按同一份描述画窗。首版覆盖实际会产出的待选：
 ##   战斗减损/撤退落点/撤退折损/推进、超堆叠、爆桥、增援取舍、炮击减损。
 ##
 ## 关键口径（方案 6.3）：行动方与选择方不是一回事。战斗仍属进攻方时，
@@ -293,8 +293,8 @@ static func _overstack_decision(state, entry: Dictionary, side: String) -> Dicti
 
 
 static func _bridge_decision(state, b: Dictionary) -> Dictionary:
-	# 桥数据是否带 side 由作品决定：INS 3.2 的桥只记桥面，不记决定方，
-	# 决定方住在 profile.bridge_blast_side()（德军）。联机待选必须落到真席位，
+	# 桥数据是否带 side 由作品决定：有的桥只记桥面，不记决定方，
+	# 决定方住在 profile.bridge_blast_side()。联机待选必须落到真席位，
 	# 否则 owner 为空时任何答复都会被判 NOT_JOINED，整局卡死。
 	var owner := str(b.get("side", ""))
 	if owner == "" and state != null and state.profile != null \

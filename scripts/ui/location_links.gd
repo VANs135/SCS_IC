@@ -204,7 +204,7 @@ static func _linkable_unit_name(key: String) -> bool:
 		var c := key.unicode_at(i)
 		if (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c >= 128:
 			return true
-	# FJ 等作品有 “2-3_39” 这类带下划线的纯数字番号：结构足够独特可安全链接，单个数字不链。
+	# 有的作品有 “2-3_39” 这类带下划线的纯数字番号：结构足够独特可安全链接，单个数字不链。
 	return key.contains("_")
 
 

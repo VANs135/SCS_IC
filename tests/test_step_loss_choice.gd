@@ -119,7 +119,7 @@ func _init() -> void:
 	var choice2: Dictionary = kill2.get("choice", {})
 	check("multi-target kill suspends", not choice2.is_empty(), true)
 	check("75/88 keeps firing chooser", str(choice2.get("chooser", "")), "firing")
-	# ROS 1.6b：德军可打断苏军阶段放空袭，pending 必须记住真正的开火方。
+	# 1.6b：非行动方可打断行动阶段放空袭，pending 必须记住真正的开火方。
 	check("firing chooser keeps the firing side", str(choice2.get("side", "")), "axis")
 
 	print("FAILS=", fails)

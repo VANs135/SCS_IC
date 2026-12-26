@@ -24,7 +24,7 @@ func _run() -> void:
 
 
 ## 返回 [workId, 数据目录名]：包名按 work.json 的 workId（= 运行时 profile.work_id），
-## 单位表按目录名（两者不一定相同，例如 it-never-snows 在 ins/ 下）。
+## 单位表按目录名（两者不一定相同，包名以 work.json 的 workId 为准）。
 func _works() -> Array:
 	var out: Array = []
 	var dir := DirAccess.open(WORKS_ROOT)

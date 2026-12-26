@@ -311,7 +311,7 @@ func _evaluate_plan(plan: Dictionary) -> void:
 	if not met and int(plan.get("latest_turn", 0)) > 0 and int(state.turn) > int(plan.get("latest_turn", 0)):
 		feasible = false
 		failed.append("已过最晚时点（第 %d 回合）" % int(plan.get("latest_turn", 0)))
-	# 仅接受剧本显式声明的无损约束。INS 5.12 的两档目标都使用同一损失上限。
+	# 仅接受剧本显式声明的无损约束。同剧本的多档目标共用同一损失上限。
 	if bool(plan.get("no_losses", false)):
 		var loss := _loss_for_plan(plan)
 		if loss > 0:
@@ -470,8 +470,8 @@ func _scan_emergency(opp: Array) -> void:
 							if not emergency_hexes.has(str(hx)):
 								emergency_hexes.append(str(hx))
 		elif pid == "two_airfields" and str(plan.get("owner", "")) != side:
-			# FJ 5.2 荷军防守：对方机场有效性变化由 evaluator 的路径权重处理；
-			# 若有荷军 AA 覆盖削弱，保持常规权重。
+			# 机场/目标有效性变化由 evaluator 的路径权重处理；
+			# 若有防空覆盖削弱，保持常规权重。
 			pass
 
 
@@ -611,7 +611,7 @@ func _is_holdable(path: Dictionary) -> bool:
 func _add_goal(path: Dictionary, w: float) -> void:
 	if w <= 0.0:
 		return
-	# FJ 5.2：机场仍在荷军防空射程内时不能直接算控制，先压低抢机场权重，
+	# 机场仍在敌防空射程内时不能直接算控制，先压低抢机场权重，
 	# 让解除防空/第三机场/另一胜法（政治目标）参与比较。
 	if str(path.get("kind", "")) == "airfield":
 		var blockers = path.get("aa_blockers", [])

@@ -1,7 +1,7 @@
 class_name HexGrid
 extends RefCounted
 
-## Flat-top, odd-q offset hex geometry for the Rostov map.
+## Flat-top, odd-q offset hex geometry for the map grid.
 ## Column numbers grow to the right, row numbers grow upward (row 35 is the top).
 ## Odd columns are shifted up by half a row relative to even columns.
 
@@ -11,7 +11,7 @@ const OPPOSITE := {"N": "S", "S": "N", "NE": "SW", "SW": "NE", "NW": "SE", "SE":
 ## A map database may key hexes by a sheet-qualified id (`A.47.14`,
 ## `E_Top.1.35`) and carry its own neighbour table. When `configure()` has
 ## loaded such a map, neighbour/direction answers come from that table instead
-## of the single-sheet formula; Rostov keeps using the formula.
+## of the single-sheet formula; maps without a table keep using the formula.
 static var _map_hexes: Dictionary = {}
 static var _map_nb: Dictionary = {}
 static var _map_r := 59.7

@@ -67,8 +67,8 @@ pwsh -File tools\check-master-discipline.ps1
 pwsh -File tools\check-series-provenance.ps1
 ```
 
-- IC 用例（`test_ic_*`）：work / airwar / ai_airwar / entry / landings / special_munitions / runup / options_ui / reinf_window / window_fit 及对应界面用例。
-- 通用 L1 用例只留了不依赖四作夹具的那些；四作夹具的旧用例留在 `E:\Project_SCS\SCS` 那个程序里。
+- IC 用例（`test_ic_*`）：work / crt / airwar / airwar_ui / ai_airwar / entry / landings / special_munitions / runup / runup_ui / options_ui / reinf_window / reinf_window_ui / window_fit / staff_portrait / home_side / odds_rank / map_tracks / map_col0 / battle_fx / residue（battle_fx / residue / home_side 守四作残壳不回潮与主菜单纯 IC 化）。
+- 通用 L1 用例只留了不依赖四作夹具的那些；四作残壳已清（程序内只剩 SCS 1.8 通规 + 铁幕一本），四作夹具的旧用例留在 `E:\Project_SCS\SCS` 那个程序里。
 
 ## IC 文本
 

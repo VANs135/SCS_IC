@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## 只读 GameState 与作品简报 profile.ai_brief(state, side)：不结算、不改状态、
 ## 不掷骰子、不消耗 state.rng。所有缓存按 state.state_revision（外加回合号）
-## 失效，大图（INS 全图 11006 格）一次重建只做 O(敌我单位 × 6) 的邻格统计。
+## 失效，万格大图一次重建只做 O(敌我单位 × 6) 的邻格统计。
 ##
 ## 评估项：
 ##   - 目标价值：作品简报 targets（控制格/桥/VP 点）+ 在场敌军位置
@@ -186,7 +186,7 @@ func _fallback_targets() -> Array:
 				if state.hexes.has(hx):
 					out.append({"hex": str(hx), "weight": w})
 	if out.is_empty() and state.profile != null and state.profile.has_method("vp_map_hexes"):
-		# 作品自己摊平的胜利点图（INS 的 control_ring/control_hexes）；纯通用钩子探测。
+		# 作品自己摊平的胜利点图（control_ring/control_hexes）；纯通用钩子探测。
 		for hx in state.profile.vp_map_hexes(state):
 			if state.hexes.has(str(hx)):
 				out.append({"hex": str(hx), "weight": 1.0})
@@ -477,7 +477,7 @@ func current_band() -> String:
 	return ""
 
 
-## 有代价增援（FJ 5.2/5.3、INS 5.11）：扣分后掉档就放弃；不掉档才投入。
+## 有代价增援（optional + vpCost）：扣分后掉档就放弃；不掉档才投入。
 ## 返回 {accept, reason}，供 TacticalAI 的增援步骤记录与决定。
 func optional_reinforcement_decision(group: Dictionary) -> Dictionary:
 	ensure()

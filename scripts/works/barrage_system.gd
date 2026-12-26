@@ -141,7 +141,7 @@ func artillery_cap_for(side: String) -> int:
 
 
 ## 1.9b breakdowns: a work declares how many breakdown counters it may create
-## per turn (AFB: 6 German / 4 Soviet).  Base 0 = the work has no breakdowns.
+## per turn (work-specific counts).  Base 0 = the work has no breakdowns.
 func air_breakdown_limit(state, side: String) -> int:
 	var p = state.profile
 	if p == null or not p.has_method("air_breakdown_limit"):
@@ -556,7 +556,7 @@ func resolve_air_strike(state, side: String, target_hx: String) -> Dictionary:
 	return out
 
 
-## 离图炮兵（INS-2.5）沿用同一套 DG / 减损 / Kill Roll，把三步开成公开方法，
+## 离图炮兵沿用同一套 DG / 减损 / Kill Roll，把三步开成公开方法，
 ## 免得两处各写一份结果结算。
 func apply_dg(state, hx: String, side: String) -> void:
 	_apply_dg(state, hx, side)
@@ -631,7 +631,7 @@ func _resolve_kill(state, hx: String, rule: Dictionary, label: String,
 	return out
 
 
-## AFB 1.9a: after a successful DG, each unit in the target hex rolls its own
+## 1.9a: after a successful DG, each unit in the target hex rolls its own
 ## Kill Roll.  A hit costs that specific unit one step; one-step units are
 ## eliminated.  No owner-selection is involved because the rolling unit is fixed.
 func _resolve_air_kill_per_unit(state, hx: String, rule: Dictionary, label: String,
@@ -673,7 +673,7 @@ func begin_step_loss(state, hx: String, chooser: String = "target",
 		"label": label,
 		"candidates": candidates.duplicate(),
 	}
-	# ROS 1.6b：德军空袭可以打断苏军阶段，此时 firing 方不是 active_side。
+	# 1.6b：一方空袭可以打断对方阶段，此时 firing 方不是 active_side。
 	# 记录真正的开火方，盘面/联机才能把「射击方选」交给正确的人。
 	if chooser == "firing":
 		pending["side"] = firing_side

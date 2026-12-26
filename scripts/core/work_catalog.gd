@@ -124,7 +124,7 @@ static func scenario(profile: WorkProfile, sid: String) -> Dictionary:
 		vp_total += int(loc.get("vp", 0))
 	var raw_thresholds = victory.get("thresholds", [])
 	var bands: Array = threshold_bands(raw_thresholds if raw_thresholds is Array else [])
-	# 没有 VP 地点表的剧本，用 objectives 的中文标签说明胜负条件（INS 5.5–5.12）。
+	# 没有 VP 地点表的剧本，用 objectives 的中文标签说明胜负条件。
 	var victory_objectives: Array = []
 	for ob in victory.get("objectives", []):
 		if ob is Dictionary and str(ob.get("label", "")) != "":
@@ -160,8 +160,8 @@ static func scenario(profile: WorkProfile, sid: String) -> Dictionary:
 		# 5.1–5.4 只写「Use main Victory Conditions, 4.0.」；剧本页要看得到
 		# 4.0 的实际胜负条件，所以数据层用 victoryBriefing 落中文摘要。
 		"victorySummary": str(victory.get("briefing", d.get("victoryBriefing", ""))),
-		# 有的作品把胜利条件写成原文：INS 5.1–5.4 是字符串数组
-		# （Use main Victory Conditions, 4.0.），5.5–5.12 是 victory.text。
+		# 有的作品把胜利条件写成原文：可能是字符串数组
+		# （如 Use main Victory Conditions），也可能是 victory.text。
 		# 没有 targets 时，剧本页用这段填右侧，不留空表。
 		"victoryText": _victory_text(d.get("victory")),
 		"victoryObjectives": victory_objectives,
@@ -176,7 +176,7 @@ const OPEN_HIGH := 999
 
 ## 把剧本的阈值/档位整理成显示用区间：
 ## - 显式 min/max 保留真实边界，去掉 ±999 这类「无上限/无下限」占位；
-## - 只有上限的累计表（如罗斯托夫、INS 5.11）按上一档 max+1 补出下限；
+## - 只有上限的累计表按上一档 max+1 补出下限；
 ## - 结果里不再出现 999，UI 只画 ≤N / ≥N / a–b。
 static func threshold_bands(raw: Array) -> Array:
 	var dicts: Array = []

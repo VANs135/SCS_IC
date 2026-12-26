@@ -47,7 +47,7 @@ func _run() -> void:
 	app._cd = {"target": str(st.unit_state[uids[0]]["hex"])}
 
 	# 选择撤退落点窗：六处堆叠、每处六枚算子。
-	app.choice_title.text = "选择撤退 · 盟军"
+	app.choice_title.text = "选择撤退 · 北约"
 	app.choice_sub.visible = true
 	app.choice_sub.text = "撤退 1 格"
 	app.choice_alt.visible = true
@@ -66,13 +66,13 @@ func _run() -> void:
 		app.choice_ok.get_global_rect().end.y <= 414.0, true)
 
 	# 指派撤退折损窗：同样六处堆叠、每处六枚算子。
-	app.choice_title.text = "盟军 · 指派撤退折损"
+	app.choice_title.text = "北约 · 指派撤退折损"
 	app.choice_sub.visible = true
 	app.choice_sub.text = "9.0b/9.0d：退不动或进入 EZOC 的每一格由拥有者指定承担单位"
 	app.choice_alt.visible = false
 	app.choice_ok.text = "确认"
 	app.choice_note.visible = true
-	app.choice_note.text = "盟军 · 每格 1 点"
+	app.choice_note.text = "北约 · 每格 1 点"
 	app._clear_list()
 	for i in 6:
 		app._retloss_group_row("ABCDEF"[i], uids.slice(i * 6, i * 6 + 6))
@@ -84,7 +84,7 @@ func _run() -> void:
 		app.choice_ok.get_global_rect().end.y <= 414.0, true)
 
 	# 战后推进窗：六处堆叠各出一枚算子，窗口与确认键同样必须在 414 屏内。
-	app.choice_title.text = "战后推进 · 盟军"
+	app.choice_title.text = "战后推进 · 北约"
 	app.choice_sub.visible = false
 	app.choice_alt.visible = false
 	app.choice_ok.text = "确认推进"

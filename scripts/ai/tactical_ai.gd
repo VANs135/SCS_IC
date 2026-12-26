@@ -233,7 +233,7 @@ func _step_move() -> bool:
 		# 战役计划层预留：已达成目标的守备单位留在原地（超堆叠疏散/断补回网例外）。
 		if not scoped and planner != null and planner.is_reserved(uid) and not disperse and not escape_oos:
 			continue
-		# 整桥/跨格桥判控制要求“跨过整座桥”（FJ 4.0a）：途径带 route 的
+		# 整桥/跨格桥判控制要求“跨过整座桥”：途径带 route 的
 		# 未达成胜利路径时，踩在桥面上就向另一端穿过去，而不是停在桥中。
 		if not disperse and not escape_oos and evaluator != null:
 			var cross_goal := ""
@@ -559,7 +559,7 @@ func combat_choice() -> Dictionary:
 		var tw_c: float = evaluator.target_weight(h)
 		var blk: float = evaluator.blocker_score(h)
 		var is_blocker: bool = blk > 0.5
-		# 非目标格的低 odds 进攻只会白送步数：FJ 1:1 列在低骰仍是 A2，
+		# 非目标格的低 odds 进攻只会白送步数：1:1 列在低骰仍是 A2，
 		# 目标格（桥头/胜利路径/拦路敌）才允许 1:1 强攻，其余至少 2:1。
 		if tw_c <= 0.0 and not is_blocker and rank < 3:
 			continue

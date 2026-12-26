@@ -3,7 +3,7 @@ extends PanelContainer
 
 ## 当前作品各方的状态标记贴图（status[side][tag]，目前用于 DG）。
 var status_marker_textures: Dictionary = {}
-## FJ 装载/携带时贴在主算子上的缩略图列表：uid -> [{uid, anchor}]。
+## 装载/携带时贴在主算子上的缩略图列表：uid -> [{uid, anchor}]。
 var carried_badges: Dictionary = {}
 
 
@@ -34,7 +34,7 @@ var selected_hex := ""
 var selected_units: Array = []
 ## 这一格里真正「选中」的单位：其余是玩家剔出或本阶段已行动完的，贴图置灰。
 var active_units: Array = []
-## 作品层给出的可见行：FJ 的卡车/乘客/黄金并进一组后只留主图这一行。
+## 作品层给出的可见行：卡车/乘客/黄金并进一组后只留主图这一行。
 var display_units: Array = []
 ## 本阶段规则上不能行动的单位：uid -> 拦截原因。贴图压暗且不可点选。
 var blocked_units: Dictionary = {}
@@ -310,7 +310,7 @@ func _mark_status(host: Control, uid: String, mark_size: float, inset: float = 0
 	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-## FJ 装载/携带缩略：贴在堆叠栏主算子右下角，最多 3 枚；与盘面缩略一致。
+## 装载/携带缩略：贴在堆叠栏主算子右下角，最多 3 枚；与盘面缩略一致。
 func _mark_carried(host: Control, uid: String, host_size: float, inset: float = 1.0) -> void:
 	if state == null or host == null or carried_badges.is_empty():
 		return

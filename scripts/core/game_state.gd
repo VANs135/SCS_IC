@@ -105,7 +105,7 @@ var overrun_units: Dictionary = {}    # uid -> true this phase（6.1b：参战�
 ## SCS 7.2d：每方战斗阶段每格只被攻击一次。记在格上而不是守军身上 ——
 ## 守军撤退或被消灭后，后续撤进该格的单位不替它防守，但这一格本身仍然算打过了。
 var defended_hexes: Dictionary = {}   # hex -> true this combat phase
-## INS 1.14: 每条渡口每回合最多 4 个单位过河（双向合计）；
+## 渡口容量：每条渡口每回合最多 4 个单位过河（双向合计）；
 ## 键为 "side|ferry_key"，地图渡口与各工兵渡口分别计数。
 var ferry_crossings: Dictionary = {}
 ## SCS 4.0a：超堆叠要消灭哪几个由拥有者自选。没有拿到选择时只登记待选，
@@ -197,7 +197,7 @@ var ammo_rng := RandomNumberGenerator.new()
 ## 上一次按剧本给弹药补点是在第几回合（旧档兼容；新逻辑按 ammo_replenish_by_side 记）。
 var ammo_replenish_turn: int = 0
 ## 按方记录「本回合弹药已发过」：side -> turn。两侧可能同回合各自补点
-## （INS 5.6 盟军 +1、德军 +2），单值记不住，故按方分开。
+## （不同方补点数可不同），单值记不住，故按方分开。
 var ammo_replenish_by_side: Dictionary = {}
 ## 上一条命令：最后一次先手骰的点数（日志/测试用）。
 var last_initiative: Dictionary = {}
@@ -353,7 +353,7 @@ func _build_grid_cache() -> void:
 		var k := str(hx)
 		var nbs: Array = []
 		var dmap := {}
-		# 地图自带邻接表（INS 11006 格）时直接按方向下标读取，省掉 6 次坐标解析/字符串拼接。
+		# 地图自带邻接表时直接按方向下标读取，省掉 6 次坐标解析/字符串拼接。
 		var raw: Array = HexGridScript.raw_neighbors(k)
 		if not raw.is_empty():
 			for i in 6:
@@ -379,13 +379,13 @@ func _build_grid_cache() -> void:
 ##   也可用 `northEdge.edgeHexes` 显式列出可撤出的北缘边格（5.12 用，
 ##   只允许 XXX Corps 边界内、且排除边界线所在格 E_Bot.62.16）。
 ##
-## INS 印面的坐标约定是「北 = col 增大」，不是图像的向上：
+## 印面的坐标约定是「北 = col 增大」，不是图像的向上：
 ## 印面行号沿 stitched 图幅的列方向排（col 1 在南、col 62 在北），
 ## 证据是 5.10/5.11 的 playingArea 原文（"south of 42.xx" 指 col ≤ 42）
 ## 与入场区 A（盟军南缘）落在 E_Bot.1.13（col 1）。所以北邻是 nb 的
 ## NE/SE 两槽，虚拟格补在格的东侧（cx + dx，cy ∓ dy/2）。
 ## 北缘的判定按战场范围：范围内、北邻落在范围外的格才算图边；
-## 再用 profile.exit_edge_allowed(hx) 过滤（INS 5.11/5.12 按 2.2 限 XXX Corps 边界内）：
+## 再用 profile.exit_edge_allowed(hx) 过滤（作品可限制可撤出的边格）：
 ## 边格自身与虚拟格所在槽位对应的真实北邻都要在界内，边界线端格只保留界内一侧。
 ## （5.11 的北界在 C/D 的 col 31 那条内部线上，5.12 显式列出 E 幅 col 62 的 17 格）。
 func _build_exit_hexes() -> void:
@@ -783,8 +783,8 @@ func stacking_limit() -> int:
 	return _stack_limit()
 
 
-## Per-hex stacking: INS limits a Full Hex Bridge to one unit and exempts
-## Allied units in Entry Area A; Rostov has neither and falls back to its
+## Per-hex stacking: a work may limit a Full Hex Bridge to one unit and exempt
+## certain entry areas; works without such rules fall back to the
 ## printed limit. The core must ask the work, not hardcode 4/3.
 ## 这一格还能再进几枚同阵营算子（`ids` 自己不算占位）。无上限返回 99。
 ## 移动范围亮灯与"点哪走哪"都靠它：格子亮着却进不去，玩家只会觉得点了没反应。
@@ -799,7 +799,7 @@ func stack_room_at(hx: String, side: String, ids: Array = []) -> int:
 	return maxi(0, limit - existing)
 
 
-## 1.13：整格被海线围住（六边全 sea_line）；这是 INS 专规，由作品回答。
+## 1.13：整格被海线围住（六边全 sea_line）；这是作品专规，由作品回答。
 func is_full_hex_water(hx: String) -> bool:
 	if profile != null:
 		return profile.is_full_hex_water_hex(hx, hexes.get(hx, {}))
@@ -830,7 +830,7 @@ func is_full_hex_bridge(hx: String) -> bool:
 		var spans: Array = w.get("spans", [])
 		if spans.size() == 2 and str(spans[0][0]) == hx and str(spans[1][0]) == hx:
 			return true
-	# INS 1.13 这类“印在图上的全格桥”是作品地形名；内核只认工兵架成的桥，
+	# “印在图上的全格桥”这类作品地形名；内核只认工兵架成的桥，
 	# 地形名由作品通过 is_full_hex_bridge_hex(hx, 格数据) 回答。
 	if profile != null:
 		return profile.is_full_hex_bridge_hex(hx, hexes.get(hx, {}))
@@ -842,7 +842,7 @@ func is_enclosed_hex(hx: String) -> bool:
 	return is_full_hex_water(hx) and not is_full_hex_bridge(hx)
 
 
-## INS 2.4 + G2 勘误：黄鸭是逐面印的，引擎按当前朝上那一面读 `dukw_front/back`。
+## 黄鸭（dukw）是逐面印的，引擎按当前朝上那一面读 `dukw_front/back`。
 ## 数据没给逐面值时，回落到整单位级的 `dukw_capable`。
 func is_dukw(uid: String) -> bool:
 	var d := unit_def(uid)
@@ -858,7 +858,7 @@ func is_dukw(uid: String) -> bool:
 func _stack_limit_at(hx: String, side: String = "") -> int:
 	if profile == null:
 		return DEFAULT_STACK_LIMIT
-	# 特征照实报给作品层，上限多少由 profile 回答（INS 1.5/1.13 的桥格 1 与 A 区
+	# 特征照实报给作品层，上限多少由 profile 回答（桥格 1 与入场区
 	# 豁免都在作品侧，内核不再按侧别 id 特判）。
 	# 印制的全格桥格（含尚未建成的 Arnhem 浮桥，见 test_ins_map）与工兵架成的桥
 	# 都算桥格；上限多少仍由作品回答。
@@ -870,7 +870,7 @@ func _stack_limit_at(hx: String, side: String = "") -> int:
 	}
 	if not entry_areas.is_empty():
 		# 入场区是地图级数据，字母本身没有规则含义：内核照实报“这格在哪些区里”，
-		# 哪个字母豁免堆叠由作品回答（INS 1.5 的 A 区）。
+		# 哪个字母豁免堆叠由作品回答。
 		var areas: Array = []
 		for letter in entry_areas:
 			if entry_area_hexes(str(letter)).has(hx):
@@ -2052,7 +2052,7 @@ func _auto_skip_reinforcement() -> void:
 		return
 	if reinforcement_hold_pending:
 		return
-	# AFB 这类“增援阶段只有空袭骰 / 补充兵、没有地面入场组”的作品，不能因为
+	# “增援阶段只有空袭骰 / 补充兵、没有地面入场组”的作品，不能因为
 	# 没有 due_reinforcements 就直接跳进移动阶段；先让作品层说明这一阶段是否
 	# 还有玩家要做的决定（1.9b 空袭拆分、1.11 补充兵）。
 	if profile != null and profile.has_method("reinforcement_hold_required") \
@@ -2087,7 +2087,7 @@ func ooa_turn_from(side: String) -> int:
 	return int(u.get(side, 0))
 
 
-## INS 这类作品把地面增援写在 OOA 表（`data/works/<work>/ooa.json`）里，
+## 有些作品把地面增援写在 OOA 表（`data/works/<work>/ooa.json`）里，
 ## 剧本顶层 `reinforcements` 只是一段文字。按印表转成批次。
 func ooa_reinforcement_batches() -> Array:
 	if profile == null:
@@ -2484,7 +2484,7 @@ func shift_area(area: String, dir: int) -> String:
 	if profile != null and (profile.reinforcement_shift_blocked() as Array).has(next):
 		return ""
 	var side := str((entry_areas.get(next, {}) as Dictionary).get("side", ""))
-	# 3.3 只允许某一方的入场区平移，是哪一方由作品声明（INS=德军）。
+	# 3.3 只允许某一方的入场区平移，是哪一方由作品声明。
 	var shift_side := profile.reinforcement_shift_side() if profile != null else ""
 	if side != "" and (shift_side == "" or side != shift_side):
 		return ""
@@ -3100,7 +3100,7 @@ func _expire_air_if_closed() -> void:
 	var seq := phase_sequence(side)
 	var interrupt := str(profile.air_strike_interrupt_side())
 	# 本方的空袭：在自己的最后一个可空袭阶段结束时作废。若本方能插入
-	# 对手回合（ROS 1.6b 德军），则保留到对手那一段打完再作废。
+	# 对手回合，则保留到对手那一段打完再作废。
 	if profile.air_strike_phases(side).has(phase_id) and _air_phase_closes(side, seq):
 		if interrupt == "" or interrupt != side:
 			barrage.expire_air(self, side)
@@ -3127,7 +3127,7 @@ func _air_phase_closes(air_side: String, seq: Array) -> bool:
 func _end_player_turn() -> void:
 	# 换手不封存：对面还没掷骰之前，上一阶段仍然可以收回来（见 _undo()）。
 	# 4.0a 只在阶段末查堆叠；只有作品专规明确要求回合末检查时才在这里补一次
-	# （ROS 1.2a）。FJ/AFB/INS 若在这里也查，会把刚按撤退规则 DG、还没等到
+	# （由作品层声明）。若在这里也查，会把刚按撤退规则 DG、还没等到
 	# 下一个移动阶段拆分的堆直接消灭或重复 DG。
 	if profile != null and profile.overstack_check_turn_end():
 		apply_overstack(active_side, "end")
@@ -3233,7 +3233,7 @@ func is_artillery(uid: String) -> bool:
 
 
 ## 能否作为炮兵单位执行弹幕：除了正规炮兵，还包括印有弹幕值且标记
-## abilities.barrage 的支援火器（例如 FJ 的机降/伞降重武器、迫击炮）。
+## abilities.barrage 的支援火器（例如机降/伞降重武器、迫击炮）。
 ## 这些单位不算 is_artillery，不能套用“炮兵不能突袭/不能普通战斗”的限制。
 func can_barrage(uid: String) -> bool:
 	if is_artillery(uid):
@@ -3365,7 +3365,7 @@ func enemy_units_at(hx: String, side: String) -> Array:
 
 ## 敌军所在格集合（hx -> true），口径同 `enemy_units_at()`：
 ## 任意非本方存活单位的格，只收图上的格。炮击/空袭候选用它先收敛，
-## 免得对 1 万多格逐格重扫全部单位（INS 全图 11006 格时约 1.1 s/次）。
+## 免得对 1 万多格逐格重扫全部单位（万格大图约 1.1 s/次）。
 func enemy_hex_set(side: String) -> Dictionary:
 	var out := {}
 	for uid in unit_state:
@@ -3510,7 +3510,7 @@ func effective_ma(uid: String) -> float:
 		v *= profile.dg_movement_multiplier()
 	if is_oos(uid):
 		v *= series.oos_movement_multiplier()
-		# INS 1.8a: OOS movement is half MA, rounded normally. Do this once
+		# OOS movement is half MA, rounded normally. Do this once
 		# after DG/OOS multipliers so a 5-MA unit gets 3, not 2.5.
 		v = roundf(v)
 	if profile != null and profile.has_method("movement_allowance"):
@@ -3547,7 +3547,7 @@ func drop_zoc_cache() -> void:
 
 ## 重画前复核会影响 ZOC 投射的单位状态（位置 / 掉步 / DG / OOS）。
 ## 正常规则路径会走 invalidate_zoc，但界面或测试也可能直接改 unit_state；
-## 每次重画都无条件清空会让 INS 上万格地图点一下重建全图 ZOC，改为指纹兜底。
+## 每次重画都无条件清空会让上万格地图点一下重建全图 ZOC，改为指纹兜底。
 func sync_zoc_cache_for_repaint() -> void:
 	var parts := PackedStringArray()
 	for uid in unit_state:
@@ -3914,7 +3914,7 @@ func _walk_field(uid: String, moving_count: int = 1) -> Dictionary:
 	if movement_block_reason(uid) != "":
 		return {}
 	var ma := effective_ma(uid)
-	# INS 1.12b: a road march has no range limit, but each unit may do it once
+	# Road march has no range limit, but each unit may do it once
 	# per phase and it does not spend MA (the normal move still comes later).
 	var road_march := phase == Phase.ROAD_MARCH
 	var remaining := INF if road_march else ma - float(st.get("mp_spent", 0.0))
@@ -4062,7 +4062,7 @@ func _walk_field(uid: String, moving_count: int = 1) -> Dictionary:
 			continue
 		if is_enclosed_hex(str(hx)):
 			dist.erase(hx)
-	# 作品层落点限制（INS 2.3：解放后的装甲营须留在空降师 10 格内）。
+	# 作品层落点限制（由作品专规声明）。
 	if profile != null:
 		for hx in dist.keys():
 			if str(hx) == start or is_exit_hex(str(hx)):
@@ -4091,7 +4091,7 @@ func _movement_stack_fits(hx: String, resulting_stack: int) -> bool:
 
 
 ## Binary min-heap helpers for Dijkstra. The old frontier sort was ~60 ms per
-## click on the 2044-hex Rostov map; this keeps selection inside a frame budget.
+## click on a large map; this keeps selection inside a frame budget.
 ## 1.12b(b)：cur→nb 这条格边本身就是「道路跨过海线」的桥。道路行军从桥头格上桥、
 ## 抵达对岸桥头格后必须停；只是格内另有桥边、走的却不是那条路时不算。
 func _road_sea_bridge_edge(cur_hx: String, nb_hx: String) -> bool:
@@ -4144,7 +4144,7 @@ func enemy_road_march_warning_hexes(side: String, radius: int) -> Dictionary:
 		return out
 	# Multi-source BFS：所有敌军同时入队，逐层向外扩 radius 格。
 	# 与“每个敌军各跑一次 BFS 再取并集”结果完全一致，但同一格只访问一次，
-	# INS 5.4 这种几百个单位、上万格的图不再为了叠加提示反复分配 frontier。
+	# 几百个单位、上万格的图不再为了叠加提示反复分配 frontier。
 	var frontier: Array = []
 	for other in unit_state:
 		if not is_alive(other) or unit_side(other) == side:
@@ -4286,7 +4286,7 @@ func _path_crosses_ferry(path: Array) -> bool:
 func _edge_is_ferry(a: String, b: String) -> bool:
 	if edge_kind(a, b).to_lower().contains("ferry"):
 		return true
-	# 作品层渡口连线（INS 1.14）：端点可以不相邻，不能靠格边 token 识别。
+	# 作品层渡口连线：端点可以不相邻，不能靠格边 token 识别。
 	if profile != null and profile.has_method("is_ferry_crossing") \
 			and profile.is_ferry_crossing(self, a, b):
 		return true
@@ -4397,7 +4397,7 @@ func move_unit(uid: String, to_hx: String, dist: Dictionary = {}, field: Diction
 		invalidate_zoc()
 		return true
 	if crossed_ferry:
-		st["mp_spent"] = effective_ma(uid)  # INS 1.14: no move after a Ferry
+		st["mp_spent"] = effective_ma(uid)  # no move after a Ferry
 	else:
 		st["mp_spent"] = float(st.get("mp_spent", 0.0)) + cost
 	st["moved"] = true
@@ -4438,7 +4438,7 @@ func reachable_stack(ids: Array) -> Dictionary:
 func move_stack(ids: Array, to_hx: String, dists: Dictionary = {}) -> bool:
 	if ids.is_empty():
 		return false
-	# INS 1.12a：道路行军“不能以堆叠执行，也不能以堆叠结束”，入场区豁免只允许
+	# 道路行军“不能以堆叠执行，也不能以堆叠结束”，入场区豁免只允许
 	# 逐枚离开。整堆走只能走普通移动，不能借道路行军实现。
 	if phase == Phase.ROAD_MARCH:
 		notice = "道路行军必须逐枚离开，不能整堆移动"
@@ -4511,7 +4511,7 @@ func move_stack(ids: Array, to_hx: String, dists: Dictionary = {}) -> bool:
 			profile.on_unit_path_entered(self, str(uid), path)
 		st["hex"] = to_hx
 		if _path_crosses_ferry(path):
-			st["mp_spent"] = effective_ma(uid)  # INS 1.14: no move after a Ferry
+			st["mp_spent"] = effective_ma(uid)  # no move after a Ferry
 		else:
 			st["mp_spent"] = float(st.get("mp_spent", 0.0)) + float(costs[uid])
 		st["moved"] = true
@@ -4541,7 +4541,7 @@ func terrain_barrage_mod(hx: String) -> int:
 	return profile.hex_barrage_mod(terrain_names(hx), tec)
 
 
-## 目标格是否要求用“替代结果”（INS 城市）；作品不定义时一律 false。
+## 目标格是否要求用“替代结果”（作品城市地形）；作品不定义时一律 false。
 func alternate_result(hx: String) -> bool:
 	if profile == null:
 		return false
@@ -4880,7 +4880,7 @@ func overrun_allowed_hx(hx: String) -> bool:
 	return true
 
 
-## 6.0 的固定 2MP 由通规集供数；作品覆写（如 INS 6.0a）才改口径，
+## 6.0 的固定 2MP 由通规集供数；作品覆写才改口径，
 ## 基类返回 -1 表示「没有专规差异」。
 func overrun_cost() -> float:
 	var declared := profile.overrun_cost_mp() if profile != null else -1.0
@@ -4947,7 +4947,7 @@ func _unit_overrun_allowed(uid: String) -> bool:
 		or profile.unit_overrun_allowed(self, uid)
 
 
-## 5.4 / FJ 等作品允许特定单位（如火车）一阶段多次突袭；其余单位一律逐枚锁定。
+## 作品专规可允许特定单位（如火车）一阶段多次突袭；其余单位一律逐枚锁定。
 func _overrun_unit_can_repeat(uid: String) -> bool:
 	return profile != null and profile.has_method("repeat_overrun_unit") \
 		and profile.repeat_overrun_unit(self, uid)
@@ -5216,7 +5216,7 @@ func roll_combat(target_hx: String, attacker_ids: Array, is_overrun: bool = fals
 		if is_overrun and not profile.overrun_approach_allowed(self, unit_state[uid]["hex"], target_hx):
 			return {"ok": false, "reason": "不能从这一格边突袭"}
 	# SCS 4.0a：堆叠只在阶段结束、突袭瞬间和战后推进结束时查，普通战斗瞬间不查。
-	# ROS 1.2a 把“任何战斗或突袭瞬间”都算进来（整堆 DG）；INS 1.5 只在移动/进击
+	# 有的作品把“任何战斗或突袭瞬间”都算进来（整堆 DG）；有的只在移动/进击
 	# 结束查。突袭的发起格是否超堆叠已在 6.1e / overrun_targets_for 里拦掉，
 	# 守方在移动阶段不可能是超堆叠状态，所以这里不再额外查目标格。
 	if profile != null and profile.checks_overstack_at_combat():
@@ -5371,7 +5371,7 @@ func finish_combat_advance(d: Dictionary, ids: Array, advance_paths: Dictionary 
 		advance_after_combat(target, ids, int(d.get("def_retreat", 0)), false, advance_paths)
 
 
-## 结果串解析：A#/D# 丢步、r# 退格、d# 替代结果（INS 城市）。同一串可带攻守两段，
+## 结果串解析：A#/D# 丢步、r# 退格、d# 替代结果（城市地形）。同一串可带攻守两段，
 ## 如 A1D1；替代结果启用时守方只取 d#，D# 与 r# 作废。
 func parse_combat_result(result: String, alternate: bool = false) -> Dictionary:
 	var out := {"atk_loss": 0, "atk_retreat": 0, "def_loss": 0, "def_retreat": 0,
@@ -5379,7 +5379,7 @@ func parse_combat_result(result: String, alternate: bool = false) -> Dictionary:
 	if result == "" or result == "-":
 		return out
 	var re := RegEx.new()
-	# # 步损可为 0 并被省略（罗斯托夫 CRT 印 Ar1 / Dr1：只退一格、不吃步损）。
+	# # 步损可为 0 并被省略（如 CRT 印 Ar1 / Dr1：只退一格、不吃步损）。
 	# 裸 r（无数字）按 SCS 通规记 1 格撤退，作品可用 retreat_steps 放大（IC 1945 CRT 的 r = 3 格）。
 	re.compile("([AD])(\\d*)(?:r(\\d*))?(?:d(\\d+))?")
 	for m in re.search_all(result):
@@ -5505,7 +5505,7 @@ func is_entry_hex(hx: String) -> bool:
 	return entry_hex_set.has(hx)
 
 
-## 指定字母入场区（INS 印图 A–L）是否包含该格。
+## 指定字母入场区是否包含该格。
 func entry_area_has_hex(area_id: String, hx: String) -> bool:
 	return entry_area_hexes(area_id).has(hx)
 
@@ -5825,7 +5825,7 @@ func retreat_next_hexes(uid: String, origin: String, at: String = "", projection
 
 
 ## 3.1e：MA 大于 0 才能用“总能走一格”；9.0b 的“移动中可进入”据此判断。
-## 作品层可覆盖：AFB 守备队虽 MA 0 但专规允许正常撤退，FJ 将官可随部队撤退。
+## 作品层可覆盖：MA 0 的守备队若专规允许也可正常撤退，将领可随部队撤退。
 func _retreat_mobile(uid: String) -> bool:
 	if profile != null and profile.has_method("can_retreat_unit"):
 		return bool(profile.can_retreat_unit(self, uid))
@@ -5883,7 +5883,7 @@ func advance_after_combat(target_hx: String, attacker_ids: Array, retreat_steps:
 	_continue_combat_advance()
 
 
-## INS 3.2：一进待炸桥的端格就停。爆破决断后再校验并继续剩余的已选步骤。
+## 3.2：一进待炸桥的端格就停。爆破决断后再校验并继续剩余的已选步骤。
 func _continue_combat_advance() -> void:
 	while not _advance_resolution.is_empty() and bridge_pending().is_empty():
 		var advance: Dictionary = _advance_resolution[0]
@@ -5918,7 +5918,7 @@ func can_advance_multiple(uid: String) -> bool:
 
 
 func combat_allows_advance(hx: String, attackers: Array) -> bool:
-	# FJ 3.3：Ships can only be attacked by Air Barrages。只乘舰船的格对地面
+	# 3.3：Ships can only be attacked by Air Barrages。只乘舰船的格对地面
 	# 战斗来说不是“有守军”，战后也不应拦住地面推进；其余不能防御的单位
 	# （POW 等）同理。作品没声明 `unit_defends` 时按全员可防御处理。
 	var defenders := hex_units(hx).filter(func(uid):
@@ -6147,7 +6147,7 @@ func artillery_cap_for(side: String) -> int:
 	return barrage.artillery_cap_for(side) if barrage != null else 0
 
 
-# ---------------------------------------------------------------- off-map artillery (INS-2.5)
+# ---------------------------------------------------------------- off-map artillery
 ## 没有离图炮兵池的作品一律返回空，UI 就自然不显示入口。
 func offmap_units(side: String) -> Array:
 	return offmap.list_for(self, side) if offmap != null else []
@@ -6211,7 +6211,7 @@ func ammo_is_unlimited(pool: String) -> bool:
 	return ammo_points(pool) < 0
 
 
-## 作品层可覆写「这一门炮当前不计弹药」（INS 1.8b：能用 XXX 军补给线追溯的
+## 作品层可覆写「这一门炮当前不计弹药」（如能用特定补给线追溯的
 ## 炮兵弹药无限，开火不扣点）。没有该钩子时照旧按池子算。
 func ammo_is_free_for(uid: String) -> bool:
 	if profile == null or not profile.has_method("ammo_unlimited_for"):
@@ -6470,7 +6470,7 @@ func _prune_deferred_overstack() -> void:
 			overstack_deferred.erase(side)
 
 
-## 旧存档迁移：旧版会把撤退超堆叠当 destroy 排进 pending，或者把 FJ/AFB/INS
+## 旧存档迁移：旧版会把撤退超堆叠当 destroy 排进 pending，或者把各作品
 ## 的回合末检查当成合法检查。这里按新契约把旧 pending 收口一次，避免读档后
 ## 卡在“窗口不弹、阶段也结束不了”的状态。
 func _migrate_overstack_state() -> void:
@@ -6701,7 +6701,7 @@ func vp_summary() -> String:
 
 
 # ---------------------------------------------------------------- 1.1 / 1.8 rolls
-## ROS 1.1：双方各掷 1 骰（晴天德军 +1），高者先动；差额就是先手方本回合的空袭
+## 先手掷骰：双方各掷 1 骰，高者先动；差额就是先手方本回合的空袭
 ## 标记数（上限 3）；平手沿用上回合先手、双方都无空袭。
 func _roll_initiative() -> void:
 	if profile == null or not profile.rolls_initiative():
@@ -6737,7 +6737,7 @@ func _roll_initiative() -> void:
 		side_name(s1), r1, side_name(s2), r2, side_name(winner), diff])
 
 
-## ROS 1.8：只有图上带括号数字的回合要掷天气；落段内才切换，否则维持。
+## 天气掷骰：只有图上带括号数字的回合要掷天气；落段内才切换，否则维持。
 func _roll_weather() -> void:
 	if profile == null or not profile.rolls_weather():
 		return
@@ -7226,7 +7226,7 @@ func flip_back_bridge(index: int, bank: String) -> bool:
 func _is_ferry_crossing(a: String, b: String) -> bool:
 	if edge_kind(a, b).to_lower().contains("ferry"):
 		return true
-	# 作品层渡口连线（INS 1.14）：端点可以不相邻。
+	# 作品层渡口连线：端点可以不相邻。
 	if profile != null and profile.has_method("is_ferry_crossing") \
 			and profile.is_ferry_crossing(self, a, b):
 		return true

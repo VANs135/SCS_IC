@@ -4,7 +4,7 @@ extends RefCounted
 ## Work-layer contract. This is NOT the SCS 1.8 rule engine.
 ##
 ## SCS 1.8 common rules live in scripts/core. Everything here is an answer that
-## a printed work package (Rostov, INS, ...) supplies: side ids, phase order,
+## a printed work package (e.g. Iron Curtain) supplies: side ids, phase order,
 ## table lookups and the work's own special-rule switches.
 ##
 ## Do not put a special-rule default in this base just because two works happen
@@ -48,8 +48,8 @@ func scenario_path(scenario_id: String) -> String:
 	return "scenario_%s.json" % scenario_id.replace(".", "_")
 
 
-## Scenario hex notation is a work-layer detail. Rostov uses `col.row`
-## directly; INS prints `A47.14` and its map DB uses `A.47.14` / `E_Bot.20.17`.
+## Scenario hex notation is a work-layer detail. Some works use col.row
+## directly; some print A47.14 while their map DB uses A.47.14 / E_Bot.20.17.
 ## The core asks the work before placing a unit, and skips an unknown id.
 func normalize_hex(raw: String, _hexes: Dictionary) -> String:
 	return raw
@@ -65,7 +65,7 @@ func _read_json(path: String) -> Dictionary:
 
 # ---------------------------------------------------------------- sides
 ## Side ids are work data. The base has no default side; every real work
-## overrides this. Rostov uses axis/soviet; INS uses allied/german.
+## overrides this (e.g. nato/wp, or any ids the work data declares).
 func side_ids() -> Array:
 	return []
 
@@ -94,8 +94,8 @@ func default_weather() -> String:
 	return ""
 
 
-## Does this work actually have turning weather? Only Rostov 41 does; the other
-## three keep a constant Clear, so the top chip must not pretend to show weather
+## Does this work actually have turning weather? Works that only have a fixed
+## Clear sky return false, so the top chip must not pretend to show weather
 ## there. The chip falls back to the work's own clock label instead.
 func has_weather() -> bool:
 	return false
@@ -120,7 +120,7 @@ func time_lines(_state) -> Array:
 
 # ---------------------------------------------------------------- phase flow
 ## Set Up Notes order. The base uses the work's side order; a work whose printed
-## setup says one side sets up first (INS: Germans, then Allies) overrides it.
+## setup says one side sets up first overrides it.
 func setup_side_order() -> Array:
 	return side_ids()
 
@@ -150,7 +150,7 @@ func reinforcement_table_sides() -> Dictionary:
 	return {}
 
 
-## 不允许被平移进去的入场区字母（INS 的 A 区永远是盟军的）。
+## 不允许被平移进去的入场区字母（由作品声明）。
 func reinforcement_shift_blocked() -> Array:
 	return []
 
@@ -168,7 +168,7 @@ func reinforcement_unit_pool(_state, _side: String, _unit: Dictionary, _batch: D
 	return []
 
 
-## 有些作品（AFB）的“增援”阶段没有地面增援组，但仍要停下掷空袭骰 / 做
+## 有些作品的“增援”阶段没有地面增援组，但仍要停下掷空袭骰 / 做
 ## 补充兵与空袭拆分。内核自动跳过增援前先问作品层，不能只看有没有入场组。
 func reinforcement_hold_required(_state, _side: String) -> bool:
 	return false
@@ -212,33 +212,33 @@ func stacking_limit_for(_hex_features: Dictionary, _side: String) -> int:
 	return stacking_limit()
 
 
-## INS 1.13: a printed "Full Hex Bridge" is the work's terrain name. The core
+## A printed "Full Hex Bridge" is the work's terrain name. The core
 ## only knows the bridges engineers build; the work answers the printed ones.
 func is_full_hex_bridge_hex(_hx: String, _hex_data: Dictionary) -> bool:
 	return false
 
 
-## INS 1.13: whether a hex is enclosed by six sea-line hexsides. This is a
+## Whether a hex is enclosed by six sea-line hexsides is a
 ## work-specific terrain rule, not a series-wide default; works without it
-## (e.g. Rostov) return false.
+## work-specific rule; works without it return false.
 func is_full_hex_water_hex(_hx: String, _hex_data: Dictionary) -> bool:
 	return false
 
 
 ## SCS 4.0a: stacking is checked at the end of every phase. A work that only
-## checks after Movement/Exploitation (INS 1.5) returns the phase ids it wants;
+## checks after Movement/Exploitation returns the phase ids it wants;
 ## an empty list means "every phase".
 func overstack_check_phases(_side: String = "") -> Array:
 	return []
 
 
-## INS 1.14: how many units may use a ferry in one turn (0 = work has no ferries).
+## How many units may use a ferry in one turn (0 = work has no ferries).
 func ferry_capacity_per_turn() -> int:
 	return 0
 
 
 ## 2.1e: a unit dropping into some terrain cannot move or road march this turn.
-## `turn_no` lets a scenario waive the rule on its opening turn (INS 5.11/5.12).
+## turn_no lets a scenario waive the rule on its opening turn.
 func landing_no_move(_hex_features: Dictionary, _turn_no: int = 0) -> bool:
 	return false
 
@@ -276,7 +276,7 @@ func barrage_mod(_terrain: String, _tec: Dictionary) -> int:
 
 ## SCS 1.8 does not define how to combine several terrain types in one hex.
 ## The base only answers the unambiguous single-terrain case; a work with a
-## multi-terrain rule (Rostov ROS-1.3a, INS APP9) overrides these aggregators.
+## multi-terrain rule overrides these aggregators.
 func hex_combat_shift(terrain_names: Array, tec: Dictionary) -> int:
 	if terrain_names.size() != 1:
 		return 0
@@ -289,7 +289,7 @@ func hex_barrage_mod(terrain_names: Array, tec: Dictionary) -> int:
 	return barrage_mod(str(terrain_names[0]), tec)
 
 
-## SCS 1.8 常备规则没有“替代结果”；作品表里带 d# 时由作品决定何时启用（INS 城市）。
+## SCS 1.8 常备规则没有“替代结果”；作品表里带 d# 时由作品决定何时启用。
 func alternate_result_applies(_terrain_names: Array, _tec: Dictionary) -> bool:
 	return false
 
@@ -299,13 +299,13 @@ func overrun_state(_terrain: String, _tec: Dictionary) -> int:
 
 
 ## Air/barrage values are work special rules. The base returns "no system"
-## rather than pretending the Rostov/INS values are SCS 1.8 defaults.
+## rather than pretending any work's values are SCS 1.8 defaults.
 func air_strike_rating(_side: String) -> int:
 	return 0
 
 
 ## 1.11：空袭按「yellow coded artillery barrage」结算，但作品可排除某些地形修正
-## （INS APP9 注 b：Woods 的 -1 只给炮击，空袭不扣）。
+## （作品注：Woods 的 -1 只给炮击，空袭不扣）。
 func air_strike_barrage_mod(_target_hx: String, mod: int) -> int:
 	return mod
 
@@ -335,7 +335,7 @@ func air_strike_max(_side: String) -> int:
 
 
 ## True only for works whose air allowance is rolled each Reinforcement Phase
-## (INS 1.11). The base keeps the scenario-file counts used by older works.
+## (work special rule). The base keeps the scenario-file counts.
 func air_strike_rolls_per_turn() -> bool:
 	return false
 
@@ -394,7 +394,7 @@ func supply_sources(_hexes: Dictionary, _side: String) -> Array:
 	return []
 
 
-## 核心侧取补给源时带上 GameState，作品可以按剧本覆盖入场区（INS 5.12 的 L）。
+## 核心侧取补给源时带上 GameState，作品可以按剧本覆盖入场区。
 ## 作品不关心 state 时直接走两参数版本。
 func supply_sources_with_state(hexes: Dictionary, side: String, _state) -> Array:
 	return supply_sources(hexes, side)
@@ -403,8 +403,8 @@ func supply_sources_with_state(hexes: Dictionary, side: String, _state) -> Array
 ## Can the core judge trace supply for this side yet? true = yes, judge normally;
 ## false = treat every unit as supplied (use it while a work has no calibrated
 ## entry areas/DZ, so a half-built data set does not mark the whole army OOS).
-## A side can be ready while the other is not (INS: German edge entry areas are
-## calibrated, Allied DZ/LZ are not).
+## A side can be ready while the other is not (one side's entry areas are
+## calibrated while the other side's DZ/LZ are not).
 func supply_rules_ready(_side: String = "") -> bool:
 	return true
 
@@ -426,7 +426,7 @@ func edge_cost(kind: String, _weather: String, _unit_def: Dictionary = {}) -> fl
 
 ## Baseline SCS has no river attack modifier: minor rivers are passable at full
 ## strength, major rivers need a bridge. A work with river combat rules
-## overrides these two hooks instead of letting core hardcode ROS-1.3b.
+## overrides these two hooks instead of letting core hardcode a work rule.
 func can_attack_across_edge(kind: String, _weather: String) -> bool:
 	return not kind.contains("major_river") or kind.contains("bridge")
 
@@ -463,7 +463,7 @@ func air_strike_limit(_side: String, _weather: String) -> int:
 	return 0
 
 
-## SCS 1.8 has no Air Strike Breakdowns (AFB 1.9b does).  Works that split air
+## SCS 1.8 has no Air Strike Breakdowns.  Works that split air
 ## strikes answer with the printed breakdown rating and the per-turn split cap;
 ## 0 means "this work has no breakdown counters".
 func air_strike_breakdown_rating(_side: String) -> int:
@@ -500,7 +500,7 @@ func air_step_loss_chooser() -> String:
 
 
 ## A barrage Kill Roll that can remove the last step. SCS 1.8 has no barrage;
-## Rostov keeps the last step, INS 1.10a has no such exception.
+## Some works keep the last step; the base has no such exception.
 func barrage_can_eliminate_last_step() -> bool:
 	return false
 
@@ -516,7 +516,7 @@ func vp_loss_adjustment(_eliminated: Array) -> Dictionary:
 	return {"vp": 0, "detail": ""}
 
 
-## Scenario entries with an empty hex: Rostov lists dead-pile armor for VP.
+## Scenario entries with an empty hex (off-map loss pool entries).
 func count_offmap_as_loss(_side: String, _entry: Dictionary) -> bool:
 	return false
 
@@ -558,7 +558,7 @@ func overrun_ignores_target_terrain_cost() -> bool:
 
 ## 6.0 突袭固定花 2MP、目标格地形花费上限 2MP 是通规数值，由通规集
 ## `data/series/scs-1.8.json` 提供。基类返回 -1 = 本作没有专规改写，
-## 内核就按通规集回答；作品有例外（如 INS 6.0a）才覆写成实数值。
+## 内核就按通规集回答；作品有例外才覆写成实数值。
 func overrun_cost_mp() -> float:
 	return -1.0
 
@@ -608,7 +608,7 @@ func on_cleanup(_state, _side: String) -> void:
 
 
 ## SCS 4.0a: excess units are destroyed. Work special rules may replace that
-## with DG (Rostov 1.2a) or make it context-dependent (INS 1.5 / retreat).
+## with DG or make it context-dependent (e.g. retreat).
 ## "defer" means the retreat overstack is checked at the end of the owning
 ## side's next Movement Phase; "none" means this context does nothing.
 func overstack_effect(context: String) -> String:
@@ -620,14 +620,14 @@ func overstack_effect(context: String) -> String:
 
 
 ## Only works whose special rules override SCS 4.0a and require a turn-end
-## check (Rostov 1.2a) return true. FJ/AFB/INS must keep this false.
+## check return true. Other works keep this false.
 func overstack_check_turn_end() -> bool:
 	return false
 
 
 ## SCS 4.0a 的堆叠检查时点是阶段结束、突袭瞬间和战后推进结束；普通战斗瞬间
-## 不查超堆叠，所以基类默认 false。ROS 1.2a 额外把“任何战斗或突袭瞬间”纳入，
-## 由 RostovProfile 覆写为 true；INS 1.5 只在移动/进击结束查，保持 false。
+## 不查超堆叠，所以基类默认 false。部分作品额外把“任何战斗或突袭瞬间”纳入，
+## 由作品层覆写为 true；只在移动/进击结束查的作品保持 false。
 func checks_overstack_at_combat() -> bool:
 	return false
 
@@ -667,17 +667,17 @@ func unit_in_supply(_state, _uid: String) -> bool:
 
 
 
-## 1.8a/b：这一门炮当前是否被禁止开火（INS：会师后的空降炮兵脱离 XXX 线即禁）。
+## 1.8a/b：这一门炮当前是否被禁止开火（作品层可覆写）。
 func ammo_forbidden_for(_state, _uid: String) -> bool:
 	return false
 
 
-## 作品层可禁止单位攻击/突袭（INS 2.3：装甲营解放前不能打）。基类放行。
+## 作品层可禁止单位攻击/突袭。基类放行。
 func unit_may_attack(_state, _uid: String) -> bool:
 	return true
 
 
-## 作品层可限制单位落点（INS 2.3：解放后须留在空降师 10 格内）。
+## 作品层可限制单位落点（返回空串表示允许）。
 ## 返回空串表示允许；否则返回给玩家看的原因。
 func move_block_reason(_state, _uid: String, _hx: String) -> String:
 	return ""
@@ -711,30 +711,30 @@ func on_player_turn_end(_state, _side: String) -> void:
 	pass
 
 
-## 剧本限定的战场范围（INS 5.9/5.10/5.11 的 Playing Area）。
+## 剧本限定的战场范围（作品层按剧本返回 Playing Area）。
 ## 默认整张图都在范围内；作品层按需覆盖。
 func in_play_area(_hx: String) -> bool:
 	return true
 
 
 ## 北缘自动/显式出图时，作品层可进一步限制哪些边格可撤出。
-## 默认全允许；INS 按 2.2 限制在 XXX Corps 边界内。
+## 默认全允许；作品层可按专规限制可撤出的边格。
 func exit_edge_allowed(_hx: String) -> bool:
 	return true
 
 
-## 单位沿路径经过若干格之后的通知（INS 2.3：装甲营经过 DZ 即解放）。
+## 单位沿路径经过若干格之后的通知（作品层可覆写）。
 func on_unit_path_entered(_state, _uid: String, _path: Array) -> void:
 	pass
 
 
-## 作品层可按目标格禁止攻击/突袭（INS 2.2：第 30 军不得打界外格）。
+## 作品层可按目标格禁止攻击/突袭。
 ## 返回空串表示允许；否则返回原因。基类放行。
 func attack_block_reason(_state, _uid: String, _hx: String) -> String:
 	return ""
 
 
-## 单位被迫撤退落定后的通知（INS 2.2：记下撤到界外的单位）。
+## 单位被迫撤退落定后的通知（作品层可覆写）。
 func overrun_approach_allowed(_state, _from_hx: String, _target_hx: String) -> bool:
 	return true
 
@@ -765,8 +765,8 @@ func can_retreat_unit(state, uid: String) -> bool:
 	return float(mv) > 0.0
 
 
-## INS 1.14 forbids ferries in a retreat; other games allow a crossing that
-## normal movement could use (FJ 1.1f), so this is a work-layer switch.
+## A work may forbid ferries in a retreat; other works allow a crossing that
+## normal movement could use, so this is a work-layer switch.
 func ferry_retreat_allowed() -> bool:
 	return true
 
@@ -776,7 +776,7 @@ func on_unit_retreated(_state, _uid: String) -> void:
 
 
 # ---------------------------------------------------------------- per-turn rolls
-## ROS 1.1: both players roll Initiative every turn; the higher roll moves first
+## Work-specific initiative: both players roll every turn; the higher roll moves first
 ## and keeps the difference as Air Strike markers. Base SCS has no such roll.
 func rolls_initiative() -> bool:
 	return false
@@ -791,7 +791,7 @@ func initiative_air_max() -> int:
 	return 0
 
 
-## ROS 1.8: weather is rolled on the turns printed on the Turn Record Chart.
+## Work-specific weather: rolled on the turns printed on the Turn Record Chart.
 func rolls_weather() -> bool:
 	return false
 
@@ -801,23 +801,23 @@ func weather_roll_for(_turn: int) -> Dictionary:
 	return {}
 
 
-## 看攻击方构成才决定得出来的战斗位移（如 INS APP9 note c 的全格桥位移）。
+## 看攻击方构成才决定得出来的战斗位移（作品层可覆写）。
 func combat_shift_for(_state, _attacker_ids: Array, _defender_hx: String) -> int:
 	return 0
 
 
-## 阶段开始钩子：作品在这里取「阶段开始那一刻」的快照（INS 1.8 会师用）。
+## 阶段开始钩子：作品在这里取「阶段开始那一刻」的快照。
 func on_phase_begin(_state, _side: String, _phase_id: String) -> void:
 	pass
 
 
-## ROS 1.6: Entry hexes may not be targeted by Barrages or Air Strikes.
+## Work-specific protection: entry hexes may not be targeted by Barrages or Air Strikes.
 func entry_hexes_immune() -> bool:
 	return false
 
 
 ## 1.6b: 哪一方可以在对方阶段用空袭打断。"" = 本作没有打断方（基类）。
-## 侧别 id 是作品数据，所以这里返回 id 而不是布尔；ROS 返回 "axis"。
+## 侧别 id 是作品数据，所以这里返回 id 而不是布尔；基类返回 ""。
 func air_strike_interrupt_side() -> String:
 	return ""
 
@@ -858,7 +858,7 @@ func road_march_enemy_distance() -> int:
 
 
 
-## ROS 1.7: reconstruction returns to A-C (German) / F-G (Soviet). Empty means
+## Work-specific reconstruction entry areas. Empty means
 ## "any entry area of that side".
 func reconstruction_areas(_side: String) -> Array:
 	return []

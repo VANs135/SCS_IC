@@ -719,7 +719,7 @@ func _advance_step_pending() -> void:
 		step_pending = step_queue.pop_front()
 
 
-## FJ 等作品专规的主动作：护送/黄金/重组/卡车上下车/持续炮击/撤离。
+## 作品专规的主动作（如护送/重组/卡车上下车/持续炮击/撤离）。
 ## 裁判只接受白名单动作；动作自身的规则校验仍在作品层完成。
 func _do_rule_action(side: String, payload: Dictionary) -> Dictionary:
 	if state.profile == null or not state.profile.has_method("apply_rule_action"):
@@ -775,7 +775,7 @@ func _do_rule_action(side: String, payload: Dictionary) -> Dictionary:
 	return {"ok": true}
 
 
-## 作品层工兵作业（FJ 2.9 运河桥等）：客户端只报“哪名工兵、哪种作业、点哪格”，
+## 作品层工兵作业：客户端只报“哪名工兵、哪种作业、点哪格”，
 ## 裁判按自己的工兵候选重新校验格边并结算。
 func _do_engineer(side: String, payload: Dictionary) -> Dictionary:
 	if state.profile == null or not state.profile.has_method("engineer_candidates") \
@@ -833,7 +833,7 @@ func _do_engineer(side: String, payload: Dictionary) -> Dictionary:
 	return {"ok": true, "engineer": eng}
 
 
-## AFB 1.11 补充兵：抽死杯、放待放栏、回栏重放、补满/撤销全部由裁判改状态，
+## 补充兵（1.11）：抽死杯、放待放栏、回栏重放、补满/撤销全部由裁判改状态，
 ## 客机只提交意图并拿回本席专属的补充兵视图。
 func _do_replacement(side: String, kind: String, payload: Dictionary) -> Dictionary:
 	var prof = state.profile
@@ -1199,7 +1199,7 @@ func pump_ai_beat() -> Dictionary:
 	# 1) AI 方初设：自动铺开 + 确认（与单机 PVE _maybe_auto_setup_ai 同口径）。
 	if bool(state.setup_active) and _is_ai_side(str(state.setup_side)):
 		return _ai_setup_beat(str(state.setup_side))
-	# 1b) 初设方是人类且还没确认完：停表。INS 5.4–5.7/5.12、5.8 这类剧本初设方与
+	# 1b) 初设方是人类且还没确认完：停表。初设方与
 	#     行动方不是同一方，人类确认初设会走 _finish_setup()→_begin_turn() 重置回合；
 	#     这之前 AI 若先动了，等于白拿一回合并再动一次。
 	if bool(state.setup_active):
@@ -1274,7 +1274,7 @@ func pump_ai_beat() -> Dictionary:
 	return _ai_commit(before, events, moved)
 
 
-## 增援阶段的非地面收尾：空袭拆分默认不拆（合法选择），补充兵走 AFB 作品层既有的
+## 增援阶段的非地面收尾：空袭拆分默认不拆（合法选择），补充兵走作品层既有的
 ## 自动落地路径。None / 非增援阶段 / 尚未开打时为空操作。
 func _ai_settle_reinforcement(side: String) -> void:
 	if state.profile == null or int(state.phase) != GameState.Phase.REINFORCEMENT:

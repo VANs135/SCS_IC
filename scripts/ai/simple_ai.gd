@@ -142,7 +142,7 @@ func step() -> Dictionary:
 			var result := state.resolve_bridge_decision(str(bridge["id"]), true)
 			return {"acted": bool(result.get("ok", false))}
 	var ph := state.phase
-	# FJ 没有独立增援阶段，增援窗在移动阶段开头打开（1.0）；此时也要先落增援，
+	# 没有独立增援阶段的作品，增援窗在移动阶段开头打开（1.0）；此时也要先落增援，
 	# 否则 AI 会直接结束移动阶段，由 end_phase() 兜底放入，增援当回合再也动不了。
 	if ph == GameState.Phase.REINFORCEMENT or state.reinforcement_hold_pending:
 		if scoped:
@@ -759,7 +759,7 @@ func _step_barrage() -> bool:
 					return true
 		if scoped:
 			continue
-		# INS 2.5：盘上没炮时也要会用离图炮兵；能打该格的炮台按规则层列出的为准。
+		# 离图炮兵：盘上没炮时也要会用；能打该格的炮台按规则层列出的为准。
 		var off_guns: Array = state.offmap_units_for_target(hx, side)
 		if not off_guns.is_empty():
 			var off_d: Dictionary = state.offmap_fire(str(off_guns[0]), hx)

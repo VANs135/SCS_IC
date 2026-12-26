@@ -39,7 +39,7 @@ func _run() -> void:
 	check("hot-seat PVP follows the active side", app._viewer_side(), "soviet")
 	check("hot-seat PVP sees both sides", app._side_can_see("soviet") and app._side_can_see("axis"), true)
 
-	# 联机固定席位：苏军行动时，本机执德军仍看德军。
+	# 联机固定席位：行动方推进时，本机席仍看本机席。
 	app.local_side = "axis"
 	check("networked seat keeps its own view", app._viewer_side(), "axis")
 	check("networked seat can see its own side", app._side_can_see("axis"), true)

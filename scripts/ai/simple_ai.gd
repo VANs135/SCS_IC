@@ -1263,7 +1263,7 @@ func _declared_force(h: String, chosen: Array, reserved: Array = []) -> Array:
 		return chosen
 	var before := state.preview_combat(h,chosen)
 	var full := state.preview_combat(h,available)
-	if full.is_empty() or before.is_empty() or full.column + full.shift <= before.column + before.shift:
+	if full.is_empty() or before.is_empty() or int(full.get("rank", -1)) <= int(before.get("rank", -1)):
 		return chosen
 	for u in available.duplicate():
 		if u in chosen:
@@ -1271,14 +1271,14 @@ func _declared_force(h: String, chosen: Array, reserved: Array = []) -> Array:
 		var rest := available.duplicate()
 		rest.erase(u)
 		var p := state.preview_combat(h,rest)
-		if not p.is_empty() and p.column + p.shift >= full.column + full.shift and p.roll_modifier >= full.roll_modifier:
+		if not p.is_empty() and int(p.get("rank", -1)) >= int(full.get("rank", -1)) and p.roll_modifier >= full.roll_modifier:
 			available = rest
 	return available
 
 
 func _step_combat() -> bool:
 	var best := ""
-	var best_col := 1
+	var best_rank := 1
 	var best_ids: Array = []
 	for hx in state.enemy_hex_set(side):
 		var h := str(hx)
@@ -1290,12 +1290,12 @@ func _step_combat() -> bool:
 		var p: Dictionary = state.forecast_combat(h, ids)
 		if p.is_empty():
 			continue
-		var col := int(p.get("column", -1)) + int(p.get("shift", 0))
-		if col < 2:
+		var rank := int(p.get("rank", -1))
+		if rank < 2:
 			continue
-		if col > best_col:
+		if rank > best_rank:
 			best = h
-			best_col = col
+			best_rank = rank
 			best_ids = ids
 	if best == "":
 		return false
@@ -1437,7 +1437,7 @@ func _step_overrun() -> bool:
 			if force.is_empty() or force.any(func(id):return not is_in_scope(id)):
 				continue
 			var p: Dictionary = state.forecast_combat(h, force, true)
-			if p.is_empty() or int(p.get("column", -1)) + int(p.get("shift", 0)) < 4:
+			if p.is_empty() or int(p.get("rank", -1)) < 4:
 				continue
 			_tried[key] = true
 			var d: Dictionary = state.resolve_overrun(u, h, defer_moves)

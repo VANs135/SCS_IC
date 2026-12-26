@@ -943,8 +943,7 @@ func attack_potential_at(uid: String, hx: String) -> float:
 		var col: Dictionary = state.attack_column(atk, def)
 		if bool(col.get("auto", false)):
 			continue
-		var idx := int(col.get("index", -1)) + state.defender_shift(ehx)
-		if idx < 2:
+		if state.odds_rank(int(col.get("index", -1)), state.defender_shift(ehx)) < 2:
 			continue
 		var pot := 2.0 + target_weight(ehx) * 2.0 + unit_value(eu) * 0.25
 		if pot > best:
@@ -984,6 +983,9 @@ func combat_expected(target_hx: String, attacker_ids: Array, is_overrun := false
 	var cols: Array = state.crt.get("columns", [])
 	var rows: Array = state.crt.get("rows", [])
 	if cols.is_empty() or rows.is_empty():
+		return {}
+	# 逐行掷骰表不是 2d6 列网格（columns 是结果字段名），全分布估不了，退回列高/rank 比较。
+	if state.crt_is_odds_rows():
 		return {}
 	var index := int(p.get("column", -1)) + int(p.get("shift", 0))
 	var auto := bool(p.get("auto", false))

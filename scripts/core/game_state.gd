@@ -5078,6 +5078,60 @@ func attack_column(attack: float, defense: float) -> Dictionary:
 	return {"index": idx, "auto": false, "odds": column_name(idx)}
 
 
+## 「未移位列位 + 位移」→ 实际查表列/行号；自动或空表返回 -1。
+## 2d6 表：列号自低赔率到高赔率（0..列数-1）；逐行掷骰表：印面行号（0=最高赔率行）。
+func column_after_shift(index: int, shift: int = 0) -> int:
+	if index < 0 or crt.is_empty():
+		return -1
+	if crt_is_odds_rows():
+		var rows: Array = crt.get("rows", [])
+		if rows.is_empty():
+			return -1
+		return clampi(index + shift, 0, rows.size() - 1)
+	var cols: Array = crt.get("columns", [])
+	return clampi(index + shift, -1, maxi(0, cols.size() - 2))
+
+
+## 跨表通用的赔率档位，和 1945 2d6 表的列号同一把 0..5 尺：
+## -1=自动/低于表底（1:4 行或 ≤1:3 自动 A1），0=1:3，1=1:2，2=1:1，3=2:1，4=3:1，5=4:1 或更高。
+## 逐行掷骰表的行号自高到低，不能直接和门槛比；AI 的门槛/择优一律改比这个值。
+func odds_rank(index: int, shift: int = 0) -> int:
+	var eff := column_after_shift(index, shift)
+	if eff < 0:
+		return -1
+	if not crt_is_odds_rows():
+		return mini(eff, 5)
+	var rows: Array = crt.get("rows", [])
+	var raw := str((rows[eff] as Dictionary).get("odds", ""))
+	# "1:1 (Shift Only)" 也是 1:1 档，只是不参与基列匹配；去掉括号注记再读比值。
+	var p: Dictionary = _parse_odds_label(raw.split("(")[0].strip_edges())
+	if bool(p.get("skip", true)):
+		return -1
+	var r := float(p.get("ratio", 0.0))
+	if r >= 3.99:
+		return 5
+	if r >= 2.99:
+		return 4
+	if r >= 1.99:
+		return 3
+	if r >= 0.99:
+		return 2
+	if r >= 0.49:
+		return 1
+	if r >= 0.3332:
+		return 0
+	return -1
+
+
+## 位移文案：2d6 表按列（左移/右移），逐行掷骰表按行（与印面 "Shift one row DOWN" 同向）。
+func shift_text(shift: int) -> String:
+	if shift == 0:
+		return ""
+	if crt_is_odds_rows():
+		return (" · 下移 %d 行" % shift) if shift > 0 else (" · 上移 %d 行" % absi(shift))
+	return (" · 右移 %d" % shift) if shift > 0 else (" · 左移 %d" % absi(shift))
+
+
 ## SCS 7.2d: a unit can be attacked only once per Combat Phase. A hex is
 ## therefore still attackable if it contains at least one unit that has not
 ## defended yet; units that retreated into the hex are excluded from the
@@ -5500,6 +5554,7 @@ func _combat_preview(target_hx: String, attacker_ids: Array, is_overrun: bool, e
 		"odds": str(col["odds"]),
 		"column": int(col["index"]),
 		"shift": preview_shift,
+		"rank": odds_rank(int(col["index"]), preview_shift),
 		"roll_modifier": strengths.modifier,
 		"auto": bool(col["auto"]),
 		"alternate": alternate_result(target_hx),

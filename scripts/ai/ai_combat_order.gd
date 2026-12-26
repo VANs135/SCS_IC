@@ -92,11 +92,11 @@ func _reduced(row: Dictionary, ids: Array) -> Dictionary:
 	var p := _s.forecast_combat(row.h,ids)
 	if p.is_empty() or p.auto or int(p.roll_modifier)<int(row.modifier):
 		return {}
-	# 允许从表顶降到修正后 4:1，低于此值不主动再降列。
-	if int(p.column)+int(p.shift)<mini(5,int(row.ex.col)):
-		return {}
+	# 逐行掷骰表没有 2d6 期望（combat_expected 返回空），不主动裁兵；2d6 表允许从列顶降到修正后 4:1。
 	var ex: Dictionary = _ev.combat_expected(row.h,ids)
 	if ex.is_empty() or ex.ev<=0:
+		return {}
+	if int(p.get("rank",-1)) < mini(5,int(row.ex.get("col",0))):
 		return {}
 	var reduced := row.duplicate()
 	reduced.ids = ids

@@ -6245,6 +6245,8 @@ func _crt_style(hot: bool) -> StyleBoxFlat:
 
 ## 地形左移/右移的短标签；负数是往左移（CRT 上更靠近 1:3，对攻方不利）。
 func _shift_text(shift: int) -> String:
+	if state != null:
+		return state.shift_text(shift)
 	if shift < 0:
 		return " · 左移 %d" % absi(shift)
 	if shift > 0:
@@ -6456,14 +6458,10 @@ func _update_preview_card() -> void:
 	preview_atk_cap.text = "攻 %s" % state.side_name(atk_side)
 	preview_atk.text = "%.1f" % float(pv.get("attack", 0.0))
 	preview_odds_cap.text = "战力比" + _shift_text(shift)
-	# 预判返回的是未移位的基列，这里先叠上地形位移再看表。逐行掷骰表的上限是行数，不是 2d6 列数。
+	# 预判返回的是未移位的基列，这里先叠上地形位移再看表（2d6 表夹在列数内，逐行掷骰表夹在行数内）。
 	var base_col := int(pv.get("column", -1))
-	var eff_col := base_col
 	var dice_table := not state.crt_is_odds_rows()
-	var crt_rows: Array = state.crt.get("rows", []) as Array
-	var max_col := maxi(0, (state.crt.get("columns", []) as Array).size() - 2) if dice_table else maxi(0, crt_rows.size() - 1)
-	if base_col >= 0:
-		eff_col = clampi(base_col + shift, -1, max_col)
+	var eff_col := state.column_after_shift(base_col, shift)
 	var eff_name := state.column_name(eff_col)
 	var auto_col := base_col < 0 or eff_col < 0
 	preview_odds.text = "自动 A1" if auto_col else (eff_name if eff_name != "" else str(pv.get("odds", "")))

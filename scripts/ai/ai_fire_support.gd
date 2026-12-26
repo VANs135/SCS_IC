@@ -27,10 +27,11 @@ static func prepare(s: GameState, side: String, intent: Dictionary = {}, reserve
 		var pick := ""
 		for h in row.options:
 			var group: Array = fronts.get(h,[])
-			var value := float(intent.get(h,0.0)) + s.attack_strength(row.uid,h) + s.defender_shift(h)
+			# 地形位移只会把赔率拉低（2d6 表左移、逐行掷骰表下移），一律按阻力扣分。
+			var value := float(intent.get(h,0.0)) + s.attack_strength(row.uid,h) - absf(float(s.defender_shift(h)))
 			if not group.is_empty():
 				var before := s.forecast_combat(h,group)
-				if not before.is_empty() and before.column+before.shift>=5:
+				if not before.is_empty() and int(before.get("rank",-1)) >= 5:
 					value -= 8.0
 			if value>best:
 				best = value
@@ -45,7 +46,7 @@ static func prepare(s: GameState, side: String, intent: Dictionary = {}, reserve
 		var top := s.stack_top(s.enemy_units_at(h,side))
 		var forecast := s.forecast_combat(h,group)
 		var bonus := priority + (0.0 if forecast.is_empty() else 8.0)
-		if not forecast.is_empty() and forecast.column + forecast.shift < 5:
+		if not forecast.is_empty() and int(forecast.get("rank",-1)) < 5:
 			bonus += 3.0
 		if s.is_dg(top):
 			bonus *= 0.2

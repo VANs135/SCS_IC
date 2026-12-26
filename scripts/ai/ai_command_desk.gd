@@ -203,8 +203,8 @@ static func _strength(s: GameState, h: String) -> String:
 
 func _advice_combat(s: GameState) -> String:
 	var best := ""
-	var best_col := -1
-	var best_ids: Array = []
+	var best_rank := -99
+	var best_p: Dictionary = {}
 	var good := 0
 	for hx in s.enemy_hex_set(s.active_side):
 		var h := str(hx)
@@ -214,21 +214,22 @@ func _advice_combat(s: GameState) -> String:
 		var p: Dictionary = s.forecast_combat(h, ids)
 		if p.is_empty():
 			continue
-		var col := int(p.get("column", -1)) + int(p.get("shift", 0))
-		if col >= 2:
+		# 2d6 表按列号、逐行掷骰表按行号，方向相反；只比跨表通用的 odds_rank。
+		var rank := int(p.get("rank", -1))
+		if rank >= 2:
 			good += 1
-		if col > best_col or (col == best_col and h < best):
-			best_col = col
+		if rank > best_rank or (rank == best_rank and h < best):
+			best_rank = rank
 			best = h
-			best_ids = ids
+			best_p = p
 	if best == "":
 		return "战斗阶段：当前没有可发起的攻击，可直接结束阶段。"
-	if best_col < 2:
+	if best_rank < 2:
 		return "若在 %s 发起战斗（%s），目前兵力比不足 1:1，建议继续集结。" % [place(s,best),_strength(s,best)]
-	var crt_cols: Array = s.crt.get("columns", []) as Array
-	var crt_rows: Array = s.crt.get("rows", []) as Array
-	var max_col := maxi(0, crt_cols.size() - 2) if not crt_cols.is_empty() else maxi(0, crt_rows.size() - 1)
-	var odds := s.column_name(clampi(best_col, 0, max_col))
+	var eff_col := s.column_after_shift(int(best_p.get("column", -1)), int(best_p.get("shift", 0)))
+	var odds := s.column_name(eff_col)
+	if odds == "":
+		odds = str(best_p.get("odds", ""))
 	if odds == "":
 		odds = "优势"
 	return "有 %d 处可以组织战斗，建议优先攻击 %s（%s，计入地形后约 %s）。" % [

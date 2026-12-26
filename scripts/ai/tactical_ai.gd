@@ -675,20 +675,20 @@ func combat_choice() -> Dictionary:
 		if p.is_empty():
 			continue
 		var available := ids.duplicate()
-		var col := int(p.get("column", -1)) + int(p.get("shift", 0))
-		if col < COMBAT_MIN_COL:
+		var rank := int(p.get("rank", -1))
+		if rank < COMBAT_MIN_COL:
 			continue
 		var tw_c: float = evaluator.target_weight(h)
 		var blk: float = evaluator.blocker_score(h)
 		var is_blocker: bool = blk > 0.5
 		# 非目标格的低 odds 进攻只会白送步数：FJ 1:1 列在低骰仍是 A2，
 		# 目标格（桥头/胜利路径/拦路敌）才允许 1:1 强攻，其余至少 2:1。
-		if tw_c <= 0.0 and not is_blocker and col < 3:
+		if tw_c <= 0.0 and not is_blocker and rank < 3:
 			continue
 		var ex: Dictionary = evaluator.combat_expected(h, ids)
 		var sc := 0.0
 		if ex.is_empty():
-			sc = float(col) + tw_c * COMBAT_OBJECTIVE_WEIGHT + blk * 0.9
+			sc = float(rank) + tw_c * COMBAT_OBJECTIVE_WEIGHT + blk * 0.9
 		else:
 			var ev := float(ex.get("ev", 0.0))
 			if tw_c <= 0.0 and not is_blocker and ev <= 0.0:
@@ -751,12 +751,15 @@ func _step_overrun() -> bool:
 			if force.is_empty() or force.any(func(x):return not is_in_scope(x) or x in held):
 				continue
 			var p: Dictionary = state.forecast_combat(h, force, true)
-			if p.is_empty() or int(p.get("column", -1)) + int(p.get("shift", 0)) < OVERRUN_MIN_COL:
+			if p.is_empty():
+				continue
+			var rank := int(p.get("rank", -1))
+			if rank < OVERRUN_MIN_COL:
 				continue
 			var ex: Dictionary = evaluator.combat_expected(h, force, true)
 			var sc := 0.0
 			if ex.is_empty():
-				sc = float(int(p.get("column", -1)) + int(p.get("shift", 0)))
+				sc = float(rank)
 			else:
 				sc = float(ex.get("ev", 0.0))
 				if difficulty == "ace" and sc <= 0.0:

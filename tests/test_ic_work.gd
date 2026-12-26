@@ -43,7 +43,9 @@ func _init() -> void:
 	check("mode 10.3", p.mode, "runup")
 	check("normalize 39.10", p.normalize_hex("39.10", gs.hexes), "39.10")
 	check("normalize 8.13", p.normalize_hex("8.13", gs.hexes), "8.13")
-	check("map hex_count", gs.hexes.size(), 1964)
+	# 地图库由用户持续修订：格数跟 work.json 的 mapHexCount 对账，不写死某一版数字。
+	var wj = JSON.parse_string(FileAccess.get_file_as_string("res://data/works/ic/work.json"))
+	check("map hex_count", gs.hexes.size(), int((wj as Dictionary).get("mapHexCount", -1)))
 	# geometry: a known neighbour pair must be distance 1 (pointy-top cube)
 	var k0 := "39.10"
 	var nb0: String = str(gs.hexes[k0]["nb"][0])

@@ -129,7 +129,7 @@ func _test_manual_place_in_runup() -> void:
 	check("IC5434 lands on the chosen hex", str(a.unit_state.get("IC5434", {}).get("hex", "")), hx0)
 	var g1: Array = a.reinforcement_groups_for("wp")
 	check("window group now has 1 left", int(g1[0].get("count", -1)) if not g1.is_empty() else -1, 1)
-	check("group still listed until all placed", bool(g1[0].get("done", false)) if not g1.is_empty() else true, false)
+	check("partially placed batch is not marked done", bool(a.due_reinforcements[g].get("done", false)), false)
 	# 落第二枚（换一格）
 	var place2: Array = a.reinforcement_place_hexes(g, ["IC5432"])
 	var hx1 := str(place2[0]) if not place2.is_empty() else ""
@@ -339,11 +339,12 @@ func _test_pomcus_pinned_single_hex() -> void:
 	var entries: Array = g.reinforcement_entry_hexes(idx)
 	check("9.1 on: US group pool collapses to the single pinned hex", entries, ["23.30"])
 	check_true("US units not placed yet", not g.unit_state.has("IC5654"))
+	var off: Dictionary = g.place_reinforcement_units(idx, "40.30", ["IC5654"])
+	check("US batch rejects hexes off the pinned site", bool(off.get("ok", true)), false)
+	check("off-site rejection comes from the entry pool", str(off.get("reason", "")), "不在本组入场格")
 	var p: Dictionary = g.place_reinforcement_units(idx, "23.30", ["IC5654", "IC5657"])
 	check("9.1 on: manual place at the pinned hex ok", bool(p.get("ok", false)), true)
 	check("IC5654 at Kaiserslautern 23.30", str(g.unit_state.get("IC5654", {}).get("hex", "")), "23.30")
-	var r: Dictionary = g.place_reinforcement_units(idx, "40.30", ["IC5700"])
-	check("US batch rejects hexes off the pinned site", bool(r.get("ok", true)), false)
 	g.finish_reinforcement_decisions()
 	check("after confirm still in reinforcement (war last phase)", g.phase_key(), "reinforcement")
 

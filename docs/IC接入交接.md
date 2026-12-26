@@ -27,7 +27,8 @@
 当前地图快照（`syncedAt=2026-12-27T00:50:12`）：2017 格 / 1825 playable / 125 coastal（可玩格）/
 `country` 16 种；8 本剧本 `hexNotInMap=[]`。可玩格缺 `country` 已清零（1825/1825），118 个聚落格
 `city_name` 全为真实市名；8.2 河西已按连续 `major_river` 干流割线判定（146 格西岸集合）；
-`48.20` port 仍为 0；细化清单见《地图数据库侧说明与待修正-2026-12-26》。
+8.2a 的 Hamburg 取地图港标 `46.20`（原文误印 `48.20`，已核实为规则书排印笔误而非 OCR）；
+细化清单见《地图数据库侧说明与待修正-2026-12-26》。
 
 刷新链路：
 
@@ -91,9 +92,9 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 
 ## 5. 仍未决 / 已知边界
 
-- **地图侧**：`48.20` port=0（8.2a 引擎按规则清单判，port 只影响显示/目检）；`country_assign meta.review`
-  仍有 45 组既有国界边冲突 / 65 个缺边待用户在地图编辑器目检清理（引擎 3.1f 读格边 `border_class`，
-  不依赖该 review）；Elbe-Seitenkanal 9 条边为 L3 常量。可玩格国别与聚落地名已补齐。
+- **地图侧**：`country_assign meta.review` 仍有 45 组既有国界边冲突 / 65 个缺边待用户在地图编辑器目检清理
+  （引擎 3.1f 读格边 `border_class`，不依赖该 review）；Elbe-Seitenkanal 9 条边为 L3 常量。可玩格国别、
+  聚落地名与 8.2a 港口格（Hamburg 46.20）均已核对。
 - **联机**：IC 联机入口待拍板（`net_caps.gd::scenario_gate` 对剧本放行，但 `match_session.gd`
   尚无 IC 专规裁判命令；是补齐专规联机命令还是关闭 IC 联机入口，等用户决定）。
 - **数据/规则**：`rules.json` S3 勘误元数据仍标 `10.3`（实际落 10.5/10.6）；S3 `alternateSetup`

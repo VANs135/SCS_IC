@@ -517,7 +517,7 @@ func _test_reason_sea_lanes() -> void:
 	check_true("seaLanes false with NATO on Bornholm", not _reason_ok(gs, rules, null, "northernSeaLanes"))
 	gs.eliminate_unit("IC5968")
 	check_true("seaLanes false without WP on Bornholm", not _reason_ok(gs, rules, null, "northernSeaLanes"))
-	var ports := ["44.24", "47.24", "46.28", "58.22", "48.20", "50.19", "47.18", "47.26"]
+	var ports := ["44.24", "47.24", "46.28", "58.22", "46.20", "50.19", "47.18", "47.26"]
 	var placed := _put_side_units(gs, "wp", ["53.5"])
 	check("WP unit occupies Bornholm", placed.size(), 1)
 	check_true("seaLanes false without Copenhagen", not _reason_ok(gs, rules, null, "northernSeaLanes"))

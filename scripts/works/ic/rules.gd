@@ -215,7 +215,9 @@ func drm_1945(defender_oos: bool, attacker_oos: String) -> int:
 const RUHR_HEXES := ["35.31", "34.31", "35.29"]
 const BORNHOLM_HEXES := ["53.5"]
 const COPENHAGEN_HEX := "57.11"
-const NORTH_SEA_PORTS := ["44.24", "47.24", "46.28", "58.22", "48.20", "50.19", "47.18", "47.26"]
+# 8.2a 原文印 Hamburg (48.20) 是规则书排印笔误（非 OCR）：live 印面 48.20 在 Stör 河、无锚标且 port=0；
+# Hamburg 港锚标在 46.20，同书 10.2 亦记 Hamburg (46.19, 46.20)。按地图印面港标取 46.20。
+const NORTH_SEA_PORTS := ["44.24", "47.24", "46.28", "58.22", "46.20", "50.19", "47.18", "47.26"]
 const NORTH_SEA_PORTS_NEEDED := 6
 const WEST_RHINE_HEXES_NEEDED := 3
 # 8.2 第 5 条：莱茵河西岸按 live `major_river` 连续干流割线判定。

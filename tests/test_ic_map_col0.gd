@@ -64,6 +64,8 @@ func _init() -> void:
 	check("56.10 Øresund -> Sweden", hexes["56.10"]["country"], "Sweden")
 	check("47.26 city_name Wilhelmshaven", hexes["47.26"]["city_name"], "Wilhelmshaven")
 	check("46.20 city_name Hamburg", hexes["46.20"]["city_name"], "Hamburg")
+	check("46.20 Hamburg port=1", int(hexes["46.20"].get("port", 0)), 1)
+	check("48.20 no port (8.2a 原文 48.20 是排印笔误)", int(hexes["48.20"].get("port", 0)), 0)
 
 	# --- 00 列 26 格：23 个可玩格有国别、3 个 Ocean 不可玩
 	var miss := 0

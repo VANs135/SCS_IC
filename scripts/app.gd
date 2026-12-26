@@ -14243,6 +14243,8 @@ func _airbox_loss_text(loss: Dictionary) -> String:
 func _airbox_strike_second() -> void:
 	if not state.profile.has_method("air_strike_second"):
 		return
+	var mod = _airbox_mod()
+	var iid := str(mod.strike.get("iid", "")) if mod != null else ""
 	var r: Dictionary = state.profile.air_strike_second(state)
 	if not bool(r.get("ok", false)):
 		_airbox_err(str(r.get("error", "")))
@@ -14250,8 +14252,12 @@ func _airbox_strike_second() -> void:
 	if bool(r.get("passed", false)):
 		_toast("第二击检定通过（2d6=%d ≥ %d）：点高亮敌格打第二次" % [int(r.get("roll", 0)), int(r.get("value", 0))])
 	else:
-		_toast("第二击检定失败（2d6=%d < %d）：%s" % [
-			int(r.get("roll", 0)), int(r.get("value", 0)), _airbox_loss_text(r.get("loss", {}))])
+		# 7.4a：第二击前重掷潜在损失失败 → 该机进潜在损失盒并当场结算；结果走结果卡（不再只留一条 toast）。
+		var lines: Array = [
+			"%s：2d6 %d < %d → 第二击作废" % [_airbox_unit_name(iid), int(r.get("roll", 0)), int(r.get("value", 0))],
+			_airbox_loss_text(r.get("loss", {})),
+		]
+		_show_result_card("潜损失败 · 第二击作废", lines, r.get("dice", []), 3.6)
 	_refresh()
 
 
@@ -14338,6 +14344,24 @@ func _refresh_airbox_window() -> void:
 	_fill_airbox_window(mod)
 
 
+## 7.3b 保密：某一方已确认、另一方还没确认时，这一方的盒内分布不揭晓。
+## 由空战模块的 `secret_assignment()` 能力钩子开启（IC 7.3b；其他作品不设即不封存）。
+func _airbox_sealed(side: String, mod) -> bool:
+	if mod == null or not mod.has_method("secret_assignment") or not bool(mod.secret_assignment()):
+		return false
+	if str(mod.stage) != "assign":
+		return false
+	if not bool(mod.assigned.get(side, false)):
+		return false
+	var sides: Array = state.profile.side_ids() if state.profile != null else []
+	for raw in sides:
+		if str(raw) == side:
+			continue
+		if not bool(mod.assigned.get(str(raw), false)):
+			return true
+	return false
+
+
 func _fill_airbox_window(mod) -> void:
 	for c in airbox_tabs.get_children():
 		airbox_tabs.remove_child(c)
@@ -14352,7 +14376,10 @@ func _fill_airbox_window(mod) -> void:
 	airbox_title.text = "空战 · 第 %d 战争回合 · 天气 %s" % [int(mod.turn), weather_cn]
 	var sides: Array = state.profile.side_ids()
 	for side in sides:
-		var tb := _airbox_btn(state.side_name(str(side)), str(side) == airbox_side)
+		var tab_text := state.side_name(str(side))
+		if _airbox_sealed(str(side), mod):
+			tab_text += "（封存）"
+		var tb := _airbox_btn(tab_text, str(side) == airbox_side)
 		tb.custom_minimum_size = Vector2(0, 24)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.pressed.connect(_airbox_show_side.bind(str(side)))
@@ -14364,7 +14391,7 @@ func _fill_airbox_window(mod) -> void:
 	if in_air_phase:
 		match stage:
 			"assign":
-				info = "7.3b 指派（双方同时，各自保密）：把飞机派进 Air Superiority 或 Strike 盒，然后【确认指派】。"
+				info = "7.3b 指派（双方同时，各自保密）：把飞机派进 Air Superiority 或 Strike 盒，然后【确认指派】。确认后本方名册封存，双方都确认才揭晓。"
 			"superiority":
 				info = "7.3d 掷空优：2d6 + DRM %+d（Superiority 盒之差，北约掷）。" % int(mod.superiority_drm())
 			"losses":
@@ -14425,6 +14452,12 @@ func _fill_airbox_window(mod) -> void:
 						_airbox_unit_name(iid), int(st.get("run", 1)), cur, nxt.size()]
 	airbox_info.text = info
 	# ---- 五盒名册（只画当前查看的一方）
+	# 7.3b 保密：已确认的一方在对方确认前只显示「封存」，不揭晓盒内分布。
+	if _airbox_sealed(airbox_side, mod):
+		airbox_info.text = info + "　%s 的指派人已封存。" % state.side_name(airbox_side)
+		airbox_list.add_child(_airbox_cell("指派已封存（7.3b 双方同时、各自保密）", Color(0.80, 0.78, 0.60), 9))
+		airbox_list.add_child(_airbox_cell("等另一方确认后一并揭晓双方的盒内分布。", Color(0.66, 0.62, 0.56), 8))
+		return
 	var assign_stage: bool = in_air_phase and stage == "assign"
 	var own_strike: bool = state.phase == GameState.Phase.GROUND_STRIKES and stage == "done" \
 		and airbox_side == act_side and not mod.strike_active()

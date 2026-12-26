@@ -189,6 +189,12 @@ func can_assign(state, iid: String, box: String) -> bool:
 	return assign_face_for(state, iid, box) != ""
 
 
+## 7.3b：双方同时指派、各自保密。已确认的一方在对方确认前，盒内分布对外不揭晓
+## （界面按这个钩子把该方的名册封存；规则判定不受影响）。
+func secret_assignment() -> bool:
+	return true
+
+
 func units_in(side: String, box: String) -> Array:
 	var out: Array = []
 	for u in units:

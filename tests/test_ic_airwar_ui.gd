@@ -70,6 +70,25 @@ func _find_striker_state(gs, mod) -> String:
 	return prefer
 
 
+func _node_text(n) -> String:
+	var s := ""
+	if n is Label:
+		s += (n as Label).text
+	elif n is Button:
+		s += (n as Button).text
+	for c in n.get_children():
+		s += _node_text(c)
+	return s
+
+
+## 空战窗名册的可见文字（含子行的按钮/标签），用来验「封存」时不会漏机名。
+func _list_text(app) -> String:
+	var out: Array = []
+	for c in app.airbox_list.get_children():
+		out.append(_node_text(c))
+	return "\n".join(out)
+
+
 func _run() -> void:
 	await _run_logic()
 	await _run_ui()
@@ -204,8 +223,20 @@ func _run_ui() -> void:
 	app._airbox_assign(sup_iid, "available")
 	check("confirm: locked side cannot reassign", mod.unit_box(sup_iid), before_box)
 	check("confirm: stage still assign until both", str(mod.stage), "assign")
+	# 7.3b 保密：wp 已确认、nato 还没 → wp 名册只显示「封存」，不揭晓盒内分布
+	check("seal: wp sealed while nato pending", app._airbox_sealed("wp", mod), true)
+	check("seal: nato not sealed", app._airbox_sealed("nato", mod), false)
+	var sealed_text: String = _list_text(app)
+	check_true("seal: list says 封存", sealed_text.contains("指派已封存"))
+	check_true("seal: sealed list hides plane names", not sealed_text.contains(app._airbox_unit_name(sup_iid)))
+	check_true("seal: tab marks the sealed side", _node_text(app.airbox_tabs.get_child(0)).contains("封存")
+		or _node_text(app.airbox_tabs.get_child(1)).contains("封存"))
 	app._airbox_confirm("nato")
 	check("confirm: both sides → superiority stage", str(mod.stage), "superiority")
+	check("seal: nothing sealed once both confirmed", app._airbox_sealed("wp", mod), false)
+	app._airbox_show_side("wp")
+	check_true("seal: names revealed after both confirm", _list_text(app).contains(app._airbox_unit_name(sup_iid)))
+	app._airbox_show_side("nato")
 	check("confirm: actions row shows roll button", app.airbox_actions.get_child_count(), 1)
 
 	# nato 也可指派（切到 nato 视图，指派失败的角色会被拦）
@@ -366,6 +397,22 @@ func _run_ui() -> void:
 		check_true("strike: x2 declined → plane back to available", mod.unit_box(striker) == "available")
 	check_true("strike: run ended by the rules (no voluntary stop)", not mod.strike_active())
 	check_true("strike: finished plane left the Strike box", mod.unit_box(striker) != "strike")
+
+	# ---------- 7.4a 第二击前潜损失败 → 结果卡（不再只留一条 toast）
+	# 直接构造 await_second 态（只验失败分支的呈现）：空优第 4 档时 wp 潜损失值 10，
+	# 单次通过概率 6/36，循环几次必中一次失败。
+	var seal_ok := false
+	mod.sup_idx = 4
+	for attempt in range(8):
+		mod.strike = {"iid": sup_iid, "side": "wp", "await_second": true, "run": 2,
+			"hex": "", "visited": {}, "can_continue": false, "last": []}
+		app.result_card.visible = false
+		app._airbox_strike_second()
+		if mod.strike.is_empty() and app.result_card.visible:
+			seal_ok = true
+			break
+	check_true("x2: pending second strike failure shows a result card", seal_ok)
+	check_true("x2: card names the second strike", app.result_title.text.contains("第二击"))
 
 	# ---------- 阶段不再被拦（空袭收尾后）
 	gs.end_phase()

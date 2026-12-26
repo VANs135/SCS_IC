@@ -170,9 +170,9 @@ func can_land(state, side: String, iid: String, hx: String, kind: String, ctx: D
 		var err2 := _check_amp(state, side, iid, hx, h)
 		if err2 != "":
 			return {"ok": false, "error": err2}
-	# 7.6a: stacking limit still applies (5.1c: commando does not count).
-	if not _stack_ok(state, side, hx):
-		return {"ok": false, "error": "堆叠已满（5.1：每格 2 个单位）"}
+	# 7.6a: stacking limit still applies (5.1a: Attack Helicopter extra slot, commando ignored).
+	if not _stack_ok(state, side, hx, iid):
+		return {"ok": false, "error": "堆叠已满（5.1a：每格 2 个单位；Attack Helicopter 额外 +1，Commando 不计）"}
 	return {"ok": true, "error": ""}
 
 
@@ -260,7 +260,10 @@ func is_coastal(state, hx: String) -> bool:
 	return false
 
 
-func _stack_ok(state, side: String, hx: String) -> bool:
+func _stack_ok(state, side: String, hx: String, iid: String) -> bool:
+	# 5.1a：与在地面上的堆叠规则共用同一套计算（额外位、Commando 豁免、堆叠上限）。
+	if state.has_method("_stack_fits_with_unit"):
+		return bool(state._stack_fits_with_unit(hx, side, iid))
 	var limit := 2
 	if state.profile != null and state.profile.has_method("stacking_limit"):
 		limit = int(state.profile.stacking_limit())

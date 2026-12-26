@@ -489,6 +489,94 @@ func _test_coastal_field() -> void:
 		gs.hexes[sea_only]["coastal"] = 1
 
 
+## 7.6a / 5.1a：登陆落格校验与地面堆叠同口径（Attack Helicopter 额外位、Commando 不计）。
+func _test_stacking_51a() -> void:
+	var gs := _load("10.3")
+	var mod = gs.profile.landing_module()
+	var hx := ""
+	for k in gs.hexes:
+		var kk := str(k)
+		var h: Dictionary = gs.hexes[kk]
+		if not bool(h.get("playable", false)) or _settle(h) != "None":
+			continue
+		if not gs.hex_units(kk).is_empty() or not _no_enemy(gs, kk, "nato"):
+			continue
+		if mod.is_coastal(gs, kk):
+			hx = kk
+			break
+	check_true("51a: found an empty coastal hex", hx != "")
+	if hx == "":
+		return
+	# 两枚普通 NATO 单位（非 Commando、非 Attack Helicopter）占满 2 个堆叠位
+	var regs: Array = []
+	for uid in gs.unit_state:
+		var u := str(uid)
+		if not gs.is_alive(u) or gs.unit_side(u) != "nato":
+			continue
+		var d: Dictionary = gs.unit_def(u)
+		if str(d.get("class", "")) == "special_forces":
+			continue
+		if str(d.get("class", "")) == "aviation" and bool(d.get("air_mobile", false)):
+			continue
+		regs.append(u)
+		if regs.size() == 2:
+			break
+	check("51a: found two ordinary NATO units", regs.size(), 2)
+	if regs.size() != 2:
+		return
+	for u in regs:
+		gs.unit_state[u]["hex"] = hx
+	check("51a: two ordinary units on beach", gs.hex_units(hx).size(), 2)
+	# 普通登陆部队作为第 3 枚 → 堆叠校验拒绝（_stack_ok 与 can_land 共用）
+	gs.profile.weather_state = "Fair"
+	gs.profile.air_sup_idx = 3
+	check("51a: third ordinary landing unit refused", bool(mod._stack_ok(gs, "nato", hx, "IC5549")), false)
+	# Attack Helicopter 占额外位 → 可与 2 枚普通单位同格（第 3 个堆叠位）
+	check("51a: Attack Helicopter fits as extra slot", bool(gs._stack_fits_with_unit(hx, "nato", "IC5585")), true)
+	check("51a: ordinary third unit refused on 2 regular", bool(gs._stack_fits_with_unit(hx, "nato", "IC5549")), false)
+	gs._place_unit("IC5585", hx, false)
+	check("51a: helo on map in stack", gs.hex_units(hx).size(), 3)
+	check_true("51a: another ordinary unit refused with 2+1 stack", not bool(gs._stack_fits_with_unit(hx, "nato", "IC5549")))
+	check_true("51a: another helo overcaps 2+1", not bool(gs._stack_fits_with_unit(hx, "nato", "IC5596")))
+	# Commando 不计堆叠：10.4 的 IC5573 可落到已有 2 枚普通单位的滩头
+	var g4 := _load("10.4")
+	var mod4 = g4.profile.landing_module()
+	var hx4 := ""
+	for k in g4.hexes:
+		var kk := str(k)
+		var h: Dictionary = g4.hexes[kk]
+		if not bool(h.get("playable", false)) or _settle(h) != "None":
+			continue
+		if not g4.hex_units(kk).is_empty() or not _no_enemy(g4, kk, "nato"):
+			continue
+		if mod4.is_coastal(g4, kk):
+			hx4 = kk
+			break
+	check_true("51a: found an empty coastal hex (10.4)", hx4 != "")
+	if hx4 == "":
+		return
+	var regs4: Array = []
+	for uid in g4.unit_state:
+		var u := str(uid)
+		if not g4.is_alive(u) or g4.unit_side(u) != "nato":
+			continue
+		var d: Dictionary = g4.unit_def(u)
+		if str(d.get("class", "")) == "special_forces":
+			continue
+		if str(d.get("class", "")) == "aviation" and bool(d.get("air_mobile", false)):
+			continue
+		regs4.append(u)
+		if regs4.size() == 2:
+			break
+	check("51a: found two ordinary NATO units (10.4)", regs4.size(), 2)
+	for u in regs4:
+		g4.unit_state[u]["hex"] = hx4
+	g4.profile.weather_state = "Fair"
+	g4.profile.air_sup_idx = 3
+	var r_cmd: Dictionary = g4.profile.landing_can(g4, "nato", "IC5573", hx4, "amp")
+	check_true("51a: Commando lands on a full stack (ignored for stacking)", bool(r_cmd.get("ok", false)))
+
+
 func _init() -> void:
 	_test_pool()
 	_test_one_landing()
@@ -496,6 +584,7 @@ func _init() -> void:
 	_test_airdrop_rules()
 	_test_amphibious_rules()
 	_test_coastal_field()
+	_test_stacking_51a()
 	_test_entry_rolls_and_snapshot()
 	print("SUMMARY passes=%d fails=%d" % [passes, fails])
 	quit(1 if fails > 0 else 0)

@@ -1099,10 +1099,11 @@ func _collapse_check(state) -> void:
 		return
 	var berlin: Array = v.get("berlinTriggerHexes", [])
 	var berlin_held := not berlin.is_empty()
-	# 8.3 只把 8.2 的理由格算作核袭占领；柏林四格仍按控制权（8.1 触发条件）。
+	# 8.1：WP units currently occupy 柏林四格（按实际 WP 单位，不看 control）；8.3 核袭例外只用于 8.2 理由格。
 	for hx in berlin:
-		if state.control_of(hx) != "wp":
+		if not rules.wp_occupies_hex(state, str(hx)):
 			berlin_held = false
+			break
 	var reasons := rules.collapse_reason_count(state, berlin, munitions)
 	# 8.1: need Berlin four hexes + at least one Victory Reason to roll.
 	if not berlin_held or reasons < 1:
@@ -1649,26 +1650,41 @@ func supply_sources(hexes: Dictionary, side: String) -> Array:
 	return out
 
 
+## cityPoints 胜利条件里「occupying」的阵营：优先读取剧本显式 winnerSide，
+## 否则由 winner 文本归类（The Soviets → wp；NATO / The Western Allies → nato）。
+func _victory_winner_side(v: Dictionary) -> String:
+	var explicit := str(v.get("winnerSide", ""))
+	if explicit == "wp" or explicit == "nato":
+		return explicit
+	var w := str(v.get("winner", "")).to_lower()
+	if w.contains("soviet") or w.contains("warsaw") or w == "wp":
+		return "wp"
+	return "nato"
+
+
 # ---------------------------------------------------------------- victory
 func compute_vp(state) -> Dictionary:
 	var v: Dictionary = scenario.get("victory", {})
 	var details: Array = []
 	if str(v.get("type", "")) == "cityPoints":
+		# 10.x 原文：胜利方在剧本结束时「occupying」6 of 11 / 10 个城市格，
+		# 每个城市格计 1 点（按实际单位，不按 control；同一城市的多个格逐格计）。
+		var winner_side := _victory_winner_side(v)
 		var vp := 0
 		for loc in v.get("locations", []):
-			var held := true
+			var got := 0
 			for hx in loc.get("hexes", []):
-				if state.control_of(hx) != "nato":
-					held = false
-			if held:
-				vp += int(loc.get("vp", 0))
-				details.append("%s +%d" % [loc.get("name", "?"), int(loc.get("vp", 0))])
+				if not state.hex_units_side(str(hx), winner_side).is_empty():
+					got += 1
+			if got > 0:
+				vp += got
+				details.append("%s +%d" % [loc.get("name", "?"), got])
 		return {"vp": vp, "details": details, "need": v.get("need"), "of": v.get("of")}
 	# victoryReasons: report Berlin occupancy + reason count as the VP readout.
 	var berlin: Array = v.get("berlinTriggerHexes", [])
 	var bheld := 0
 	for hx in berlin:
-		if state.control_of(hx) == "wp":
+		if rules.wp_occupies_hex(state, str(hx)):
 			bheld += 1
 	var reason_items: Array = rules.collapse_reasons(state, berlin, munitions)
 	var reasons := 0

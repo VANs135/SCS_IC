@@ -133,6 +133,24 @@ func _find_unit_ex(gs: GameState, side: String, exclude: Array = []) -> String:
 	return ""
 
 
+## 模拟「此刻占据」：把该方若干未占用的存活单位直接放到 hexes（可排除已用的 uid）。
+func _put_side_units(gs: GameState, side: String, hexes: Array, exclude: Array = []) -> Array:
+	var avail: Array = []
+	for uid in gs.unit_state:
+		var u := str(uid)
+		if exclude.has(u) or not gs.is_alive(u) or gs.unit_side(u) != side:
+			continue
+		avail.append(u)
+	if avail.size() < hexes.size():
+		return []
+	var out: Array = []
+	for i in hexes.size():
+		var u := str(avail[i])
+		gs.unit_state[u]["hex"] = str(hexes[i])
+		out.append(u)
+	return out
+
+
 func _reason_ok(gs: GameState, rules, mun, rid: String) -> bool:
 	var berlin: Array = gs.scenario.get("victory", {}).get("berlinTriggerHexes", [])
 	for item in rules.collapse_reasons(gs, berlin, mun):
@@ -499,16 +517,16 @@ func _test_reason_sea_lanes() -> void:
 	check_true("seaLanes false with NATO on Bornholm", not _reason_ok(gs, rules, null, "northernSeaLanes"))
 	gs.eliminate_unit("IC5968")
 	check_true("seaLanes false without WP on Bornholm", not _reason_ok(gs, rules, null, "northernSeaLanes"))
-	var uw: String = _find_unit(gs, "wp")
-	gs.unit_state[uw]["hex"] = "53.5"
-	check_true("seaLanes false without Copenhagen", not _reason_ok(gs, rules, null, "northernSeaLanes"))
-	gs.set_control("57.11", "wp")
-	check_true("seaLanes false with <6 ports", not _reason_ok(gs, rules, null, "northernSeaLanes"))
 	var ports := ["44.24", "47.24", "46.28", "58.22", "48.20", "50.19", "47.18", "47.26"]
-	for i in 5:
-		gs.set_control(str(ports[i]), "wp")
-	check_true("seaLanes false with 5 ports", not _reason_ok(gs, rules, null, "northernSeaLanes"))
-	gs.set_control(str(ports[5]), "wp")
+	var placed := _put_side_units(gs, "wp", ["53.5"])
+	check("WP unit occupies Bornholm", placed.size(), 1)
+	check_true("seaLanes false without Copenhagen", not _reason_ok(gs, rules, null, "northernSeaLanes"))
+	# 58.20 附近 57.11 = Copenhagen；放 5 个港 → 还不成立
+	var held := _put_side_units(gs, "wp", ["57.11"] + ports.slice(0, 5), placed)
+	check("Copenhagen + 5 ports occupied", held.size(), 6)
+	check_true("seaLanes false with <6 ports", not _reason_ok(gs, rules, null, "northernSeaLanes"))
+	var sixth := _put_side_units(gs, "wp", [ports[5]], placed + held)
+	check("sixth port occupied", sixth.size(), 1)
 	check_true("seaLanes true with 6 ports", _reason_ok(gs, rules, null, "northernSeaLanes"))
 	# NATO 单位回到 Bornholm → 立刻不成立
 	var un: String = _find_unit(gs, "nato")
@@ -517,9 +535,10 @@ func _test_reason_sea_lanes() -> void:
 	# 换一个未列入北岸 8 港的格不算数
 	gs.unit_state[un]["hex"] = _plain_open(gs)
 	check_true("seaLanes true again", _reason_ok(gs, rules, null, "northernSeaLanes"))
-	gs.set_control(str(ports[5]), "nato")
-	gs.set_control("57.12", "wp")
-	check_true("seaLanes false when one port lost (57.12 is not Copenhagen)", not _reason_ok(gs, rules, null, "northernSeaLanes"))
+	# WP 单位离开第 6 港（control 即使还是 wp）→ 只剩 5 港，不成立
+	gs.unit_state[sixth[0]]["hex"] = "57.12"
+	gs.set_control(ports[5], "wp")
+	check_true("seaLanes false when one port has no WP unit", not _reason_ok(gs, rules, null, "northernSeaLanes"))
 
 
 func _test_reason_ruhr_and_83() -> void:
@@ -528,11 +547,16 @@ func _test_reason_ruhr_and_83() -> void:
 	var rules = gs.profile.rules
 	var mod = gs.profile.special_module()
 	check_true("ruhr false at start", not _reason_ok(gs, rules, mod, "ruhr"))
-	gs.set_control("35.31", "wp")
-	gs.set_control("35.29", "wp")
+	var r1 := _put_side_units(gs, "wp", ["35.31", "35.29"])
+	check("WP occupies Essen + Dortmund", r1.size(), 2)
 	check_true("ruhr needs Dusseldorf too", not _reason_ok(gs, rules, mod, "ruhr"))
-	gs.set_control("34.31", "wp")
+	var r2 := _put_side_units(gs, "wp", ["34.31"], r1)
+	check("WP occupies Dusseldorf", r2.size(), 1)
 	check_true("ruhr true with all three WP", _reason_ok(gs, rules, mod, "ruhr"))
+	# 单位离开但 control 仍标 wp → 不算占领（8.2 原文 occupied by WP units）
+	gs.unit_state[r2[0]]["hex"] = _plain_open(gs)
+	gs.set_control("34.31", "wp")
+	check_true("ruhr false when Dusseldorf has no WP unit", not _reason_ok(gs, rules, mod, "ruhr"))
 	# 8.3：NATO 核袭某 8.2 格 → 该格直接算 WP 占（即使没控制没单位）
 	var gs2 := _load("10_3")
 	var p2 = gs2.profile
@@ -550,9 +574,9 @@ func _test_reason_ruhr_and_83() -> void:
 	_dice(gs2, [1])
 	_ok("nato chem 35.29 (empty)", p2.special_strike(gs2, "nato", "chemical", "35.29"))
 	check_true("8.3b: chem does not flip 35.29", not rules.wp_held_hex(gs2, "35.29", mod2))
-	# NATO 核袭 35.31 + 控占 34.31/35.29 → 鲁尔理由成立
-	gs2.set_control("34.31", "wp")
-	gs2.set_control("35.29", "wp")
+	# NATO 核袭 35.31 + WP 单位占 34.31/35.29 → 鲁尔理由成立
+	var r3 := _put_side_units(gs2, "wp", ["34.31", "35.29"])
+	check("WP occupies other two Ruhr cities", r3.size(), 2)
 	check_true("ruhr via 8.3 NATO nuke", _reason_ok(gs2, rules, mod2, "ruhr"))
 	# 8.3a：WP 自己核袭的格 → 须有 WP 单位幸存才算占
 	var gs3 := _load("10_3")
@@ -649,8 +673,19 @@ func _test_collapse_check_roll() -> void:
 	p._collapse_check(gs)
 	check("no roll without berlin", gs.cursor, 0)
 	check("not over", gs.game_over, false)
+	# control 标成 wp 但柏林没有 WP 单位 → 仍不算 WP 占领（8.1「WP units currently occupy」）
+	var gctrl := _load("10_3")
+	_fair_turn(gctrl, 1)
+	_ok("wp finish ctrl", gctrl.profile.special_finish_side(gctrl, "wp"))
+	_ok("nato release nuke ctrl", gctrl.profile.special_release(gctrl, "nato", "nuclear"))
 	for hx in berlin:
-		gs.set_control(str(hx), "wp")
+		gctrl.set_control(str(hx), "wp")
+	_dice(gctrl, [1])
+	gctrl.profile._collapse_check(gctrl)
+	check("no roll when Berlin has only control", gctrl.cursor, 0)
+	check("no collapse with only control", gctrl.game_over, false)
+	var bplaced := _put_side_units(gs, "wp", berlin)
+	check("WP units occupy all four Berlin hexes", bplaced.size(), 4)
 	_fair_turn(gs, 1)
 	# 只有柏林、没有理由 → 不掷
 	_dice(gs, [1])
@@ -667,8 +702,8 @@ func _test_collapse_check_roll() -> void:
 	# 骰 2 > 1 → 不崩溃
 	var gs2 := _load("10_3")
 	var p2 = gs2.profile
-	for hx in berlin:
-		gs2.set_control(str(hx), "wp")
+	var bplaced2 := _put_side_units(gs2, "wp", berlin)
+	check("WP units occupy all four Berlin hexes (2)", bplaced2.size(), 4)
 	_fair_turn(gs2, 1)
 	_ok("wp finish 2", p2.special_finish_side(gs2, "wp"))
 	_ok("nato release nuke 2", p2.special_release(gs2, "nato", "nuclear"))

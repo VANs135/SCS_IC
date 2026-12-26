@@ -90,9 +90,23 @@ func _init() -> void:
 		check(sid + " Wrocław vp", int(wroc.get("vp", 0)), 1)
 		var vp0: Dictionary = gs.profile.compute_vp(gs)
 		check_true(sid + " compute_vp 不出错", vp0.has("vp"))
-		gs.set_control("30.0", "nato")
+		# 10.x 按实际「occupying」：把一枚不在胜利格上的 NATO 单位移进 30.0。
+		var counted := {}
+		for L in locs:
+			for hx in (L.get("hexes", []) as Array):
+				counted[str(hx)] = true
+		var mover := ""
+		for uid in gs.unit_state:
+			var u := str(uid)
+			if gs.is_alive(u) and gs.unit_side(u) == "nato" \
+					and not counted.has(str(gs.unit_state[u].get("hex", ""))):
+				mover = u
+				break
+		check_true(sid + " 找到可移入 30.0 的 NATO 单位", mover != "")
+		if mover != "":
+			gs.unit_state[mover]["hex"] = "30.0"
 		var vp1: Dictionary = gs.profile.compute_vp(gs)
-		check(sid + " 控 30.0 后 Wrocław VP +1", int(vp1.get("vp", -1)), int(vp0.get("vp", 0)) + 1)
+		check(sid + " 占 30.0 后 Wrocław VP +1", int(vp1.get("vp", -1)), int(vp0.get("vp", 0)) + 1)
 		check_true(sid + " VP 明细含 Wrocław +1", (vp1.get("details", []) as Array).has("Wrocław +1"))
 
 	# --- 10.1 / 10.2：初设 30.0 上那枚 WP 单位（IC5158）落位

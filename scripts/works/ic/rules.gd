@@ -217,6 +217,12 @@ const COPENHAGEN_HEX := "57.11"
 const NORTH_SEA_PORTS := ["44.24", "47.24", "46.28", "58.22", "48.20", "50.19", "47.18", "47.26"]
 
 
+## 8.1 / 8.2 原文「WP units currently occupy」：只看此刻格内有没有存活的 WP 单位，
+## 不看 control（control 记的是最后一次进入该格的阵营，单位离开后仍会保留）。
+func wp_occupies_hex(state, hx: String) -> bool:
+	return not state.hex_units_side(hx, "wp").is_empty()
+
+
 ## 8.3 / 8.3a / 8.3b：某格在 8.2 理由里算不算「WP 占领」。
 func wp_held_hex(state, hx: String, mun = null) -> bool:
 	if mun != null:
@@ -228,7 +234,7 @@ func wp_held_hex(state, hx: String, mun = null) -> bool:
 			# 8.3a：WP 自己核袭的格，须有 WP 单位此刻幸存于该格才算占领。
 			return not state.hex_units_side(hx, "wp").is_empty()
 		# 8.3b：化学打击不改变归属，Chem 标记不参与判定。
-	return state.control_of(hx) == "wp"
+	return wp_occupies_hex(state, hx)
 
 
 ## 8.2 逐条理由（id / 中文标签 / 是否成立），崩溃检定、VP 读数与测试共用。

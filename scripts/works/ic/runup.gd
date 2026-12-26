@@ -36,7 +36,8 @@ var rolls: Array = []
 ## Hexes assembled this phase (6.2a), informational.
 var assembled: Array = []
 ## 6.0c：构成铁幕的格边（剧本数据 `runUp.curtainEdges`，元素 "a|b" 或 {a,b}）。
-## 边界数据还没入库时为空的（见 docs 待核），此时 Run-Up 不拦越界。
+## 导入按年代填（3.1d-2）：早年代剧本 = "Line of Contact"（loc_1945），其余 = Iron Curtain。
+## 为空 = 该剧本没带边界数据（旧存档），此时不拦越界。
 var curtain: Dictionary = {}
 
 

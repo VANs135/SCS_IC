@@ -15333,6 +15333,9 @@ func _fill_runup_window(mod) -> void:
 	var info := "张力档 %d/5；本回合为 Run-Up 第 %d 回合。逐堆移动：每堆动完掷一次续掷骰（6.0e/f）。" % [
 		int(state.profile.tension), int(state.profile.runup_turn)]
 	info += "\nRun-Up 期间没有 ZOC（6.0d），不能越过铁幕国界（6.0c）。"
+	if side == "nato" and state.profile.has_method("era") and state.profile.has_method("era_split") \
+			and int(state.profile.era()) > int(state.profile.era_split()):
+		info += "\n3.1f：北约在 Run-Up 期间不得越过任何国界（开战即解除）。"
 	if not bool(mod.has_curtain_data()):
 		info += "（边界数据未入库，暂不拦越界——待核）"
 	var st := "未开堆"

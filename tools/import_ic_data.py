@@ -53,9 +53,22 @@ PITCH = float(grid["pitch"])
 X0, Y0, A0, B0 = grid["X0"], grid["Y0"], grid["A0"], grid["B0"]
 
 hexsrc = load(TERR / "map_hexes.json")
-edges = load(TERR / "map_edges_v2.json")["items"]
+EDGE_SRC = load(TERR / "map_edges_v2.json")
+edges = EDGE_SRC["items"]
 items = hexsrc["items"]
-# 5.3b / 3.1f：每格国别（快照 country_assign.json，编辑器目检辅助数据；空串=快照没标到）。
+# 快照刷新记录（tools/sync_ic_map_snapshot.py 写）：来源时刻/版本/哈希，写进 meta 便于溯源。
+SNAP_MANIFEST = SRC / "map" / "_snapshot.json"
+SNAP_META = load(SNAP_MANIFEST) if SNAP_MANIFEST.exists() else {}
+SNAP_FILES = SNAP_META.get("files", {})
+
+
+def snap_rec(rel):
+    r = SNAP_FILES.get(rel) or {}
+    return {"sha256_12": str(r.get("sha256", ""))[:12], "mtime": r.get("mtime", "")}
+
+
+# 5.3b：每格国别（快照 country_assign.json，编辑器目检辅助数据；空串=快照没标到）。
+# 注意：它只给 5.3b 入场池用；3.1f 的国界限制读格边 border_class（见 BORDER_TOKEN）。
 COUNTRY_SRC = load(TERR / "country_assign.json")
 COUNTRY_OF = COUNTRY_SRC.get("items", {})
 
@@ -89,6 +102,19 @@ def water_token(wc):
     return None
 
 
+# 国界按类别落格边 token（live map_edges_v2 的 border_class）：6.0c 只拦构成铁幕的边
+# （1945 两本按 3.1d-2 用 1945 接触线），3.1f 拦 national。3.1d-2 / 6.0c / 3.1f 都在读类别，
+# 不分类别的话「1945 接触线」在后 1945 剧本也会被当成国界拦。旧库无类别 → 仍落 "border"。
+BORDER_TOKEN = {"iron_curtain": "border_iron_curtain", "national": "border_national",
+                "loc_1945": "border_loc_1945"}
+
+
+def border_token(rec):
+    if not rec.get("border"):
+        return None
+    return BORDER_TOKEN.get(str(rec.get("border_class") or ""), "border")
+
+
 def edge_tokens(rec):
     """Composite hexside token string from an edge record."""
     toks = []
@@ -113,8 +139,9 @@ def edge_tokens(rec):
         toks.append("bridge")
     if rec.get("ferry"):
         toks.append("ferry")
-    if rec.get("border"):
-        toks.append("border")
+    bt = border_token(rec)
+    if bt:
+        toks.append(bt)
     # dedup keep order
     seen = set()
     out = []
@@ -155,7 +182,10 @@ def cube_dist(a, b):
 hexes = {}
 centers = {}
 terrain_counts = {}
+terrain_set_sizes = {}
+tp_conflict = []
 playable_count = 0
+coastal_count = 0
 for it in items:
     k = it["hex_id"]
     A, B = int(it["A"]), int(it["B"])
@@ -165,14 +195,31 @@ for it in items:
     centers[k] = (cx, cy)
     natural = it.get("natural") or it.get("terrain") or "Open"
     settle = SETTLE_MAP.get(it.get("settle"), None)
-    terrains = [natural]
+    # 3.1b 一格多地形：live 的 terrains_present 是权威集合（310_terrain_multi.py 按通道阈值现算，
+    # 有效地形 natural = 集合里成本最高者）。引擎 terrain_names() 吃整集、地形 MP 取 max；
+    # 旧库没有 terrains_present 时退回 [natural]。集合里没有 natural 的格（live 自身矛盾）
+    # 把 natural 并进集合，并记进 meta 缺口。
+    tp = it.get("terrains_present")
+    if isinstance(tp, list) and tp:
+        terrains = [str(t) for t in tp]
+        if natural not in terrains:
+            terrains.insert(0, natural)
+            tp_conflict.append("%s(natural=%s,set=%s)" % (k, natural, "+".join(str(t) for t in tp)))
+    else:
+        terrains = [natural]
     if settle and settle not in terrains:
         terrains.append(settle)
     playable = natural != "Ocean"
     if playable:
         playable_count += 1
+    # 7.6c 海岸格：live coastal（311_coastal.py 口径：陆格且邻 Ocean，或行≥42 且邻 sea_line）。
+    coastal = 1 if int(it.get("coastal", 0) or 0) else 0
+    if coastal:
+        coastal_count += 1
     for t in terrains:
         terrain_counts[t] = terrain_counts.get(t, 0) + 1
+    n_nat = len([t for t in terrains if t not in ("City", "Major City")])
+    terrain_set_sizes[n_nat] = terrain_set_sizes.get(n_nat, 0) + 1
     erec = edges.get(k, {})
     nb = {s: "" for s in SLOT_ORDER}
     hs = {}
@@ -198,6 +245,7 @@ for it in items:
         "terrains": terrains,
         "natural": natural,
         "settle": settle,
+        "coastal": coastal,
         "city_name": it.get("city"),
         "country": str(COUNTRY_OF.get(k, "")),
         "entry_letter": it.get("entry_letter"),
@@ -217,8 +265,64 @@ for k, h in hexes.items():
             checked += 1
             if cube_dist(centers[k], centers[n]) != 1:
                 bad += 1
-log("MAP hexes=%d playable=%d directed_nb=%d dist!=1:%d" % (len(hexes), playable_count, checked, bad))
-log("MAP terrain_counts=%s" % json.dumps(terrain_counts, ensure_ascii=False))
+log("MAP hexes=%d playable=%d coastal=%d directed_nb=%d dist!=1:%d" % (
+    len(hexes), playable_count, coastal_count, checked, bad))
+log("MAP terrain_counts=%s set_sizes=%s" % (
+    json.dumps(terrain_counts, ensure_ascii=False), dict(sorted(terrain_set_sizes.items()))))
+
+
+# ---------------------------------------------------------------- 边界类别（3.1d-2 / 3.1f / 6.0c）
+def pair_key(a, b):
+    """与 runup.gd `_edge_key` 同序：字符串序较小者在前。"""
+    return a + "|" + b if a < b else b + "|" + a
+
+
+def edge_tok_between(a, b):
+    ha = hexes.get(a)
+    if not ha:
+        return ""
+    for i, s in enumerate(SLOT_ORDER):
+        if ha["nb"][i] == b:
+            return str(ha["hexsides"].get(s, ""))
+    return ""
+
+
+BORDER_PAIRS = {"iron_curtain": set(), "national": set(), "loc_1945": set()}
+_unclassified_border = 0
+for k, erec in edges.items():
+    if not isinstance(erec, dict):
+        continue
+    for code, er in erec.items():
+        if not isinstance(er, dict) or not er.get("border"):
+            continue
+        bc = str(er.get("border_class") or "")
+        other = er.get("other")
+        if bc in BORDER_PAIRS and other and str(other) in hexes:
+            BORDER_PAIRS[bc].add(pair_key(k, str(other)))
+        elif bc not in BORDER_PAIRS:
+            _unclassified_border += 1
+BORDER_PAIRS = {k: sorted(v) for k, v in BORDER_PAIRS.items()}
+# 双向自检：每对边界边两侧格都要带同一个 border_<class> token（不对称就记进 meta）
+BORDER_ASYM = {}
+for bc, pairs in BORDER_PAIRS.items():
+    tok = BORDER_TOKEN[bc]
+    badp = []
+    for pk in pairs:
+        a, b = pk.split("|")
+        ta = edge_tok_between(a, b).split("+")
+        tb = edge_tok_between(b, a).split("+")
+        if tok not in ta or tok not in tb:
+            badp.append(pk)
+    if badp:
+        BORDER_ASYM[bc] = badp
+log("BORDER pairs=%s unclassified_directed=%d asym=%s" % (
+    {k: len(v) for k, v in BORDER_PAIRS.items()}, _unclassified_border,
+    {k: len(v) for k, v in BORDER_ASYM.items()}))
+
+countries_present = sorted({h["country"] for h in hexes.values() if h["playable"] and h["country"]})
+unlabeled_country = sorted(k for k, h in hexes.items() if h["playable"] and not h["country"])
+log("COUNTRY labeled=%d unlabeled_playable=%d countries=%s" % (
+    sum(1 for h in hexes.values() if h["country"]), len(unlabeled_country), countries_present))
 
 meta = {
     "workId": "iron-curtain",
@@ -233,27 +337,37 @@ meta = {
     "image_wh": [3630, 5610],
     "hex_count": len(hexes),
     "playable_count": playable_count,
+    "coastal_hexes": coastal_count,
     "hex_id_scheme": "A.B（A行/B列，去前导零；printed_id 印面 A.BB）",
     "terrain_db": {
-        "source": "Iron_Curtain/图片素材/map/_数据库/_terr/map_hexes.json (snapshot)",
-        "edges": "map_edges_v2.json (snapshot ic-edges-2.7+patch)",
+        "source": "Iron_Curtain/图片素材/map/_数据库/_terr → 快照 _工作文件/ic/src/map/_terr（tools/sync_ic_map_snapshot.py）",
+        "syncedAt": SNAP_META.get("syncedAt", ""),
         "version": hexsrc.get("version"),
-        "edge_version": load(TERR / "map_edges_v2.json").get("version"),
+        "edge_version": EDGE_SRC.get("version"),
+        "hex_sha12": snap_rec("_terr/map_hexes.json")["sha256_12"],
+        "edges_sha12": snap_rec("_terr/map_edges_v2.json")["sha256_12"],
+        "terrain_model": "3.1b 多地形：terrains = live terrains_present 集合 + 聚落；地形 MP 取集合最高，natural 为有效地形",
+        "terrain_set_sizes": {str(k): v for k, v in sorted(terrain_set_sizes.items())},
+        "terrains_present_conflict": tp_conflict,
+        "coastal_note": "7.6c 海岸格：live coastal 字段（邻 Ocean 或 行≥42 且邻 sea_line），landings.is_coastal 优先读它",
+        "border_pairs": {k: len(v) for k, v in BORDER_PAIRS.items()},
+        "border_asym": {k: len(v) for k, v in BORDER_ASYM.items()},
+        "border_unclassified_directed": _unclassified_border,
+        "border_note": "格边 token border_iron_curtain / border_national / border_loc_1945 照 live border_class；6.0c 拦铁幕（1945 两本按 3.1d-2 取 loc_1945），3.1f 拦 national",
     },
     "country_db": {
         "source": "country_assign.json (snapshot, schema %s)" % COUNTRY_SRC.get("schema"),
         "note": COUNTRY_SRC.get("note", ""),
-        "unlabeled": COUNTRY_SRC.get("unlabeled", []),
-        "labeled": len(COUNTRY_OF),
-        "known_gaps": "比利时（A27–30/B32–35 一带）在快照里被标成 West Germany；be 的 5.3b「本国任意格」入场池因此查不到 Belgium 格（待地图库国别修正后重导）。",
+        "labeled": sum(1 for h in hexes.values() if h["country"]),
+        "unlabeled": unlabeled_country,
+        "countries": countries_present,
+        "home_pool_empty": [],
+        "usage": "只给 5.3b 入场池用（编辑器说明.md：目检辅助层）；3.1f 国界限制读格边 border_class，不读这份国别",
     },
-    "known_gaps": [
-        "B=0（东缘）/B=35（西缘）两列快照时未入库，影响 30.0/13.35/19.35/36.35/41.35 等剧本引用格",
-        "8 个剧本 Major City 格 ring_edges 误判（待用户地图库修正）",
-        "沿海/岛屿格 Bornholm 53.05 / Bremerhaven 47.24 误判 Ocean",
-    ],
+    "known_gaps": [],
 }
-dump(OUT / "map.json", {"meta": meta, "hexes": hexes})
+# map.json 在脚本末尾（8 本剧本扫完、缺格/本国池都算完）再落盘。
+MAP_META = meta
 
 # ---------------------------------------------------------------- units
 usrc = load(DB / "units.json")
@@ -648,12 +762,39 @@ RUNUP_PATCH = {
     "10.2": {"nato": {"continuationEndsOn": [1, 2, 3]}, "refs": ["4.3e", "IC-10.2"]},
 }
 
+# 6.0c / 3.1d-2：Run-Up 不得越过的铁幕格边，逐剧本按年代取线 ——
+#   1945 两本用 "1945 Line of Contact"（3.1d-2：铁幕在 1945 未成形，力线接触线代替，
+#   所有适用于铁幕的规则同样适用于 10.1 & 10.2 的接触线）；其余剧本用 Iron Curtain。
+# 数据源是 live map_edges_v2 的 border_class（BORDER_PAIRS），不写死边表。
+def curtain_class_for_era(era):
+    return "loc_1945" if int(era) == 1945 else "iron_curtain"
 
-def build_runup(scen_id):
-    patch = RUNUP_PATCH.get(scen_id)
-    if not patch:
-        return {}
-    return json.loads(json.dumps(patch))
+
+def build_runup(scen_id, era):
+    patch = json.loads(json.dumps(RUNUP_PATCH.get(scen_id, {})))
+    cls = curtain_class_for_era(era)
+    patch["curtainClass"] = cls
+    patch["curtainEdges"] = list(BORDER_PAIRS[cls])
+    return patch
+
+
+# 4.3d "No Autobahn Breaks"：原文点名三对白主路在 10.1 & 10.2 连续不断（不是被铁幕切断）：
+#   38.17/38.18、31.21/31.22、27.16/26.16 —— 一个值一个来源，照原文抄；键同 runup.gd `_edge_key`。
+# 其他剧本这三对边照地图库原样（无路 / 只有 border），不进这个字段。
+AUTOBAHN_BREAKS_1945 = [pair_key("38.17", "38.18"), pair_key("31.21", "31.22"),
+                        pair_key("27.16", "26.16")]
+AUTOBAHN_SCENARIOS = ("10.1", "10.2")  # IC-4.3d 原文点名
+
+
+def build_autobahn_breaks(scen_id):
+    return list(AUTOBAHN_BREAKS_1945) if scen_id in AUTOBAHN_SCENARIOS else []
+
+
+for _pk in AUTOBAHN_BREAKS_1945:
+    _a, _b = _pk.split("|")
+    log("AUTOBAHN 4.3d pair %s adjacent=%s tok=%s/%s" % (
+        _pk, (_a in hexes and _b in hexes[_a]["nb"]),
+        edge_tok_between(_a, _b), edge_tok_between(_b, _a)))
 
 
 def build_victory(s):
@@ -828,7 +969,8 @@ for sid in scen_ids:
         "reinforcements": ground_reinf,
         "specialReinforcements": special_reinf,
         "airReinforcements": air_reinf,
-        "runUp": build_runup(sid),
+        "runUp": build_runup(sid, era),
+        "autobahnBreaks": build_autobahn_breaks(sid),
         "victory": build_victory(s),
         "airStrikes": {"nato": 0, "wp": 0},
         "setupFromScenario": inherit,
@@ -845,11 +987,45 @@ for sid in scen_ids:
         sid, era, len(units_setup), len(out["reinforcements"]), len(special_reinf),
         len(air_reinf), miss, len(air_units)))
 
+# ---------------------------------------------------------------- map.json 收尾
+# 5.3b 的「本国任意格」入场池（profile._entry_category_hexes 的 else 分支）读 map.json 的 country；
+# 这里只做体检报告：units 里有、地图上却没有该国格的北约国别。us/ca/uk/wg/eg 另有专门池
+# （POMCUS / Port / 城市），不算缺。
+HOME_COUNTRY = {"fr": "France", "nl": "Netherlands", "be": "Belgium", "lu": "Luxembourg",
+                "dk": "Denmark", "it": "Italy", "au": "Austria", "ca": "Canada",
+                "uk": "United Kingdom", "us": "United States", "wg": "West Germany",
+                "eg": "East Germany"}
+DEDICATED_POOL = {"us", "ca", "uk", "wg", "eg"}
+nato_nations = sorted({str(u.get("nation", "")).lower() for u in units
+                       if str(u.get("side", "")).lower() == "nato"})
+missing_home = [n for n in nato_nations
+                if n in HOME_COUNTRY and n not in DEDICATED_POOL
+                and HOME_COUNTRY[n] not in countries_present]
+meta["country_db"]["home_pool_empty"] = missing_home
+gaps = []
+if unlabeled_country:
+    gaps.append("country_assign 未标国别 %d 格（%s）" % (
+        len(unlabeled_country), " ".join(unlabeled_country[:14])))
+if missing_home:
+    gaps.append("5.3b 本国任意格入场池为空: %s（country_assign 里没有这些国家的格）" % ", ".join(missing_home))
+miss_any = {sid2: m for sid2, m in hex_not_in_map.items() if m}
+if miss_any:
+    gaps.append("剧本引用格不在图: %s" % json.dumps(miss_any, ensure_ascii=False))
+if _unclassified_border:
+    gaps.append("border 无 border_class 的定向边 %d 条（落库为旧 token 'border'）" % _unclassified_border)
+if BORDER_ASYM:
+    gaps.append("国界格边双向不一致: %s" % {k: len(v) for k, v in BORDER_ASYM.items()})
+if tp_conflict:
+    gaps.append("terrains_present 不含 natural 的格（已把 natural 并入集合）: %s" % "; ".join(tp_conflict))
+meta["known_gaps"] = gaps
+dump(OUT / "map.json", {"meta": meta, "hexes": hexes})
+log("MAP_GAPS %s" % json.dumps(gaps, ensure_ascii=False))
+
 # ---------------------------------------------------------------- work.json
 work = {
     "workId": "iron-curtain", "name": "Iron Curtain", "nameZh": "铁幕",
     "series": "SCS", "seriesVersion": "1.8", "rulesVersion": "1.10",
-    "dataVersion": "2026-12-25-ic-onboard",
+    "dataVersion": "2026-12-26-ic-batch6-map",
     "eraSplit": 1945,
     "mapHexCount": len(hexes),
     "scenarios": scen_ids,

@@ -424,12 +424,61 @@ func _test_entry_rolls_and_snapshot() -> void:
 	check("snapshot keeps beach_landed", gs2.profile.landing_module().beach_landed.has("IC5549"), true)
 
 
+# ---------------------------------------------------------------- 7.6c 海岸格字段
+## live 地图库 311_coastal.py 口径：陆格且邻 Ocean，或 行≥42 且邻 sea_line。
+## 引擎 is_coastal 优先读 map 的 coastal 字段，字段缺失时才退回「六邻有 Ocean」。
+func _test_coastal_field() -> void:
+	var gs := _load("10.3")
+	var mod = gs.profile.landing_module()
+	var meta: Dictionary = gs.map.get("meta", {})
+	var flagged := 0
+	var ones := 0
+	var mismatch := 0
+	for k in gs.hexes:
+		var h: Dictionary = gs.hexes[k]
+		if not h.has("coastal"):
+			continue
+		flagged += 1
+		var want := int(h.get("coastal", 0)) != 0
+		if want:
+			ones += 1
+		if bool(mod.is_coastal(gs, str(k))) != want:
+			mismatch += 1
+	check("every hex carries the coastal field", flagged, gs.hexes.size())
+	check("7.6c is_coastal follows the coastal field", mismatch, 0)
+	check("meta coastal_hexes agrees with the hex field", int(meta.get("coastal_hexes", -1)), ones)
+	check_true("map has coastal hexes", ones > 0)
+	# 行≥42 贴 sea_line 的岸格（六邻无 Ocean）：旧推算法会漏，现在照 coastal 字段认。
+	var sea_only := ""
+	for k in gs.hexes:
+		var h: Dictionary = gs.hexes[k]
+		if int(h.get("coastal", 0)) != 1:
+			continue
+		var has_ocean := false
+		for nb in h.get("nb", []):
+			var nk := str(nb)
+			if nk != "" and gs.hexes.has(nk) and str(gs.hexes[nk].get("natural", "")) == "Ocean":
+				has_ocean = true
+				break
+		if not has_ocean:
+			sea_only = str(k)
+			break
+	check_true("there is a coastal hex with no Ocean neighbour (sea-line beach)", sea_only != "")
+	if sea_only != "":
+		check("7.6c sea-line beach is coastal via the data field", bool(mod.is_coastal(gs, sea_only)), true)
+		gs.hexes[sea_only].erase("coastal")
+		check("without the field is_coastal falls back to the Ocean-neighbour rule",
+			bool(mod.is_coastal(gs, sea_only)), false)
+		gs.hexes[sea_only]["coastal"] = 1
+
+
 func _init() -> void:
 	_test_pool()
 	_test_one_landing()
 	_test_negative_rules()
 	_test_airdrop_rules()
 	_test_amphibious_rules()
+	_test_coastal_field()
 	_test_entry_rolls_and_snapshot()
 	print("SUMMARY passes=%d fails=%d" % [passes, fails])
 	quit(1 if fails > 0 else 0)

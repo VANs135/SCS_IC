@@ -95,6 +95,28 @@ func _movable(gs: GameState, side: String) -> Array:
 	return []
 
 
+func _side_uid(gs: GameState, side: String) -> String:
+	for raw in gs.unit_state:
+		var uid := str(raw)
+		if gs.unit_side(uid) == side and gs.is_alive(uid):
+			return uid
+	return ""
+
+
+## 找一条带该格边 token 的相邻格边 [a, b]（a 字面序在前；只认双向边 token 一致的边）。
+func _edge_pair_with(gs: GameState, token: String) -> Array:
+	for raw in gs.hexes:
+		var a := str(raw)
+		for nb in gs.hexes[a].get("nb", []):
+			var b := str(nb)
+			if b == "" or not gs.hexes.has(b) or a > b:
+				continue
+			var toks := gs.edge_kind(a, b).to_lower().split("+")
+			if toks.has(token):
+				return [a, b]
+	return []
+
+
 # ---------------------------------------------------------------- 数据 / 参数
 func _test_params() -> void:
 	var a := _load("10.1")
@@ -113,7 +135,10 @@ func _test_params() -> void:
 	var c := _load("10.3")
 	# 6.0 / 1.2a：所有剧本（含 1962+）都从 Run-Up 开局，差异只在剧本 runUp 数据。
 	check("10.3 also opens in run-up", str(c.profile.get("mode")), "runup")
-	check("10.3 run-up params empty", c.profile.runup_module().params, {})
+	var p3: Dictionary = c.profile.runup_module().params
+	check("10.3 run-up has no per-side option", [p3.has("nato"), p3.has("wp")], [false, false])
+	check("10.3 curtain class = Iron Curtain (3.1d-2)", str(p3.get("curtainClass", "")), "iron_curtain")
+	check_true("10.3 curtainEdges come from map border_class", (p3.get("curtainEdges", []) as Array).size() > 0)
 	check("10.3 run-up has the same two-phase order", c.profile.phase_order("wp"), ["reinforcement", "movement"])
 	check("10.3 opens in a run-up phase", c.profile.phase_enabled(c, "wp", c.phase_key()), true)
 	check_true("10.3 nominal last turn = run-up base 3 + 10 war turns", int(c.scenario.get("lastTurn", 0)) == 13)
@@ -493,25 +518,146 @@ func _test_assembly() -> void:
 	check("assembly roll clears pending", bool(mod.pending_roll), false)
 
 
-# ---------------------------------------------------------------- 6.0c 铁幕国界
+# ---------------------------------------------------------------- 6.0c 铁幕格边
 func _test_curtain() -> void:
+	# 数据：导入按 live border_class 落格边 token（border_iron_curtain / border_loc_1945），
+	# 剧本 runUp.curtainEdges 照 3.1d-2 取：1945 两本 = 1945 接触线，其余 = 铁幕。
 	var a := _load("10.1")
-	var mod = a.profile.runup_module()
-	check("no curtain data in the pack yet", bool(mod.has_curtain_data()), false)
-	var pick := _movable(a, "nato")
-	check_true("a step exists", not pick.is_empty())
-	if pick.is_empty():
+	var p1: Dictionary = a.profile.runup_module().params
+	check("10.1 curtain class = 1945 Line of Contact (3.1d-2)", str(p1.get("curtainClass", "")), "loc_1945")
+	var edges1: Array = p1.get("curtainEdges", [])
+	check_true("10.1 carries the 1945 contact-line edges", edges1.size() > 0)
+	var c := _load("10.3")
+	var p3: Dictionary = c.profile.runup_module().params
+	check("10.3 curtain class = Iron Curtain (3.1d-2)", str(p3.get("curtainClass", "")), "iron_curtain")
+	var edges3: Array = p3.get("curtainEdges", [])
+	check_true("10.3 carries the Iron Curtain edges", edges3.size() > 0)
+	var nato1 := _side_uid(a, "nato")
+	var nato3 := _side_uid(c, "nato")
+	var wp3 := _side_uid(c, "wp")
+	check_true("both sides have units on the map", nato1 != "" and nato3 != "" and wp3 != "")
+	if edges1.is_empty() or edges3.is_empty() or nato1 == "" or nato3 == "" or wp3 == "":
 		return
-	var uid := str(pick[0])
-	var start := str(pick[1])
-	var dest := str(pick[2])
-	check_true("without data a step is allowed", bool(a.profile.move_step_allowed(a, uid, start, dest)))
-	# 剧本数据给出铁幕格边之后就必须挡住（数据入库即生效，不用改代码）。
-	a.scenario["runUp"]["curtainEdges"] = ["%s|%s" % [start, dest]]
-	mod.setup(a)
-	check("curtain data loads", bool(mod.has_curtain_data()), true)
-	check("6.0c blocks crossing the Iron Curtain", bool(a.profile.move_step_allowed(a, uid, start, dest)), false)
-	check_true("the reverse crossing is blocked too", not bool(a.profile.move_step_allowed(a, uid, dest, start)))
+	var e3 := str(edges3[0]).split("|")
+	var x3 := str(e3[0])
+	var y3 := str(e3[1])
+	check_true("6.0c 10.3 blocks NATO crossing the Iron Curtain", not bool(c.profile.move_step_allowed(c, nato3, x3, y3)))
+	check_true("6.0c 10.3 blocks the reverse crossing", not bool(c.profile.move_step_allowed(c, nato3, y3, x3)))
+	check_true("6.0c 10.3 blocks WP crossing the Iron Curtain too", not bool(c.profile.move_step_allowed(c, wp3, x3, y3)))
+	# 3.1d-2：1945 年代铁幕尚未成形，挡路的是 1945 接触线；铁幕边在 10.1 不是格挡。
+	check("10.1: an Iron Curtain edge does not block in 1945", bool(a.profile.move_step_allowed(a, nato1, x3, y3)), true)
+	check("10.1: nor for the Soviets", bool(a.profile.move_step_allowed(a, wp3, x3, y3)), true)
+	var e1 := str(edges1[0]).split("|")
+	var x1 := str(e1[0])
+	var y1 := str(e1[1])
+	check_true("6.0c 10.1 blocks the 1945 Line of Contact", not bool(a.profile.move_step_allowed(a, nato1, x1, y1)))
+	check_true("6.0c 10.1 blocks the contact line for the Soviets too", not bool(a.profile.move_step_allowed(a, wp3, x1, y1)))
+	# 反过来：1962+ 脚本里 1945 接触线既不是铁幕也不是国界。
+	check("10.3: a 1945 contact-line edge is no longer a block", bool(c.profile.move_step_allowed(c, nato3, x1, y1)), true)
+	# 开战即解除（3.1d-2 "cannot be crossed until the first War Turn"）。
+	c.profile.mode = "war"
+	check("6.0c ends with the War Outbreak Turn", bool(c.profile.move_step_allowed(c, nato3, x3, y3)), true)
+	c.profile.mode = "runup"
+	# 旧存档兼容：剧本没带 curtainEdges 时不拦（不臆造边界）。
+	var old: Array = (c.scenario["runUp"]["curtainEdges"] as Array).duplicate()
+	c.scenario["runUp"]["curtainEdges"] = []
+	c.profile.runup_module().setup(c)
+	check("an old save without curtainEdges does not block", bool(c.profile.move_step_allowed(c, nato3, x3, y3)), true)
+	c.scenario["runUp"]["curtainEdges"] = old
+	c.profile.runup_module().setup(c)
+	check("restoring curtainEdges blocks again", bool(c.profile.move_step_allowed(c, nato3, x3, y3)), false)
+
+
+# ---------------------------------------------------------------- 3.1f Run-Up 国界
+func _test_national_borders() -> void:
+	var c := _load("10.3")
+	var edge := _edge_pair_with(c, "border_national")
+	check("map carries national-border edges", edge.size(), 2)
+	if edge.size() != 2:
+		return
+	var ex := str(edge[0])
+	var ey := str(edge[1])
+	var nato := _side_uid(c, "nato")
+	var wp := _side_uid(c, "wp")
+	# 3.1f Post 1945：Run-Up 里北约不能越过任何国界。
+	check("3.1f 1962: NATO cannot cross a national border in the Run-Up",
+		bool(c.profile.move_step_allowed(c, nato, ex, ey)), false)
+	check("3.1f applies in both directions", bool(c.profile.move_step_allowed(c, nato, ey, ex)), false)
+	# 3.1f 第一句：只限 NATO，NEVER to the WP player。
+	check("3.1f never binds the WP player", bool(c.profile.move_step_allowed(c, wp, ex, ey)), true)
+	# 1945 两本：西方盟军不必理会西欧友邦国界（3.1f 1945 / 4.3c）。
+	var a := _load("10.1")
+	var nato1 := _side_uid(a, "nato")
+	check("3.1f 1945: the Western Allies may cross friendly borders",
+		bool(a.profile.move_step_allowed(a, nato1, ex, ey)), true)
+	# 开战即解除（"instantly ends on the War Outbreak Turn"）。
+	c.profile.mode = "war"
+	check("3.1f ends on the War Outbreak Turn", bool(c.profile.move_step_allowed(c, nato, ex, ey)), true)
+	c.profile.mode = "runup"
+	# 3.1d-2 的 1945 接触线（border_loc_1945）在 1962+ 不是国界，不拦北约。
+	var old := _edge_pair_with(c, "border_loc_1945")
+	check("map carries 1945 contact-line edges", old.size(), 2)
+	if old.size() == 2:
+		check("the 1945 contact line is not a national border in 1962",
+			bool(c.profile.move_step_allowed(c, nato, str(old[0]), str(old[1]))), true)
+
+
+# ---------------------------------------------------------------- 4.3d 三对白路
+func _test_autobahn_breaks() -> void:
+	# 4.3d：10.1 & 10.2 里三对格边的白主路连续（地图库把这三对边当铁幕无路，靠剧本数据补）。
+	var a := _load("10.1")
+	var breaks: Array = a.scenario.get("autobahnBreaks", [])
+	check("4.3d 10.1 lists the three autobahn break pairs", breaks.size(), 3)
+	for raw in breaks:
+		var pr := str(raw).split("|")
+		var adj: bool = pr.size() == 2 and a.hexes.has(pr[0]) and a.hexes.has(pr[1]) \
+			and (a.hexes[pr[0]].get("nb", []) as Array).has(pr[1])
+		check_true("4.3d %s is an adjacent hex pair" % str(raw), adj)
+		if not adj:
+			continue
+		check("4.3d 10.1 white primary road across %s" % str(raw), a.profile._road_cost_for_edge(a, pr[0], pr[1]), 0.5)
+		check("4.3d 10.1 reverse direction too (%s)" % str(raw), a.profile._road_cost_for_edge(a, pr[1], pr[0]), 0.5)
+	var b := _load("10.2")
+	var breaks2: Array = b.scenario.get("autobahnBreaks", [])
+	check("4.3d 10.2 lists the three autobahn break pairs", breaks2.size(), 3)
+	if not breaks2.is_empty():
+		var br := str(breaks2[0]).split("|")
+		check("4.3d 10.2 white primary road too", b.profile._road_cost_for_edge(b, br[0], br[1]), 0.5)
+	# 1962 起没有这条规则：地图库原样（铁幕格边、无路）。
+	var c := _load("10.3")
+	check("4.3d 10.3 carries no autobahn breaks", c.scenario.get("autobahnBreaks", []), [])
+	if not breaks.is_empty():
+		var p3 := str(breaks[0]).split("|")
+		check("4.3d 10.3: the same edge is no road", c.profile._road_cost_for_edge(c, p3[0], p3[1]), -1.0)
+		# 整条步进代价：10.1 走这三对边按白主路 0.5（+可能的 ZOC）；10.3 不可走。
+		var uid_leg := ""
+		for raw in a.unit_state:
+			var u := str(raw)
+			if a.unit_side(u) == "nato" and a.is_alive(u) and not bool(a.unit_def(u).get("air_mobile", false)):
+				uid_leg = u
+				break
+		var zoc_add := 0.0
+		if a.is_enemy_zoc(p3[1], "nato"):
+			zoc_add = float(a.series.zoc_mp_cost())
+		check("4.3d 10.1 step cost uses the white primary road",
+			a.profile.movement_step_cost(a, uid_leg, p3[0], p3[1]), 0.5 + zoc_add)
+		check_true("4.3d 10.3 pays hex terrain, not the white road",
+			float(c.profile.movement_step_cost(c, _side_uid(c, "nato"), p3[0], p3[1])) > 0.5)
+	# 对照：10.1 里不在名单上的无路铁幕边仍是 -1（不是凡铁幕边都补白路）。
+	var ctl := ""
+	for raw in c.profile.runup_module().params.get("curtainEdges", []):
+		if breaks.has(str(raw)):
+			continue
+		var p4 := str(raw).split("|")
+		var ek := c.edge_kind(p4[0], p4[1]).to_lower()
+		if ek.find("road") < 0 and ek.find("rail") < 0:
+			ctl = str(raw)
+			break
+	check_true("10.3 has a plain curtain edge for control", ctl != "")
+	if ctl != "":
+		var p5 := ctl.split("|")
+		check("4.3d 10.1: a plain curtain edge stays off-road",
+			a.profile._road_cost_for_edge(a, p5[0], p5[1]), -1.0)
 
 
 # ---------------------------------------------------------------- 6.2b / 6.3 开战
@@ -660,6 +806,8 @@ func _init() -> void:
 	_test_continuation()
 	_test_assembly()
 	_test_curtain()
+	_test_national_borders()
+	_test_autobahn_breaks()
 	_test_outbreak()
 	_test_runup_extends_last_turn()
 	_test_snapshot()

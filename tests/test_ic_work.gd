@@ -55,6 +55,26 @@ func _init() -> void:
 	check("TEM Mountain leg", p.terrain_mp(gs.tec, "Mountain", "clear", false), 2.0)
 	check("TEM Rough mech", p.terrain_mp(gs.tec, "Rough", "clear", true), 2.0)
 	check("road Highway", p.road_mp(gs.tec, "Highway", "clear", true), 0.5)
+	# 3.1b 多地形：map 的 terrains 是集合（live terrains_present + 聚落），有效地形取集合里 MP 最高者。
+	var multi := 0
+	var max_set := 0
+	var mtn_open := ""
+	for k in gs.hexes:
+		var ts: Array = gs.hexes[k].get("terrains", [])
+		if ts.size() > 1:
+			multi += 1
+		max_set = maxi(max_set, ts.size())
+		if mtn_open == "" and ts.has("Mountain") and ts.has("Open"):
+			mtn_open = str(k)
+	check_true("map carries multi-terrain sets (%d multi, max %d)" % [multi, max_set], multi > 0)
+	if mtn_open != "":
+		check("3.1b multi-terrain takes the highest MP (%s)" % mtn_open,
+			gs.terrain_mp(mtn_open), p.terrain_mp(gs.tec, "Mountain", "clear", false))
+	var tdb: Dictionary = gs.map.get("meta", {}).get("terrain_db", {})
+	check_true("terrain_db registered in map meta", not tdb.is_empty())
+	var bp: Dictionary = tdb.get("border_pairs", {})
+	check_true("border pairs registered (iron_curtain/national/loc_1945)",
+		int(bp.get("iron_curtain", 0)) > 0 and int(bp.get("national", 0)) > 0 and int(bp.get("loc_1945", 0)) > 0)
 	# stacking exemption: air units do not count
 	check_true("air exempt stacking", not p.counts_for_stacking({"class": "air"}))
 	check_true("armor counts stacking", p.counts_for_stacking({"class": "armor"}))

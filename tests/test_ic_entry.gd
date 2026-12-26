@@ -65,6 +65,15 @@ func _ground_ids(gs: GameState) -> Array:
 	return out
 
 
+## 地图库 live 的 POMCUS 格数（印面符号在改动，测试不写死数字）。
+func _pomcus_total(gs: GameState) -> int:
+	var n := 0
+	for hx in gs.hexes:
+		if int(gs.hexes[hx].get("pomcus", 0) or 0) == 1:
+			n += 1
+	return n
+
+
 # ---------------------------------------------------------------- 5.3a / 5.3b / 5.3c 数据形态
 func _test_data_streams() -> void:
 	var a := _load("10.3")
@@ -170,7 +179,7 @@ func _test_categories() -> void:
 	var prof = a.profile
 	# NATO US → POMCUS
 	var us: Array = prof._entry_category_hexes(a, "nato", "us")
-	check("5.3b US pool = the 6 POMCUS hexes", us.size(), 6)
+	check("5.3b US pool = every POMCUS hex on the map", us.size(), _pomcus_total(a))
 	var all_pom := true
 	for hx in us:
 		if int(a.hexes[hx].get("pomcus", 0) or 0) != 1:
@@ -596,7 +605,7 @@ func _test_pomcus_option() -> void:
 	check_true("found 1962 war turn 3 '4 US Inf Div' batch", not batch.is_empty())
 	var u0: Dictionary = (batch.get("units", []) as Array)[0]
 	var off_pool: Array = prof.reinforcement_unit_pool(a, "nato", u0, batch, [], {})
-	check("9.1 off: US unit uses the 5.3b POMCUS pool", off_pool.size(), 6)
+	check("9.1 off: US unit uses the 5.3b POMCUS pool", off_pool.size(), _pomcus_total(a))
 	prof.set_pomcus_enabled(true)
 	var on_pool: Array = prof.reinforcement_unit_pool(a, "nato", u0, batch, [], {})
 	check("9.1 on: IC5654 is pinned to Kaiserslautern (23.30)", on_pool, ["23.30"])
@@ -615,7 +624,7 @@ func _test_pomcus_option() -> void:
 	check_true("found the 1975 unlisted 101 US Abn Div batch", not unlisted.is_empty())
 	var u1: Dictionary = (unlisted.get("units", []) as Array)[0]
 	check("9.1 on: unlisted units still use 5.3b (POMCUS pool)",
-		pd.reinforcement_unit_pool(d, "nato", u1, unlisted, [], {}).size(), 6)
+		pd.reinforcement_unit_pool(d, "nato", u1, unlisted, [], {}).size(), _pomcus_total(d))
 	# 1975 Turn 4: 2 US Arm Div (IC5579, IC5627) → Mönchengladbach 34.32
 	check("9.1 on (1975): IC5579 → Mönchengladbach 34.32",
 		str(pd._pomcus_hexes().get("IC5579", "")), "34.32")

@@ -247,6 +247,10 @@ func is_coastal(state, hx: String) -> bool:
 	var h: Dictionary = state.hexes.get(hx, {})
 	if h.is_empty():
 		return false
+	# 7.6c 海岸格：地图库 live coastal 字段（311_coastal.py：陆格且邻 Ocean，或行≥42 且邻 sea_line）。
+	# 旧地图/测试手造格没有 coastal 字段时才退回「六邻有 Ocean」的推算法。
+	if h.has("coastal"):
+		return int(h.get("coastal", 0)) != 0
 	for nb in h.get("nb", []):
 		var nk := str(nb)
 		if nk == "" or not state.hexes.has(nk):

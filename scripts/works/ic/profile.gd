@@ -791,11 +791,33 @@ func reinforcement_window() -> bool:
 	return true
 
 
-## 6.0c：不得越过构成铁幕的格边（边界数据未入库时只在 Run-Up 不拦，见 docs 待核）。
-func move_step_allowed(state, _uid: String, from_hx: String, to_hx: String) -> bool:
+## 6.0c：不得越过构成铁幕的格边（剧本 runUp.curtainEdges：早年代剧本按 3.1d-2 取
+## "Line of Contact"（loc_1945 那组边），其余取 Iron Curtain —— 由导入照 live border_class 落数据）。
+## 3.1f：Run-Up 期间 NATO 不能越过任何国界（eraSplit 之后的年代；早年代剧本的西方盟军不必理会
+## 西欧友邦国界 —— 只此一档例外，华约从不受此限）。判据是格边 token border_national
+## （live border_class = national）；3.1d-2 的接触线（border_loc_1945）在晚年代剧本里
+## 不是国界也不是铁幕。第一战争回合（mode 转 "war"）起两段限制一并解除。
+func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bool:
 	if mode != "runup":
 		return true
-	return not runup.crosses_curtain(state, from_hx, to_hx)
+	if runup.crosses_curtain(state, from_hx, to_hx):
+		return false
+	if state == null or str(state.unit_side(uid)) != "nato":
+		return true
+	if int(era()) <= era_split():
+		return true
+	return not _edge_has_any_token(state, from_hx, to_hx, ["border_national", "border"])
+
+
+## 格边 token 判定：edge_kind 是 "+" 连接的小写 token 串（如 river+border_national）。
+func _edge_has_any_token(state, from_hx: String, to_hx: String, tokens: Array) -> bool:
+	var kind := str(state.edge_kind(from_hx, to_hx)).to_lower()
+	if kind == "":
+		return false
+	for t in kind.split("+"):
+		if tokens.has(str(t).strip_edges()):
+			return true
+	return false
 
 
 ## 6.0g：单位在 Run-Up 里可多次移动；开堆在第一次移动落地前记（path[0] 是起格）。
@@ -1034,7 +1056,10 @@ func _road_cost_for_edge(state, from_hx: String, to_hx: String) -> float:
 		elif s.begins_with("road"):
 			colors.append("Grey")
 	if colors.is_empty() and not has_rail:
-		return -1.0
+		if not _is_autobahn_break(state, from_hx, to_hx):
+			return -1.0
+		# 4.3d：早年代剧本（剧本数据 autobahnBreaks）这几对格边的白主路没被铁幕切断 → 按白主路走。
+		colors.append("White")
 	var primary_colors := rules.road_primary_colors(era())
 	var mp: Dictionary = rules.roads.get("mp", {})
 	var primary := 0.5
@@ -1050,6 +1075,19 @@ func _road_cost_for_edge(state, from_hx: String, to_hx: String) -> float:
 
 func _ignores_zoc(udef: Dictionary) -> bool:
 	return bool(udef.get("air_mobile", false))
+
+
+## 4.3d "No Autobahn Breaks"：剧本 `autobahnBreaks` 列出的格边（只有 10.1/10.2 有数据，
+## 照原文三对：38.17/38.18、31.21/31.22、27.16/26.16）白主路连续、不算断。键同 runup.gd
+## `_edge_key`（字符串序小者在前）。其他剧本该字段为空 → 照地图库原样（这三对边无路）。
+func _is_autobahn_break(state, from_hx: String, to_hx: String) -> bool:
+	if state == null:
+		return false
+	var raw = state.scenario.get("autobahnBreaks", [])
+	if not (raw is Array) or (raw as Array).is_empty():
+		return false
+	var key := from_hx + "|" + to_hx if from_hx < to_hx else to_hx + "|" + from_hx
+	return (raw as Array).has(key)
 
 
 func ignore_movement_zoc(_state, uid: String) -> bool:

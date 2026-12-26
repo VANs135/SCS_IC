@@ -58,6 +58,16 @@ func _area_of(gs: GameState, hx: String) -> String:
 	return ""
 
 
+## 地图库 live 的 Port 格数（只数可入格；印面在改，测试不写死数字）。
+func _port_total(gs: GameState) -> int:
+	var n := 0
+	for k in gs.hexes:
+		var h: Dictionary = gs.hexes[k]
+		if int(h.get("port", 0) or 0) == 1 and bool(h.get("playable", true)):
+			n += 1
+	return n
+
+
 func _group_idx(groups: Array, formation: String) -> int:
 	for g in groups:
 		if str(g.get("formation", "")) == formation:
@@ -261,7 +271,7 @@ func _test_war_turn_window() -> void:
 		return
 	# UK 批：British → Port hex（5.3b）
 	var uk_entries: Array = e.reinforcement_entry_hexes(uk)
-	check("3 UK Div pool = the 8 port hexes (5.3b British)", uk_entries.size(), 8)
+	check("3 UK Div pool = every playable Port hex (5.3b British)", uk_entries.size(), _port_total(e))
 	var uk_ids: Array = []
 	for u in e.due_reinforcements[uk].get("units", []):
 		uk_ids.append(str(u.get("unitId", "")))

@@ -27,17 +27,17 @@
 - 数据源：`Iron_Curtain/数据库/works-ic`（规则/算子/图表/剧本/增援）+ 地图产物 `_terr/_标定`
 - 地图贴图 `assets/map/ic.png`，算子图 `assets/counters/ic/`（1487）+ `markers/`（119）
 - 导入器：`tools/import_ic_data.py`（只写本作品目录，打印计数，缺口如实登记；`hexNotInMap` 同时登记初设与胜利点表的缺格）
-- 地图库版本：当前快照 **1991 格 / 1733 playable / 113 coastal / 11466 条有向邻接**（2026-12-26 第四批补第 35 行 21 格国别后的状态，逐格哈希见 `_工作文件/ic/src/map/_snapshot.json`）。用户仍在改 live 地图库：`sync_ic_map_snapshot.py --check` 报差异时**不要**在用户改到一半时覆盖快照，等用户改完再 `sync_ic_map_snapshot.py` → `import_ic_data.py` 重导。
+- 地图库版本：当前快照 **2017 格 / 1756 playable / 113 coastal / 11620 条有向邻接**（2026-12-26 第七批用户补 00 列（B=0 东页边半格）26 格并补 23 个可玩格国别后的状态，逐格哈希见 `_工作文件/ic/src/map/_snapshot.json`）。用户仍在改 live 地图库：`sync_ic_map_snapshot.py --check` 报差异时**不要**在用户改到一半时覆盖快照，等用户改完再 `sync_ic_map_snapshot.py` → `import_ic_data.py` 重导。
 
 ## 3. 已实现（可玩）
 
 ### 几何（通用 L1 增强，非作品分支）
 - `scripts/core/hexgrid.gd` 按 `meta.orientation` 含 "pointy" 切换 pointy-top：
   pixel→cube 距离公式 + 角点 +30°。其余作品（flat-top）不受影响。
-- 校验：1991 格、11466 条有向邻接，**邻接距离往返误差 0**。
+- 校验：2017 格、11620 条有向邻接，**邻接距离往返误差 0**。
 
 ### 数据包（`data/works/ic/`）
-- `map.json`：1991 格（1733 playable / 16 国别齐全），nb 六向邻接 + hexsides 复合 token + 双轴地形（自然+聚落）
+- `map.json`：2017 格（1756 playable / 16 国别齐全），nb 六向邻接 + hexsides 复合 token + 双轴地形（自然+聚落）
 - `units.json`：1038 战斗单位（字段规范化：bool/int 去 null，减损面 back_attack/defense/movement）
 - 8 本剧本：初设→units、增援→批次、胜利→城市清单/崩溃理由；继承关系（10.2←10.1 等）
 - 10 套图表：TEM、双年代 TEC/CRT、道路年份、四轨、核化、化学、空损
@@ -86,8 +86,7 @@
 - **Run-Up 逐堆续掷骰**：每堆移动后掷 1 骰、掷 1 结束阶段的 UI 自动化（当前阶段门控+张力轨已接）
 - **1945 战争增援精确时序**：Run-Up 长度可变，战争增援按名义 5+回合排程（开战实际回合偏移待接）
 - **分类入场选择**：NATO 按 POMCUS/Port/本国城市等类别选入场格（当前用 OOA 印面 location）
-- **地图缺口**（用户地图库修正中）：B=0/B=35 两缘列、8 大城误判、沿海格误判 Ocean；
-  影响 10.1/10.2 的 30.0、10.3 的 36.35 等引用格（导入器已如实登记 hexNotInMap）
+- **地图缺口**：用户已补齐 B=35（第三批）与 B=0/00 列（第七批），8 本剧本 `hexNotInMap` 均 `[]`、`MAP_GAPS` `[]`（30.0 Wrocław 落位，10.6/10.8 Wrocław 1 VP 恢复；8 大城误判/沿海 Ocean 误判如仍有由用户地图库自行继续修）
 - **崩溃理由战略项**：核化/化学释放不对称、北方海路威胁（依赖特种弹药执行器）；地理项（鲁尔三城/莱茵河西）已接
 
 ## 6. 运行

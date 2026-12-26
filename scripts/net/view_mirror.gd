@@ -29,8 +29,6 @@ static func apply(state, view: Dictionary) -> bool:
 	else:
 		state.reinforcement_hold_pending = false
 		state.reinforcement_choices = []
-	if view.has("air"):
-		_apply_air(state, view.get("air", {}) as Dictionary)
 	if view.has("work") and view.get("work") is Dictionary:
 		_apply_work(state, view.get("work", {}) as Dictionary)
 
@@ -111,72 +109,6 @@ static func apply(state, view: Dictionary) -> bool:
 	# 否则按 state_revision 缓存的胜负（INS _vp_cache）与补给图不会失效。
 	state.state_revision = int(state.state_revision) + 1
 	return true
-
-
-## 空降动态只搬本席可见部分：INS 的 DZ/LZ 标记是双方可见的盘面信息；
-## 放置/改选状态（选中、点数、滑翔机待定）仍只发给空降方。
-static func _apply_air(state, air: Dictionary) -> void:
-	if air.is_empty():
-		return
-	# FJ 的空运账本（订单、Ju-52 余量、待选）跟着视图走：
-	# 轴心拿到完整订单与余量，但待选按席位过滤；盟军只拿防空待选和公开损耗。
-	if air.has("ledger") and air.get("ledger") is Dictionary:
-		var ledger_key := "fjAirSupport" if str(air.get("planner", "")) == "airSupport" else "airlift"
-		state.vp_ledger[ledger_key] = (air.get("ledger") as Dictionary).duplicate(true)
-	if air.has("airliftLost"):
-		state.vp_ledger.get_or_add("airlift", {})["lost"] = int(air["airliftLost"])
-	if air.has("noPoints"):
-		# INS 历史方案（5.3/5.4/5.9–5.12 等）免空投点；这是公共规则状态，
-		# 不镜像的话客机仍按“有空投点”显示空降名册并走错提示。
-		state.air_no_points = bool(air.get("noPoints", false))
-	if air.has("dzActive"):
-		state.dz_active = bool(air.get("dzActive", state.dz_active))
-	if air.has("dzSide"):
-		state.dz_side = str(air.get("dzSide", state.dz_side))
-	if air.has("dzMode"):
-		state.dz_mode = str(air.get("dzMode", state.dz_mode))
-	elif air.has("mode"):
-		state.dz_mode = ""
-		state.dz_choice = ""
-	if air.has("markers"):
-		state.dz_markers = (air.get("markers", []) as Array).duplicate(true)
-	elif air.has("mode"):
-		# 对手席的 air 块只有公开字段；不能让本机载入剧本时自带的 DZ 标记
-		# 或已投送名册继续留在客机状态里，否则“只发空降方”的过滤形同虚设。
-		state.dz_markers = []
-	if air.has("dzAltMarker"):
-		state.dz_alt_marker = str(air.get("dzAltMarker", state.dz_alt_marker))
-	if air.has("dzAltOptions"):
-		state.dz_alt_options = (air.get("dzAltOptions", []) as Array).duplicate()
-	elif air.has("mode"):
-		state.dz_alt_marker = ""
-		state.dz_alt_options = []
-	if air.has("dzChoice"):
-		state.dz_choice = str(air.get("dzChoice", state.dz_choice))
-	if air.has("dzSelected"):
-		state.dz_selected = str(air.get("dzSelected", ""))
-	elif air.has("mode"):
-		state.dz_selected = ""
-	if air.has("points"):
-		state.air_points = (air.get("points", {}) as Dictionary).duplicate()
-	elif air.has("mode"):
-		state.air_points = {"airDrop": 0, "glider": 0}
-	if air.has("spent"):
-		state.air_spent = (air.get("spent", {}) as Dictionary).duplicate()
-	elif air.has("mode"):
-		state.air_spent = {"airDrop": 0, "glider": 0}
-	if air.has("done"):
-		state.air_done = (air.get("done", {}) as Dictionary).duplicate(true)
-	elif air.has("mode"):
-		state.air_done = {}
-	if air.has("gliderPending"):
-		state.air_glider_pending = (air.get("gliderPending", {}) as Dictionary).duplicate(true)
-	elif air.has("mode"):
-		state.air_glider_pending = {}
-	if air.has("dropSelected"):
-		state.drop_selected = str(air.get("dropSelected", ""))
-	elif air.has("mode"):
-		state.drop_selected = ""
 
 
 ## FJ 专规动态层：逐键合并 vp_ledger（不覆盖空运/空中弹幕视图账本），

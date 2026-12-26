@@ -956,7 +956,11 @@ for sid in scen_ids:
     war_turns = int((s.get("victory") or {}).get("warTurns") or 10)
     first_turn, last_turn = 1, war_base + war_turns
     weather = "Fair"
-    miss = sorted({u["hex"] for u in units_setup if u["hex"] and u["hex"] not in hexes})
+    victory_block = build_victory(s)
+    # 缺格登记同时覆盖初设单位与胜利点表：胜利点格不在图时 control_of 为空，VP 会静默失效。
+    victory_hexes = [h for loc in victory_block.get("locations", []) for h in loc.get("hexes", [])]
+    miss = sorted({u["hex"] for u in units_setup if u["hex"] and u["hex"] not in hexes}
+                  | {h for h in victory_hexes if h and h not in hexes})
     hex_not_in_map[sid] = miss
     ground_reinf, special_reinf, air_reinf = build_reinf(sid, war_base)
     out = {
@@ -972,7 +976,7 @@ for sid in scen_ids:
         "airReinforcements": air_reinf,
         "runUp": build_runup(sid, era),
         "autobahnBreaks": build_autobahn_breaks(sid),
-        "victory": build_victory(s),
+        "victory": victory_block,
         "airStrikes": {"nato": 0, "wp": 0},
         "setupFromScenario": inherit,
         "hexNotInMap": miss,

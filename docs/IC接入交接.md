@@ -26,18 +26,18 @@
 - 快照清单：`_工作文件/ic/快照清单.md`（来源→位置→版本）
 - 数据源：`Iron_Curtain/数据库/works-ic`（规则/算子/图表/剧本/增援）+ 地图产物 `_terr/_标定`
 - 地图贴图 `assets/map/ic.png`，算子图 `assets/counters/ic/`（1487）+ `markers/`（119）
-- 导入器：`tools/import_ic_data.py`（只写本作品目录，打印计数，缺口如实登记）
-- 地图库版本：`ic-grid-1.7`（1964 格，含 01 列重编号）/ `ic-edges-2.7+patch`
+- 导入器：`tools/import_ic_data.py`（只写本作品目录，打印计数，缺口如实登记；`hexNotInMap` 同时登记初设与胜利点表的缺格）
+- 地图库版本：当前快照 **1991 格 / 1733 playable / 113 coastal / 11466 条有向邻接**（2026-12-26 第四批补第 35 行 21 格国别后的状态，逐格哈希见 `_工作文件/ic/src/map/_snapshot.json`）。用户仍在改 live 地图库：`sync_ic_map_snapshot.py --check` 报差异时**不要**在用户改到一半时覆盖快照，等用户改完再 `sync_ic_map_snapshot.py` → `import_ic_data.py` 重导。
 
 ## 3. 已实现（可玩）
 
 ### 几何（通用 L1 增强，非作品分支）
 - `scripts/core/hexgrid.gd` 按 `meta.orientation` 含 "pointy" 切换 pointy-top：
-  pixel→cube 距离公式 + 角点 +30°。flat-top 四作不受影响。
-- 校验：1964 格、11308 条有向邻接，**邻接距离往返误差 0**。
+  pixel→cube 距离公式 + 角点 +30°。其余作品（flat-top）不受影响。
+- 校验：1991 格、11466 条有向邻接，**邻接距离往返误差 0**。
 
 ### 数据包（`data/works/ic/`）
-- `map.json`：1964 格（1711 playable），nb 六向邻接 + hexsides 复合 token + 双轴地形（自然+聚落）
+- `map.json`：1991 格（1733 playable / 16 国别齐全），nb 六向邻接 + hexsides 复合 token + 双轴地形（自然+聚落）
 - `units.json`：1038 战斗单位（字段规范化：bool/int 去 null，减损面 back_attack/defense/movement）
 - 8 本剧本：初设→units、增援→批次、胜利→城市清单/崩溃理由；继承关系（10.2←10.1 等）
 - 10 套图表：TEM、双年代 TEC/CRT、道路年份、四轨、核化、化学、空损

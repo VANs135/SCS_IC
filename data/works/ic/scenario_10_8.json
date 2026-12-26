@@ -3286,7 +3286,9 @@
   "wp": 0
  },
  "setupFromScenario": "10.7",
- "hexNotInMap": [],
+ "hexNotInMap": [
+  "30.0"
+ ],
  "specialBoxes": [
   {
    "box": "Special Assets Box",

@@ -24,7 +24,6 @@ var game_seed := 0
 const AiCommanderScript = preload("res://scripts/ai/ai_commander.gd")
 const AiDifficultyScript = preload("res://scripts/ai/ai_difficulty.gd")
 const ViewMirror = preload("res://scripts/net/view_mirror.gd")
-const NetCaps = preload("res://scripts/net/net_caps.gd")
 const GuideWindowScript = preload("res://scripts/ui/guide_window.gd")
 const OrientationGuardScript = preload("res://scripts/ui/orientation_guard.gd")
 const VictoryDetailsScript = preload("res://scripts/core/victory_details.gd")
@@ -79,12 +78,7 @@ var _net_decision_dirty := false
 ## 上一次看到的 welcome 计数：resync welcome 不改 seq，靠它判断“重连回来了”。
 var _net_last_welcome := 0
 var _net_last_combat_sig := ""
-var _net_last_air_sig := ""
 var _net_last_engineer_sig := ""
-## 联机空投/规划提交前先记下所选算子所在的整排名册：裁判回执落地后，
-## INS 名册会把刚落的算子过滤掉，回执后再反查就找不到这一排了。
-var _net_air_pool_uid := ""
-var _net_air_pool: Array = []
 var _net_status_label: Label
 var _net_status_last := ""
 var _net_decision_panel: PanelContainer
@@ -1835,11 +1829,15 @@ func _victory_watch() -> Dictionary:
 
 
 func _can_consult_staff() -> bool:
-	return state != null and not state.game_over and not state.setup_active and _is_phased_move() \
-		and state.active_side == "allied" and _viewer_side() == "allied" and not _ai_running \
+	if state == null or state.profile == null:
+		return false
+	if not state.profile.has_method("staff_consult_allowed") or not bool(state.profile.staff_consult_allowed(state)):
+		return false
+	return not state.game_over and not state.setup_active and _is_phased_move() \
+		and _viewer_side() == state.active_side and not _ai_running \
 		and not _marching and not _air_mode and mode in ["normal", "move"] and _net_interrupt.is_empty() \
 		and _net_pending_barrage.is_empty() and _net_move_pending.is_empty() \
-		and not board.victory_marks.is_empty() and state.scenario.get("scenarioId", "") == "5.12"
+		and not board.victory_marks.is_empty()
 
 
 func _clear_victory_focus() -> void:
@@ -2217,18 +2215,12 @@ func _build_air_window() -> void:
 	air_plan_resolve = Button.new()
 	air_plan_resolve.text = "结算入场"
 	air_plan_resolve.pressed.connect(func():
-		if _net_fj():
-			_net_submit("air_plan_resolve", {})
-		else:
-			_planned_air_controller().resolve_orders()
+		_planned_air_controller().resolve_orders()
 		_refresh())
 	air_plan_actions.add_child(air_plan_resolve)
 	air_plan_history = Button.new()
 	air_plan_history.text = "历史落点"
 	air_plan_history.pressed.connect(func():
-		if _net_fj():
-			_net_submit("air_plan_historical", {})
-			return
 		var count: int = _planned_air_controller().queue_historical()
 		_toast("已安排 %d 枚算子" % count)
 		_refresh())
@@ -2241,10 +2233,7 @@ func _build_air_window() -> void:
 	air_plan_actions.add_child(air_plan_focus)
 	air_plan_pass = Button.new()
 	air_plan_pass.pressed.connect(func():
-		if _net_fj():
-			_net_submit("air_choice", {"choice": ""})
-		else:
-			_planned_air_controller().confirm_choice("")
+		_planned_air_controller().confirm_choice("")
 		_refresh())
 	air_plan_actions.add_child(air_plan_pass)
 	air_plan_review = Button.new()
@@ -2290,9 +2279,6 @@ func _build_air_window() -> void:
 	evacuate_button.focus_mode = Control.FOCUS_NONE
 	evacuate_button.hide()
 	evacuate_button.pressed.connect(func():
-		if _is_net() and _net_fj():
-			_net_submit("rule_action", {"uid": selected_unit, "op": "evacuate"})
-			return
 		if state.profile.evacuate(state, selected_unit):
 			_stop_move())
 	add_child(evacuate_button)
@@ -2381,10 +2367,6 @@ func _build_air_aa_window() -> void:
 		if _aa_sel.is_empty():
 			_toast("先选防空炮，或点放弃本格")
 			return
-		if _net_fj():
-			_net_submit("air_choice", {"choice": "", "choices": _aa_sel.duplicate()})
-			_refresh()
-			return
 		var res: Dictionary = ctl.commit_aa_guns(str(pend.get("hex", "")), _aa_sel)
 		if not bool(res.get("ok", false)):
 			_toast(str(res.get("reason", "不能这样开火")))
@@ -2397,11 +2379,8 @@ func _build_air_aa_window() -> void:
 	air_aa_pass.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	air_aa_pass.custom_minimum_size.y = 24
 	air_aa_pass.pressed.connect(func():
-		if _net_fj():
-			_net_submit("air_choice", {"choice": ""})
-		else:
 			_planned_air_controller().confirm_choice("")
-		_refresh())
+			_refresh())
 	_choice_button(air_aa_pass, false)
 	air_aa_pass.add_theme_font_size_override("font_size", 11)
 	box.add_child(air_aa_pass)
@@ -4071,10 +4050,7 @@ func _refresh_planned_air_list(mod, info: Dictionary, points: String, compact: b
 			loss.add_theme_font_size_override("font_size", 11)
 			loss.text = state.unit_name(uid)
 			loss.pressed.connect(func():
-				if _net_fj():
-					_net_submit("air_choice", {"choice": uid})
-				else:
-					mod.confirm_choice(uid)
+				mod.confirm_choice(uid)
 				_refresh())
 			air_list.add_child(loss)
 		return
@@ -4096,10 +4072,7 @@ func _refresh_planned_air_list(mod, info: Dictionary, points: String, compact: b
 			cancel.text = "撤销 %s" % label
 			cancel.add_theme_font_size_override("font_size", 11)
 			cancel.pressed.connect(func():
-				if _net_fj():
-					_net_submit("air_plan_cancel", {"uid": uid})
-				else:
-					mod.cancel_order(uid)
+				mod.cancel_order(uid)
 				_refresh())
 			air_list.add_child(cancel)
 		return
@@ -6899,17 +6872,6 @@ func _is_net() -> bool:
 	return net_host != null or net_guest != null
 
 
-func _net_air_mode() -> String:
-	if not _is_net() or state == null or state.profile == null:
-		return ""
-	return NetCaps.air_mode(str(state.profile.work_id))
-
-
-## FJ 的规划命令走裁判：安排/取消/历史落点/结算/防空飘散待选都由房主结算。
-func _net_fj() -> bool:
-	return _is_net() and _net_air_mode() == NetCaps.AIR_FJ_PLANNING
-
-
 ## 联机 PVE：房里配了 AI 方（对手由裁判进程代打）。界面流程与单机 PVE 完全同口径，
 ## 只是人类方多了几个席位；本机不做任何本地代打，所有状态改动仍走裁判。
 func _is_net_pve() -> bool:
@@ -7158,14 +7120,9 @@ func _on_withdraw_planned_hex(hx: String) -> bool:
 	var uid := str(planner.planned_uid_at(hx))
 	if uid == "":
 		return false
-	if _net_fj():
-		if not _net_submit("air_plan_cancel", {"uid": uid}):
-			return true
-		state.drop_selected = uid
-	else:
-		if not planner.cancel_order(uid):
-			return false
-		planner.airdrop_select(uid)
+	if not planner.cancel_order(uid):
+		return false
+	planner.airdrop_select(uid)
 	# 回手后把名册重新展开，玩家直接在窗口里看到这枚并改落点。
 	_air_open = true
 	_toast("已收回 %s，可重新安排落点" % state.unit_name(uid))
@@ -7179,10 +7136,6 @@ func _on_drop_hex(hx: String) -> bool:
 		return false
 	var uid := str(state.drop_selected)
 	var next_pool := _airdrop_row_units(uid)
-	if _is_net() and _net_air_mode() == NetCaps.AIR_FJ_PLANNING:
-		_net_capture_air_pool(uid)
-		_net_submit("air_plan", {"uid": uid, "hex": hx, "choice": _air_plan_choice()})
-		return true
 	var planner = _planned_air_controller()
 	if planner != null:
 		var planned: Dictionary = planner.queue_order(uid, hx, _air_plan_choice())
@@ -7204,10 +7157,6 @@ func _on_drop_hex(hx: String) -> bool:
 			_toast("只能投到该算子指定的落点（%s）" % dhx)
 			return true
 		dhx = hx
-	if _net_air_mode() == NetCaps.AIR_INS_HISTORICAL:
-		_net_capture_air_pool(uid)
-		_net_submit("air_drop", {"uid": uid})
-		return true
 	var res: Dictionary = state.airdrop_drop(uid)
 	if not bool(res.get("ok", false)):
 		_toast(str(res.get("reason", "不能空降")))
@@ -7229,15 +7178,6 @@ func _on_drop_hex(hx: String) -> bool:
 func _on_glider_adjust_hex(hx: String) -> bool:
 	var planner = _planned_air_controller()
 	if planner != null and not planner.controls()["pending"].is_empty():
-		if _net_fj():
-			var now: Dictionary = planner.controls().get("pending", {})
-			# 联机与本地同一条路：选炮阶段盘面上只认炮所在格，
-			# 点普通格不能把格号当“炮”交给裁判。
-			if str(now.get("type", "")) == "aaGuns":
-				_toast("先在防空窗口里选炮或取消")
-				return true
-			_net_submit("air_choice", {"choice": hx})
-			return true
 		var pending: Dictionary = planner.controls().get("pending", {})
 		if str(pending.get("type", "")) == "aaGuns":
 			_toast("先在防空窗口里选炮或取消")
@@ -7258,10 +7198,6 @@ func _on_glider_adjust_hex(hx: String) -> bool:
 		_toast("只能落在高亮格")
 		return true
 	var uid := str(pend.get("uid", ""))
-	if _net_air_mode() == NetCaps.AIR_INS_HISTORICAL:
-		_net_capture_air_pool(uid)
-		_net_submit("air_adjust", {"hex": hx})
-		return true
 	var next_pool := _airdrop_row_units(uid)
 	var res: Dictionary = state.airdrop_confirm_adjust(hx)
 	if not bool(res.get("ok", false)):
@@ -7682,8 +7618,6 @@ func _on_fx_event(kind: String, payload: Dictionary) -> void:
 			board.battle_fx.trigger_barrage(payload)
 		"air_strike":
 			board.battle_fx.trigger_air(payload)
-		"air_fj_batch":
-			board.battle_fx.trigger_air_batch_fj(payload)
 		"aa":
 			board.battle_fx.trigger_aa(payload)
 		"eliminated":
@@ -13332,7 +13266,6 @@ func _net_reset_view_cache() -> void:
 	_net_decision_dirty = false
 	_net_last_welcome = -1
 	_net_last_combat_sig = ""
-	_net_last_air_sig = ""
 	_net_last_engineer_sig = ""
 	_net_move_pending = {}
 	_net_pending_finish_ids = []
@@ -13441,7 +13374,6 @@ func _net_poll() -> void:
 			if raw_pending is Dictionary else {}
 		if not old_pending.is_empty() and _net_pending_barrage.is_empty():
 			_clear_barrage_panel_state()
-		_net_consume_air(c.view)
 		_net_consume_engineer(c.view)
 		_refresh()
 		_net_refresh_status()
@@ -13498,54 +13430,6 @@ func _net_apply_view(view: Dictionary) -> void:
 
 
 ## 提交联机空投/调整前，把该算子所在的一排提前存下来，供回执后的自动续选使用。
-func _net_capture_air_pool(uid: String) -> void:
-	_net_air_pool_uid = uid
-	_net_air_pool = _airdrop_row_units(uid)
-
-
-func _net_air_row_for(uid: String) -> Array:
-	if uid != "" and uid == _net_air_pool_uid and not _net_air_pool.is_empty():
-		return _net_air_pool
-	return _airdrop_row_units(uid)
-
-
-## 裁判返回的空降结果只在下发到本席时提示一次；同一 seq 的后续刷新不重复弹卡。
-func _net_consume_air(view: Dictionary) -> void:
-	var air: Dictionary = view.get("air", {})
-	var last: Dictionary = air.get("last", {})
-	if last.is_empty():
-		return
-	var sig := "%d|%s|%s" % [int(last.get("seq", -1)), str(last.get("kind", "")),
-		str(last.get("uid", ""))]
-	if sig == _net_last_air_sig:
-		return
-	_net_last_air_sig = sig
-	var kind := str(last.get("kind", ""))
-	if kind == "air_plan":
-		# 联机轴心每安排一单，裁判会把 dropSelected 清空；在本地把同一排的
-		# 下一枚选中，否则 24/36/72 点的整波要反复回名册点算子。
-		var plan_uid := str(last.get("uid", ""))
-		if plan_uid == "":
-			return
-		var plan_row: Array = _net_air_row_for(plan_uid)
-		var plan_next := _advance_airdrop_selection(plan_uid, plan_row)
-		if plan_next != "":
-			_toast("已选下一枚 %s，继续点落点" % state.unit_name(plan_next))
-		return
-	if kind != "air_drop" and kind != "air_adjust":
-		return
-	var uid := str(last.get("uid", ""))
-	var res: Dictionary = last.get("result", {})
-	if uid == "" or res.is_empty():
-		return
-	var row_units: Array = _net_air_row_for(uid)
-	_show_drop_result(uid, res)
-	if not bool(res.get("pending", false)):
-		var nxt := _advance_airdrop_selection(uid, row_units)
-		if nxt != "":
-			_toast("已选下一枚 %s，继续点落点" % state.unit_name(nxt))
-
-
 ## 裁判返回的工兵作业结果只提示一次；架桥仍和单机一样弹掷骰结算卡。
 func _net_consume_engineer(view: Dictionary) -> void:
 	var last: Dictionary = view.get("lastEngineer", {})
@@ -13744,9 +13628,8 @@ func _net_after_refresh() -> void:
 		return
 	if choice_card != null and not _net_choice_active() and choice_card.visible:
 		_net_close_choice_card()
-	# FJ 的规划窗、INS 的历史空投窗与盟军 DZ/LZ 放置窗都是联机操作面，
-	# 不能被联机待选收尾一刀切隐藏；先跳过，最后按当前席位和状态重新开合。
-	var keep_air := _net_fj() or _net_air_mode() == NetCaps.AIR_INS_HISTORICAL
+	# 盟军 DZ/LZ 放置窗是联机操作面，不能被联机待选收尾一刀切隐藏；
+	# 先跳过，最后按当前席位和状态重新开合。
 	var keep_dz := state != null and state.dz_active and _side_can_see(str(state.dz_side))
 	var keep_repl := repl_window != null and repl_window.visible and _repl_active()
 	var keep_reinf := _net_reinf_active()
@@ -13762,8 +13645,6 @@ func _net_after_refresh() -> void:
 	for w in [bridge_window, reinf_window, dz_window, air_window, air_aa_window,
 			air_pick_window, air_split_window, repl_window]:
 		if keep_dz and w == dz_window:
-			continue
-		if keep_air and (w == air_window or w == air_aa_window):
 			continue
 		if keep_repl and w == repl_window:
 			continue
@@ -13781,8 +13662,6 @@ func _net_after_refresh() -> void:
 		reinf_open_button.visible = false
 	if keep_dz:
 		_refresh_dz_window()
-	if keep_air:
-		_refresh_air_window()
 	if keep_repl:
 		_refresh_repl_window()
 	if keep_reinf:

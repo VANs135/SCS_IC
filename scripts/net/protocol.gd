@@ -34,9 +34,8 @@ const TYPES := ["hello", "welcome", "command", "committed", "rejected", "resync"
 ## 客户端可提交的动作；`answer` 单独走答复通道。
 const COMMAND_KINDS := ["setup_place", "setup_auto", "setup_confirm", "move", "finish_move",
 	"combat", "overrun", "barrage", "barrage_begin", "barrage_resolve", "air_strike", "air_split", "air_interrupt_begin",
-	"air_interrupt_end", "end_phase", "air_drop", "air_adjust",
+	"air_interrupt_end", "end_phase",
 	"air_dz_choose", "air_dz_place", "air_dz_unplace", "air_dz_historical", "air_dz_confirm",
-	"air_plan", "air_plan_cancel", "air_plan_historical", "air_plan_resolve", "air_choice",
 	"repl_draw", "repl_place", "repl_return", "repl_flip", "repl_undo_flip",
 	"rule_action", "engineer"]
 const RULE_ACTION_OPS := ["guard", "gold", "evacuate", "removeStanding", "reorganize",
@@ -81,18 +80,11 @@ const _PAYLOAD_KEYS := {
 	"air_interrupt_begin": [],
 	"air_interrupt_end": [],
 	"end_phase": [],
-	"air_drop": ["uid"],
-	"air_adjust": ["hex"],
 	"air_dz_choose": ["choice"],
 	"air_dz_place": ["marker", "hex"],
 	"air_dz_unplace": ["marker"],
 	"air_dz_historical": [],
 	"air_dz_confirm": [],
-	"air_plan": ["uid", "hex", "choice"],
-	"air_plan_cancel": ["uid"],
-	"air_plan_historical": [],
-	"air_plan_resolve": [],
-	"air_choice": ["choice", "choices"],
 	"repl_draw": [],
 	"repl_place": ["uid", "hex"],
 	"repl_return": ["uid"],
@@ -267,12 +259,6 @@ static func validate_payload(kind: String, payload) -> Dictionary:
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
 			if int(split) < 0 or int(split) > 12:
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-		"air_drop":
-			if not _is_id_list([payload.get("uid", "")], 1):
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-		"air_adjust":
-			if not _is_hex(str(payload.get("hex", ""))):
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
 		"air_dz_choose":
 			var dz_choice := str(payload.get("choice", ""))
 			if dz_choice != "free" and dz_choice != "historical":
@@ -282,27 +268,8 @@ static func validate_payload(kind: String, payload) -> Dictionary:
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
 			if not _is_hex(str(payload.get("hex", ""))):
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-		"air_dz_historical":
+		"air_dz_historical", "air_dz_confirm":
 			pass
-		"air_dz_confirm":
-			pass
-		"air_plan":
-			# FJ 空中支援的飞机编号带空格（如 “Ju-87b 1”），按飞行器键校验。
-			if not _is_air_key(str(payload.get("uid", ""))):
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-			if not _is_hex(str(payload.get("hex", ""))):
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-			var mode := str(payload.get("choice", ""))
-			if mode.length() < 1 or mode.length() > 32 or not _is_air_key(mode):
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-		"air_plan_cancel":
-			if not _is_air_key(str(payload.get("uid", ""))):
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-		"air_choice":
-			if str(payload.get("choice", "")).length() > 32:
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-			if payload.has("choices") and not _is_id_list(payload.get("choices", []), 1):
-				return {"ok": false, "error": ERR_BAD_PAYLOAD}
 		"repl_draw":
 			pass
 		"repl_place":
@@ -336,7 +303,7 @@ static func validate_payload(kind: String, payload) -> Dictionary:
 	return {"ok": true}
 
 
-# 地图分幅格号可能带下划线（INS 的 E_Top.59.30），格号校验必须放行。
+# 格号允许带下划线分幅前缀，校验必须放行。
 const HEX_CHARS := "0123456789._-ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const ID_CHARS := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-"
 
@@ -346,15 +313,6 @@ static func _is_hex(s: String) -> bool:
 		return false
 	for ch in s.to_upper():
 		if HEX_CHARS.find(ch) < 0:
-			return false
-	return true
-
-
-static func _is_air_key(s: String) -> bool:
-	if s.length() < 1 or s.length() > MAX_ID:
-		return false
-	for ch in s:
-		if ID_CHARS.find(ch) < 0 and ch != " ":
 			return false
 	return true
 

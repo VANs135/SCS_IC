@@ -80,26 +80,30 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 ```
 
 - `test_ic_full_game`（批次 23 新增）：8 本剧本 × 2 种子共 16 局，从 Run-Up → 开战 → 10 战争回合 → `game_over` 全流程断言，`pass=304 fails=0`。
-- 定向回归：`test_ic_work` 61、`test_ic_entry` 151、`test_ic_landings` 94、`test_ic_citypoints` 45、
-  `test_ic_special_munitions` 250、`test_ic_runup` 218、`test_ic_ai_victory` 301、`test_ic_map_tracks` 114、
-  `test_ic_map_col0` 84、`test_ic_supply_rhine` 32 全 PASS。
-- 全量无 AI：`_工作文件\run_all_no_ai.ps1`（跳过 `test_ai`，不跑 `ai-selfplay`）；批次 24 后
-  `_工作文件/r99_all_tests.log` 的 TOTAL 行为 `PASS=2647 FAIL=0 ERR=0`（46 支；`test_ic_ai_airwar`
-  自身汇总 `passes=36` 不计入 `PASS ` 行统计）。`test_ic_map_col0` 已全过（84 PASS）。
+- 定向回归：`test_ic_work` 67、`test_ic_entry` 151、`test_ic_landings` 94、`test_ic_citypoints` 45、
+  `test_ic_special_munitions` 250、`test_ic_runup` 220、`test_ic_ai_victory` 301、`test_ic_map_tracks` 114、
+  `test_ic_map_col0` 86、`test_ic_mapmove` 78、`test_ic_home_side` 53、`test_ic_supply_rhine` 32 全 PASS。
+- 全量无 AI：`_工作文件\run_all_no_ai.ps1`（跳过 `test_ai`，不跑 `ai-selfplay`）；批次 26 后
+  `_工作文件/r99_all_tests.log` 的 TOTAL 行为 `PASS=2666 FAIL=0 ERR=0`（46 支；`test_ic_ai_airwar`
+  自身汇总 `passes=36` 不计入 `PASS ` 行统计；UI 测试自身 `pass=` 汇总同理）。
 - 门禁：`tools/check-layer-edges.ps1`、`tools/check-series-provenance.ps1`、`tools/check-master-discipline.ps1` 均通过（exit 0）。
-- 解析探针：`_工作文件/parse_all.gd`（`PARSE total=115 bad=0`）。
+- 解析探针：`_工作文件/parse_all.gd`（`PARSE total=119 bad=0`）。
 - 无头冒烟：`& $godot --headless --path E:\Project_SCS\SCS_IC --quit-after 60`（exit 0，无脚本错误）。
 
 ## 5. 仍未决 / 已知边界
 
-- **地图侧**：`country_assign meta.review` 仍有 45 组既有国界边冲突 / 65 个缺边待用户在地图编辑器目检清理
-  （引擎 3.1f 读格边 `border_class`，不依赖该 review）；Elbe-Seitenkanal 9 条边为 L3 常量。可玩格国别、
-  聚落地名与 8.2a 港口格（Hamburg 46.20）均已核对。
-- **联机**：IC 联机入口待拍板（`net_caps.gd::scenario_gate` 对剧本放行，但 `match_session.gd`
-  尚无 IC 专规裁判命令；是补齐专规联机命令还是关闭 IC 联机入口，等用户决定）。
-- **数据/规则**：`rules.json` S3 勘误元数据仍标 `10.3`（实际落 10.5/10.6）；S3 `alternateSetup`
-  目前仅数据透传，引擎尚未消费/显示；AI 保守策略不主动释放核/化武、不改 9.1/2.3b 选项。
-- **发行**：Windows/Android 独立导出包尚未真机验证。
+- **地图侧**：批次 26 国界对账后 `country_assign.json → meta.review` 为 `conflicts_pairs=0 / gaps_pairs=0`
+  （口径：陆地异国须有 national/iron_curtain/loc_1945 或 sea_line 覆盖，海格跳过）；Elbe-Seitenkanal
+  9 条边为 L3 常量（同步测试已进 `test_ic_mapmove`）。可玩格国别、聚落地名、8.2a 港口格（Hamburg 46.20）
+  均已核对；live 地图库仍由你维护，程序只读冻结快照。
+- **联机**：IC 联机入口已关闭（`net_caps.gd::scenario_gate` 对 `iron-curtain` 返回不可用，原因写明
+  Run-Up / 空战 / 核化武 / 登陆 / 选项等专规动作尚未接入联机裁判命令），当前仅支持单机。
+- **数据/规则**：`rules.json` S3 勘误已改标 L3 作品/剧本 10.5 与 10.6（`affected_clause_ids`
+  `IC-10.5` / `IC-10.6`，1983 取 IC5660 4-4-8，原文 5-5-9 仅留 `raw`）；10.5/10.6 `alternateSetup`
+  已改 4-4-8，但引擎尚未消费/显示备选初设（当前仅数据透传）；AI 保守策略不主动释放核/化武、不改
+  9.1/2.3b 选项。
+- **发行**：`export_presets.cfg` 已收为纯 IC Windows 预设（输出 `_工作文件/发布/SCS-IC-PC.exe`）；
+  本机 Godot 4.8 导出模板未安装，尚未实际导出 exe / 真机验证。
 - 参谋只走本地（军情/拟案/托管在本机计算，不联网）。
 
 ## 6. 运行与重烘

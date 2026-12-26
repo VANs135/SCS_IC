@@ -217,32 +217,15 @@ func _check_lobby_sides() -> void:
 			entry = e
 			break
 	check_true("lobby: IC entry present", not entry.is_empty())
-	var sid := ""
-	for sc in entry.get("scenarios", []):
-		var s: Dictionary = sc
-		if bool(NetCaps.scenario_gate(w_id, str(s.get("id", ""))).get("ok", false)):
-			sid = str(s.get("id", ""))
-			break
-	check_true("lobby: IC has an open net scenario", sid != "")
-	if sid == "":
-		return
+	# IC 专规动作未接入裁判命令协议：联机入口统一关闭，只留单机。
+	var gate: Dictionary = NetCaps.scenario_gate(w_id, "10.3")
+	check("lobby: IC net entry closed", bool(gate.get("ok", true)), false)
+	check_true("lobby: IC net closed reason shown", str(gate.get("reason", "")).contains("单机"))
+	check("lobby: work_has_open_scenario false for IC",
+		NetCaps.work_has_open_scenario(w_id, entry.get("scenarios", []) as Array), false)
 	var svc = LobbyServiceScript.new()
-	var bad: Dictionary = svc.create_room("p1", w_id, sid, "digest-x", "soviet", "房", false, 0, 1, {})
-	check("lobby: create_room rejects four-work side id", not bool(bad.get("ok", true)), true)
-	check("lobby: BAD_SIDE code for soviet", str(bad.get("code", "")), "BAD_SIDE")
-	var ok: Dictionary = svc.create_room("p1", w_id, sid, "digest-x", "wp", "房", false, 0, 1, {})
-	check("lobby: create_room accepts wp", bool(ok.get("ok", false)), true)
-	var room: Dictionary = ok.get("room", {})
-	check("lobby: hostSide wp", str(room.get("hostSide", "")), "wp")
-	check("lobby: guestSide nato", str(room.get("guestSide", "")), "nato")
-	var token := str(ok.get("token", ""))
-	var rev := int(room.get("rev", 0))
-	var bad_up: Dictionary = svc.update_room(token, {"hostSide": "axis"}, rev)
-	check("lobby: update_room rejects axis side", str(bad_up.get("code", "")), "BAD_SIDE")
-	var ok_up: Dictionary = svc.update_room(token, {"hostSide": "nato"}, rev)
-	check("lobby: update_room accepts nato", bool(ok_up.get("ok", false)), true)
-	check("lobby: hostSide now nato", str((ok_up.get("room", {}) as Dictionary).get("hostSide", "")), "nato")
-	check("lobby: guestSide now wp", str((ok_up.get("room", {}) as Dictionary).get("guestSide", "")), "wp")
+	var rej: Dictionary = svc.create_room("p1", w_id, "10.3", "digest-x", "wp", "房", false, 0, 1, {})
+	check("lobby: create_room rejects while IC net closed", bool(rej.get("ok", true)), false)
 
 
 func _check_overstack_flow() -> void:

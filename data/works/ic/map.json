@@ -25,11 +25,11 @@
   "hex_id_scheme": "A.B（A行/B列，去前导零；printed_id 印面 A.BB）",
   "terrain_db": {
    "source": "Iron_Curtain/图片素材/map/_数据库/_terr → 快照 _工作文件/ic/src/map/_terr（tools/sync_ic_map_snapshot.py）",
-   "syncedAt": "2026-12-27T00:50:12",
+   "syncedAt": "2026-12-27T02:05:12",
    "version": "ic-grid-1.8-20261226",
    "edge_version": "ic-edges-2.9-20261226+patch",
    "hex_sha12": "7276ebd3f911",
-   "edges_sha12": "196408156191",
+   "edges_sha12": "5170eb9a6f3a",
    "terrain_model": "3.1b 多地形：terrains = live terrains_present 集合 + 聚落；地形 MP 取集合最高，natural 为有效地形",
    "terrain_set_sizes": {
     "1": 1249,
@@ -41,7 +41,7 @@
    "coastal_note": "7.6c 海岸格：读 live coastal 字段（2026-12-26 起用户在编辑器自标，113 格），landings.is_coastal 优先读它；字段缺失才退回「六邻有 Ocean」",
    "border_pairs": {
     "iron_curtain": 147,
-    "national": 354,
+    "national": 350,
     "loc_1945": 99
    },
    "border_asym": {},
@@ -50,7 +50,7 @@
   },
   "country_db": {
    "source": "country_assign.json (snapshot, schema ic-country-assign/2)",
-   "note": "历史冷战国界口径（1945–89）逐格国别：NE 10m 国界 + 内德国界折线(IGB) 分东西德 + live 国界/铁幕格边与印面墨线屏障做种子生长；2026-12-27 用户口径补 67 个转可玩缺格（无国界邻格同国、原陆地优先、转玩格传播），并按印面+国界边修正 Rügen 5 格/47.17/54.19/上莱茵东岸 5 格/Malmö 57.10 丹麦→瑞典。仅作编辑器目检辅助（不写回 map_hexes）。West Berlin 单列;Belgium/Hungary 新增;Liechtenstein 未单列（并入 Switzerland，规则未提及）。生成/补丁脚本 _工作文件/ic_geo/b15_final.py、b24_fill_country.py;待核清单见 meta.review",
+   "note": "历史冷战国界口径（1945–89）逐格国别：NE 10m 国界 + 内德国界折线(IGB) 分东西德 + live 国界/铁幕格边与印面墨线屏障做种子生长；2026-12-27 用户口径补 67 个转可玩缺格（无国界邻格同国、原陆地优先、转玩格传播），并按印面+国界边修正 Rügen 5 格/47.17/54.19/上莱茵东岸 5 格/Malmö 57.10 丹麦→瑞典。2026-12-27 b26 国界对账：按印面逐簇复核修正 14 格国别、清 22 条同国假国界、补 18 条 national 国界、57.10|57.11 置 sea_line；国界只管陆地，sea_line/铁幕/1945 接触线算国界覆盖，海上不补。仅作编辑器目检辅助（不写回 map_hexes）。West Berlin 单列;Belgium/Hungary 新增;Liechtenstein 未单列（并入 Switzerland，规则未提及）。生成/补丁脚本 _工作文件/ic_geo/b15_final.py、b24_fill_country.py、b26_border_rule.py;待核清单见 meta.review",
    "labeled": 1825,
    "unlabeled": [],
    "countries": [
@@ -4027,6 +4027,7 @@
     "58.10"
    ],
    "hexsides": {
+    "S": "sea_line",
     "SW": "sea_line",
     "NW": "sea_line"
    }
@@ -4062,6 +4063,7 @@
     "58.11"
    ],
    "hexsides": {
+    "N": "sea_line",
     "S": "road_yellow",
     "SW": "sea_line"
    }
@@ -35409,8 +35411,7 @@
     "30.35"
    ],
    "hexsides": {
-    "SE": "border_national",
-    "SW": "border_national"
+    "SE": "border_national"
    }
   },
   "28.1": {
@@ -36557,6 +36558,7 @@
     "29.34"
    ],
    "hexsides": {
+    "S": "border_national",
     "NW": "border_national"
    }
   },
@@ -36591,7 +36593,10 @@
     "29.35"
    ],
    "hexsides": {
+    "N": "border_national",
     "NE": "border_national",
+    "SE": "border_national",
+    "S": "border_national",
     "SW": "border_national",
     "NW": "border_national"
    }
@@ -37765,7 +37770,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Luxembourg",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -37780,7 +37785,8 @@
    ],
    "hexsides": {
     "S": "border_national",
-    "SW": "border_national"
+    "SW": "border_national",
+    "NW": "border_national"
    }
   },
   "27.35": {
@@ -37815,7 +37821,9 @@
    ],
    "hexsides": {
     "N": "border_national",
-    "NE": "border_national"
+    "NE": "border_national",
+    "SE": "border_national",
+    "SW": "border_national"
    }
   },
   "26.1": {
@@ -38995,7 +39003,8 @@
    "hexsides": {
     "N": "border_national",
     "NE": "border_national",
-    "SE": "border_national"
+    "SE": "border_national",
+    "NW": "border_national"
    }
   },
   "25.1": {
@@ -40141,7 +40150,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Luxembourg",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -42525,7 +42534,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "France",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -51647,7 +51656,7 @@
    ],
    "hexsides": {
     "SE": "river",
-    "SW": "river+border_national"
+    "SW": "river"
    }
   },
   "15.27": {
@@ -51681,7 +51690,7 @@
     "16.27"
    ],
    "hexsides": {
-    "SE": "river+border_national",
+    "SE": "river",
     "SW": "river"
    }
   },
@@ -52798,7 +52807,6 @@
    ],
    "hexsides": {
     "N": "river",
-    "SW": "border_national",
     "NW": "river"
    }
   },
@@ -52833,9 +52841,6 @@
    ],
    "hexsides": {
     "NE": "river",
-    "SE": "border_national",
-    "S": "border_national",
-    "SW": "border_national",
     "NW": "river"
    }
   },
@@ -52869,10 +52874,8 @@
     "15.27"
    ],
    "hexsides": {
-    "N": "border_national",
-    "NE": "river+border_national",
-    "S": "border_national",
-    "NW": "river+border_national"
+    "NE": "river",
+    "NW": "river"
    }
   },
   "14.27": {
@@ -52906,11 +52909,8 @@
     "15.28"
    ],
    "hexsides": {
-    "N": "border_national",
     "NE": "river",
-    "SE": "border_national",
     "S": "river",
-    "SW": "border_national",
     "NW": "river"
    }
   },
@@ -52947,7 +52947,7 @@
    "hexsides": {
     "N": "river",
     "NE": "road_yellow",
-    "SE": "river+road_yellow+bridge+border_national",
+    "SE": "river+road_yellow+bridge",
     "S": "river",
     "SW": "river"
    }
@@ -54021,9 +54021,7 @@
    ],
    "hexsides": {
     "N": "river",
-    "NE": "river",
-    "S": "border_national",
-    "SW": "border_national"
+    "NE": "river"
    }
   },
   "13.25": {
@@ -54056,11 +54054,7 @@
     "12.25",
     "14.25"
    ],
-   "hexsides": {
-    "N": "border_national",
-    "NE": "border_national",
-    "NW": "border_national"
-   }
+   "hexsides": {}
   },
   "13.26": {
    "col": 10,
@@ -54093,7 +54087,6 @@
     "14.26"
    ],
    "hexsides": {
-    "NE": "border_national",
     "SW": "sea_line+border_national"
    }
   },
@@ -54114,7 +54107,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Switzerland",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -54129,8 +54122,7 @@
    ],
    "hexsides": {
     "SE": "sea_line+border_national",
-    "SW": "sea_line+border_national",
-    "NW": "border_national"
+    "SW": "sea_line+border_national"
    }
   },
   "13.28": {
@@ -54165,11 +54157,9 @@
     "14.28"
    ],
    "hexsides": {
-    "NE": "border_national",
     "SE": "sea_line+border_national",
-    "S": "border_national",
     "SW": "river+border_national",
-    "NW": "river+road_yellow+bridge+border_national"
+    "NW": "river+road_yellow+bridge"
    }
   },
   "13.29": {
@@ -54204,7 +54194,6 @@
     "14.29"
    ],
    "hexsides": {
-    "N": "border_national",
     "NE": "river",
     "SE": "river+border_national",
     "SW": "river+border_national"
@@ -55229,9 +55218,7 @@
    "hexsides": {
     "N": "river",
     "NE": "river",
-    "SE": "river",
-    "S": "border_national",
-    "SW": "border_national"
+    "SE": "river"
    }
   },
   "12.24": {
@@ -55265,8 +55252,6 @@
     "13.25"
    ],
    "hexsides": {
-    "N": "border_national",
-    "NE": "border_national",
     "SW": "border_national"
    }
   },
@@ -55287,7 +55272,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Switzerland",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 1,
    "port": 0,
@@ -55638,7 +55623,7 @@
     "NE": "border_national",
     "SE": "river",
     "S": "river+border_national",
-    "SW": "river",
+    "SW": "river+border_national",
     "NW": "river+border_national"
    }
   },
@@ -56437,7 +56422,7 @@
    "hexsides": {
     "NE": "road_yellow",
     "SE": "border_national",
-    "S": "river+border_national",
+    "S": "river",
     "SW": "river",
     "NW": "river"
    }
@@ -56459,7 +56444,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Austria",
+   "country": "West Germany",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -56473,9 +56458,7 @@
     "12.24"
    ],
    "hexsides": {
-    "N": "river+border_national",
-    "NE": "border_national",
-    "SE": "border_national",
+    "N": "river",
     "S": "border_national",
     "SW": "border_national"
    }
@@ -56514,6 +56497,7 @@
    "hexsides": {
     "N": "border_national",
     "NE": "border_national",
+    "SE": "border_national",
     "S": "sea_line+border_national",
     "SW": "sea_line",
     "NW": "border_national"
@@ -56850,6 +56834,8 @@
    ],
    "hexsides": {
     "NE": "river+border_national",
+    "S": "border_national",
+    "SW": "border_national",
     "NW": "river"
    }
   },
@@ -56884,8 +56870,8 @@
     "12.35"
    ],
    "hexsides": {
-    "NE": "river",
-    "NW": "border_national"
+    "N": "border_national",
+    "NE": "river+border_national"
    }
   },
   "10.1": {
@@ -57686,8 +57672,7 @@
     "NE": "river",
     "SE": "border_national",
     "S": "border_national",
-    "SW": "border_national",
-    "NW": "border_national"
+    "SW": "border_national"
    }
   },
   "10.24": {
@@ -57723,7 +57708,8 @@
    "hexsides": {
     "N": "border_national",
     "NE": "border_national",
-    "S": "river"
+    "S": "river",
+    "NW": "border_national"
    }
   },
   "10.25": {
@@ -57744,7 +57730,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Switzerland",
+   "country": "Austria",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -57799,7 +57785,7 @@
    ],
    "hexsides": {
     "N": "border_national",
-    "SE": "river+border_national"
+    "SE": "river"
    }
   },
   "10.27": {
@@ -58061,6 +58047,7 @@
     "N": "river",
     "NE": "road_yellow",
     "SE": "river+road_yellow+bridge",
+    "S": "border_national",
     "SW": "river"
    }
   },
@@ -58095,6 +58082,8 @@
     "11.35"
    ],
    "hexsides": {
+    "N": "border_national",
+    "NE": "border_national",
     "SE": "sea_line",
     "SW": "sea_line"
    }
@@ -58924,7 +58913,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Switzerland",
+   "country": "Austria",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -58959,7 +58948,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Austria",
+   "country": "Switzerland",
    "entry_letter": null,
    "poi": 1,
    "port": 0,
@@ -58976,9 +58965,9 @@
     "N": "border_national",
     "NE": "river+border_national",
     "SE": "border_national",
-    "S": "river+border_national",
-    "SW": "river+border_national",
-    "NW": "river+border_national"
+    "S": "river",
+    "SW": "river",
+    "NW": "river"
    }
   },
   "9.27": {
@@ -59012,7 +59001,7 @@
     "10.27"
    ],
    "hexsides": {
-    "N": "river+border_national",
+    "N": "river",
     "SE": "road_yellow",
     "SW": "sea_line",
     "NW": "road_yellow"
@@ -59261,6 +59250,7 @@
    "hexsides": {
     "N": "river",
     "NE": "river",
+    "S": "border_national",
     "NW": "sea_line"
    }
   },
@@ -59294,7 +59284,10 @@
     "10.35"
    ],
    "hexsides": {
+    "N": "border_national",
     "NE": "sea_line",
+    "SE": "border_national",
+    "SW": "border_national",
     "NW": "sea_line"
    }
   },
@@ -60107,7 +60100,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Switzerland",
+   "country": "Austria",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -60159,7 +60152,7 @@
    ],
    "hexsides": {
     "N": "river+border_national",
-    "NE": "river+border_national",
+    "NE": "river",
     "SE": "river",
     "SW": "road_yellow",
     "NW": "road_yellow"
@@ -60434,7 +60427,9 @@
     "7.35",
     "9.35"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NW": "border_national"
+   }
   },
   "7.1": {
    "col": 35,
@@ -62743,7 +62738,9 @@
     "5.35",
     "7.35"
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SW": "border_national"
+   }
   },
   "5.1": {
    "col": 35,
@@ -63776,7 +63773,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Switzerland",
+   "country": "Italy",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -63900,7 +63897,8 @@
    ],
    "hexsides": {
     "SE": "river",
-    "SW": "river"
+    "S": "border_national",
+    "SW": "river+border_national"
    }
   },
   "5.35": {
@@ -63934,8 +63932,11 @@
     "6.35"
    ],
    "hexsides": {
+    "N": "border_national",
+    "NE": "border_national",
     "SE": "river",
-    "SW": "river"
+    "SW": "river",
+    "NW": "border_national"
    }
   },
   "4.1": {
@@ -64811,7 +64812,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Italy",
+   "country": "Switzerland",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -64845,7 +64846,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Switzerland",
+   "country": "Italy",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -64983,7 +64984,7 @@
    "settle": null,
    "coastal": 0,
    "city_name": null,
-   "country": "Switzerland",
+   "country": "Italy",
    "entry_letter": null,
    "poi": 0,
    "port": 0,
@@ -65070,6 +65071,7 @@
    ],
    "hexsides": {
     "NE": "river",
+    "S": "border_national",
     "NW": "river"
    }
   },
@@ -65104,7 +65106,8 @@
     "5.35"
    ],
    "hexsides": {
-    "NE": "river",
+    "N": "border_national",
+    "NE": "river+border_national",
     "NW": "river"
    }
   },
@@ -67423,7 +67426,9 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "SE": "border_national"
+   }
   },
   "8.35": {
    "col": 0,
@@ -67455,7 +67460,9 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "border_national"
+   }
   },
   "10.35": {
    "col": 0,
@@ -67522,8 +67529,7 @@
    ],
    "hexsides": {
     "N": "river+border_national",
-    "NE": "river",
-    "SE": "border_national"
+    "NE": "river"
    }
   },
   "14.35": {
@@ -67754,7 +67760,9 @@
     "",
     ""
    ],
-   "hexsides": {}
+   "hexsides": {
+    "NE": "border_national"
+   }
   },
   "28.35": {
    "col": 0,
@@ -67787,7 +67795,7 @@
     ""
    ],
    "hexsides": {
-    "NE": "border_national"
+    "N": "border_national"
    }
   },
   "30.35": {

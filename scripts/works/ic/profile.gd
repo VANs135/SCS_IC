@@ -958,8 +958,9 @@ func reinforcement_window() -> bool:
 ## "Line of Contact"（loc_1945 那组边），其余取 Iron Curtain —— 由导入照 live border_class 落数据）。
 ## 3.1f：Run-Up 期间 NATO 不能越过任何国界（eraSplit 之后的年代；早年代剧本的西方盟军不必理会
 ## 西欧友邦国界 —— 只此一档例外，华约从不受此限）。判据是格边 token border_national
-## （live border_class = national）；3.1d-2 的接触线（border_loc_1945）在晚年代剧本里
-## 不是国界也不是铁幕。第一战争回合（mode 转 "war"）起两段限制一并解除。
+## （live border_class = national）；接触线（border_loc_1945）在晚年代剧本里一般
+## 不是国界，但若该边两侧是不同国家（如奥捷/两德边界上的 5 条跨周 loc_1945 边），
+## 也按国界拦北约。第一战争回合（mode 转 "war"）起两段限制一并解除。
 func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bool:
 	if state != null:
 		# 3.1g：任何单位不得进入 Switzerland / Sweden。
@@ -976,7 +977,12 @@ func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bo
 		return true
 	if int(era()) <= era_split():
 		return true
-	return not _edge_has_any_token(state, from_hx, to_hx, ["border_national", "border"])
+	if _edge_has_any_token(state, from_hx, to_hx, ["border_national", "border"]):
+		return false
+	if _country_of(state, from_hx) != _country_of(state, to_hx) \
+		and _edge_has_any_token(state, from_hx, to_hx, ["border_loc_1945"]):
+		return false
+	return true
 
 
 func _is_nato_west_berlin_exit(state, uid: String, from_hx: String, to_hx: String) -> bool:

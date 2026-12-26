@@ -594,12 +594,17 @@ func _test_national_borders() -> void:
 	c.profile.mode = "war"
 	check("3.1f ends on the War Outbreak Turn", bool(c.profile.move_step_allowed(c, nato, ex, ey)), true)
 	c.profile.mode = "runup"
-	# 3.1d-2 的 1945 接触线（border_loc_1945）在 1962+ 不是国界，不拦北约。
+	# 3.1d-2 的 1945 接触线（border_loc_1945）在 1962+ 一般不是国界；但跨周（两侧异国，
+	# 如奥捷/两德边界上的 5 条 loc_1945 边）仍按国界拦北约。
 	var old := _edge_pair_with(c, "border_loc_1945")
 	check("map carries 1945 contact-line edges", old.size(), 2)
 	if old.size() == 2:
 		check("the 1945 contact line is not a national border in 1962",
 			bool(c.profile.move_step_allowed(c, nato, str(old[0]), str(old[1]))), true)
+	check("3.1f 1962: cross-country loc_1945 edge still blocks NATO",
+		bool(c.profile.move_step_allowed(c, nato, "26.13", "27.13")), false)
+	check("3.1f 1962: WP may cross cross-country loc_1945 edge",
+		bool(c.profile.move_step_allowed(c, wp, "26.13", "27.13")), true)
 
 
 # ---------------------------------------------------------------- 4.3d 三对白路

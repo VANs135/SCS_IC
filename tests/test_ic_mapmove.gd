@@ -87,42 +87,42 @@ func _test_neutral_countries() -> void:
 			se = hx
 			break
 	check("3.1g map has Sweden test hex", se != "", true)
-	check("3.1g 9.25 is Switzerland", p._country_of(gs, "9.25"), "Switzerland")
-	check_true("3.1g Switzerland forbidden", p._is_forbidden_country(gs, "9.25"))
+	check("3.1g 9.26 is Switzerland", p._country_of(gs, "9.26"), "Switzerland")
+	check_true("3.1g Switzerland forbidden", p._is_forbidden_country(gs, "9.26"))
 	check_true("3.1g Sweden forbidden", se != "" and p._is_forbidden_country(gs, se))
-	gs._place_unit("IC4962", "9.24", false)  # Austria
+	gs._place_unit("IC4962", "9.25", false)  # Austria (b26 国界：9.25 属奥地利)
 	check_true("3.1g move_step_allowed blocks Switzerland",
-		not p.move_step_allowed(gs, "IC4962", "9.24", "9.25"))
+		not p.move_step_allowed(gs, "IC4962", "9.25", "9.26"))
 	check_true("3.1g move_block_reason reports Switzerland",
-		p.move_block_reason(gs, "IC4962", "9.25") != "")
+		p.move_block_reason(gs, "IC4962", "9.26") != "")
 	check_true("3.1g move_step_allowed blocks Sweden",
-		se != "" and not p.move_step_allowed(gs, "IC4962", "9.24", se))
+		se != "" and not p.move_step_allowed(gs, "IC4962", "9.25", se))
 	check_true("3.1g attack target Switzerland forbidden",
-		not p.attack_entry_allowed(gs, "IC4962", "10.25", "9.25"))
+		not p.attack_entry_allowed(gs, "IC4962", "9.25", "9.26"))
 	check_true("3.1g overrun target Switzerland forbidden",
-		not p.overrun_entry_allowed(gs, "IC4962", "10.25", "9.25"))
+		not p.overrun_entry_allowed(gs, "IC4962", "9.25", "9.26"))
 	check_true("3.1g attack target Sweden forbidden",
-		se != "" and not p.attack_entry_allowed(gs, "IC4962", "10.25", se))
+		se != "" and not p.attack_entry_allowed(gs, "IC4962", "9.25", se))
 	check("3.1g no Switzerland entry-pool cities",
 		p._ic_city_hexes(gs, "nato", "Switzerland").size(), 0)
 	check("3.1g no Sweden entry-pool cities",
 		p._ic_city_hexes(gs, "nato", "Sweden").size(), 0)
 	# Forced retreat into neutral removes the unit; a legal non-neutral retreat wins.
 	check_true("3.1g forced neutral retreat eliminates unit",
-		p.retreat_eliminates_unit(gs, "IC4962", "9.24", ["9.25"]))
+		p.retreat_eliminates_unit(gs, "IC4962", "9.25", ["9.26"]))
 	var other := ""
-	for raw in gs._nb_list.get("9.24", []):
+	for raw in gs._nb_list.get("9.25", []):
 		var nb := str(raw)
-		if nb == "9.25" or p._is_forbidden_country(gs, nb) or gs.is_enclosed_hex(nb):
+		if nb == "9.26" or p._is_forbidden_country(gs, nb) or gs.is_enclosed_hex(nb):
 			continue
-		if gs.can_enter_for_zoc("IC4962", "9.24", nb) \
+		if gs.can_enter_for_zoc("IC4962", "9.25", nb) \
 				and p.move_block_reason(gs, "IC4962", nb) == "" \
 				and gs.enemy_units_at(nb, "nato").is_empty():
 			other = nb
 			break
 	if other != "":
 		check_true("3.1g legal non-neutral retreat is not eliminated",
-			not p.retreat_eliminates_unit(gs, "IC4962", "9.24", ["9.25", other]))
+			not p.retreat_eliminates_unit(gs, "IC4962", "9.25", ["9.26", other]))
 	else:
 		print("SKIP  3.1g non-neutral neighbor check (none free)")
 
@@ -207,6 +207,20 @@ func _test_road_bridges() -> void:
 
 
 func _test_canal() -> void:
+	# 3.1j 常量与地图数据同步：9 条黄色运河边都必须在 map.json 中成对存在且是 river。
+	var sync_gs = _fresh("10.4")
+	var ce: Array = sync_gs.profile.ELBE_SEITENKANAL_EDGES
+	check("3.1j Elbe-Seitenkanal constant has 9 edges", ce.size(), 9)
+	var ce_uniq := {}
+	for raw in ce:
+		var pk := str(raw)
+		ce_uniq[pk] = true
+		var parts := pk.split("|")
+		var ok: bool = parts.size() == 2 and sync_gs.hexes.has(parts[0]) and sync_gs.hexes.has(parts[1]) \
+			and (sync_gs.hexes[parts[0]].get("nb", []) as Array).has(parts[1]) \
+			and str(sync_gs.edge_kind(parts[0], parts[1])).contains("river")
+		check_true("3.1j canal edge in map data: %s" % pk, ok)
+	check("3.1j Elbe-Seitenkanal constant keys unique", ce_uniq.size(), 9)
 	for sc in ["10.1", "10.2", "10.3"]:
 		var gs = _fresh(sc)
 		var p = gs.profile

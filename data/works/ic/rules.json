@@ -764,7 +764,7 @@
   },
   {
    "id": "IC-3.1d-2",
-   "no": "3.1d-2",
+   "no": "3.1d",
    "kind": "rule",
    "level": 3,
    "parent": "IC-3.1",
@@ -4338,16 +4338,17 @@
   },
   {
    "id": "S3",
-   "layer": "L3 作品/剧本 10.3",
+   "layer": "L3 作品/剧本 10.5 与 10.6",
    "ref": [
     "Alternate Setup：4 Inf Div（可选）"
    ],
    "original": "无该替代初设。",
    "corrected": "27.28 (Wiesbaden): 5-5-9 Mech Inf Bde (3)，作为 4 步兵师第 4 旅的替身。",
-   "impact": "可选替代初设，须与正式初设并存标注，不得替换。",
+   "impact": "可选替代初设，须与正式初设并存标注，不得替换。10.5/10.6 属 1983 年，同旅印面为 IC5660（4-4-8）；勘误原文 5-5-9 仅保留在 scenario.alternateSetup[0].raw。",
    "text": "27.28 (Wiesbaden): 5-5-9 Mech Inf Bde (3)，作为 4 步兵师第 4 旅的替身。",
    "affected_clause_ids": [
-    "IC-10.3"
+    "IC-10.5",
+    "IC-10.6"
    ]
   },
   {

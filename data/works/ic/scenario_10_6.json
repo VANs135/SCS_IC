@@ -1398,20 +1398,30 @@
      "nation": "nl",
      "class": "mech_infantry",
      "group": "1 NL Div"
-    },
+    }
+   ],
+   "source": "reinforcements.json"
+  },
+  {
+   "turn": 5,
+   "side": "nato",
+   "period": "runup",
+   "periodTurn": 5,
+   "formation": "4 NL Div",
+   "units": [
     {
      "unitId": "IC5938",
      "stepLoss": false,
      "nation": "nl",
      "class": "mech_infantry",
-     "group": "1 NL Div"
+     "group": "4 NL Div"
     },
     {
      "unitId": "IC5940",
      "stepLoss": false,
      "nation": "nl",
      "class": "mech_infantry",
-     "group": "1 NL Div"
+     "group": "4 NL Div"
     }
    ],
    "source": "reinforcements.json"
@@ -1469,7 +1479,7 @@
      "group": "Mantua Ital Div"
     },
     {
-     "unitId": "IC5978",
+     "unitId": "IC5980",
      "stepLoss": false,
      "nation": "it",
      "class": "mech_infantry",
@@ -1735,21 +1745,21 @@
    "formation": "1 US Inf Div",
    "units": [
     {
-     "unitId": "IC5580",
+     "unitId": "IC5626",
      "stepLoss": false,
      "nation": "us",
      "class": "mech_infantry",
      "group": "1 US Inf Div"
     },
     {
-     "unitId": "IC5601",
+     "unitId": "IC5627",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "1 US Inf Div"
     },
     {
-     "unitId": "IC5585",
+     "unitId": "IC5632",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -1783,7 +1793,7 @@
    "formation": "US 82 Abn Div",
    "units": [
     {
-     "unitId": "IC5606",
+     "unitId": "IC5699",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2012,21 +2022,21 @@
    "formation": "2 US Arm Div",
    "units": [
     {
-     "unitId": "IC5579",
+     "unitId": "IC5600",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "2 US Arm Div"
     },
     {
-     "unitId": "IC5627",
+     "unitId": "IC5601",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "2 US Arm Div"
     },
     {
-     "unitId": "IC5632",
+     "unitId": "IC5606",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2043,21 +2053,21 @@
    "formation": "4 US Inf Div",
    "units": [
     {
-     "unitId": "IC5628",
+     "unitId": "IC5658",
      "stepLoss": false,
      "nation": "us",
      "class": "mech_infantry",
      "group": "4 US Inf Div"
     },
     {
-     "unitId": "IC5644",
+     "unitId": "IC5659",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "4 US Inf Div"
     },
     {
-     "unitId": "IC5588",
+     "unitId": "IC5660",
      "stepLoss": false,
      "nation": "us",
      "class": "mech_infantry",
@@ -2220,14 +2230,14 @@
    "formation": "1 US Cav Div",
    "units": [
     {
-     "unitId": "IC5587",
+     "unitId": "IC5579",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "1 US Cav Div"
     },
     {
-     "unitId": "IC5602",
+     "unitId": "IC5580",
      "stepLoss": false,
      "nation": "us",
      "class": "mech_infantry",
@@ -2241,7 +2251,7 @@
      "group": "1 US Cav Div"
     },
     {
-     "unitId": "IC5668",
+     "unitId": "IC5585",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2272,7 +2282,7 @@
      "group": "5 US Inf Div"
     },
     {
-     "unitId": "IC5690",
+     "unitId": "IC5668",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2460,7 +2470,7 @@
      "group": "101 US Abn Div"
     },
     {
-     "unitId": "IC5596",
+     "unitId": "IC5708",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2477,21 +2487,21 @@
    "formation": "24 US Inf Div",
    "units": [
     {
-     "unitId": "IC5582",
+     "unitId": "IC5687",
      "stepLoss": false,
      "nation": "us",
      "class": "mech_infantry",
      "group": "24 US Inf Div"
     },
     {
-     "unitId": "IC5583",
+     "unitId": "IC5688",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "24 US Inf Div"
     },
     {
-     "unitId": "IC5699",
+     "unitId": "IC5690",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -3615,6 +3625,46 @@
    "side": "wp",
    "type": "Marine Inf Bde",
    "name": "Pol 7 Mar Bde"
+  }
+ ],
+ "alternateSetup": [
+  {
+   "hex": "27.28",
+   "city": "Wiesbaden",
+   "a": 4,
+   "d": 4,
+   "m": 8,
+   "type": "Mech Inf Bde",
+   "label": "3",
+   "unit": "IC5660",
+   "unitName": "US 3/4 Mech Bde (1)",
+   "raw": "27.28 (Wiesbaden): 5-5-9 Mech Inf Bde (3)",
+   "note": "勘误 S3 备选初设（10.5/10.6）：以 4 步兵师第 3 旅顶第 4 旅（Brigade 76 1983 年已撤）；勘误原文按 5-5-9 抄（1989 印面值），1983 同旅印面为 IC5660 4-4-8，本条 a/d/m 取 4-4-8、raw 保留原文；可选，与正式初设并存，不得替换"
+  }
+ ],
+ "alternateSetupNote": "可选替代初设（勘误 S3），与正式初设并存，不得替换",
+ "errataApplied": [
+  {
+   "id": "S3",
+   "ref": "L3 作品/剧本 10.5 与 10.6：4 步兵师备选初设",
+   "pattern": "Alternate Setup: 4 Inf Div",
+   "to": "27.28 (Wiesbaden): 5-5-9 Mech Inf Bde (3)"
+  }
+ ],
+ "errataAppliedViaInherit": {
+  "from": "10.5",
+  "note": "本剧本初设沿用 10.5，勘误在该剧本已应用，这里不再重复列条目"
+ },
+ "victoryNote": "本剧本自带胜利清单；初设沿用 scenario 10.5。 判定：剧本结束时占据清单内 6/10 分。",
+ "firstSideNote": "NATO 先手（4.2）",
+ "notes": [
+  {
+   "raw": "Jump down the shelters to get away The boys are cockin’ up their guns Tell us general, is it party time? If it",
+   "why": "未归类"
+  },
+  {
+   "raw": "Victory: NATO wins by occupying 6 of 10 of the following cit",
+   "why": "Victory 段（单独解析）"
   }
  ],
  "source": {

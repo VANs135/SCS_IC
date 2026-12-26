@@ -60,10 +60,26 @@ func _init() -> void:
 		if alt.size() == 1:
 			check("%s alt unit" % sid_alt, str((alt[0] as Dictionary).get("unit", "")), "IC5660")
 			check("%s alt hex" % sid_alt, str((alt[0] as Dictionary).get("hex", "")), "27.28")
+			var ae0: Dictionary = alt[0]
+			check("%s alt A/D/M match IC5660 4-4-8" % sid_alt,
+				[int(ae0.get("a", 0)), int(ae0.get("d", 0)), int(ae0.get("m", 0))], [4, 4, 8])
+			check_true("%s alt raw keeps errata 5-5-9" % sid_alt,
+				str(ae0.get("raw", "")).contains("5-5-9"))
 		check_true("%s alternateSetupNote kept" % sid_alt,
 			str(sd_alt.get("alternateSetupNote", "")).contains("S3"))
 		check_true("%s errata fields kept" % sid_alt,
 			sd_alt.has("errataApplied") and sd_alt.get("errataApplied") is Array)
+	var rj = JSON.parse_string(FileAccess.get_file_as_string("res://data/works/ic/rules.json"))
+	if rj is Dictionary:
+		var es3 := {}
+		var elist = (rj as Dictionary).get("errata", [])
+		if elist is Array:
+			for raw in elist:
+				if raw is Dictionary and str((raw as Dictionary).get("id", "")) == "S3":
+					es3 = raw
+					break
+		check("S3 errata layer = 10.5 & 10.6", str(es3.get("layer", "")), "L3 作品/剧本 10.5 与 10.6")
+		check("S3 errata affected clauses", es3.get("affected_clause_ids", []), ["IC-10.5", "IC-10.6"])
 	# geometry: a known neighbour pair must be distance 1 (pointy-top cube)
 	var k0 := "39.10"
 	var nb0: String = str(gs.hexes[k0]["nb"][0])

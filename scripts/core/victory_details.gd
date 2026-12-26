@@ -17,6 +17,14 @@ static func sections(state) -> Array:
 	var status: Array = []
 	status.append("当前：第 %d 回合 · %s" % [int(state.turn), state.side_name(state.active_side)])
 	status.append("比分：" + _live_score(live))
+	# compute_vp 的 details 是进行中的逐条明细（胜利理由 ✔/✘、柏林占用、城市 +N 等）：
+	# 说明文档写「清单与进度见顶栏 VP/目标窗」，这里把它照实列出来。
+	var details = live.get("details", [])
+	if details is Array:
+		for item in details:
+			var detail_line := _detail_line(str(item))
+			if detail_line != "":
+				status.append(detail_line)
 	var objective := str(live.get("objective", ""))
 	if objective != "":
 		status.append("当前目标：" + objective)
@@ -157,6 +165,18 @@ static func _live_score(live: Dictionary) -> String:
 			text += " · " + str(live["summary"])
 		return text
 	return "进行中"
+
+
+## VP 明细条目的开头的 ✔/✘ 不在自带字体（NotoSansSC）里，换成同义且字体自带的 ✓/×。
+static func _detail_line(raw: String) -> String:
+	var s := raw.strip_edges()
+	if s == "":
+		return ""
+	if s.begins_with("✔"):
+		return "✓" + s.substr(1)
+	if s.begins_with("✘"):
+		return "×" + s.substr(1)
+	return s
 
 
 static func _mentions_40(victory) -> bool:

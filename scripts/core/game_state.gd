@@ -6923,7 +6923,7 @@ func vp_summary() -> String:
 	var r := compute_vp()
 	var level := str(r.get("result", ""))
 	if r.has("summary"):
-		return str(r["summary"]) + (" → " + level if level != "" else "")
+		return _summary_glyphs(str(r["summary"]) + (" → " + level if level != "" else ""))
 	var victory = scenario.get("victory", {})
 	var thresholds: Array = victory.get("thresholds", []) if victory is Dictionary else []
 	if thresholds.is_empty() and victory is Dictionary:
@@ -6943,7 +6943,12 @@ func vp_summary() -> String:
 		text += "（%s）" % "，".join(r["details"])
 	if level != "":
 		text += " → " + level
-	return text
+	return _summary_glyphs(text)
+
+
+## 作品 details 里的 ✔/✘ 不在自带字体（NotoSansSC）里，战报摘要改显同义的 ✓/×。
+func _summary_glyphs(s: String) -> String:
+	return s.replace("✔", "✓").replace("✘", "×")
 
 
 # ---------------------------------------------------------------- 1.1 / 1.8 rolls

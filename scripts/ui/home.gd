@@ -4,7 +4,7 @@ extends Control
 ## pick and settings, then hands one launch context to the board shell
 ## (main.tscn) and waits for it to come back with Esc.
 
-const MENU_BG_MAP := "res://assets/map/rostov.png"
+const MENU_BG_MAP := "res://assets/map/ic.png"
 const GAME_SCENE := preload("res://main.tscn")
 ## 内置默认大厅信息（与本机 lobby_info.json 同格式；换正式服务器时替换此文件）。
 const DEFAULT_LOBBY_INFO_PATH := "res://data/net/default_lobby.json"

@@ -2592,13 +2592,7 @@ func _open_air_pick(side: String, hx: String) -> void:
 			% [hx, full, rating, bd_left, bd_rating]
 	var side_name := str(state.side_name(side))
 	var air_tex: Texture2D = air_markers.get(side, null)
-	if air_tex == null:
-		air_tex = _load_texture("res://assets/markers/afb/%s_AIR.png" \
-			% ("GE" if side == "axis" else "SU"))
 	var bd_tex: Texture2D = air_breakdown_markers.get(side, null)
-	if bd_tex == null:
-		bd_tex = _load_texture("res://assets/markers/afb/%s_AIRB.png" \
-			% ("GE" if side == "axis" else "SU"))
 	for i in range(full):
 		var card := _air_pick_card(air_tex)
 		card.tooltip_text = "%s 未拆分空袭 %d，评值 %d" % [side_name, i + 1, rating]
@@ -14020,15 +14014,118 @@ func _airbox_on() -> bool:
 		or state.phase == GameState.Phase.GROUND_STRIKES)
 
 
-## 窗口尺寸跟设计视口走（896×414；同 air_window 的 `size.y - top - 32` 口径）：
-## 固定 584 高会伸到屏外，下半块名册点不到。
+## 浮窗内容量尺：不经布局帧，按主题字体直接量「这段文字在给定宽度下要占多高」。
+## 折行高度 = 行数 × 字体行高 + (行数−1) × line_spacing（Label 的行距槽是主题常量，不在字体里）。
+## 只认这几扇 IC 浮窗里用到的节点：Label / Button / HBoxContainer / VBoxContainer。
+func _fit_text_h(l: Label, width: float) -> float:
+	if str(l.text).strip_edges() == "":
+		return 0.0
+	var f := l.get_theme_font("font")
+	var fs := l.get_theme_font_size("font_size")
+	var lh := f.get_height(fs)
+	if l.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		return lh
+	var w := maxf(width, l.custom_minimum_size.x)
+	var sz := f.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, w, fs)
+	var lines := maxi(1, int(round(sz.y / maxf(1.0, lh))))
+	return float(lines) * lh + float(lines - 1) * float(l.get_theme_constant("line_spacing"))
+
+
+func _fit_ctrl_h(c: Control, width: float) -> float:
+	if c == null:
+		return 0.0
+	if c is Label:
+		return _fit_text_h(c as Label, width)
+	if c is Button:
+		return maxf(22.0, c.custom_minimum_size.y)
+	if c is HBoxContainer:
+		var kids: Array = []
+		for k in c.get_children():
+			if k is Control and (k as Control).visible:
+				kids.append(k)
+		if kids.is_empty():
+			return 0.0
+		var sep := float(c.get_theme_constant("separation"))
+		var used := 0.0
+		var expanders := 0
+		for k in kids:
+			var kc: Control = k
+			if (kc.size_flags_horizontal & Control.SIZE_EXPAND) != 0:
+				expanders += 1
+			else:
+				used += kc.get_combined_minimum_size().x
+		var avail := maxf(0.0, width - used - sep * float(kids.size() - 1))
+		var h := 0.0
+		for k in kids:
+			var kc: Control = k
+			var kw := avail / float(expanders) if (kc.size_flags_horizontal & Control.SIZE_EXPAND) != 0 \
+				else kc.get_combined_minimum_size().x
+			h = maxf(h, _fit_ctrl_h(kc, kw))
+		return h
+	if c is VBoxContainer:
+		var total := 0.0
+		var n := 0
+		for k in c.get_children():
+			if k is Control and (k as Control).visible:
+				total += _fit_ctrl_h(k as Control, width)
+				n += 1
+		if n == 0:
+			return 0.0
+		return total + float(c.get_theme_constant("separation")) * float(n - 1)
+	return c.get_combined_minimum_size().y
+
+
+## 布局一帧后再校一次 fit：清单行刚建好还没排版时 ScrollContainer 的最小高偏大（实测 +20px），
+## PanelContainer 会按那个偏大的最小高把窗撑回去；排完版后最小高才是真实值。
+func _refit_after_layout(fit_fn: Callable) -> void:
+	if not is_inside_tree():
+		return
+	await get_tree().process_frame
+	if is_inside_tree():
+		fit_fn.call()
+
+
+## 浮窗按内容收紧：宽度沿用各窗原口径，高度 = 标题 + 页签 + 说明 + 按钮行 + 可滚动清单内容，
+## 夹在 [min_h, h_max]（h_max 仍是视口剩余高）。内容少时不再拉成 520 / 屏底的大白块。
+func _fit_floating_window(win: PanelContainer, w: float, h_max: float, min_h: float = 0.0) -> void:
+	if win == null:
+		return
+	var inner_w := w - 18.0  # PanelContainer 边框 2 + MarginContainer 左右各 8
+	var box: Control = null
+	if win.get_child_count() > 0 and win.get_child(0).get_child_count() > 0 \
+			and win.get_child(0).get_child(0) is VBoxContainer:
+		box = win.get_child(0).get_child(0)
+	if box == null:
+		win.size = Vector2(w, maxf(min_h, 60.0))
+		return
+	var total := 12.0  # MarginContainer 上下各 6
+	var sb := win.get_theme_stylebox("panel")
+	if sb != null:
+		total += sb.get_minimum_size().y  # PanelContainer 的边框（1px 上 + 1px 下）
+	var parts := 0
+	for c in box.get_children():
+		if not (c is Control) or not (c as Control).visible:
+			continue
+		if c is ScrollContainer:
+			# 滚动区里的清单按内容量；量出来超过上限时由 ScrollContainer 自己出滚动条。
+			if c.get_child_count() > 0 and c.get_child(0) is Control:
+				total += _fit_ctrl_h(c.get_child(0) as Control, inner_w)
+		else:
+			total += _fit_ctrl_h(c as Control, inner_w)
+		parts += 1
+	if parts > 1:
+		total += float(box.get_theme_constant("separation")) * float(parts - 1)
+	win.size = Vector2(w, clampf(total, min_h, maxf(min_h, h_max)))
+
+
+## 窗口尺寸跟设计视口走（896×414；上限仍是视口剩余高），高度按内容收紧。
 func _airbox_fit() -> void:
 	if airbox_window == null:
 		return
 	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
 	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
-	airbox_window.size = Vector2(minf(398.0, maxf(260.0, vw - 20.0)),
-		clampf(vh - airbox_window.position.y - 32.0, 190.0, 584.0))
+	_fit_floating_window(airbox_window, minf(398.0, maxf(260.0, vw - 20.0)),
+		vh - airbox_window.position.y - 32.0)
 
 
 func _build_airbox_window() -> void:
@@ -14342,6 +14439,9 @@ func _refresh_airbox_window() -> void:
 		return
 	airbox_sig = sig
 	_fill_airbox_window(mod)
+	_airbox_fit()
+	# 布局一帧后按真实控件最小高再校一次：清单行刚建好时还没排版，ScrollContainer 的最小高偏大，PanelContainer 会把窗撑高
+	_refit_after_layout(_airbox_fit)
 
 
 ## 7.3b 保密：某一方已确认、另一方还没确认时，这一方的盒内分布不揭晓。
@@ -14539,8 +14639,8 @@ func _spec_fit() -> void:
 		return
 	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
 	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
-	spec_window.size = Vector2(minf(398.0, maxf(260.0, vw - 20.0)),
-		clampf(vh - spec_window.position.y - 32.0, 190.0, 520.0))
+	_fit_floating_window(spec_window, minf(398.0, maxf(260.0, vw - 20.0)),
+		vh - spec_window.position.y - 32.0)
 
 
 func _build_spec_window() -> void:
@@ -14732,6 +14832,9 @@ func _refresh_spec_window() -> void:
 		return
 	spec_sig = sig
 	_fill_spec_window(mod)
+	_spec_fit()
+	# 布局一帧后按真实控件最小高再校一次：清单行刚建好时还没排版，ScrollContainer 的最小高偏大，PanelContainer 会把窗撑高
+	_refit_after_layout(_spec_fit)
 
 
 func _fill_spec_window(mod) -> void:
@@ -14823,8 +14926,8 @@ func _land_fit() -> void:
 		return
 	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
 	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
-	land_window.size = Vector2(minf(398.0, maxf(260.0, vw - 20.0)),
-		clampf(vh - land_window.position.y - 32.0, 190.0, 520.0))
+	_fit_floating_window(land_window, minf(398.0, maxf(260.0, vw - 20.0)),
+		vh - land_window.position.y - 32.0)
 
 
 func _build_land_window() -> void:
@@ -14922,6 +15025,9 @@ func _refresh_land_window() -> void:
 		return
 	land_sig = sig
 	_fill_land_window(mod)
+	_land_fit()
+	# 布局一帧后按真实控件最小高再校一次：清单行刚建好时还没排版，ScrollContainer 的最小高偏大，PanelContainer 会把窗撑高
+	_refit_after_layout(_land_fit)
 
 
 func _fill_land_window(mod) -> void:
@@ -15020,7 +15126,7 @@ func _ic_opt_fit() -> void:
 	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
 	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
 	var w := minf(330.0, maxf(260.0, vw - 20.0))
-	ic_opt_window.size = Vector2(w, clampf(vh - 110.0, 200.0, 460.0))
+	_fit_floating_window(ic_opt_window, w, vh - 110.0)
 	ic_opt_window.position = Vector2(maxf(10.0, vw - w - 14.0), 46.0)
 
 
@@ -15133,6 +15239,9 @@ func _refresh_ic_opt_window() -> void:
 		return
 	ic_opt_sig = sig
 	_fill_ic_opt_window(prof)
+	_ic_opt_fit()
+	# 布局一帧后按真实控件最小高再校一次：清单行刚建好时还没排版，ScrollContainer 的最小高偏大，PanelContainer 会把窗撑高
+	_refit_after_layout(_ic_opt_fit)
 
 
 func _fill_ic_opt_window(prof) -> void:
@@ -15213,8 +15322,8 @@ func _runup_fit() -> void:
 		return
 	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
 	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
-	runup_window.size = Vector2(minf(398.0, maxf(260.0, vw - 20.0)),
-		clampf(vh - runup_window.position.y - 32.0, 190.0, 520.0))
+	_fit_floating_window(runup_window, minf(398.0, maxf(260.0, vw - 20.0)),
+		vh - runup_window.position.y - 32.0)
 
 
 func _build_runup_window() -> void:
@@ -15322,6 +15431,9 @@ func _refresh_runup_window() -> void:
 		return
 	runup_sig = sig
 	_fill_runup_window(mod)
+	_runup_fit()
+	# 布局一帧后按真实控件最小高再校一次：清单行刚建好时还没排版，ScrollContainer 的最小高偏大，PanelContainer 会把窗撑高
+	_refit_after_layout(_runup_fit)
 
 
 func _fill_runup_window(mod) -> void:

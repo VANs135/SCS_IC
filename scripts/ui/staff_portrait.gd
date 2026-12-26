@@ -3,34 +3,11 @@ extends Button
 signal actor_changed
 
 ## 替换显示层即可接入 Live2D。按钮、触摸区域和命令确认不依赖角色资源。
+## SCS_IC 只带 IC 一本：没有按作品/剧本分的立绘，任何输入都落到默认参谋图。
 const DEFAULT_TEXTURE := preload("res://assets/staff/advisor.jpg")
 const TEXTURES := {
-	"soviet_nkvd_1941": preload("res://assets/staff/portraits/soviet_nkvd_1941.png"),
-	"us_101st_1944": preload("res://assets/staff/portraits/us_101st_1944.png"),
-	"us_82nd_1944": preload("res://assets/staff/portraits/us_82nd_1944.png"),
-	"uk_airborne_1944": preload("res://assets/staff/portraits/uk_airborne_1944.png"),
-	"uk_tanker_1940": preload("res://assets/staff/portraits/uk_tanker_1940.png"),
-	"uk_tanker_1944": preload("res://assets/staff/portraits/uk_tanker_1944.png"),
-	"uk_infantry_1940": preload("res://assets/staff/portraits/uk_infantry_1940.png"),
-	"german_infantry_1941": preload("res://assets/staff/portraits/german_infantry_1941.png"),
-	"german_panzer_1941": preload("res://assets/staff/portraits/german_panzer_1941.png"),
-	"german_infantry_1944": preload("res://assets/staff/portraits/german_infantry_1944.png"),
-	"german_panzer_1944": preload("res://assets/staff/portraits/german_panzer_1944.png"),
-	"german_fallschirmjaeger_1940": preload("res://assets/staff/portraits/german_fallschirmjaeger_1940.png"),
 }
 const LABELS := {
-	"soviet_nkvd_1941": "1941 苏军内务部少校",
-	"us_101st_1944": "1944 美军101空降师少校",
-	"us_82nd_1944": "1944 美军82空降师少校",
-	"uk_airborne_1944": "1944 英军空降第一师少校",
-	"uk_tanker_1940": "1940 英军装甲兵少校",
-	"uk_tanker_1944": "1944 英军装甲兵少校",
-	"uk_infantry_1940": "1940 英军步兵少校",
-	"german_infantry_1941": "1941 东线德军步兵少校",
-	"german_panzer_1941": "1941 东线德军装甲兵少校",
-	"german_infantry_1944": "1944 西线德军步兵少校",
-	"german_panzer_1944": "1944 西线德军装甲兵少校",
-	"german_fallschirmjaeger_1940": "1940 德军空降猎兵少校",
 }
 const INK := Color("#211d17")
 const BRASS := Color("#e7c781")
@@ -43,59 +20,8 @@ var _speaking := false
 
 ## Work / scenario / viewed side -> portrait id. Empty means the fallback advisor
 ## image is used (unknown work, side or scenario).
-static func select_id(work_id: String, scenario_id: String, side: String, seed_value: int = 0) -> String:
-	var wid := work_id.strip_edges()
-	var sid := scenario_id.strip_edges()
-	var sd := side.strip_edges()
-	match wid:
-		"autumn-for-barbarossa", "rostov-41":
-			if sd == "soviet":
-				return "soviet_nkvd_1941"
-			if sd == "axis":
-				return _pick(seed_value, wid, sid, sd,
-					["german_infantry_1941", "german_panzer_1941"])
-		"fallschirmjaeger":
-			if sd == "axis":
-				return "german_fallschirmjaeger_1940"
-			if sd == "allied":
-				# 5.3 含英法增援，其余两个剧本为步兵为主的荷兰守军。
-				return "uk_tanker_1940" if sid == "5.3" else "uk_infantry_1940"
-		"it-never-snows":
-			if sd == "allied":
-				return _ins_allied(sid)
-			if sd == "german":
-				return _ins_german(sid, seed_value)
+static func select_id(_work_id: String, _scenario_id: String, _side: String, _seed_value: int = 0) -> String:
 	return ""
-
-
-static func _ins_allied(sid: String) -> String:
-	match sid:
-		"5.5", "5.6", "5.9":
-			return "uk_airborne_1944"
-		"5.7", "5.10":
-			return "us_82nd_1944"
-		"5.8", "5.11":
-			return "us_101st_1944"
-		"5.1", "5.2", "5.3", "5.4", "5.12":
-			return "uk_tanker_1944"
-	return ""
-
-
-static func _ins_german(sid: String, seed_value: int) -> String:
-	match sid:
-		"5.5", "5.6", "5.7", "5.9", "5.10":
-			return "german_panzer_1944"
-		"5.8", "5.11", "5.12":
-			return "german_infantry_1944"
-		"5.1", "5.2", "5.3", "5.4":
-			return _pick(seed_value, "it-never-snows", sid, "german",
-				["german_infantry_1944", "german_panzer_1944"])
-	return ""
-
-
-static func _pick(seed_value: int, work_id: String, scenario_id: String, side: String, options: Array) -> String:
-	var h := int(seed_value) ^ work_id.hash() ^ scenario_id.hash() ^ side.hash()
-	return str(options[posmod(h, options.size())])
 
 
 static func label_for(id: String) -> String:

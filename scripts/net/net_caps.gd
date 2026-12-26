@@ -3,44 +3,21 @@ extends RefCounted
 
 ## 联机作品能力表。
 ##
-## FJ 和 INS 的空降不是同一套流程：
-##   - FJ：先安排 Ju-52 空运/伞降，再逐单结算防空、飘散和着地损失；
-##   - INS：按 DZ/LZ 或增援表直接投送，5.4 是历史落点、无空投点。
-## 现在 FJ 三剧本与 INS 5.1–5.12 开放。INS 的 DZ/LZ 放置已由
-## air_dz_choose / air_dz_place / air_dz_historical / air_dz_confirm 接入，
-## 历史二选一、自由放置和 5.9–5.11 的空降初设都走同一套裁判命令。
-## 不能用一个命令硬套两作。
-
-const WORK_FJ := "fallschirmjaeger"
-const WORK_INS := "it-never-snows"
+## SCS_IC 只带 Iron Curtain 一本：IC 没有空投规划 / 历史空降那套联机流程，
+## air_mode 恒为空；剧本门禁也不再按作品过滤（旧四作 5.1–5.12 的门禁已随作品一起移走）。
+## 下面两个 AIR_* 常量只是壳层旧分支里的恒假比较值，air_mode 永不返回它们。
 
 const AIR_NONE := ""
 const AIR_FJ_PLANNING := "fj_planning"
 const AIR_INS_HISTORICAL := "ins_historical"
-const INS_SCENARIOS := ["5.1", "5.2", "5.3", "5.4", "5.5", "5.6",
-	"5.7", "5.8", "5.9", "5.10", "5.11", "5.12"]
 
 
-static func air_mode(work_id: String) -> String:
-	match work_id:
-		WORK_FJ:
-			return AIR_FJ_PLANNING
-		WORK_INS:
-			return AIR_INS_HISTORICAL
+static func air_mode(_work_id: String) -> String:
 	return AIR_NONE
 
 
 ## 返回 {ok, reason}。reason 直接给大厅/等待室显示，不写内部错误码。
-static func scenario_gate(work_id: String, scenario_id: String) -> Dictionary:
-	if work_id == WORK_FJ:
-		if scenario_id in ["5.1", "5.2", "5.3"]:
-			return {"ok": true, "reason": ""}
-		return {"ok": false, "reason": "FJ 只有 5.1/5.2/5.3；%s 不是可用剧本" % scenario_id}
-	if work_id == WORK_INS:
-		if scenario_id in INS_SCENARIOS:
-			return {"ok": true, "reason": ""}
-		return {"ok": false,
-			"reason": "INS 没有剧本 %s；可用剧本为 5.1–5.12" % scenario_id}
+static func scenario_gate(_work_id: String, _scenario_id: String) -> Dictionary:
 	return {"ok": true, "reason": ""}
 
 

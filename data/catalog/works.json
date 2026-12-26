@@ -1,72 +1,92 @@
 {
  "works": [
   {
-   "workId": "rostov-41",
-   "name": "Rostov '41",
-   "nameZh": "罗斯托夫 41",
+   "workId": "iron-curtain",
+   "name": "Iron Curtain",
+   "nameZh": "铁幕",
    "seriesVersion": "1.8",
+   "defaultScenario": "10.3",
    "scenarios": [
     {
-     "id": "2.1",
-     "name": "Fritz on the Don",
-     "nameZh": "弗里茨在顿河",
+     "id": "10.1",
+     "name": "Hot Time in the Town of Berlin—1945 Western Allied Offensive",
+     "nameZh": "",
      "turns": [
       1,
-      14
+      15
      ],
-     "status": "trial"
+     "status": "ready"
     },
     {
-     "id": "2.2",
-     "name": "Fritz On The Mius",
-     "nameZh": "弗里茨在米乌斯河",
+     "id": "10.2",
+     "name": "Don’t Fence Me In— 1945 Soviet Offensive",
+     "nameZh": "",
      "turns": [
       1,
-      4
+      15
      ],
-     "status": "trial"
+     "status": "ready"
     },
     {
-     "id": "2.3",
-     "name": "Fritz Grabs Rostov",
-     "nameZh": "弗里茨夺取罗斯托夫",
+     "id": "10.3",
+     "name": "If I Had a Hammer— 1962 Soviet Offensive",
+     "nameZh": "",
      "turns": [
-      7,
-      14
+      1,
+      13
      ],
-     "status": "trial"
+     "status": "ready"
     },
     {
-     "id": "2.4",
-     "name": "Soviet Counterpunch",
-     "nameZh": "苏军反击",
+     "id": "10.4",
+     "name": "Bohemian Rhapsody— 1975 Soviet Offensive",
+     "nameZh": "",
      "turns": [
-      11,
-      14
+      1,
+      17
      ],
-     "status": "trial"
+     "status": "ready"
+    },
+    {
+     "id": "10.5",
+     "name": "Eye of the Tiger— 1983 Soviet Offensive",
+     "nameZh": "",
+     "turns": [
+      1,
+      18
+     ],
+     "status": "ready"
+    },
+    {
+     "id": "10.6",
+     "name": "It’s a Mistake— 1983 NATO Offensive",
+     "nameZh": "",
+     "turns": [
+      1,
+      18
+     ],
+     "status": "ready"
+    },
+    {
+     "id": "10.7",
+     "name": "Everybody Wants to Rule the World— 1989 Soviet Offensive",
+     "nameZh": "",
+     "turns": [
+      1,
+      18
+     ],
+     "status": "ready"
+    },
+    {
+     "id": "10.8",
+     "name": "We Didn’t Start the Fire—1989 NATO Offensive",
+     "nameZh": "",
+     "turns": [
+      1,
+      18
+     ],
+     "status": "ready"
     }
-   ]
-  },
-  {
-   "workId": "it-never-snows",
-   "name": "It Never Snows",
-   "nameZh": "不下雪",
-   "seriesVersion": "1.8",
-   "status": "map-ready-rules-complete",
-   "scenarios": [
-    {"id": "5.1", "name": "Market Garden Campaign", "turns": [1, 17], "status": "ready"},
-    {"id": "5.2", "name": "Sept 17 Historical Drop Zones Campaign", "turns": [1, 17], "status": "ready"},
-    {"id": "5.3", "name": "Sept 18 Foothold Campaign Start", "turns": [2, 17], "status": "ready"},
-    {"id": "5.4", "name": "Sept 20 High Water Mark Campaign Start", "nameZh": "9月20日 高潮战役开局", "turns": [6, 17], "status": "ready"},
-    {"id": "5.5", "name": "Hexenkessel - “The Witches Cauldron”", "turns": [8, 17], "status": "ready"},
-    {"id": "5.6", "name": "Hold Until Relieved", "turns": [2, 7], "status": "ready"},
-    {"id": "5.7", "name": "Hail Mary, Full of Grace", "turns": [6, 14], "status": "ready"},
-    {"id": "5.8", "name": "Hell’s Highway", "turns": [10, 17], "status": "ready"},
-    {"id": "5.9", "name": "The Red Devils & the Free Poles", "turns": [1, 17], "status": "ready"},
-    {"id": "5.10", "name": "All Americans", "turns": [1, 17], "status": "ready"},
-    {"id": "5.11", "name": "Screaming Eagles", "turns": [1, 17], "status": "ready"},
-    {"id": "5.12", "name": "The Guards", "turns": [1, 6], "status": "ready"}
    ]
   }
  ]

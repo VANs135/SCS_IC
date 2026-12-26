@@ -756,8 +756,8 @@ func runup_module() -> RefCounted:
 	return runup
 
 
-## 6.0e / 4.3e：Run-Up 期间逐堆移动（同一堆之外的单位禁动），并给 1945 剧本
-## 的 MA 覆写留出口。战争回合一律不拦。
+## 6.0e：Run-Up 期间逐堆移动（同一堆之外的单位禁动）；MA 覆写另走 movement_allowance
+## （4.3e，数据驱动）。战争回合一律不拦。
 func extra_movement_block(state, uid: String) -> String:
 	if mode != "runup" or state.phase != state.Phase.MOVEMENT:
 		return ""

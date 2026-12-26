@@ -1,8 +1,6 @@
 class_name ActionPanel
 extends PanelContainer
 
-const VictoryBadge = preload("res://scripts/ui/victory_badge.gd")
-var victory_marks := {}
 ## 当前作品各方的状态标记贴图（status[side][tag]，目前用于 DG）。
 var status_marker_textures: Dictionary = {}
 ## FJ 装载/携带时贴在主算子上的缩略图列表：uid -> [{uid, anchor}]。
@@ -249,16 +247,6 @@ func _counter_texture(uid: String) -> Texture2D:
 	return counter_textures.get(front, null) as Texture2D
 
 
-func _mark_counter(pic: Control, uid: String) -> void:
-	if not victory_marks.has(uid):
-		return
-	var star := VictoryBadge.new()
-	star.rank = int(victory_marks[uid])
-	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pic.add_child(star)
-	star.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
 ## 混乱（DG）：把作品自己的 DG 标记图盖在算子左上角，堆叠栏和盘面用同一张；
 ## 找不到贴图时画黑底白字 DG 角标，不再用只有颜色差别的遮罩。
 func _mark_status(host: Control, uid: String, mark_size: float, inset: float = 0.0) -> void:
@@ -425,7 +413,6 @@ func _add_counter_thumb(h: HBoxContainer, uid: String, side: String, selected: b
 		bs.content_margin_right = 2
 		badge.add_theme_stylebox_override("normal", bs)
 		h.add_child(badge)
-		_mark_counter(badge, uid)
 		_mark_status(badge, uid, 13.0)
 		_mark_carried(badge, uid, 30.0)
 		return
@@ -446,7 +433,6 @@ func _add_counter_thumb(h: HBoxContainer, uid: String, side: String, selected: b
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(pic)
-	_mark_counter(pic, uid)
 	_mark_status(pic, uid, 13.0)
 	_mark_carried(pic, uid, 30.0)
 	h.add_child(frame)
@@ -515,8 +501,6 @@ func _unit_row(uid: String, selected: bool, disabled: bool = false, dim := true,
 	b.add_theme_stylebox_override("panel", _row_style(selected))
 	b.custom_minimum_size = Vector2(44, 44)
 	b.tooltip_text = state.unit_name(uid)
-	if victory_marks.has(uid):
-		b.tooltip_text += "\n核心撤离部队" if victory_marks[uid] == 2 else "\n与撤离目标有关"
 	if state != null and state.has_method("is_dg") and state.is_dg(uid):
 		b.tooltip_text += "\n混乱（DG）"
 	var blocked_reason := str(blocked_units.get(str(uid), ""))
@@ -550,7 +534,6 @@ func _unit_row(uid: String, selected: bool, disabled: bool = false, dim := true,
 		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(pic)
-		_mark_counter(pic, uid)
 		_mark_status(pic, uid, 18.0)
 		_mark_carried(pic, uid, 42.0)
 	else:
@@ -562,7 +545,6 @@ func _unit_row(uid: String, selected: bool, disabled: bool = false, dim := true,
 		badge.add_theme_color_override("font_color", Color(0.97, 0.91, 0.80))
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(badge)
-		_mark_counter(badge, uid)
 		_mark_status(badge, uid, 18.0)
 		_mark_carried(badge, uid, 42.0)
 	if selected:

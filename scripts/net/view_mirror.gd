@@ -106,13 +106,13 @@ static func apply(state, view: Dictionary) -> bool:
 	if state.get("_supply_cache") is Dictionary:
 		state._supply_cache.clear()
 	# 客机镜像绕过了 _set_control/_retire_unit 等写入点，必须自己推进版本号，
-	# 否则按 state_revision 缓存的胜负（INS _vp_cache）与补给图不会失效。
+	# 否则按 state_revision 缓存的胜负与补给图不会失效。
 	state.state_revision = int(state.state_revision) + 1
 	return true
 
 
-## FJ 专规动态层：逐键合并 vp_ledger（不覆盖空运/空中弹幕视图账本），
-## 并恢复工兵作业列表（运河桥进度）。
+## 作品专规动态层：逐键合并 vp_ledger（不覆盖空运/空中弹幕视图账本），
+## 并恢复工兵作业列表（运河桥进度）与桥梁列表。
 static func _apply_work(state, work: Dictionary) -> void:
 	if work.is_empty():
 		return

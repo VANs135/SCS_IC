@@ -666,8 +666,6 @@ func _ready() -> void:
 	var counters_loaded := _load_counters()
 	counters = counters_loaded
 	board.setup(state, map_tex, counters_loaded)
-	if state.profile != null and state.profile.has_method("victory_counter_marks"):
-		board.victory_marks = state.profile.victory_counter_marks(state)
 	_reload_work_markers()
 	board.turn_marker_textures = turn_markers
 	state.unit_air_dropped.connect(_on_unit_air_dropped)
@@ -683,7 +681,6 @@ func _ready() -> void:
 		_build_track_links()
 	board.turn_marker_textures = turn_markers
 	panel.setup(state, counters_loaded)
-	panel.victory_marks = board.victory_marks
 	panel.status_marker_textures = board.status_marker_textures
 	panel.carried_badges = _carried_badges()
 	panel.action_pressed.connect(_on_action)

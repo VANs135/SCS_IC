@@ -51,21 +51,31 @@ const BgmPlayerScript = preload("res://scripts/ui/bgm_player.gd")
 const COVER_MAX_BG := 1400
 const COVER_MAX_CARD := 900
 ## 双旗主菜单封面压暗：太低会抢标题和卡片，太高会把封面藏掉。
-const MENU_BG_DIM := 0.68
+## 双旗封面本身就很暗，压到 0.68 只剩黑底；0.34 保留旗面与徽章的层次，
+## 再用下方的青/品红氛围层与扫描线补主题，不靠均匀压暗。
+const MENU_BG_DIM := 0.34
+## 合成器（synthwave）配色：左青右品红，对应封面左蓝右红。
+const C_NEON_CYAN := Color(0.36, 0.93, 1.0)
+const C_NEON_MAGENTA := Color(1.0, 0.42, 0.82)
+const C_NEON_DEEP := Color(0.045, 0.055, 0.135, 0.82)
+const C_NEON_DEEP2 := Color(0.075, 0.080, 0.190, 0.9)
+const C_NEON_TEXT := Color(0.94, 0.98, 1.0)
 
-const C_BG := Color(0.043, 0.035, 0.027)
-const C_CARD := Color(0.098, 0.082, 0.063, 0.98)
-const C_CARD2 := Color(0.129, 0.106, 0.082, 0.98)
-const C_INSET := Color(0.070, 0.059, 0.043, 0.95)
-const C_LINE := Color(0.267, 0.212, 0.133)
-const C_TEXT := Color(0.93, 0.89, 0.82)
-const C_MUTED := Color(0.60, 0.55, 0.46)
-const C_DIM := Color(0.435, 0.392, 0.329)
-const C_AMBER := Color(0.85, 0.64, 0.29)
-const C_RED := Color(0.486, 0.212, 0.137)
-const C_RED_LINE := Color(0.694, 0.329, 0.227)
-const C_GREEN := Color(0.18, 0.42, 0.24)
-const C_GREEN_LINE := Color(0.275, 0.573, 0.353)
+## 全站皮肤：深靛玻璃卡 + 青灰描边 + 冷白字。原米色/橄榄配色在双旗霓虹封面上
+## 像贴了张旧纸，换成冷色玻璃后按钮、行卡与封面同属一个合成器世界。
+const C_BG := Color(0.035, 0.045, 0.100)
+const C_CARD := Color(0.070, 0.088, 0.170, 0.92)
+const C_CARD2 := Color(0.098, 0.118, 0.220, 0.95)
+const C_INSET := Color(0.048, 0.060, 0.125, 0.90)
+const C_LINE := Color(0.255, 0.395, 0.545)
+const C_TEXT := Color(0.93, 0.96, 1.0)
+const C_MUTED := Color(0.60, 0.70, 0.83)
+const C_DIM := Color(0.44, 0.53, 0.65)
+const C_AMBER := Color(0.52, 0.86, 1.0)          # 主强调：冰青（原琥珀）
+const C_RED := Color(0.40, 0.13, 0.31)          # 敌方/华约红，压向品红
+const C_RED_LINE := Color(0.86, 0.32, 0.60)
+const C_GREEN := Color(0.05, 0.26, 0.34)        # 可用态：青绿底
+const C_GREEN_LINE := Color(0.30, 0.90, 0.95)
 
 var page := "main"
 var mode_group := "solo"
@@ -232,6 +242,7 @@ func _ready() -> void:
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim)
+	_add_synth_layers()
 
 	page_root = Control.new()
 	page_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -246,6 +257,48 @@ func _ready() -> void:
 
 
 # ------------------------------------------------------------------ plumbing
+## 主菜单的合成器氛围：左青右品红的横向光晕叠在封面上，再压一层 CRT 扫描线。
+## 只加氛围，不再靠均匀压暗把封面涂黑；文字与卡片都在 page_root 之上，不受影响。
+func _add_synth_layers() -> void:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.34, 0.5, 0.66, 1.0])
+	g.colors = PackedColorArray([
+		Color(0.04, 0.30, 0.62, 0.62),
+		Color(0.05, 0.12, 0.30, 0.30),
+		Color(0.02, 0.01, 0.06, 0.22),
+		Color(0.34, 0.05, 0.24, 0.32),
+		Color(0.62, 0.06, 0.24, 0.62),
+	])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0.0, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 512
+	gt.height = 8
+	var glow := TextureRect.new()
+	glow.name = "SynthGlow"
+	glow.texture = gt
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glow)
+
+	# 4px 一个周期：3 行透明 + 1 行暗线，缩放到任意窗口都是一致的细扫描线。
+	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for x in 4:
+		img.set_pixel(x, 3, Color(0.0, 0.02, 0.06, 0.16))
+	var scan := TextureRect.new()
+	scan.name = "SynthScan"
+	scan.texture = ImageTexture.create_from_image(img)
+	scan.stretch_mode = TextureRect.STRETCH_TILE
+	scan.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scan.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(scan)
+
+
 func _style(bg: Color, border: Color = Color(0, 0, 0, 0), radius: int = 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
@@ -280,7 +333,7 @@ func _add(parent: Control, ctrl: Control, pos: Vector2, sz: Vector2) -> Control:
 
 
 ## 把一个矢量图标铺满它的小方框；居中由 MenuIcon 自己按矩形算。
-func _icon(parent: Control, kind: String, color := Color(0.96, 0.91, 0.82)) -> Control:
+func _icon(parent: Control, kind: String, color := C_TEXT) -> Control:
 	var ic = MenuIconScript.new(kind, color)
 	return _add(parent, ic, Vector2.ZERO, parent.size)
 
@@ -851,55 +904,111 @@ func _hint(text_value: String, pos := Vector2(10, 46), width := 420.0) -> void:
 	_add(page_root, _label(text_value, 8.5, C_MUTED), pos, Vector2(width, 16))
 
 
+## 霓虹描边 + 外发光。合成器皮肤的卡片/方框都用它，glow 越大悬停越亮。
+func _neon_style(bg: Color, accent: Color, radius: int, glow: int = 6) -> StyleBoxFlat:
+	var s := _style(bg, accent, radius)
+	s.border_width_left = 1
+	s.border_width_right = 1
+	s.border_width_top = 1
+	s.border_width_bottom = 1
+	s.shadow_color = Color(accent.r, accent.g, accent.b, 0.55)
+	s.shadow_size = glow
+	return s
+
+
+func _neon_label(text_value: String, font_size: int, color: Color, glow: Color) -> Label:
+	var l := _label(text_value, font_size, color)
+	l.add_theme_color_override("font_shadow_color", Color(glow.r, glow.g, glow.b, 0.7))
+	l.add_theme_constant_override("shadow_offset_x", 1)
+	l.add_theme_constant_override("shadow_offset_y", 0)
+	return l
+
+
+## 菜单卡：accent 透传时走合成器皮肤（深靛底 + 青/品红描边 + 悬停发光），
+## 不传时保持原来的米色卡，联机大厅等旧页面继续用。
 func _menu_card(pos: Vector2, sz: Vector2, title: String, sub: String, icon_kind: String,
-		cb: Callable, icon_bg: Color = C_RED) -> void:
-	var normal := _style(C_CARD, C_LINE, 6)
-	var hover := _style(C_CARD2, C_AMBER, 6)
+		cb: Callable, icon_bg: Color = C_RED, accent: Color = Color(0, 0, 0, 0)) -> void:
+	var neon := accent.a > 0.0
+	var normal := _neon_style(C_NEON_DEEP, accent, 6, 4) if neon else _style(C_CARD, C_LINE, 6)
+	var hover := _neon_style(C_NEON_DEEP2, accent, 6, 10) if neon \
+		else _style(C_CARD2, C_AMBER, 6)
 	var card := _panel(page_root, pos, sz, normal)
 	_hit(card, cb, normal, hover)
 	# 图标方框跟着卡片高度居中：矮卡片（设置）不能再用固定 12,12 顶出下沿。
 	var box := 34.0 if sz.y >= 50.0 else sz.y - 12.0
+	var box_style := _neon_style(Color(0.03, 0.04, 0.10, 0.92), accent, 5, 5) if neon \
+		else _style(icon_bg, C_RED_LINE if icon_bg == C_RED else C_LINE, 5)
 	var ib := _panel(card, Vector2(12.0 + (34.0 - box) * 0.5, (sz.y - box) * 0.5),
-		Vector2(box, box),
-		_style(icon_bg, C_RED_LINE if icon_bg == C_RED else C_LINE, 5))
-	_icon(ib, icon_kind)
+		Vector2(box, box), box_style)
+	_icon(ib, icon_kind, accent if neon else C_TEXT)
+	var title_color := C_NEON_TEXT if neon else C_TEXT
 	if sub == "":
-		_add(card, _label(title, 11, C_TEXT), Vector2(58, 0), Vector2(sz.x - 92, sz.y))
+		_add(card, _neon_label(title, 11, title_color, accent) if neon \
+			else _label(title, 11, title_color), Vector2(58, 0), Vector2(sz.x - 92, sz.y))
 	else:
-		_add(card, _label(title, 12, C_TEXT), Vector2(58, 8), Vector2(sz.x - 92, 22))
-		_add(card, _label(sub, 9, C_MUTED), Vector2(58, 30), Vector2(sz.x - 84, 16))
-	var chevron := _label("›", 15, C_AMBER)
+		_add(card, _neon_label(title, 12, title_color, accent) if neon \
+			else _label(title, 12, title_color), Vector2(58, 8), Vector2(sz.x - 92, 22))
+		var sub_color := Color(accent.r, accent.g, accent.b, 0.85) if neon else C_MUTED
+		_add(card, _label(sub, 9, sub_color), Vector2(58, 30), Vector2(sz.x - 84, 16))
+	var chevron := _label("›", 15, accent if neon else C_AMBER)
 	chevron.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_add(card, chevron, Vector2(sz.x - 30, 0), Vector2(20, sz.y))
 
 
 # ------------------------------------------------------------------ main
+## 青→品红的水平霓虹线，横在标题与入口之间，顶住合成器的地平线观感。
+func _neon_rule(pos: Vector2, sz: Vector2) -> void:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	g.colors = PackedColorArray([
+		Color(C_NEON_CYAN.r, C_NEON_CYAN.g, C_NEON_CYAN.b, 0.85),
+		Color(0.72, 0.62, 1.0, 0.55),
+		Color(C_NEON_MAGENTA.r, C_NEON_MAGENTA.g, C_NEON_MAGENTA.b, 0.85),
+	])
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0.0, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 512
+	gt.height = 2
+	var bar := TextureRect.new()
+	bar.texture = gt
+	bar.stretch_mode = TextureRect.STRETCH_SCALE
+	bar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_add(page_root, bar, pos, sz)
+
+
 func _render_main() -> void:
-	var chip := _panel(page_root, Vector2(10, 10), Vector2(64, 22), _style(C_CARD, C_LINE, 6))
-	var chip_label := _label("SCS 1.8", 9, C_MUTED)
+	var chip := _panel(page_root, Vector2(10, 10), Vector2(64, 22),
+		_neon_style(Color(0.03, 0.05, 0.12, 0.9), C_NEON_CYAN, 6, 6))
+	var chip_label := _label("SCS 1.8", 9, C_NEON_CYAN)
 	chip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add(chip, chip_label, Vector2.ZERO, chip.size)
 
-	_add(page_root, _label("SCS", 54, C_TEXT), Vector2(40, 86), Vector2(300, 72))
+	_add(page_root, _neon_label("SCS", 54, Color(0.97, 0.99, 1.0), C_NEON_CYAN),
+		Vector2(40, 86), Vector2(300, 72))
 	var names: Array = []
 	for w in _works:
 		names.append(str(w.get("nameZh", w.get("name", ""))))
 	var series_line := "Standard Combat Series"
 	if not names.is_empty():
 		series_line += " · " + " / ".join(names)
-	_add(page_root, _label(series_line, 9, C_MUTED),
+	_add(page_root, _label(series_line, 9, Color(0.55, 0.86, 0.95, 0.78)),
 		Vector2(44, 168), Vector2(340, 16))
 
-	_menu_card(Vector2(24, 342), Vector2(203, 46), "单人游戏", "", "play",
-		func(): _enter_solo())
-	_menu_card(Vector2(239, 342), Vector2(203, 46), "多人游戏", "", "swords",
-		func(): _goto("multi"), C_CARD2)
-	_menu_card(Vector2(454, 342), Vector2(203, 46), "设置", "", "gear",
-		func(): _goto("settings"), C_CARD2)
-	_menu_card(Vector2(669, 342), Vector2(203, 46), "操作说明", "", "book",
-		func(): _open_general_manual(), C_CARD2)
+	_neon_rule(Vector2(24, 326), Vector2(848, 2))
 
-	var installed := _label("已装作品：" + " / ".join(names), 8, C_MUTED)
+	_menu_card(Vector2(24, 342), Vector2(203, 46), "单人游戏", "", "play",
+		func(): _enter_solo(), C_RED, C_NEON_CYAN)
+	_menu_card(Vector2(239, 342), Vector2(203, 46), "多人游戏", "", "swords",
+		func(): _goto("multi"), C_CARD2, C_NEON_CYAN)
+	_menu_card(Vector2(454, 342), Vector2(203, 46), "设置", "", "gear",
+		func(): _goto("settings"), C_CARD2, C_NEON_MAGENTA)
+	_menu_card(Vector2(669, 342), Vector2(203, 46), "操作说明", "", "book",
+		func(): _open_general_manual(), C_CARD2, C_NEON_MAGENTA)
+
+	var installed := _label("已装作品：" + " / ".join(names), 8, Color(0.55, 0.86, 0.95, 0.7))
 	installed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_add(page_root, installed, Vector2(576, 12), Vector2(298, 16))
 	var app_version := str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
@@ -907,8 +1016,8 @@ func _render_main() -> void:
 		app_version = "0.0.0"
 	var vi: Dictionary = Engine.get_version_info()
 	var engine_ver := "%d.%d" % [int(vi.get("major", 0)), int(vi.get("minor", 0))]
-	_add(page_root, _label("v%s · Godot %s · 896×414" % [app_version, engine_ver], 8, C_DIM),
-		Vector2(10, 392), Vector2(400, 14))
+	_add(page_root, _label("v%s · Godot %s · 896×414" % [app_version, engine_ver], 8,
+		Color(0.62, 0.70, 0.82, 0.6)), Vector2(80, 12), Vector2(300, 16))
 
 
 # ------------------------------------------------------------------ modes
@@ -1306,7 +1415,7 @@ func _launch_button(pos: Vector2, w: float, text_value: String, ready: bool, cb:
 	if ready:
 		st = _style(C_GREEN, C_GREEN_LINE, 5) if primary else _style(C_CARD2, C_AMBER, 5)
 	var b := _panel(host, pos, Vector2(w, 34), st)
-	var lb := _label(text_value, 8.5, Color(0.92, 0.95, 0.89) if ready else C_DIM)
+	var lb := _label(text_value, 8.5, C_TEXT if ready else C_DIM)
 	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add(b, lb, Vector2.ZERO, b.size)
 	if ready:
@@ -1594,7 +1703,7 @@ func _render_settings() -> void:
 		var seg := _panel(row, Vector2(536 + i * 66, 14), Vector2(60, 28),
 			_style(C_RED if on else C_CARD2, C_RED_LINE if on else C_LINE, 5))
 		var seg_label := _label("%d%%" % int(round(scale_value * 100.0)), 9,
-			Color(0.96, 0.91, 0.82) if on else C_MUTED)
+			C_TEXT if on else C_MUTED)
 		seg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_add(seg, seg_label, Vector2.ZERO, seg.size)
 		_hit(seg, func():
@@ -1644,7 +1753,7 @@ func _render_settings() -> void:
 
 	var done := _panel(page_root, Vector2(700, 356), Vector2(140, 32),
 		_style(C_GREEN, C_GREEN_LINE, 5))
-	var done_label := _label("完成", 10, Color(0.92, 0.95, 0.89))
+	var done_label := _label("完成", 10, C_TEXT)
 	done_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add(done, done_label, Vector2.ZERO, done.size)
 	_hit(done, func(): _goto("main"))
@@ -1671,7 +1780,7 @@ func _toggle(parent: Control, pos: Vector2, on: bool, cb: Callable) -> void:
 
 func _knob(track: Control, on: bool) -> void:
 	var knob := _panel(track, Vector2(22 if on else 4, 3), Vector2(18, 18),
-		_style(Color(0.92, 0.95, 0.89) if on else C_MUTED, Color(0, 0, 0, 0), 9))
+		_style(C_TEXT if on else C_MUTED, Color(0, 0, 0, 0), 9))
 	knob.size = Vector2(18, 18)
 
 
@@ -1803,7 +1912,7 @@ func _render_net_direct() -> void:
 		var create_y := 186.0 if web else 278.0
 		var create := _panel(host_panel, Vector2(16, create_y), Vector2(350, 34),
 			_style(C_GREEN, C_GREEN_LINE, 5))
-		var create_label := _label("创建中继房 →" if web else "创建直连 →", 10, Color(0.92, 0.95, 0.89))
+		var create_label := _label("创建中继房 →" if web else "创建直连 →", 10, C_TEXT)
 		create_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_add(create, create_label, Vector2.ZERO, create.size)
 		_hit(create, func(): _create_direct_host())
@@ -1860,7 +1969,7 @@ func _render_net_direct() -> void:
 		var start_host := _panel(host_panel, Vector2(16, start_y), Vector2(350, 28),
 			_style(C_GREEN, C_GREEN_LINE, 5) if net_host.host.is_seat_online("b") else _style(C_INSET, C_LINE, 5))
 		var start_label := _label("进入联机盘面 →" if net_host.host.is_seat_online("b") else "等待对手连接",
-			9, Color(0.92, 0.95, 0.89) if net_host.host.is_seat_online("b") else C_MUTED)
+			9, C_TEXT if net_host.host.is_seat_online("b") else C_MUTED)
 		start_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_add(start_host, start_label, Vector2.ZERO, start_host.size)
 		_hit(start_host, func(): _start_net_game())
@@ -1888,7 +1997,7 @@ func _render_net_direct() -> void:
 		_add(guest_panel, invite_edit, Vector2(16, 58), Vector2(350, 100))
 		var join := _panel(guest_panel, Vector2(16, 174), Vector2(350, 34),
 			_style(C_GREEN, C_GREEN_LINE, 5))
-		var join_label := _label("粘贴并加入 →", 10, Color(0.92, 0.95, 0.89))
+		var join_label := _label("粘贴并加入 →", 10, C_TEXT)
 		join_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_add(join, join_label, Vector2.ZERO, join.size)
 		_hit(join, func(): _join_direct())
@@ -1905,7 +2014,7 @@ func _render_net_direct() -> void:
 		var start_guest := _panel(guest_panel, Vector2(16, 124), Vector2(350, 30),
 			_style(C_GREEN, C_GREEN_LINE, 5) if net_guest.status == "ready" else _style(C_INSET, C_LINE, 5))
 		var sg_label := _label("进入联机盘面 →" if net_guest.status == "ready" else "等待入席完成",
-			9, Color(0.92, 0.95, 0.89) if net_guest.status == "ready" else C_MUTED)
+			9, C_TEXT if net_guest.status == "ready" else C_MUTED)
 		sg_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_add(start_guest, sg_label, Vector2.ZERO, start_guest.size)
 		_hit(start_guest, func(): _start_net_game())
@@ -2223,7 +2332,7 @@ func _render_lobby() -> void:
 	var reconnect := _panel(left, Vector2(14, 182), Vector2(136, 32),
 		_style(C_GREEN, C_GREEN_LINE, 5))
 	reconnect.name = "LobbyReconnectBtn"
-	var reconnect_label := _label(reconnect_caption, 9, Color(0.92, 0.95, 0.89))
+	var reconnect_label := _label(reconnect_caption, 9, C_TEXT)
 	reconnect_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add(reconnect, reconnect_label, Vector2.ZERO, reconnect.size)
 	_hit(reconnect, func():
@@ -2387,7 +2496,7 @@ func _render_lobby() -> void:
 				_style(C_GREEN if (waiting or own_room) else C_INSET,
 					C_GREEN_LINE if (waiting or own_room) else C_LINE, 5))
 			var jl := _label(join_caption, 8.2,
-				Color(0.92, 0.95, 0.89) if (waiting or own_room) else C_MUTED)
+				C_TEXT if (waiting or own_room) else C_MUTED)
 			jl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_add(join, jl, Vector2.ZERO, join.size)
 			if own_room:
@@ -2407,14 +2516,14 @@ func _render_lobby() -> void:
 	invite_edit.text_changed.connect(func(t: String): lobby_invite_input = t.strip_edges())
 	var join_btn := _panel(right, Vector2(258, 222), Vector2(78, 24),
 		_style(C_GREEN, C_GREEN_LINE, 5))
-	var join_label := _label("加入", 8.5, Color(0.92, 0.95, 0.89))
+	var join_label := _label("加入", 8.5, C_TEXT)
 	join_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add(join_btn, join_label, Vector2.ZERO, join_btn.size)
 	_hit(join_btn, func(): _lobby_join_code(lobby_code_input))
 
 	var create_btn := _panel(right, Vector2(10, 258), Vector2(154, 30),
 		_style(C_RED, C_RED_LINE, 5))
-	var create_label := _label("创建房间 →", 9.5, Color(0.96, 0.91, 0.82))
+	var create_label := _label("创建房间 →", 9.5, C_TEXT)
 	create_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add(create_btn, create_label, Vector2.ZERO, create_btn.size)
 	_hit(create_btn, func(): _goto("net_create"))
@@ -2470,7 +2579,7 @@ func _render_net_create() -> void:
 		_style(C_GREEN if can_create else C_INSET,
 			C_GREEN_LINE if can_create else C_LINE, 5))
 	var cl := _label("创建并进入等待室", 9.5,
-		Color(0.92, 0.95, 0.89) if can_create else C_MUTED)
+		C_TEXT if can_create else C_MUTED)
 	cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add(create, cl, Vector2.ZERO, create.size)
 	if can_create:
@@ -2542,7 +2651,7 @@ func _render_net_mine() -> void:
 			Vector2(12, 22), Vector2(500, 14))
 		var rejoin := _panel(row, Vector2(680, 8), Vector2(90, 26),
 			_style(C_GREEN, C_GREEN_LINE, 5))
-		var rl := _label("重连", 9, Color(0.92, 0.95, 0.89))
+		var rl := _label("重连", 9, C_TEXT)
 		rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_add(rejoin, rl, Vector2.ZERO, rejoin.size)
 		var record: Dictionary = m
@@ -2785,7 +2894,7 @@ func _render_net_wait() -> void:
 			var yes := _panel(head, Vector2(548, 72), Vector2(64, 20),
 				_style(C_GREEN, C_GREEN_LINE, 5))
 			yes.name = "WaitSideAccept"
-			var yl := _label("同意", 8.5, Color(0.92, 0.95, 0.89))
+			var yl := _label("同意", 8.5, C_TEXT)
 			yl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_add(yes, yl, Vector2.ZERO, yes.size)
 			_hit(yes, func(): _lobby_reply_side(true))
@@ -2830,7 +2939,7 @@ func _render_net_wait() -> void:
 	var ready := _panel(actions, Vector2(14, 8), Vector2(240, 28),
 		_style(C_GREEN if lobby_ready_on else C_INSET, C_GREEN_LINE if lobby_ready_on else C_LINE, 5))
 	var rl := _label("取消准备" if lobby_ready_on else "我准备好了", 9.5,
-		Color(0.92, 0.95, 0.89) if lobby_ready_on else C_TEXT)
+		C_TEXT if lobby_ready_on else C_TEXT)
 	rl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add(ready, rl, Vector2.ZERO, ready.size)
 	_hit(ready, func(): _lobby_set_ready(not lobby_ready_on))
@@ -2848,7 +2957,7 @@ func _render_net_wait() -> void:
 			var start_label := start_caption if can_start \
 				else ("正在开局…" if lobby_start_inflight else "所有玩家在线且准备后开局")
 			var sl := _label(start_label, 9.5,
-				Color(0.92, 0.95, 0.89) if can_start else C_MUTED)
+				C_TEXT if can_start else C_MUTED)
 			sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_add(start, sl, Vector2.ZERO, start.size)
 			if can_start:
@@ -4780,7 +4889,7 @@ func _render_room() -> void:
 			_style(C_GREEN if can_go else C_INSET,
 				C_GREEN_LINE if can_go else C_LINE, 5))
 		var go_label := _label("开局 →", 9.5,
-			Color(0.92, 0.95, 0.89) if can_go else C_DIM)
+			C_TEXT if can_go else C_DIM)
 		go_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_add(go, go_label, Vector2.ZERO, go.size)
 		if can_go:

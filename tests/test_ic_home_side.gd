@@ -130,6 +130,15 @@ func _run() -> void:
 		str(home_consts.get("MENU_BG_MAP", "")), int(home_consts.get("COVER_MAX_BG", 0)))
 	check("main: pre-generated 1400 cover exists", ResourceLoader.exists(cover_path), true)
 	check_true("main: dim lets cover show through", float(home_consts.get("MENU_BG_DIM", 1.0)) < 0.8)
+	check_true("main: dim bright enough for synth skin", float(home_consts.get("MENU_BG_DIM", 1.0)) <= 0.4)
+	check_true("main: synth glow layer present", home.get_node_or_null("SynthGlow") != null)
+	check_true("main: synth scanline layer present", home.get_node_or_null("SynthScan") != null)
+	var neon_card: StyleBoxFlat = home._neon_style(Color.BLACK, Color.WHITE, 6, 9)
+	check_true("skin: neon card glows (shadow_size > 0)", neon_card.shadow_size > 0)
+	var cool_text: Color = home_consts.get("C_TEXT", Color.WHITE)
+	check_true("skin: text is cool white (blue >= red)", cool_text.b >= cool_text.r)
+	var cool_accent: Color = home_consts.get("C_AMBER", Color.WHITE)
+	check_true("skin: main accent is ice cyan (blue >= red)", cool_accent.b >= cool_accent.r)
 
 	# 2) SOLO 页文案数据驱动
 	home.mode_group = "solo"

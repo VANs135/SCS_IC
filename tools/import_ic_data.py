@@ -502,22 +502,33 @@ else:
     log("MAP_BOXES missing: %s" % BOXES_SRC)
 
 # ---------------------------------------------------------------- entry areas
-ea_src = load(TERR / "entry_areas.json")
-# A-D 东缘入场带，全属 WP（OOA：Sov→A / Pol→B / Czech→C / Hun→D）
-band_hexes = ea_src.get("hexes", {})  # hex_id -> printed_id
+# 东缘 Entry Area A–D（全属 WP；OOA：Sov→A / Pol→B / Czech→C / Hun→D）。
+# 范围以 live `map_hexes.json` 每格 `entry_letter`（用户按印面红带逐格标的）为准：
+# 印面红带只在 A=41.01–48.01、B=27.01–38.01、C=13.01–23.01、D=1.01–9.01。
+# 旧做法（已废）按 entry_areas.json 的 band_rows 取 "%d.1"，会把红带两端之外的边界行
+# 也带进来（39.1 / 40.1 / 49.1 / 59.1 / 26.1 / 12.1 / 24.1 / 25.1 / 10.1 / 11.1）。
+def _hex_key(k):
+    a, b = k.split(".")
+    return (int(a), int(b))
+
+_by_letter = {}
+for _k, _h in hexes.items():
+    _lt = _h.get("entry_letter")
+    if _lt is None or str(_lt).strip() == "":
+        continue
+    if not _h.get("playable"):
+        log("ENTRY WARN: %s marked entry_letter=%s but not playable (skipped)" % (_k, _lt))
+        continue
+    _by_letter.setdefault(str(_lt).strip(), []).append(_k)
+
 areas = {}
-# band_rows 给出行带；取 B=1 列格
-band_rows = ea_src.get("band_rows", {})
-for letter, rows in band_rows.items():
-    hx = []
-    for A in rows:
-        k = "%d.1" % A
-        if k in hexes and hexes[k]["playable"]:
-            hx.append(k)
-    areas[letter] = {"side": "wp", "anchors": hx[:1], "hexes": hx}
+for _lt in sorted(_by_letter):
+    hx = sorted(_by_letter[_lt], key=_hex_key)
+    areas[_lt] = {"side": "wp", "anchors": hx[:1], "hexes": hx}
+_order = [x for x in ("A", "B", "C", "D") if x in areas] + [x for x in sorted(areas) if x not in ("A", "B", "C", "D")]
 dump(OUT / "entry_areas.json", {"schemaVersion": 1, "areas": areas,
-                                "order": ["A", "B", "C", "D"],
-                                "note": "东缘 Entry Area A–D 全属 WP；NATO 按 OOA 印面 location/POMCUS/Port 入场"})
+                                "order": _order,
+                                "note": "东缘 Entry Area A–D 全属 WP；按 live map_hexes.json 每格 entry_letter（用户标注）生成；NATO 按 OOA 印面 location/POMCUS/Port 入场"})
 log("ENTRY areas=%s" % {k: len(v["hexes"]) for k, v in areas.items()})
 
 # ---------------------------------------------------------------- scenarios

@@ -86,21 +86,20 @@ func _test_supply_sources() -> void:
 			if int((gs.hexes[hx] as Dictionary).get("B", 0)) != 1:
 				wp_ok = false
 		check_true("4.3h %s WP sources contain only B=1" % sc, wp_ok)
-		# WP east-edge set equals Entry Areas A-D on the current map snapshot.
+		# 4.3h 补给源 = 友方地图边缘整列（NATO 西缘 / WP 东缘），不是 Entry Area 红带：
+		# WP 的 A–D 入场区（live entry_letter 标注）是东缘的子集，必须全部算作 WP 补给源。
 		var ent := {}
 		for letter in p.entry_areas:
 			var area: Dictionary = p.entry_areas[letter]
 			if str(area.get("side", "")) == "wp":
 				for hx in area.get("hexes", []):
 					ent[str(hx)] = true
-		var same := true
-		for hx in wp:
-			if not ent.has(hx):
-				same = false
+		var covered := true
 		for hx in ent:
 			if not wp.has(hx):
-				same = false
-		check_true("4.3h %s WP supply edge matches WP entry areas" % sc, same)
+				covered = false
+		check_true("4.3h %s every WP entry-area hex is a WP supply source" % sc, covered)
+		check_true("4.3h %s WP entry areas stay inside the east map edge" % sc, ent.size() < wp.size())
 
 
 func _line_fake(edge_b: int) -> Dictionary:

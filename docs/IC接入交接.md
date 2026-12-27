@@ -261,3 +261,18 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   → `_focus_staff_link("", hx)`（盘面聚焦 + 圈出该格，不动对局状态）。
 - 验证：全量无 AI `TOTAL PASS=3354 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图探针 `_工作文件/shot44_probe.gd`
   → `shot44_1..4.png`；`test_ic_ui_skin.gd` 54 项、`test_ic_staff_overlay.gd` 15 项、`test_ic_runup_ui.gd` 60 项全绿。
+
+## 13. 东缘入场区按 live 每格 entry_letter 重生成（批次 45）
+
+- 口径：字母入场区（A–D）以 live `map_hexes.json` 每格 `entry_letter`（用户在编辑器里按印面红带逐格标的）为准。
+  live 标注 40 格：**A**=`41.1`–`48.1`（8）、**B**=`27.1`–`38.1`（12）、**C**=`13.1`–`23.1`（11）、**D**=`1.1`–`9.1`（9）。
+- 旧数据偏差：`tools/import_ic_data.py` 原按 live 旧自动识别 `entry_areas.json` 的 `band_rows` 取每行 `*.1`，
+  多算 10 格（A `39.1`/`40.1`/`49.1`/`59.1`、B `26.1`、C `12.1`/`24.1`/`25.1`、D `10.1`/`11.1`，无少格）；
+  `map.json` 旧快照里 `59.1 entry_letter=A` 也已落后于 live（现为 `null`）。
+- 修法：导入器 `# entry areas` 段改为按 `map_hexes.json` 的 `entry_letter` 逐格分组（非 playable 跳过 + WARN，按 (行,列) 排序，
+  `order` 先 A,B,C,D 再补其他字母；`anchors` 取各区首格）。手动刷新链路：`tools/sync_ic_map_snapshot.py`（35 文件，
+  `syncedAt 2026-12-27T22:20:52`）→ `tools/import_ic_data.py`（`ENTRY areas={'A': 8, 'B': 12, 'C': 11, 'D': 9}`）。
+- 连带：`tests/test_ic_reinf_window.gd` 的 D 区池子改动态比对 `entry_area_hexes("D")`；`tests/test_ic_supply_rhine.gd`
+  按 4.3h 原文把「WP 补给缘 == WP 入场区」改成「每个 WP 入场区格都是 WP 补给源（东缘 B=1 50 格的子集）」。
+- 验证：全量无 AI `TOTAL PASS=3356 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0。
+- 待确认（未改）：live 加偶数行 `00` 列后，4.3h 的 WP 补给源仍按 `B==1`（不含 `00` 列、含偶数行 `.1`），是否改按「最东边缘格」待定。

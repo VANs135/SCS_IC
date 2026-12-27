@@ -118,7 +118,10 @@ func _test_manual_place_in_runup() -> void:
 	var a := _load("10.3")
 	var g := int(a.reinforcement_choices[0].get("index", -1))
 	var entries: Array = a.reinforcement_entry_hexes(g)
-	check("wp batch pool = 11 Entry Area D hexes", entries.size(), 11)
+	# 入场区范围以 live map_hexes.json 的 entry_letter（用户标注）为准，不写死格数。
+	var d_pool: Array = a.entry_area_hexes("D")
+	check("wp batch pool = the whole Entry Area D (live entry_letter marks)", entries.size(), d_pool.size())
+	check_true("Entry Area D has hexes to enter", d_pool.size() > 0)
 	var all_d := true
 	for hx in entries:
 		if _area_of(a, str(hx)) != "D":

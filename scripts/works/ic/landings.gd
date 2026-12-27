@@ -145,27 +145,27 @@ func can_land(state, side: String, iid: String, hx: String, kind: String, ctx: D
 	# 7.6d: a unit already on the map never lands again (this also covers a unit that
 	# left the box as a normal reinforcement before it ever landed).
 	if state.unit_state.has(iid):
-		return {"ok": false, "error": "7.6d：该单位已经在地图上，永久失去登陆能力"}
+		return {"ok": false, "error": "7.6d：已经在地图上，永久失去登陆能力"}
 	var e := find(side, iid)
 	if e.is_empty():
 		if bool(landed.get(iid, false)):
-			return {"ok": false, "error": "7.6d：该单位已经落地，永久失去登陆能力"}
-		return {"ok": false, "error": "该单位不在 Special Assets Box 里"}
+			return {"ok": false, "error": "7.6d：已经落地，永久失去登陆能力"}
+		return {"ok": false, "error": "该单位不在登陆盒内"}
 	if kind == "air" and not bool(e.get("air", false)):
-		return {"ok": false, "error": "7.6b：只有 Airborne / Commando 能空降"}
+		return {"ok": false, "error": "只有 Airborne / Commando 能空降"}
 	if kind == "amp" and not bool(e.get("amp", false)):
-		return {"ok": false, "error": "7.6c：只有 Marine / Commando 能两栖登陆"}
+		return {"ok": false, "error": "只有 Marine / Commando 能两栖登陆"}
 	var h: Dictionary = state.hexes.get(hx, {})
 	if h.is_empty() or not bool(h.get("playable", true)):
 		return {"ok": false, "error": "该格不在可推演地图内"}
 	# 3.1g: Switzerland / Sweden can never be entered (landing is an entry too).
 	if state.profile != null and state.profile.has_method("_is_forbidden_country") \
 			and bool(state.profile._is_forbidden_country(state, hx)):
-		return {"ok": false, "error": "3.1g：不能登陆进入瑞士或瑞典"}
+		return {"ok": false, "error": "3.1g：瑞士、瑞典不能进入"}
 	# 7.6a: never into a hex holding an enemy unit (EZOC has no effect).
 	for uid in state.hex_units(hx):
 		if state.unit_side(str(uid)) != side:
-			return {"ok": false, "error": "7.6a：不能登陆到有敌军的格"}
+			return {"ok": false, "error": "该格有敌军"}
 	if kind == "air":
 		var err := _check_air(state, side, iid, hx, h, ctx)
 		if err != "":
@@ -176,7 +176,7 @@ func can_land(state, side: String, iid: String, hx: String, kind: String, ctx: D
 			return {"ok": false, "error": err2}
 	# 7.6a: stacking limit still applies (5.1a: Attack Helicopter extra slot, commando ignored).
 	if not _stack_ok(state, side, hx, iid):
-		return {"ok": false, "error": "堆叠已满（5.1a：每格 2 个单位；Attack Helicopter 额外 +1，Commando 不计）"}
+		return {"ok": false, "error": "堆叠已满"}
 	return {"ok": true, "error": ""}
 
 
@@ -192,13 +192,13 @@ func _settle(h: Dictionary) -> String:
 func _check_air(state, side: String, iid: String, hx: String, h: Dictionary, ctx: Dictionary) -> String:
 	# 7.6b Weather: no air drops in Soup turns.
 	if str(ctx.get("weather", "Fair")) == "Soup":
-		return "7.6b：浓雾（Soup）天气回合不能空降"
+		return "浓雾（Soup）不能空降"
 	# 7.6b Air Superiority: the track's airDrop row lists the classes allowed this turn.
 	var idx := int(ctx.get("sup_idx", -1))
 	if idx >= 0 and rules != null:
 		var allowed: Array = rules.airdrop_classes(idx, side)
 		if not allowed.has(_airdrop_class_key(state, iid)):
-			return "7.6b：当前空优等级下 %s 不能空降" % state.side_name(side)
+			return "当前空优下 %s 不能空降" % state.side_name(side)
 	# 7.6b Terrain: no Major City / City / Mountain (Commando may drop anywhere).
 	if not is_commando(state, iid):
 		var settle := _settle(h)
@@ -208,7 +208,7 @@ func _check_air(state, side: String, iid: String, hx: String, h: Dictionary, ctx
 			return "7.6b：不能空降进 Mountain（Commando 例外）"
 	# 7.6b Location: within 3 hexes of a friendly unit that did not itself just air drop.
 	if not _airdrop_anchor(state, side, hx):
-		return "7.6b：落点 3 格内没有「不是刚空降而来」的友军单位"
+		return "落点 3 格内没有友军锚点"
 	return ""
 
 
@@ -216,7 +216,7 @@ func _check_amp(state, side: String, iid: String, hx: String, h: Dictionary) -> 
 	# 7.6c Terrain: non-City coastal hexes. City coastal hexes are allowed if a
 	# friendly unit already occupies the hex OR the landing unit is a Commando.
 	if not is_coastal(state, hx):
-		return "7.6c：只能落在沿海格"
+		return "只能落沿海格"
 	var settle := _settle(h)
 	if settle == "City" or settle == "Major City":
 		var occupied := false
@@ -225,7 +225,7 @@ func _check_amp(state, side: String, iid: String, hx: String, h: Dictionary) -> 
 				occupied = true
 				break
 		if not occupied and not is_commando(state, iid):
-			return "7.6c：城市沿海格需已有友军占或登陆单位是 Commando"
+			return "城市沿海格需友军占或 Commando"
 	return ""
 
 

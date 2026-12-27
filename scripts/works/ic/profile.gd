@@ -301,15 +301,15 @@ func phase_label(id: String) -> String:
 ## 7.4：一次空袭出击（含 x2 第二击的确认）没有收尾前，Ground Strikes 阶段不能结束。
 func phase_end_block(state) -> String:
 	if state.phase == state.Phase.AIR_WAR and airwar.stage != airwar.STAGE_DONE:
-		return "空战未完成：指派 → 空优 → 潜在损失检定 → 损失结算"
+		return "空战未完成"
 	if mode == "runup" and state.phase == state.Phase.MOVEMENT \
 			and (runup.open_hex != "" or runup.pending_roll):
-		return "6.0f：这一堆动完要先掷续掷骰"
+		return "6.0f：先掷续掷骰"
 	if state.phase == state.Phase.SPECIAL_MUNITIONS and munitions.stage != "done":
 		var cur: String = str(munitions.cur_side())
-		return "特种弹药阶段未完成：%s 还没收尾（释放 / 核化打击后点【完成本方】）" % side_name(cur)
+		return "特种弹药未收尾：%s 时段" % side_name(cur)
 	if state.phase == state.Phase.GROUND_STRIKES and airwar.strike_active():
-		return "空袭进行中：点盘面高亮目标格继续（x2 需先确认或放弃第二击）"
+		return "空袭进行中"
 	return ""
 
 

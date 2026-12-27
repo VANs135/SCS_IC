@@ -451,7 +451,7 @@ func _run_ui() -> void:
 	check("tab: follows the active side when the phase changes", app.airbox_side, gs.active_side)
 	await process_frame
 	check("ground: window stays visible", app.airbox_window.visible, true)
-	check_true("ground: info mentions 7.4", app.airbox_info.text.contains("7.4"))
+	check_true("ground: info shows strike prompt", app.airbox_info.text.contains("高亮敌格"))
 
 	# 天气兜底：Soup 只收全天候机；若这一局掷出 Soup 且 wp 没有全天候打击机，则把天气改回 Fair 再测
 	if str(mod.weather) == "Soup" and _find_striker_state(gs, mod) == "":

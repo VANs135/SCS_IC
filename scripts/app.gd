@@ -217,6 +217,10 @@ var toast_label: Label
 var toast_timer: Timer
 ## 专规掷骰/事件提示排队，前一条消失后再弹下一条。
 var _notice_queue: Array[String] = []
+## 批次49：左下角短暂「原因」信息框 —— 做不了的操作（规则拒绝 / 灰按钮被点）在这说为什么。
+var why_box: PanelContainer
+var why_label: Label
+var why_timer: Timer
 
 ## Board overlays the player can switch on/off from the tool bar.
 var show_zoc := false
@@ -551,6 +555,7 @@ func _ready() -> void:
 	_build_weather()
 	_build_tools()
 	_build_toast()
+	_build_why()
 	_build_dialog()
 	_build_result_card()
 	_build_rule_actions()
@@ -2027,12 +2032,12 @@ func _open_air_pick(side: String, hx: String) -> void:
 	var bd_left := int(state.air_breakdown_left(side)) if bd_rating > 0 else 0
 	var rating := int(state.profile.air_strike_rating(side)) if state.profile != null else 0
 	if hx == "":
-		air_pick_hint.text = "第 %d 回合 · 未拆分 %d 枚（%d 点）/ 已拆 %d 枚（%d 点）\n选中未拆分算子后确认拆分；每拆 1 枚 = 2 枚已拆，原算子消失（1.9b）" \
+		air_pick_hint.text = "第 %d 回合 · 未拆 %d 枚（%d 点）/ 已拆 %d 枚（%d 点）\n选未拆算子 → 确认拆分（1 拆 2）" \
 			% [state.turn, full, rating, bd_left, bd_rating]
-		air_pick_hint.text += "\n本回合最多拆 %d 枚" % _air_pick_split_cap if _air_pick_split_cap > 0 \
-			else "\n本回合没有可拆额度"
+		air_pick_hint.text += "\n最多拆 %d 枚" % _air_pick_split_cap if _air_pick_split_cap > 0 \
+			else "\n无拆分额度"
 	else:
-		air_pick_hint.text = "目标 %s · 未拆分 %d 枚（%d 点）/ 已拆 %d 枚（%d 点）\n先点名全部，再逐枚结算（1.9）；已拆只能单独打格" \
+		air_pick_hint.text = "目标 %s · 未拆 %d（%d 点）/ 已拆 %d（%d 点）\n逐枚点完再结算；已拆只能单独打格" \
 			% [hx, full, rating, bd_left, bd_rating]
 	var side_name := str(state.side_name(side))
 	var air_tex: Texture2D = air_markers.get(side, null)
@@ -4185,6 +4190,84 @@ func _toast(text_value: String) -> void:
 	toast_timer.start()
 
 
+## 批次49：左下角短暂「原因」信息框。做不了的操作（规则拒绝、点了灰按钮）在这里说一句为什么，
+## 几秒后自己消失，不挡盘面点击、不占焦点（顶部 toast 只留结果/中性提示）。
+func _build_why() -> void:
+	why_box = PanelContainer.new()
+	why_box.visible = false
+	why_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	why_box.z_index = 35
+	var s := _style(Color(0.11, 0.075, 0.065, 0.97), Color(1.0, 0.72, 0.36, 0.95), 6)
+	s.content_margin_left = 8
+	s.content_margin_right = 8
+	s.content_margin_top = 3
+	s.content_margin_bottom = 3
+	_neon_glow(s, 4)
+	why_box.add_theme_stylebox_override("panel", s)
+	add_child(why_box)
+	why_label = _label("", 9, Color(1.0, 0.89, 0.72))
+	why_box.add_child(why_label)
+	why_timer = Timer.new()
+	why_timer.one_shot = true
+	why_timer.wait_time = 2.6
+	why_timer.timeout.connect(func(): why_box.visible = false)
+	add_child(why_timer)
+
+
+func _why(text_value: String) -> void:
+	if why_box == null or text_value == "":
+		return
+	var msg := text_value
+	if msg.length() > 42:
+		msg = msg.substr(0, 41) + "…"
+	why_label.text = msg
+	why_box.visible = true
+	why_box.reset_size()
+	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
+	var bottom := 10.0
+	# 左下角还挂着胜算条（odds_pill）时往上让一让。
+	if odds_pill != null and odds_pill.visible:
+		bottom = 46.0
+	why_box.position = Vector2(10.0, maxf(42.0, vh - why_box.size.y - bottom))
+	why_timer.start()
+
+
+## 灰掉的按钮被点：Godot 的 disabled Button 不发 pressed，但照样收 gui_input —— 点了在左下角
+## 说明为什么不能按（按钮本身仍保持 disabled，不改变任何状态）。常驻按钮可反复改 meta 里原因。
+func _why_on_disabled(b: Button, reason: String) -> void:
+	if b == null:
+		return
+	b.set_meta("why", reason)
+	if not b.has_meta("why_hooked"):
+		b.set_meta("why_hooked", true)
+		b.gui_input.connect(_on_disabled_btn_input.bind(b))
+
+
+func _on_disabled_btn_input(event: InputEvent, b: Button) -> void:
+	if b == null or not b.disabled or not b.has_meta("why"):
+		return
+	var reason := str(b.get_meta("why"))
+	if reason == "":
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			_why(reason)
+			b.accept_event()
+	elif event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_why(reason)
+			b.accept_event()
+
+
+## 联机/PVE 非本席、非本方时段时的统一原因。
+func _not_operable_reason() -> String:
+	if _is_net():
+		return "现在不是本席操作时段"
+	return "现在不是本方操作时段"
+
+
 ## 盘面即时提示（专规掷骰/事件结果）：一条一条弹，别让后一条盖掉前一条。
 func _on_notice(text_value: String, title: String) -> void:
 	var line := text_value if title == "" else "%s：%s" % [title, text_value]
@@ -5662,10 +5745,10 @@ func _on_hex_clicked(hx: String) -> void:
 	# 1.6b 炮击反应窗：已宣布未结算时，行动方只能点“结算炮击”，插入方只能点空军栏插入。
 	if _is_net() and not _net_pending_barrage.is_empty() and not _air_mode:
 		if _net_pending_barrage_mine():
-			_toast("先结算已宣布的炮击")
+			_why("先结算已宣布的炮击")
 			return
 		if _net_interrupt.is_empty():
-			_toast("对方已宣布炮击 %s，等待结算；可点空军栏插入空袭（1.6b）"
+			_why("对方已宣布炮击 %s，等待结算（可点空军栏插入空袭）"
 				% str(_net_pending_barrage.get("target", "")))
 			return
 	# AI 半回合里盘面只归它动；玩家能插手的只有 1.6b 的空袭（走 _air_mode）。
@@ -5827,10 +5910,10 @@ func _on_hex_double_clicked(hx: String) -> void:
 		return
 	if _is_net() and not _net_pending_barrage.is_empty() and not _air_mode:
 		if _net_pending_barrage_mine():
-			_toast("先结算已宣布的炮击")
+			_why("先结算已宣布的炮击")
 			return
 		if _net_interrupt.is_empty():
-			_toast("对方已宣布炮击 %s，等待结算；可点空军栏插入空袭（1.6b）"
+			_why("对方已宣布炮击 %s，等待结算（可点空军栏插入空袭）"
 				% str(_net_pending_barrage.get("target", "")))
 			return
 	if _ai_running and not _air_mode:
@@ -6426,7 +6509,7 @@ func _select_barrage_target(hx: String) -> void:
 	# 1.6b：已宣布但尚未结算时，不能再改选别的目标格。
 	if _is_net() and not _net_pending_barrage.is_empty():
 		if _net_pending_barrage_mine():
-			_toast("先结算已宣布的炮击")
+			_why("先结算已宣布的炮击")
 		return
 	# 非行动方点敌格不能开炮击面板：炮击候选属于 active_side，本机只显示
 	# 自己可操作的那一侧；裁判也会拒绝，但界面不该先给出可点的假象。
@@ -6719,7 +6802,7 @@ func _on_action(action: String, _staff_checked := false) -> void:
 	if state == null:
 		return
 	if action == "end" and _resolution_pending():
-		_toast("请先完成当前结算")
+		_why("请先完成当前结算")
 		return
 	if action in ["end", "cancel"]:
 		_clear_victory_focus()
@@ -6736,22 +6819,22 @@ func _on_action(action: String, _staff_checked := false) -> void:
 			return
 		if _is_net() and not _net_pending_barrage.is_empty():
 			if _net_pending_barrage_mine():
-				_toast("先结算已宣布的炮击")
+				_why("先结算已宣布的炮击")
 			else:
-				_toast("对方已宣布炮击 %s，等待结算" % str(_net_pending_barrage.get("target", "")))
+				_why("对方已宣布炮击 %s，等待结算" % str(_net_pending_barrage.get("target", "")))
 			return
 		if state.setup_active:
 			_confirm_setup_side()
 		else:
 			if state.phase == GameState.Phase.REINFORCEMENT:
 				if _air_split_pending_side() != "":
-					_toast("先用空军按钮决定空袭拆分（1.9b）")
+					_why("先用空军按钮决定空袭拆分")
 					_refresh()
 					return
 				if state.profile != null \
 						and state.profile.has_method("replacement_need_choice") \
 						and bool(state.profile.replacement_need_choice(state, str(state.active_side))):
-					_toast("本回合还有补充兵没有用（1.11）")
+					_why("本回合还有补充兵没用")
 					_refresh()
 					return
 				if state.phase == GameState.Phase.REINFORCEMENT and _net_reinf_active() \
@@ -6768,7 +6851,7 @@ func _on_action(action: String, _staff_checked := false) -> void:
 			return
 		# 1.9b：拆分决定还没落，不能直接结束增援阶段；否则等于默认不拆。
 		if state.phase == GameState.Phase.REINFORCEMENT and _air_split_pending_side() != "":
-			_toast("先用空军按钮决定空袭拆分（1.9b）")
+			_why("先用空军按钮决定空袭拆分")
 			_refresh()
 			return
 		# 1.11：只要还有能用的补充兵，就不能跳过增援阶段。
@@ -6776,7 +6859,7 @@ func _on_action(action: String, _staff_checked := false) -> void:
 				and state.profile != null \
 				and state.profile.has_method("replacement_need_choice") \
 				and bool(state.profile.replacement_need_choice(state, str(state.active_side))):
-			_toast("本回合还有补充兵没有用（1.11）")
+			_why("本回合还有补充兵没用")
 			_refresh()
 			return
 		_end_mode()
@@ -9016,7 +9099,8 @@ func _refresh() -> void:
 	_update_preview_card()
 	_sync_end_button_state()
 	if state.notice != "":
-		_toast(state.notice)
+		# 批次49：规则拒绝/做不了的原因统一走左下角原因框。
+		_why(state.notice)
 		state.notice = ""
 	if _is_net():
 		_net_after_refresh()
@@ -11580,7 +11664,7 @@ func _net_consume_ic(view: Dictionary) -> void:
 			for c in lst:
 				if c is Dictionary and bool((c as Dictionary).get("failed", false)):
 					failed += 1
-			_toast("潜在损失检定：%d 架受检，%d 架进 Potential Loss 盒" % [lst.size(), failed])
+			_toast("潜损检定：%d 架受检，%d 架进盒" % [lst.size(), failed])
 		"air_losses":
 			var out: Array = (res as Dictionary).get("list", []) if res is Dictionary else []
 			var lines: Array = []
@@ -12040,9 +12124,9 @@ const AIRBOX_STRIKE := "strike"
 const AIRBOX_POTENTIAL := "potential"
 const AIRBOX_RECOVERY := "recovery"
 const AIRBOX_DESTROYED := "destroyed"
-const AIRBOX_BOXES := [[AIRBOX_AVAILABLE, "Available 可用"],
-	[AIRBOX_SUPERIORITY, "Air Superiority 空优"], [AIRBOX_STRIKE, "Strike 打击"],
-	[AIRBOX_POTENTIAL, "Potential Loss 潜在损失"], [AIRBOX_RECOVERY, "Recovery 恢复"]]
+const AIRBOX_BOXES := [[AIRBOX_AVAILABLE, "可用"],
+	[AIRBOX_SUPERIORITY, "空优"], [AIRBOX_STRIKE, "打击"],
+	[AIRBOX_POTENTIAL, "潜在损失"], [AIRBOX_RECOVERY, "恢复"]]
 
 var airbox_window: PanelContainer
 var airbox_title: Label
@@ -12401,23 +12485,23 @@ func _airbox_err(err: String) -> void:
 	var text := err
 	match err:
 		"not_assign_stage": text = "现在不是空指派阶段"
-		"side_locked": text = "本方已确认指派，不能再改"
-		"role_or_weather": text = "该机派不进这个盒：角色面不符，或浓雾（Soup）只收全天候（W）面"
-		"not_superiority_stage": text = "双方尚未都确认指派，还不能掷空优"
-		"air_war_not_done": text = "空战四步尚未走完，不能出击"
-		"strike_in_progress": text = "还有一次空袭未收尾"
-		"not_your_air_unit": text = "现在不是这一方的玩家回合"
-		"not_in_strike_box": text = "该机不在 Strike 盒"
-		"not_strike_role": text = "该机的当前面不是打击面"
-		"soup_no_fly": text = "浓雾天气（Soup）：非全天候机不能出击"
+		"side_locked": text = "本方已确认指派"
+		"role_or_weather": text = "派不进这个盒：角色面不符，或浓雾只收全天候机"
+		"not_superiority_stage": text = "双方都确认指派后才能掷空优"
+		"air_war_not_done": text = "空战未完成，不能出击"
+		"strike_in_progress": text = "还有空袭未收尾"
+		"not_your_air_unit": text = "现在不是这一方的回合"
+		"not_in_strike_box": text = "该机不在打击盒"
+		"not_strike_role": text = "该机当前面不是打击面"
+		"soup_no_fly": text = "浓雾：非全天候机不能出击"
 		"no_enemy_in_hex": text = "该格没有敌军"
-		"not_continue_target": text = "只能续击相邻的、本次未打过的敌格"
-		"await_second_strike": text = "先确认 x2 第二击（或放弃）"
-		"no_active_strike": text = "当前没有进行中的空袭"
-		"already_struck": text = "本次出击已经开火，只能继续打完或按 x2 流程收尾"
-		"no_second_strike": text = "当前不需要第二击确认"
-		"no_airstrike_value": text = "该格没有空袭成功值（如 Ocean），不可打击"
-	_toast(text)
+		"not_continue_target": text = "只能续击相邻的未打格"
+		"await_second_strike": text = "先确认或放弃第二击"
+		"no_active_strike": text = "当前没有空袭"
+		"already_struck": text = "已开火：续击或收尾"
+		"no_second_strike": text = "无需第二击确认"
+		"no_airstrike_value": text = "该格不可空袭（无空袭值）"
+	_why(text)
 	_refresh()
 
 
@@ -12536,7 +12620,7 @@ func _airbox_potential_check() -> void:
 	for c in checks:
 		if bool(c.get("failed", false)):
 			failed += 1
-	_toast("潜在损失检定：%d 架受检，%d 架进 Potential Loss 盒" % [checks.size(), failed])
+	_toast("潜损检定：%d 架受检，%d 架进盒" % [checks.size(), failed])
 	_refresh()
 
 
@@ -12553,9 +12637,9 @@ func _airbox_resolve_losses() -> void:
 		var iid := str(d.get("iid", ""))
 		match str(d.get("result", "")):
 			"destroyed": lines.append("%s：骰 %d → 消灭" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
-			"recovery_past_end": lines.append("%s：骰 %d → 恢复超出末日 → 消灭" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
-			"recovery": lines.append("%s：骰 %d → 恢复，第 %d 战争回合归队" % [_airbox_unit_name(iid), int(d.get("roll", 0)), int(d.get("return_turn", 0))])
-			_: lines.append("%s：骰 %d → 无事，回 Available" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
+			"recovery_past_end": lines.append("%s：骰 %d → 恢复超出末回合 → 消灭" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
+			"recovery": lines.append("%s：骰 %d → 恢复（第 %d 回合归队）" % [_airbox_unit_name(iid), int(d.get("roll", 0)), int(d.get("return_turn", 0))])
+			_: lines.append("%s：骰 %d → 无事，回可用" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
 	if not lines.is_empty():
 		_show_result_card("空损结算", lines, [], 3.6)
 	_refresh()
@@ -12578,10 +12662,10 @@ func _airbox_strike_start(iid: String) -> void:
 
 func _airbox_loss_text(loss: Dictionary) -> String:
 	match str(loss.get("result", "")):
-		"destroyed": return "进 Potential Loss 盒 → 消灭"
-		"recovery_past_end": return "进 Potential Loss 盒 → 恢复超出最后一回合，消灭"
-		"recovery": return "进 Potential Loss 盒 → 恢复，第 %d 战争回合归队" % int(loss.get("return_turn", 0))
-	return "进 Potential Loss 盒 → 无事，回 Available"
+		"destroyed": return "进潜在损失盒 → 消灭"
+		"recovery_past_end": return "进潜在损失盒 → 恢复超出末回合，消灭"
+		"recovery": return "进潜在损失盒 → 恢复（第 %d 回合归队）" % int(loss.get("return_turn", 0))
+	return "进潜在损失盒 → 无事，回可用"
 
 
 func _airbox_strike_second() -> void:
@@ -12649,7 +12733,7 @@ func _airbox_strike_click(hx: String) -> bool:
 	if mod.strike_targets(state).has(hx):
 		_airbox_strike_hex(hx)
 	else:
-		_toast("不是可打击的目标格：点高亮的敌格")
+		_why("点高亮的敌格")
 	return true
 
 
@@ -12745,8 +12829,8 @@ func _fill_airbox_window(mod) -> void:
 	for c in airbox_list.get_children():
 		airbox_list.remove_child(c)
 		c.queue_free()
-	var weather_cn := "浓雾 Soup" if str(mod.weather) == "Soup" else "晴朗 Fair"
-	airbox_title.text = "空战 · 第 %d 战争回合 · 天气 %s" % [int(mod.turn), weather_cn]
+	var weather_cn := "浓雾" if str(mod.weather) == "Soup" else "晴朗"
+	airbox_title.text = "空战 · 回合 %d · %s" % [int(mod.turn), weather_cn]
 	var sides: Array = _airbox_tab_sides(mod)
 	for side in sides:
 		var tab_text := state.side_name(str(side))
@@ -12765,16 +12849,16 @@ func _fill_airbox_window(mod) -> void:
 	if in_air_phase:
 		match stage:
 			"assign":
-				info = "7.3b 指派（双方同时，各自保密）：把飞机派进 Air Superiority 或 Strike 盒，然后【确认指派】。确认后本方名册封存，双方都确认才揭晓。"
+				info = "点「制空 / 打击」进盒 → 确认指派（双方保密）"
 			"superiority":
-				info = "7.3d 掷空优：2d6 + DRM %+d（Superiority 盒之差，北约掷）。" % int(mod.superiority_drm())
+				info = "掷空优：2d6 %+d" % int(mod.superiority_drm())
 			"losses":
-				info = "7.3e 潜在损失检定：各机掷 2d6，小于本方潜在损失值 → 进 Potential Loss 盒。空优：%s。" % str(mod.last_superiority.get("level", "?"))
+				info = "潜损检定 · 空优 %s" % str(mod.last_superiority.get("level", "?"))
 			"resolve":
-				info = "7.3e 损失结算：Potential Loss 盒内每机掷 1 骰（1-2 消灭 / 3 恢复 / 4-6 无事）。"
+				info = "损失结算：1–2 消灭 · 3 恢复 · 4–6 无事"
 			"done":
-				info = "空战完成。点【结束空战 →】进入 %s 的地面打击。" % state.side_name(act_side)
-		# 逐步按钮：指派 → 确认 → 掷空优 → 潜在损失检定 → 损失结算。
+				info = "空战完成 → 结束空战"
+		# 逐步按钮：指派 → 确认 → 掷空优 → 潜损检定 → 损失结算。
 		match stage:
 			"assign":
 				# 7.3b 秘密指派期名册只属本视角方（SOLO 确认即交接），轮到自己才画确认按钮。
@@ -12782,63 +12866,68 @@ func _fill_airbox_window(mod) -> void:
 					var locked := bool(mod.assigned.get(airbox_side, false))
 					var cb := _airbox_btn(("已确认指派" if locked else "确认%s指派" % state.side_name(airbox_side)), not locked)
 					cb.disabled = locked
+					_why_on_disabled(cb, "本方已确认指派")
 					cb.pressed.connect(_airbox_confirm.bind(airbox_side))
 					airbox_actions.add_child(cb)
 			"superiority":
-				var sb := _airbox_btn("掷空优 2d6", act_operable)
+				var sb := _airbox_btn("掷空优", act_operable)
 				sb.disabled = not act_operable
+				_why_on_disabled(sb, _not_operable_reason())
 				sb.pressed.connect(_airbox_resolve_superiority)
 				airbox_actions.add_child(sb)
 			"losses":
-				var pb := _airbox_btn("潜在损失检定", act_operable)
+				var pb := _airbox_btn("潜损检定", act_operable)
 				pb.disabled = not act_operable
+				_why_on_disabled(pb, _not_operable_reason())
 				pb.pressed.connect(_airbox_potential_check)
 				airbox_actions.add_child(pb)
 			"resolve":
 				var lb := _airbox_btn("损失结算", act_operable)
 				lb.disabled = not act_operable
+				_why_on_disabled(lb, _not_operable_reason())
 				lb.pressed.connect(_airbox_resolve_losses)
 				airbox_actions.add_child(lb)
 	else:
 		# Ground Strikes：点 Strike 盒的机 → 点盘面高亮敌格；可续击时选继续或结束。
 		if stage != "done":
-			info = "空战四步尚未走完，不能出击（先回空战阶段完成 7.3）。"
+			info = "空战未完成，不能出击"
 		elif not mod.strike_active():
-			info = "%s 玩家回合 · 7.4 地面打击：点 Strike 盒的飞机，再点盘面高亮敌格。出击后该机必回 Available。" % state.side_name(act_side)
+			info = "%s 回合 · 点「打击」盒飞机 → 点高亮敌格" % state.side_name(act_side)
 		else:
 			var st: Dictionary = mod.strike
 			var iid := str(st.get("iid", ""))
 			var cur := str(st.get("hex", ""))
 			if bool(st.get("await_second", false)):
-				info = "x2 第二击确认：%s 第一次出击已结束。第二击前重掷潜在损失（失败即进 Potential Loss 盒并结算，不能再打）。" % _airbox_unit_name(iid)
-				var qb := _airbox_btn("第二击（先重掷潜在损失）", act_operable)
+				info = "x2 第二击：先掷潜在损失"
+				var qb := _airbox_btn("第二击", act_operable)
 				qb.disabled = not act_operable
+				_why_on_disabled(qb, _not_operable_reason())
 				qb.pressed.connect(_airbox_strike_second)
 				airbox_actions.add_child(qb)
 				var ab := _airbox_btn("放弃第二击", act_operable)
 				ab.disabled = not act_operable
+				_why_on_disabled(ab, _not_operable_reason())
 				ab.pressed.connect(_airbox_strike_finish)
 				airbox_actions.add_child(ab)
 			else:
 				var nxt: Array = mod.strike_targets(state)
 				if cur == "":
-					info = "%s 第 %d 次出击：点盘面高亮的敌格（%d 个可选）。" % [_airbox_unit_name(iid), int(st.get("run", 1)), nxt.size()]
-					var xb := _airbox_btn("取消出击（未开火）", act_operable)
+					info = "%s 第 %d 次出击：点高亮敌格（%d）" % [_airbox_unit_name(iid), int(st.get("run", 1)), nxt.size()]
+					var xb := _airbox_btn("取消出击", act_operable)
 					xb.disabled = not act_operable
+					_why_on_disabled(xb, _not_operable_reason())
 					xb.pressed.connect(_airbox_strike_cancel)
 					airbox_actions.add_child(xb)
 				else:
 					# 7.4 第 3 步：本格命中后必须续击相邻的未打过敌格，没有「提前停」；
 					# 无可续格时规则层已自动收尾（airwar._end_run），不会停在这里。
-					info = "%s 第 %d 次出击：已打 %s（命中）。7.4 第 3 步必须续击相邻的未打过敌格（%d 个高亮），点其中一格。" % [
+					info = "%s 第 %d 次出击：已打 %s，续击相邻敌格（%d）" % [
 						_airbox_unit_name(iid), int(st.get("run", 1)), cur, nxt.size()]
 	airbox_info.text = info
 	# ---- 五盒名册（只画当前查看的一方）
 	# 7.3b 保密：已确认的一方在对方确认前只显示「封存」，不揭晓盒内分布。
 	if _airbox_sealed(airbox_side, mod):
-		airbox_info.text = info + "　%s 的指派人已封存。" % state.side_name(airbox_side)
-		airbox_list.add_child(_airbox_cell("指派已封存（7.3b 双方同时、各自保密）", Color(0.8, 0.87, 0.96), 9))
-		airbox_list.add_child(_airbox_cell("等另一方确认后一并揭晓双方的盒内分布。", Color(0.66, 0.75, 0.87), 8))
+		airbox_list.add_child(_airbox_cell("指派已封存，等对方确认", Color(0.8, 0.87, 0.96), 9))
 		return
 	var assign_stage: bool = in_air_phase and stage == "assign"
 	var own_strike: bool = state.phase == GameState.Phase.GROUND_STRIKES and stage == "done" \
@@ -12864,12 +12953,13 @@ func _fill_airbox_window(mod) -> void:
 						var ab := _airbox_btn(str(b[1]), ok, 40.0)
 						ab.disabled = not ok
 						if not ok:
-							ab.tooltip_text = "浓雾（Soup）只收全天候（W）面" if str(mod.weather) == "Soup" \
-								else "该机没有「%s」角色面" % str(b[1])
+							ab.tooltip_text = "浓雾只收全天候机" if str(mod.weather) == "Soup" \
+								else "该机没有「%s」面" % str(b[1])
+							_why_on_disabled(ab, ab.tooltip_text)
 						ab.pressed.connect(_airbox_assign.bind(iid, str(b[0])))
 						row.add_child(ab)
 			elif assign_stage and (box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE):
-				row.add_child(_airbox_cell("%s　（%s 面）" % [_airbox_unit_name(iid),
+				row.add_child(_airbox_cell("%s　%s面" % [_airbox_unit_name(iid),
 					_airbox_role_cn(str(mod.face_role(state, iid, str(mod.unit_face(iid)))))], Color(0.93, 0.96, 1.0)))
 				if not bool(mod.assigned.get(airbox_side, false)) and _ic_side_operable(airbox_side):
 					var ub := _airbox_btn("←", false, 28.0)
@@ -12883,7 +12973,7 @@ func _fill_airbox_window(mod) -> void:
 				sb2.pressed.connect(_airbox_strike_start.bind(iid))
 				row.add_child(sb2)
 			elif box_id == AIRBOX_RECOVERY:
-				row.add_child(_airbox_cell("%s　（第 %d 战争回合归队）" % [_airbox_unit_name(iid),
+				row.add_child(_airbox_cell("%s　（第 %d 回合归队）" % [_airbox_unit_name(iid),
 					int(mod._find(iid).get("return_turn", 0))], Color(0.8, 0.87, 0.96)))
 			else:
 				row.add_child(_airbox_cell(_airbox_unit_name(iid), Color(0.93, 0.96, 1.0)))
@@ -12898,7 +12988,7 @@ func _fill_airbox_window(mod) -> void:
 			names.append(_airbox_unit_name(diid))
 			dead_row.add_child(_list_counter_thumb(_airbox_unit_tex(diid, "front"), 22.0,
 				_airbox_unit_name(diid).substr(0, 4), Color(0.52, 0.30, 0.40, 1.0), true))
-		airbox_list.add_child(_airbox_cell("Destroyed 已消灭 · %d：%s" % [dead.size(), "、".join(names)],
+		airbox_list.add_child(_airbox_cell("已消灭 %d：%s" % [dead.size(), "、".join(names)],
 			Color(0.95, 0.47, 0.66), 9))
 
 
@@ -12991,14 +13081,14 @@ func _spec_err(err: String) -> void:
 	var text := err
 	match err:
 		"not_special_phase": text = "现在不是特种弹药阶段"
-		"not_your_slot": text = "现在不是这一方的特种弹药时段"
+		"not_your_slot": text = "现在不是这一方的时段"
 		"bad_kind": text = "未知弹药类型"
-		"already_released": text = "该类武器本局已经释放过（7.5a：释放永久有效）"
-		"not_released": text = "还没宣布释放该类武器（7.5a：先【释放】，再用【打击】）"
-		"no_marker": text = "Special Assets 盒中该类标记已用尽"
+		"already_released": text = "该类武器已释放过"
+		"not_released": text = "先【释放】再【打击】"
+		"no_marker": text = "该类标记已用尽"
 		"bad_hex": text = "不是地图格"
-		"entry_stripe": text = "东缘 Entry Area Stripe 格不可被特种弹药瞄准（7.5a；普通空袭不受此限）"
-	_toast(text)
+		"entry_stripe": text = "东缘入场带格不可瞄准"
+	_why(text)
 	_refresh()
 
 
@@ -13014,7 +13104,7 @@ func _spec_release(kind: String) -> void:
 	if not bool(r.get("ok", false)):
 		_spec_err(str(r.get("error", "")))
 		return
-	_toast("%s 宣布释放%s武器（7.5a：释放后永久可用）" % [state.side_name(str(r.get("side", ""))),
+	_toast("%s 宣布释放%s武器" % [state.side_name(str(r.get("side", ""))),
 		"核" if kind == "nuclear" else "化学"])
 	_refresh()
 
@@ -13028,7 +13118,7 @@ func _spec_aim(kind: String) -> void:
 	# 再点一次同一颗＝取消瞄准。
 	spec_aim_kind = "" if spec_aim_kind == kind else kind
 	if spec_aim_kind != "":
-		_toast("点地图上目标格执行%s（东缘 Entry Area Stripe 格不可瞄准）" % ("核打击" if kind == "nuclear" else "化武打击"))
+		_toast("点地图目标格：%s" % ("核打击" if kind == "nuclear" else "化武打击"))
 	_refresh()
 
 
@@ -13064,9 +13154,9 @@ func _spec_finish() -> void:
 		return
 	spec_aim_kind = ""
 	if bool(r.get("done", false)):
-		_toast("特种弹药阶段完成：点【结束阶段】继续")
+		_toast("本阶段完成 → 结束阶段")
 	else:
-		_toast("%s 时段收尾，轮到 %s" % [state.side_name(cur), state.side_name(str(r.get("next", "")))])
+		_toast("%s 收尾，轮到 %s" % [state.side_name(cur), state.side_name(str(r.get("next", "")))])
 	_refresh()
 
 
@@ -13097,7 +13187,7 @@ func _show_spec_result(r: Dictionary) -> void:
 	var hx := str(r.get("hex", ""))
 	if bool(r.get("repeat", false)):
 		_show_result_card("%s %s" % [kn, hx],
-			["同回合内同类型对同格的重复打击：无额外效果（仍消耗 1 枚标记）"], [], 2.4)
+			["同回合同格重复打击：无额外效果（仍耗 1 枚）"], [], 2.4)
 		return
 	var lines: Array = []
 	for e in r.get("results", []):
@@ -13110,11 +13200,11 @@ func _show_spec_result(r: Dictionary) -> void:
 		lines.append("%s：骰 %d → %s" % [str(e.get("name", "")), int(e.get("roll", 0)), tail])
 	if lines.is_empty():
 		lines.append("目标格内没有单位")
-	lines.append("剩余%s标记：%d 枚" % ["核" if kind == "nuclear" else "化学", int(r.get("left", 0))])
+	lines.append("剩余%s标记：%d" % ["核" if kind == "nuclear" else "化学", int(r.get("left", 0))])
 	if kind == "nuclear":
-		lines.append("已在 %s 放置 Nuke 标记：永久留场（7.5b）" % hx)
+		lines.append("%s 放 Nuke 标记（永久）" % hx)
 	else:
-		lines.append("已在 %s 放置 Chem 标记：本战争回合末移除（7.5d）" % hx)
+		lines.append("%s 放 Chem 标记（回合末移除）" % hx)
 	_show_result_card("%s %s" % [kn, hx], lines, [], 3.2)
 
 
@@ -13162,39 +13252,39 @@ func _fill_spec_window(mod) -> void:
 		spec_list.remove_child(c)
 		c.queue_free()
 	var cur := str(mod.cur_side())
-	spec_title.text = "特种弹药 · 第 %d 战争回合（7.5）" % int(mod.turn)
-	var order_cn: Array = []
-	for s in mod.order:
-		order_cn.append(state.side_name(str(s)))
-	var info := "顺序：%s（4.2 北约侵略方时北约先）。" % " → ".join(order_cn)
-	info += "\n当前时段：%s。" % state.side_name(cur)
-	info += "\n核/化必须先【释放】才能【打击】（7.5a，释放永久有效）；每枚标记 1 次打击；同回合同类型重复打同格无额外效果。"
-	info += "\n东缘 Entry Area Stripe 格不可瞄准；Chem 标记每战争回合结束移除，Nuke 永久。"
+	spec_title.text = "特种弹药 · 回合 %d" % int(mod.turn)
+	var info := "当前时段：%s" % state.side_name(cur)
 	if spec_aim_kind != "":
-		info += "\n▶ 瞄准中（%s）：点地图上目标格打击；再点按钮取消。" % ("核打击" if spec_aim_kind == "nuclear" else "化武打击")
+		info += " · 瞄准%s：点目标格" % ("核打击" if spec_aim_kind == "nuclear" else "化武打击")
 	spec_info.text = info
 	var side := cur
 	var operable := _ic_side_operable(cur)
+	var oper := "" if operable else _not_operable_reason()
 	var rel: Dictionary = mod.released[side]
 	var lf: Dictionary = mod.left[side]
 	var rn := _spec_btn("已释放核武" if bool(rel["nuclear"]) else "释放核武", operable and not bool(rel["nuclear"]))
 	rn.disabled = not operable or bool(rel["nuclear"])
+	_why_on_disabled(rn, oper if not operable else "核武已释放")
 	rn.pressed.connect(_spec_release.bind("nuclear"))
 	spec_actions.add_child(rn)
 	var rc := _spec_btn("已释放化武" if bool(rel["chemical"]) else "释放化武", operable and not bool(rel["chemical"]))
 	rc.disabled = not operable or bool(rel["chemical"])
+	_why_on_disabled(rc, oper if not operable else "化武已释放")
 	rc.pressed.connect(_spec_release.bind("chemical"))
 	spec_actions.add_child(rc)
-	var bn := _spec_btn("核打击…" if spec_aim_kind != "nuclear" else "核打击（瞄准中·点此取消）", operable and spec_aim_kind == "nuclear")
+	var bn := _spec_btn("取消核打击" if spec_aim_kind == "nuclear" else "核打击", operable and spec_aim_kind == "nuclear")
 	bn.disabled = not operable or not bool(rel["nuclear"]) or int(lf["nuclear"]) <= 0
+	_why_on_disabled(bn, oper if not operable else ("核标记已用完" if int(lf["nuclear"]) <= 0 else "先释放核武"))
 	bn.pressed.connect(_spec_aim.bind("nuclear"))
 	spec_actions.add_child(bn)
-	var bc := _spec_btn("化武打击…" if spec_aim_kind != "chemical" else "化武打击（瞄准中·点此取消）", operable and spec_aim_kind == "chemical")
+	var bc := _spec_btn("取消化武打击" if spec_aim_kind == "chemical" else "化武打击", operable and spec_aim_kind == "chemical")
 	bc.disabled = not operable or not bool(rel["chemical"]) or int(lf["chemical"]) <= 0
+	_why_on_disabled(bc, oper if not operable else ("化武标记已用完" if int(lf["chemical"]) <= 0 else "先释放化武"))
 	bc.pressed.connect(_spec_aim.bind("chemical"))
 	spec_actions.add_child(bc)
 	var fb := _spec_btn("完成%s时段" % state.side_name(side), operable)
 	fb.disabled = not operable
+	_why_on_disabled(fb, oper)
 	fb.pressed.connect(_spec_finish)
 	spec_actions.add_child(fb)
 	# ---- 库存 / 已放标记（批次43 窗口隔离：库存行只列当前时段方，不列对手库存）
@@ -13220,8 +13310,8 @@ func _fill_spec_window(mod) -> void:
 		nrow.add_theme_constant_override("separation", 3)
 		spec_list.add_child(nrow)
 		nrow.add_child(_list_counter_thumb(nuke_tex, 22.0, "核"))
-		nrow.add_child(_airbox_cell("Nuke 标记 %s · 由 %s 投放%s" % [str(hx), state.side_name(str(e.get("by", ""))),
-			"（8.3：该格算 WP 占领）" if bool(e.get("nato", false)) else "（8.3a：须有 WP 单位幸存才算 WP 占领）"],
+		nrow.add_child(_airbox_cell("Nuke 标记 %s · %s投放（%s）" % [str(hx), state.side_name(str(e.get("by", ""))),
+			"8.3 算华约占领" if bool(e.get("nato", false)) else "8.3a 须华约幸存"],
 			Color(1.0, 0.6, 0.78), 9))
 	var ckeys: Array = mod.chem.keys()
 	ckeys.sort()
@@ -13231,7 +13321,7 @@ func _fill_spec_window(mod) -> void:
 		crow.add_theme_constant_override("separation", 3)
 		spec_list.add_child(crow)
 		crow.add_child(_list_counter_thumb(chem_tex, 22.0, "化"))
-		crow.add_child(_airbox_cell("Chem 标记 %s · 由 %s 投放（回合末移除）" % [str(hx),
+		crow.add_child(_airbox_cell("Chem 标记 %s · %s投放（回合末移除）" % [str(hx),
 			state.side_name(str(ce.get("by", "")))], Color(0.52, 0.86, 1.0), 9))
 
 
@@ -13304,7 +13394,7 @@ func _build_land_window() -> void:
 
 
 func _land_err(err: String) -> void:
-	_toast(err if err != "" else "不能在这里登陆")
+	_why(err if err != "" else "不能在这里登陆")
 	_refresh()
 
 
@@ -13322,7 +13412,7 @@ func _land_pick(iid: String, kind: String) -> void:
 		land_pick_iid = iid
 		land_pick_kind = kind
 		var nm := state.unit_name(iid)
-		_toast("选中 %s（%s）：点地图高亮格落位" % [nm, "空降" if kind == "air" else "两栖登陆"])
+		_toast("已选 %s（%s）：点高亮格" % [nm, "空降" if kind == "air" else "两栖"])
 	_refresh()
 
 
@@ -13385,18 +13475,18 @@ func _fill_land_window(mod) -> void:
 	var side := str(state.active_side)
 	var pool: Array = mod.pool_for(side)
 	var operable := _ic_side_operable(side)
-	land_title.text = "登陆 · %s（7.6）" % state.side_name(side)
+	land_title.text = "登陆 · %s" % state.side_name(side)
 	var ctx: Dictionary = state.profile.landing_ctx()
-	var info := "本阶段可用 Special Assets Box 内单位登陆（7.6a）；EZOC 无效；落地后永久失去登陆能力（7.6d）。"
-	info += "\n天气 %s%s；空优档 %s。" % [str(ctx.get("weather", "Fair")),
-		"（浓雾 Soup：不得空降）" if str(ctx.get("weather", "Fair")) == "Soup" else "",
+	var wx := "浓雾" if str(ctx.get("weather", "Fair")) == "Soup" else "晴朗"
+	var info := "天气 %s%s · 空优 %s" % [wx,
+		"（不得空降）" if wx == "浓雾" else "",
 		state.profile.rules.air_sup_level(int(ctx.get("sup_idx", 0))).get("level", "?")]
 	if land_pick_iid != "":
-		info += "\n▶ 已选 %s（%s）：点地图高亮格落位；再点该单位取消。" % [state.unit_name(land_pick_iid),
-			"空降" if land_pick_kind == "air" else "两栖登陆"]
+		info += "\n▶ %s（%s）：点高亮格落位" % [state.unit_name(land_pick_iid),
+			"空降" if land_pick_kind == "air" else "两栖"]
 	land_info.text = info
 	if pool.is_empty():
-		land_list.add_child(_airbox_cell("盒内已无登陆单位（都上地图了）", Color(0.8, 0.87, 0.96), 9))
+		land_list.add_child(_airbox_cell("盒内无登陆单位", Color(0.8, 0.87, 0.96), 9))
 		return
 	for e in pool:
 		var iid := str(e.get("iid", ""))
@@ -13413,9 +13503,10 @@ func _fill_land_window(mod) -> void:
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(lbl)
 		for kind in kinds:
-			var b := _spec_btn("空降…" if kind == "air" else "两栖…",
+			var b := _spec_btn("空降" if kind == "air" else "两栖",
 				operable and land_pick_iid == iid and land_pick_kind == kind, 62.0)
 			b.disabled = not operable
+			_why_on_disabled(b, _not_operable_reason())
 			b.pressed.connect(_land_pick.bind(iid, kind))
 			row.add_child(b)
 
@@ -13577,11 +13668,11 @@ func _ic_opt_toggle_pomcus() -> void:
 	if _ic_net_op("opt_pomcus"):
 		return
 	if prof.has_method("pomcus_available") and not bool(prof.pomcus_available()):
-		_toast("9.1 不适用：本年代印面 9.1 清单没有 POMCUS 站点")
+		_why("本年代没有 POMCUS 站点")
 		return
 	prof.set_pomcus_enabled(not bool(prof.pomcus_enabled))
 	_ic_opt_sync_undo(prof)
-	_toast("9.1 历史 POMCUS：%s" % ("开" if bool(prof.pomcus_enabled) else "关"))
+	_toast("9.1 POMCUS：%s" % ("开" if bool(prof.pomcus_enabled) else "关"))
 	ic_opt_sig = ""
 	_refresh()
 
@@ -13597,7 +13688,7 @@ func _ic_opt_toggle_alt_setup() -> void:
 		return
 	var r: Dictionary = prof.set_alternate_setup(state, not bool(prof.alternate_setup_enabled))
 	if not bool(r.get("ok", false)):
-		_toast(str(r.get("error", "备选初设不可切换")))
+		_why(str(r.get("error", "现在不能切换")))
 		ic_opt_sig = ""
 		_refresh()
 		return
@@ -13614,7 +13705,7 @@ func _ic_opt_toggle_special(uid: String) -> void:
 		return
 	for it in prof.special_candidates():
 		if str(it.get("unitId", "")) == uid and bool(it.get("arrived", false)):
-			_toast("%s：这一批已到达，预设不再生效" % state.unit_name(uid))
+			_why("这一批已到达，预设不再生效")
 			return
 	var nxt := "box" if str(prof.special_choice_of(uid)) == "regular" else "regular"
 	if _ic_net_op("opt_special", {"uid": uid, "choice": nxt}):
@@ -13623,7 +13714,7 @@ func _ic_opt_toggle_special(uid: String) -> void:
 	prof.set_special_choice(uid, nxt)
 	_ic_opt_sync_undo(prof)
 	_toast("%s：%s" % [state.unit_name(uid),
-		"进 Special Assets Box" if nxt == "box" else "转普通增援（5.3b，失去登陆能力）"])
+		"进盒" if nxt == "box" else "转普通增援"])
 	ic_opt_sig = ""
 	_refresh()
 
@@ -13672,12 +13763,14 @@ func _fill_ic_opt_window(prof) -> void:
 	ic_opt_pomcus_btn.disabled = not avail or not pomcus_operable
 	if avail:
 		ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：%s" % [int(prof.era()), "开" if on else "关"]
-		ic_opt_pomcus_btn.tooltip_text = "可选规则 9.1：开 → US/CA 增援改在印面点名的 POMCUS 格入场"
+		ic_opt_pomcus_btn.tooltip_text = "开：US/CA 增援改在 POMCUS 点名格入场"
 		if not pomcus_operable:
-			ic_opt_pomcus_btn.tooltip_text += "\n联机仅北约席位可设定。"
+			ic_opt_pomcus_btn.tooltip_text += "\n联机仅北约席位可设定"
+		_why_on_disabled(ic_opt_pomcus_btn, _not_operable_reason() if not pomcus_operable else "")
 	else:
 		ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：不适用" % int(prof.era())
-		ic_opt_pomcus_btn.tooltip_text = "本年代印面 9.1 清单没有 POMCUS 站点 → 9.1 不适用，照 5.3b 入场"
+		ic_opt_pomcus_btn.tooltip_text = "本年代没有 POMCUS 站点"
+		_why_on_disabled(ic_opt_pomcus_btn, "本年代没有 POMCUS 站点")
 	_choice_button(ic_opt_pomcus_btn, on and pomcus_operable)
 	var alt_on := false
 	var alt_lock := false
@@ -13687,16 +13780,19 @@ func _fill_ic_opt_window(prof) -> void:
 		alt_lock = bool(prof.alternate_setup_locked(state))
 		ic_opt_alt_btn.disabled = alt_lock
 		ic_opt_alt_btn.text = "勘误 S3 备选初设：%s%s" % [
-			"开" if alt_on else "关", "（开局行动后锁定）" if alt_lock else ""]
+			"开" if alt_on else "关", "（锁定）" if alt_lock else ""]
 		ic_opt_alt_btn.tooltip_text = "%s\n%s" % [
 			str(prof.alternate_setup_note()), str(prof.alternate_setup_summary(state))]
+		_why_on_disabled(ic_opt_alt_btn, "开局行动后已锁定")
 		_choice_button(ic_opt_alt_btn, alt_on)
-	ic_opt_info.text = "9.1 默认关：开 → US/CA 增援按印面 9.1 点名 POMCUS 格入场，未列单位照 5.3b。\n" \
-		+ "2.3b：OOA 列 Special Assets 的候选逐枚二选一 —— 进盒（到达即入盒，当回合可登陆）" \
-		+ "或普通增援（回合末按 5.3b 进场，永久失去登陆能力）。" \
-		+ (("\n勘误 S3 备选初设（默认关）：开 → %s；与正式初设并存；%s。" % [
-			str(prof.alternate_setup_summary(state)),
-			"开局行动后不可再改" if alt_lock else "开局行动后锁定"]) if alt_vis else "")
+	var opt_lines: Array = []
+	if avail:
+		opt_lines.append("9.1 关＝照 5.3b")
+	opt_lines.append("2.3b 点按钮切换：进盒 / 普通增援")
+	if alt_vis:
+		opt_lines.append("勘误 S3：%s" % str(prof.alternate_setup_summary(state)))
+	ic_opt_info.text = "\n".join(opt_lines)
+	ic_opt_info.visible = not opt_lines.is_empty()
 	for c in ic_opt_list.get_children():
 		ic_opt_list.remove_child(c)
 		c.queue_free()
@@ -13716,13 +13812,14 @@ func _fill_ic_opt_window(prof) -> void:
 		var b := _airbox_btn("已到达" if arrived else ("进盒" if choice == "box" else "普通增援"),
 			(not arrived) and choice == "box", 74.0)
 		b.disabled = arrived
-		b.tooltip_text = "这一批的到达回合已经过了（到达时已按当时预设处理，不再切换）" if arrived \
-			else "点一下切换：进 Special Assets Box / 转普通增援（5.3b）"
+		b.tooltip_text = "已到达，不再切换" if arrived \
+			else "切换：进盒 / 普通增援"
+		_why_on_disabled(b, "这一批已到达，预设不再生效")
 		var uid := str(it.get("unitId", ""))
 		b.pressed.connect(func(): _ic_opt_toggle_special(uid))
 		row.add_child(b)
 	if ic_opt_list.get_child_count() == 0:
-		ic_opt_list.add_child(_airbox_cell("没有可设定的 2.3b 候选（OOA 未列 Special Assets，或候选属对手方）。",
+		ic_opt_list.add_child(_airbox_cell("没有可设定的 2.3b 候选",
 			Color(0.8, 0.87, 0.96), 9))
 
 
@@ -13830,7 +13927,7 @@ func _build_runup_window() -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 3)
 	box.add_child(bar)
-	runup_roll_btn = _spec_btn("掷续掷骰（6.0f）", true, 0.0)
+	runup_roll_btn = _spec_btn("掷续掷骰", true, 0.0)
 	runup_roll_btn.pressed.connect(_runup_roll)
 	bar.add_child(runup_roll_btn)
 	runup_end_btn = _spec_btn("宣布结束", false, 78.0)
@@ -13844,19 +13941,19 @@ func _runup_roll() -> void:
 	if not _ic_side_operable(str(state.active_side)):
 		return
 	if _marching:
-		_toast("单位还在移动：先让它停下（点该堆自身格），再掷续掷骰")
+		_why("先让单位停下，再掷续掷骰")
 		return
 	if _ic_net_op("runup_roll"):
 		return
 	var r: Dictionary = state.profile.runup_finish_stack(state)
 	if not bool(r.get("ok", false)):
 		# 批次43：这一堆还在移动（有单位没停下）/ 非移动阶段 → 规则层拒绝，这里只提示不改状态。
-		_toast(str(r.get("reason", "现在不能掷续掷骰")))
+		_why(str(r.get("reason", "现在不能掷续掷骰")))
 		_refresh()
 		return
 	var ended := bool(r.get("ended", false))
 	_toast("续掷骰 %d：%s" % [int(r.get("roll", 0)),
-		"移动阶段结束" if ended else "可再动任一堆或宣布结束"])
+		"移动阶段结束" if ended else "可再动一堆或结束"])
 	if ended:
 		# 6.0f：骰 1 → 本方的 Movement Phase 完成，直接过段（不再让玩家再点一次结束阶段）。
 		_on_action("end")
@@ -13875,7 +13972,7 @@ func _runup_end() -> void:
 		return
 	var r: Dictionary = state.profile.runup_declare_done(state)
 	if not bool(r.get("ok", false)):
-		_toast(str(r.get("reason", "现在不能结束")))
+		_why(str(r.get("reason", "现在不能结束")))
 		_refresh()
 		return
 	# 6.0f：宣布结束 → 本方移动阶段到此为止。
@@ -13893,9 +13990,9 @@ func _runup_assemble(hx: String) -> void:
 		return
 	var r: Dictionary = state.profile.runup_assemble(state, hx)
 	if bool(r.get("ok", false)):
-		_toast("%s：%d 个减损单位翻回满员（算作本堆移动，须掷续掷骰）" % [hx, (r.get("flipped", []) as Array).size()])
+		_toast("%s：%d 个减损翻回满员（须掷续掷骰）" % [hx, (r.get("flipped", []) as Array).size()])
 	else:
-		_toast(str(r.get("reason", "这一堆不能整备")))
+		_why(str(r.get("reason", "这一堆不能整备")))
 	_refresh()
 
 
@@ -13931,46 +14028,69 @@ func _fill_runup_window(mod) -> void:
 	var operable := _ic_side_operable(side)
 	var move_phase: bool = state.phase == GameState.Phase.MOVEMENT
 	var moving: Array = mod.unfinished_movers(state) if mod.has_method("unfinished_movers") else []
-	runup_title.text = "Run-Up · %s（6.0）" % state.side_name(side)
-	# 窄窗：紧张度/回合单独一行，移动与续掷骰另起一行，免得在“掷”字后断行。
-	var info := "紧张度档 %d/5；Run-Up 第 %d 回合。" % [
+	runup_title.text = "Run-Up · %s" % state.side_name(side)
+	var info := "紧张度 %d/5 · 回合 %d" % [
 		int(state.profile.tension), int(state.profile.runup_turn)]
-	info += "\n逐堆移动：每堆动完掷一次续掷骰（6.0e/f）。"
-	info += "\nRun-Up 期间没有 ZOC（6.0d），不能越过铁幕国界（6.0c）。"
-	if side == "nato" and state.profile.has_method("era") and state.profile.has_method("era_split") \
-			and int(state.profile.era()) > int(state.profile.era_split()):
-		info += "\n3.1f：北约在 Run-Up 期间不得越过任何国界（开战即解除）。"
-	if not bool(mod.has_curtain_data()):
-		info += "（边界数据未入库，暂不拦越界——待核）"
 	var st := "未开堆"
+	var move_hint := ""
 	if not move_phase:
-		st = "增援段：先在增援窗落完增援并【确认】，再进入移动段"
+		st = "先落完增援并确认"
 	elif bool(mod.pending_roll):
-		st = "整备 %s 完成，待掷续掷骰" % str(mod.open_hex)
+		st = "整备 %s → 掷续掷骰" % str(mod.open_hex)
 	elif str(mod.open_hex) != "" and not moving.is_empty():
-		st = "%s 这一堆还在移动（%d 个单位没停下）：先在盘面点该堆自身格让它停下，再掷续掷骰" % [
-			str(mod.open_hex), moving.size()]
+		st = "%s 还在移动（%d）" % [str(mod.open_hex), moving.size()]
+		move_hint = "这一堆还在移动，点该堆自身格让它停下"
 	elif str(mod.open_hex) != "":
-		st = "正在动 %s 这一堆（动完先掷续掷骰）" % str(mod.open_hex)
+		st = "正在动 %s" % str(mod.open_hex)
 	elif bool(mod.done):
 		st = "本阶段已结束"
-	info += "\n▶ %s" % st
+	info += "\n▶ " + st
 	if move_phase and str(mod.open_hex) != "":
-		info += "；已动单位 %d 个。" % int(mod.openings.size())
+		info += " · 已动 %d" % int(mod.openings.size())
 	runup_info.text = info
 	if runup_roll_btn != null:
 		# 6.0f：只在移动段、这一堆真动了且已停下（没有还在走的单位）时才给掷续掷骰。
 		var ready: bool = move_phase and not bool(mod.done) \
 			and (bool(mod.pending_roll) or (str(mod.open_hex) != "" and moving.is_empty() and not _marching))
 		runup_roll_btn.disabled = not (operable and ready)
+		var roll_why := ""
+		if not operable:
+			roll_why = _not_operable_reason()
+		elif not move_phase:
+			roll_why = "增援段不能掷骰"
+		elif bool(mod.done):
+			roll_why = "本阶段已结束"
+		elif _marching:
+			roll_why = "先结束当前移动"
+		elif str(mod.open_hex) == "":
+			roll_why = "还没动任何一堆"
+		elif not moving.is_empty():
+			roll_why = move_hint
+		_why_on_disabled(runup_roll_btn, roll_why)
 	if runup_end_btn != null:
 		# 6.0f：一堆动完还没掷续掷骰（或这堆还在动）时不能宣布结束。
 		runup_end_btn.disabled = not operable or not move_phase or bool(mod.done) \
 			or bool(mod.pending_roll) or str(mod.open_hex) != "" or not moving.is_empty() or _marching
+		var end_why := ""
+		if not operable:
+			end_why = _not_operable_reason()
+		elif not move_phase:
+			end_why = "增援段不能结束"
+		elif bool(mod.done):
+			end_why = "本阶段已结束"
+		elif bool(mod.pending_roll):
+			end_why = "先掷续掷骰"
+		elif not moving.is_empty():
+			end_why = "这一堆还在移动"
+		elif str(mod.open_hex) != "":
+			end_why = "先掷续掷骰"
+		elif _marching:
+			end_why = "先结束当前移动"
+		_why_on_disabled(runup_end_btn, end_why)
 	# 6.2a：本方还有减损单位的格（可整备），一格一行；与盘面高亮同一口径（_runup_assemble_hexes）。
 	var rows: Array = _runup_assemble_hexes(mod)
 	if rows.is_empty():
-		runup_list.add_child(_airbox_cell("本方没有减损单位可整备（6.2a）", Color(0.8, 0.87, 0.96), 9))
+		runup_list.add_child(_airbox_cell("无减损单位可整备", Color(0.8, 0.87, 0.96), 9))
 		return
 	for row in rows:
 		var hx := str(row["hex"])
@@ -13983,12 +14103,26 @@ func _fill_runup_window(mod) -> void:
 		hx_btn.tooltip_text = "点击定位到 %s" % hx
 		hx_btn.pressed.connect(_runup_link_open.bind(hx))
 		line.add_child(hx_btn)
-		var lbl := _airbox_cell("· %d 个减损" % int(row["n"]), Color(0.93, 0.96, 1.0), 9)
+		var lbl := _airbox_cell("%d 减损" % int(row["n"]), Color(0.93, 0.96, 1.0), 9)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(lbl)
-		var b := _spec_btn("整备…", operable and move_phase and (str(mod.open_hex) == hx or str(mod.open_hex) == ""), 62.0)
+		var b := _spec_btn("整备", operable and move_phase and (str(mod.open_hex) == hx or str(mod.open_hex) == ""), 62.0)
 		b.disabled = not operable or not move_phase or bool(mod.done) or bool(mod.pending_roll) \
 			or (str(mod.open_hex) != "" and str(mod.open_hex) != hx) or _marching
+		var asm_why := ""
+		if not operable:
+			asm_why = _not_operable_reason()
+		elif not move_phase:
+			asm_why = "增援段不能整备"
+		elif bool(mod.done):
+			asm_why = "本阶段已结束"
+		elif bool(mod.pending_roll):
+			asm_why = "先掷续掷骰"
+		elif _marching:
+			asm_why = "先结束当前移动"
+		elif str(mod.open_hex) != "" and str(mod.open_hex) != hx:
+			asm_why = "先动完 %s" % str(mod.open_hex)
+		_why_on_disabled(b, asm_why)
 		b.pressed.connect(_runup_assemble.bind(hx))
 		line.add_child(b)
 

@@ -207,14 +207,14 @@ func finish_stack(state) -> Dictionary:
 		return {"ok": false, "reason": "本阶段已结束"}
 	if state != null and state.profile != null and str(state.profile.get("mode")) == "runup" \
 			and state.phase != state.Phase.MOVEMENT:
-		return {"ok": false, "reason": "只有移动阶段才能掷续掷骰（增援段先落完增援再移动）"}
+		return {"ok": false, "reason": "只有移动阶段才能掷续掷骰"}
 	if open_hex == "" and not pending_roll:
 		return {"ok": false, "reason": "还没有动过的堆"}
 	# 6.0e/f：这一堆还有单位在走（没点停下）→ 不许掷续掷骰，先停下（结束移动）。
 	if not pending_roll:
 		var moving: Array = unfinished_movers(state)
 		if not moving.is_empty():
-			return {"ok": false, "reason": "这一堆还在移动（%d 个单位没停下）：先在盘面点该堆自身格让它停下（结束移动），再掷续掷骰" % moving.size()}
+			return {"ok": false, "reason": "这一堆还在移动（%d 个没停下）：点该堆自身格让它停下" % moving.size()}
 	var side := str(state.active_side)
 	var roll: int = int(state.roll_d6())
 	var ends := ends_on(side)
@@ -260,7 +260,7 @@ func assemble(state, hx: String) -> Dictionary:
 	if pending_roll:
 		return {"ok": false, "reason": "先掷续掷骰"}
 	if open_hex != "" and open_hex != hx:
-		return {"ok": false, "reason": "本阶段正在动 %s 这一堆" % open_hex}
+		return {"ok": false, "reason": "正在动 %s 这一堆" % open_hex}
 	var side := str(state.active_side)
 	var flipped: Array = []
 	for uid in state.hex_units(hx):
@@ -271,7 +271,7 @@ func assemble(state, hx: String) -> Dictionary:
 			continue
 		flipped.append(u)
 	if flipped.is_empty():
-		return {"ok": false, "reason": "该堆没有减损单位可翻回满员"}
+		return {"ok": false, "reason": "该堆没有减损单位"}
 	state.push_undo("Run-Up 整备 %s" % hx)
 	if open_hex == "":
 		open_stack(state, hx)  # 6.0e：被选中整备的这一格就是被选中的那一堆

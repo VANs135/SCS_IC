@@ -347,3 +347,30 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   `scripts/net/match_session.gd`、`scripts/works/ic/{profile,landings}.gd`、`data/manual/operations.json`、
   `data/works/ic/{profile,tracks}.json`、`tests/test_ic_board_markers.gd`、`tests/test_ic_{weather_ui,notice}.gd`、
   `docs/IC接入交接.md`、本台账。未 push。
+
+
+## 16. 四作式精简 UI 文案 + 左下角原因信息框（批次 49）
+
+- 来源：用户「遵照原 SCS 四作的 UI 精简方案来精简 SCS_IC 的 UI 中文字，不可行的情况在屏幕左下角用信息框短暂显示原因」。
+- **左下角原因框**（`scripts/app.gd`）：
+  - `_build_why()`（`_ready` 里 `_build_toast()` 之后调用）：`why_box`（PanelContainer，`visible=false`、`mouse_filter=IGNORE`、`z_index=35`、暖橙描边 + `_neon_glow`、内边距 8/3）+ `why_label`（9pt）+ `why_timer`（单发 2.6s，超时隐藏）。四作与本作原顶部 toast 未动，仍只走 `_toast()`。
+  - `_why(text)`：空串忽略；超过 42 字截断为 41 + 「…」；`position = Vector2(10, max(42, 视口高 - 框高 - bottom))`，`bottom=10`，`odds_pill.visible` 时让位 `bottom=46`；每次调用重启 2.6s 计时。
+  - `_why_on_disabled(btn, reason)`：把原因写进 `btn` 的 meta `why`，首次挂 `gui_input.connect(_on_disabled_btn_input.bind(btn))`（不重复挂，常驻按钮每次刷新可改原因）。**按钮仍保持 `disabled`**（所有既有 `.disabled` 断言语义不变）；`_on_disabled_btn_input()` 只在 `btn.disabled` 且原因非空时，左键 `pressed` 或 `ScreenTouch.pressed` 弹框并 `accept_event()`。
+  - `_not_operable_reason()`：联机「现在不是本席操作时段」，否则「现在不是本方操作时段」。
+- **规则拒绝统一出口**：
+  - `_refresh()` 中 `state.notice != ""` 由 `_toast` 改为 `_why` 并清空 `state.notice`（规则层拒绝/做不了的原因都从这走）。
+  - `_airbox_err` / `_spec_err` 改走 `_why` 并缩短 17 + 8 条文案；`_on_action("end")` 的结束阶段阻断（请先完成当前结算 / 先结算已宣布的炮击 / 先用空军按钮决定空袭拆分 / 本回合还有补充兵没用 / 等待对方炮击结算）改走 `_why`；`_ic_opt_*` 的不可用 / 已锁定 / 已到达改走 `_why`；`_runup_roll` / `_runup_end` / `_runup_assemble` 的规则层 `reason` 改走 `_why`。
+  - `scripts/works/ic/profile.gd` `phase_end_block()` 缩为：「空战未完成」「6.0f：先掷续掷骰」「特种弹药未收尾：%s 时段」「空袭进行中」。
+  - `scripts/works/ic/landings.gd` 拒绝原因缩短（保留测试关键词：Airborne / Marine / Commando / Major City / Mountain / Soup / 永久失去登陆能力 / 已经在地图上 / 敌军 / 沿海 / 空优 / 堆叠 / 3 格内 / 3.1g）；`scripts/works/ic/runup.gd`、`scripts/works/ic/profile.gd` 同样缩短。
+  - `scripts/net/match_session.gd` `_ic_reject()` 22 条错误码文案与客户端 `_airbox_err` / `_spec_err` 同步为同一份短句；7.6d key 同步为「7.6d：已经在地图上，永久失去登陆能力」。
+- **IC 五窗 + 日志精简**：
+  - 空战窗：标题「空战 · 回合 %d · 晴朗/浓雾」；info 仅留当前步骤一句（指派 / 掷空优 / 潜损检定 / 损失结算 / 完成 / 地面打击目标提示）；按钮「掷空优」「潜损检定」「损失结算」「第二击」「放弃第二击」「取消出击」，全部 disabled 均挂 `_why_on_disabled` 原因；五盒标签「可用 / 空优 / 打击 / 潜在损失 / 恢复」；封存态只 1 行「指派已封存，等对方确认」；潜损 toast 与空损结算行去掉英文 "Potential Loss 盒" 与「战争」二字。
+  - 特种弹药窗：标题「特种弹药 · 回合 %d」；info 只「当前时段：%s」（瞄准中加「· 瞄准核打击/化武打击：点目标格」）；释放 / 打击 / 完成按钮及禁用原因；结果卡「同回合同格重复打击：无额外效果（仍耗 1 枚）」「%s 放 Nuke 标记（永久）/ Chem 标记（回合末移除）」「剩余%s标记：%d」；列表行文案保留 `Nuke 标记 ` / `Chem 标记 ` 前缀（测试依赖）。
+  - 登陆窗：标题「登陆 · %s」；info「天气 %s%s · 空优 %s」（浓雾加「（不得空降）」）；行按钮「空降」「两栖」，disabled 挂 `_not_operable_reason`。
+  - 作品选项窗：标题保留原精确文案（测试断言）；备选初设按钮「勘误 S3 备选初设：%s（锁定）」；info 改行数组「9.1 关＝照 5.3b」「2.3b 点按钮切换：进盒 / 普通增援」「勘误 S3：%s」；空表「没有可设定的 2.3b 候选」；pomcus 不可用「本年代没有 POMCUS 站点」、alt 锁定「开局行动后已锁定」。
+  - Run-Up 窗：标题「Run-Up · %s」；info 两行「紧张度 %d/5 · 回合 %d」+「▶ 状态一句」；删去 6.0d/e/f、3.1f 等长说明；按钮「掷续掷骰」「整备」；每行原因「增援段不能掷骰/结束/整备」「先掷续掷骰」「这一堆还在移动（%d）…」等；格号按钮文本与 tooltip 保留（测试依赖「定位」）。
+  - 1.9b 空袭拆分 hint 缩短为两行操作提示；`_airbox_loss_text` 「进潜在损失盒 → …」。
+- **测试**：新建 `tests/test_ic_why_box.gd` 45 项——原因框初态/2.6s 单发/鼠标穿透/z_index、`_why` 位置 x=10 与贴底、odds_pill 可见上移、>42 字截断、空串忽略、timeout 隐藏、`_why_on_disabled` meta 与只挂一次信号、左键/触摸弹原因/右键与可用按钮不弹、改原因生效、`gui_input` 信号通路、**真实 Viewport 本地坐标 `push_input` 打到 disabled 按钮仍弹原因**（并确认按钮保持 disabled）、`_airbox_err` / `_spec_err` 走 why 框且不覆盖顶部 toast、`_refresh` 把 `state.notice` 路由到 why 框并清空、单机 `_not_operable_reason`。适配 `tests/test_ic_airwar_ui.gd:454`：`airbox_info` 改断言 `contains("高亮敌格")`（原文已去掉「7.4」）。
+- **验证**：定向 `test_ic_airwar_ui` 159/0、`test_ic_options_ui` 75/0、`test_ic_runup_ui` 60/0、`test_ic_runup` 256/0、`test_ic_landings` 108/0、`test_ic_notice` 69/0、`test_ic_weather_ui` 33/0、`test_ic_window_counter_art` 34/0、`test_ic_special_munitions` 308/0、`test_ic_why_box` 45/0；全量无 AI `_工作文件/run_all_no_ai.ps1`：`TOTAL PASS=3368 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 `--quit-after 60` exit 0。
+- **截图探针** `_工作文件/shot49_probe.gd` → `shot49_1_airbox_assign.png`（空战窗新标题/单行 info/短按钮）、`shot49_2_why_airbox.png`（左下角原因框「浓雾：非全天候机不能出击」）、`shot49_3_spec.png`（特种弹药窗 5 按钮 + 库存图）、`shot49_4_why_spec.png`（「先【释放】再【打击】」）、`shot49_5_land.png`（登陆窗）；已目视确认。
+- **提交范围**：`scripts/app.gd`、`scripts/net/match_session.gd`、`scripts/works/ic/{profile,landings,runup}.gd`、`tests/test_ic_why_box.gd`、`tests/test_ic_airwar_ui.gd`、`docs/IC接入交接.md`、本台账。未 push。

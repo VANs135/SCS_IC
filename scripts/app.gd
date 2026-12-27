@@ -74,6 +74,8 @@ var _net_decision_dirty := false
 var _net_last_welcome := 0
 var _net_last_combat_sig := ""
 var _net_last_engineer_sig := ""
+var _net_air_sealed: Dictionary = {}
+var _net_last_ic_sig := ""
 var _net_status_label: Label
 var _net_status_last := ""
 var _net_decision_panel: PanelContainer
@@ -11243,6 +11245,8 @@ func _net_reset_view_cache() -> void:
 	_net_last_welcome = -1
 	_net_last_combat_sig = ""
 	_net_last_engineer_sig = ""
+	_net_air_sealed = {}
+	_net_last_ic_sig = ""
 	_net_move_pending = {}
 	_net_pending_finish_ids = []
 	_net_interrupt = {}
@@ -11351,6 +11355,7 @@ func _net_poll() -> void:
 		if not old_pending.is_empty() and _net_pending_barrage.is_empty():
 			_clear_barrage_panel_state()
 		_net_consume_engineer(c.view)
+		_net_consume_ic(c.view)
 		_refresh()
 		_net_refresh_status()
 		_net_show_combat(c.view)
@@ -11394,6 +11399,7 @@ func _net_apply_view(view: Dictionary) -> void:
 	ViewMirror.apply(state, view)
 	_net_sync_ai_view(view, false)
 	_net_consume_engineer(view)
+	_net_consume_ic(view)
 	_net_interrupt = (view.get("interrupt", {}) as Dictionary).duplicate(true)
 	if _net_interrupt_requested != "" and not _net_interrupt.is_empty() \
 			and str(_net_interrupt.get("side", "")) == _net_interrupt_requested:
@@ -11453,6 +11459,116 @@ func _net_consume_engineer(view: Dictionary) -> void:
 			_toast("渡口已建 → %s" % hx)
 	elif kind == "canal_bridge":
 		_toast("已开始架桥 → %s" % hx)
+
+
+## IC 专规动作回执：裁判在视图 lastIc 里带上最近一笔动作的结果，
+## 本席（发令方）弹与单机同口径的 toast / 结果卡。同时更新空战封存标记。
+func _net_consume_ic(view: Dictionary) -> void:
+	var sealed = view.get("icAirSealed", {})
+	_net_air_sealed = (sealed as Dictionary).duplicate(true) if sealed is Dictionary else {}
+	var raw = view.get("lastIc", {})
+	if not (raw is Dictionary) or (raw as Dictionary).is_empty():
+		return
+	var ic: Dictionary = raw
+	var sig := "%d|%s|%s" % [int(ic.get("seq", -1)), str(ic.get("side", "")), str(ic.get("op", ""))]
+	if sig == _net_last_ic_sig:
+		return
+	_net_last_ic_sig = sig
+	var actor := str(ic.get("side", ""))
+	if local_side != "" and actor != local_side:
+		return
+	var op := str(ic.get("op", ""))
+	var res = ic.get("result", {})
+	var payload: Dictionary = ic.get("payload", {}) if ic.get("payload") is Dictionary else {}
+	match op:
+		"air_confirm":
+			var all_done := res is Dictionary and bool((res as Dictionary).get("all_done", false))
+			_toast("%s 已确认指派%s" % [state.side_name(actor), "" if all_done else "（等待对方）"])
+		"air_superiority":
+			var d: Dictionary = (res as Dictionary).get("detail", {}) if res is Dictionary else {}
+			_toast("空优：2d6 %d %+d → %d → %s" % [int(d.get("roll", 0)), int(d.get("drm", 0)),
+				int(d.get("modified", 0)), str(d.get("level", ""))])
+		"air_potential":
+			var lst: Array = (res as Dictionary).get("list", []) if res is Dictionary else []
+			var failed := 0
+			for c in lst:
+				if c is Dictionary and bool((c as Dictionary).get("failed", false)):
+					failed += 1
+			_toast("潜在损失检定：%d 架受检，%d 架进 Potential Loss 盒" % [lst.size(), failed])
+		"air_losses":
+			var out: Array = (res as Dictionary).get("list", []) if res is Dictionary else []
+			var lines: Array = []
+			for raw_d in out:
+				if not (raw_d is Dictionary):
+					continue
+				var d2: Dictionary = raw_d
+				var iid := str(d2.get("iid", ""))
+				match str(d2.get("result", "")):
+					"destroyed": lines.append("%s：骰 %d → 消灭" % [_airbox_unit_name(iid), int(d2.get("roll", 0))])
+					"recovery_past_end": lines.append("%s：骰 %d → 恢复超出末日 → 消灭" % [_airbox_unit_name(iid), int(d2.get("roll", 0))])
+					"recovery": lines.append("%s：骰 %d → 恢复，第 %d 战争回合归队" % [_airbox_unit_name(iid), int(d2.get("roll", 0)), int(d2.get("return_turn", 0))])
+					_: lines.append("%s：骰 %d → 无事，回 Available" % [_airbox_unit_name(iid), int(d2.get("roll", 0))])
+			if not lines.is_empty():
+				_show_result_card("空损结算", lines, [], 3.6)
+		"air_strike_start":
+			_toast("%s 出击：点盘面高亮的敌格" % _airbox_unit_name(str(payload.get("iid", ""))))
+		"air_strike_second":
+			if res is Dictionary:
+				if bool((res as Dictionary).get("passed", false)):
+					_toast("第二击检定通过（2d6=%d ≥ %d）：点高亮敌格打第二次" % [int((res as Dictionary).get("roll", 0)), int((res as Dictionary).get("value", 0))])
+				else:
+					var iid2 := str(ic.get("iid", ""))
+					var lines2: Array = [
+						"%s：2d6 %d < %d → 第二击作废" % [_airbox_unit_name(iid2), int((res as Dictionary).get("roll", 0)), int((res as Dictionary).get("value", 0))],
+						_airbox_loss_text((res as Dictionary).get("loss", {})),
+					]
+					_show_result_card("潜损失败 · 第二击作废", lines2, (res as Dictionary).get("dice", []), 3.6)
+		"air_strike_hex":
+			if res is Dictionary:
+				var hx := str(payload.get("hex", ""))
+				var lines3: Array = []
+				for e in (res as Dictionary).get("results", []):
+					if not (e is Dictionary):
+						continue
+					lines3.append("%s：骰 %d，需 %d → %s" % [str(e.get("name", "")), int(e.get("roll", 0)),
+						int(e.get("need", 0)), "命中（一步损失）" if bool(e.get("success", false)) else "未命中"])
+				var tail := "可续击相邻敌格" if bool((res as Dictionary).get("can_continue", false)) else (
+					"待确认 x2 第二击" if bool((res as Dictionary).get("await_second", false)) else "本次出击结束")
+				_show_result_card("空袭 %s · 需 %d" % [hx, int((res as Dictionary).get("need", 0))], lines3, [], 3.6)
+				_toast(tail)
+		"spec_release":
+			_toast("%s 宣布释放%s武器（7.5a：释放后永久可用）" % [state.side_name(actor),
+				"核" if str(payload.get("kind", "")) == "nuclear" else "化学"])
+		"spec_finish":
+			if res is Dictionary:
+				if bool((res as Dictionary).get("done", false)):
+					_toast("特种弹药阶段完成：点【结束阶段】继续")
+				else:
+					_toast("%s 时段收尾，轮到 %s" % [state.side_name(actor),
+						state.side_name(str((res as Dictionary).get("next", "")))])
+		"spec_strike":
+			if res is Dictionary:
+				spec_aim_kind = ""
+				_show_spec_result(res)
+		"landing_do":
+			_toast("%s 于 %s %s完成" % [str((res as Dictionary).get("name", payload.get("iid", ""))) if res is Dictionary else str(payload.get("iid", "")),
+				str(payload.get("hex", "")), "空降" if str(payload.get("kind", "")) == "air" else "两栖登陆"])
+		"runup_roll":
+			if res is Dictionary:
+				_toast("续掷骰 %d：%s" % [int((res as Dictionary).get("roll", 0)),
+					"移动阶段结束" if bool((res as Dictionary).get("ended", false)) else "可再动任一堆或宣布结束"])
+		"runup_assemble":
+			var flipped: int = ((res as Dictionary).get("flipped", []) as Array).size() if res is Dictionary and (res as Dictionary).get("flipped") is Array else 0
+			_toast("%s：%d 个减损单位翻回满员（算作本堆移动，须掷续掷骰）" % [str(payload.get("hex", "")), flipped])
+		"opt_pomcus":
+			_toast("9.1 历史 POMCUS：%s" % ("开" if res is Dictionary and bool((res as Dictionary).get("enabled", false)) else "关"))
+		"opt_alt":
+			_toast("勘误 S3 备选初设：%s" % ("开" if bool(state.profile.alternate_setup_enabled) else "关"))
+		"opt_special":
+			var uid := str(payload.get("uid", ""))
+			var nxt := str((res as Dictionary).get("choice", "")) if res is Dictionary else ""
+			_toast("%s：%s" % [state.unit_name(uid),
+				"进 Special Assets Box" if nxt == "box" else "转普通增援（5.3b，失去登陆能力）"])
 
 
 func _net_submit(kind: String, payload: Dictionary) -> bool:
@@ -12109,7 +12225,18 @@ func _airbox_show_side(side: String) -> void:
 	_refresh()
 
 
+func _ic_net_op(op: String, fields: Dictionary = {}) -> bool:
+	if not _is_net():
+		return false
+	var payload := fields.duplicate(true)
+	payload["op"] = op
+	_net_submit("ic_action", payload)
+	return true
+
+
 func _airbox_assign(iid: String, box: String) -> void:
+	if _ic_net_op("air_assign", {"iid": iid, "box": box}):
+		return
 	var r: Dictionary = state.profile.air_assign(state, iid, box)
 	if not bool(r.get("ok", false)):
 		_airbox_err(str(r.get("error", "")))
@@ -12118,6 +12245,8 @@ func _airbox_assign(iid: String, box: String) -> void:
 
 
 func _airbox_confirm(side: String) -> void:
+	if _ic_net_op("air_confirm"):
+		return
 	if not state.profile.has_method("air_confirm"):
 		return
 	var r: Dictionary = state.profile.air_confirm(side)
@@ -12129,6 +12258,8 @@ func _airbox_confirm(side: String) -> void:
 
 
 func _airbox_resolve_superiority() -> void:
+	if _ic_net_op("air_superiority"):
+		return
 	if not state.profile.has_method("air_resolve_superiority"):
 		return
 	var r: Dictionary = state.profile.air_resolve_superiority(state)
@@ -12142,6 +12273,8 @@ func _airbox_resolve_superiority() -> void:
 
 
 func _airbox_potential_check() -> void:
+	if _ic_net_op("air_potential"):
+		return
 	if not state.profile.has_method("air_potential_loss_check"):
 		return
 	var checks: Array = state.profile.air_potential_loss_check(state)
@@ -12154,6 +12287,8 @@ func _airbox_potential_check() -> void:
 
 
 func _airbox_resolve_losses() -> void:
+	if _ic_net_op("air_losses"):
+		return
 	if not state.profile.has_method("air_resolve_losses"):
 		return
 	var out: Array = state.profile.air_resolve_losses(state)
@@ -12171,6 +12306,8 @@ func _airbox_resolve_losses() -> void:
 
 
 func _airbox_strike_start(iid: String) -> void:
+	if _ic_net_op("air_strike_start", {"iid": iid}):
+		return
 	if not state.profile.has_method("air_strike_start"):
 		return
 	var r: Dictionary = state.profile.air_strike_start(state, iid)
@@ -12190,6 +12327,8 @@ func _airbox_loss_text(loss: Dictionary) -> String:
 
 
 func _airbox_strike_second() -> void:
+	if _ic_net_op("air_strike_second"):
+		return
 	if not state.profile.has_method("air_strike_second"):
 		return
 	var mod = _airbox_mod()
@@ -12211,6 +12350,8 @@ func _airbox_strike_second() -> void:
 
 
 func _airbox_strike_finish() -> void:
+	if _ic_net_op("air_strike_finish"):
+		return
 	if not state.profile.has_method("air_strike_finish"):
 		return
 	var r: Dictionary = state.profile.air_strike_finish(state)
@@ -12221,6 +12362,8 @@ func _airbox_strike_finish() -> void:
 
 
 func _airbox_strike_cancel() -> void:
+	if _ic_net_op("air_strike_cancel"):
+		return
 	if not state.profile.has_method("air_strike_cancel"):
 		return
 	var r: Dictionary = state.profile.air_strike_cancel(state)
@@ -12245,6 +12388,8 @@ func _airbox_strike_click(hx: String) -> bool:
 
 
 func _airbox_strike_hex(hx: String) -> void:
+	if _ic_net_op("air_strike_hex", {"hex": hx}):
+		return
 	if not state.profile.has_method("air_strike_hex"):
 		return
 	var r: Dictionary = state.profile.air_strike_hex(state, hx)
@@ -12278,7 +12423,9 @@ func _refresh_airbox_window() -> void:
 	var ctx := "%s|%s" % [state.phase_key(), str(state.active_side)]
 	if ctx != airbox_ctx:
 		airbox_ctx = ctx
-		if sides.has(str(state.active_side)):
+		if _is_net() and local_side != "" and sides.has(local_side):
+			airbox_side = local_side
+		elif sides.has(str(state.active_side)):
 			airbox_side = str(state.active_side)
 	if not sides.has(airbox_side):
 		airbox_side = str(state.active_side) if sides.has(str(state.active_side)) else (
@@ -12299,6 +12446,9 @@ func _refresh_airbox_window() -> void:
 ## 7.3b 保密：某一方已确认、另一方还没确认时，这一方的盒内分布不揭晓。
 ## 由空战模块的 `secret_assignment()` 能力钩子开启（IC 7.3b；其他作品不设即不封存）。
 func _airbox_sealed(side: String, mod) -> bool:
+	# 联机：封存由裁判按席位隐私下发（7.3b），客机不能靠本地状态推断。
+	if _is_net() and not _net_air_sealed.is_empty() and _net_air_sealed.has(side):
+		return bool(_net_air_sealed.get(side, false))
 	if mod == null or not mod.has_method("secret_assignment") or not bool(mod.secret_assignment()):
 		return false
 	if str(mod.stage) != "assign":
@@ -12566,6 +12716,8 @@ func _spec_err(err: String) -> void:
 
 
 func _spec_release(kind: String) -> void:
+	if _ic_net_op("spec_release", {"kind": kind}):
+		return
 	var mod = _spec_mod()
 	if mod == null:
 		return
@@ -12590,6 +12742,8 @@ func _spec_aim(kind: String) -> void:
 
 ## PVE：AI 那一方的特种弹药时段自动收尾（简单 AI 不释放核/化武）。
 func _spec_ai_autofinish() -> void:
+	if _is_net():
+		return
 	if state == null or int(state.phase) != int(GameState.Phase.SPECIAL_MUNITIONS):
 		return
 	var mod = _spec_mod()
@@ -12603,6 +12757,9 @@ func _spec_ai_autofinish() -> void:
 
 
 func _spec_finish() -> void:
+	if _ic_net_op("spec_finish"):
+		spec_aim_kind = ""
+		return
 	var mod = _spec_mod()
 	if mod == null:
 		return
@@ -12624,6 +12781,8 @@ func _spec_hex_click(hx: String) -> bool:
 	var mod = _spec_mod()
 	if mod == null or spec_aim_kind == "" or str(mod.stage) != "active":
 		return false
+	if _ic_net_op("spec_strike", {"kind": spec_aim_kind, "hex": hx}):
+		return true
 	var side := str(mod.cur_side())
 	var r: Dictionary = state.profile.special_strike(state, side, spec_aim_kind, hx)
 	if not bool(r.get("ok", false)):
@@ -12672,7 +12831,7 @@ func _refresh_spec_window() -> void:
 	# PVE：轮到 AI 那一方的时段时自动收尾（简单 AI 本就不释放核/化武），
 	# 否则人类玩家要替 AI 点【完成】才能过阶段闸门（阶段归先手方，AI 回合不覆盖）。
 	var cur_side := str(mod.cur_side())
-	if _is_pve() and cur_side != "" and cur_side == ai_side:
+	if _is_pve() and not _is_net() and cur_side != "" and cur_side == ai_side:
 		var akey := "%d|%d|%s" % [int(mod.turn), int(mod.slot), cur_side]
 		if akey != spec_ai_key:
 			spec_ai_key = akey
@@ -12847,6 +13006,10 @@ func _land_hex_click(hx: String) -> bool:
 	var mod = _land_mod()
 	if mod == null or land_pick_iid == "" or land_pick_kind == "":
 		return false
+	if _ic_net_op("landing_do", {"iid": land_pick_iid, "hex": hx, "kind": land_pick_kind}):
+		land_pick_iid = ""
+		land_pick_kind = ""
+		return true
 	var side := str(state.active_side)
 	var r: Dictionary = state.profile.landing_do(state, side, land_pick_iid, hx, land_pick_kind)
 	if not bool(r.get("ok", false)):
@@ -12940,14 +13103,12 @@ var ic_opt_sig := ""
 
 
 ## 带选项钩子的作品（IC profile：special_candidates / set_pomcus_enabled）才出这块面板。
-## 联机客席不给入口：选项由房主（裁判）设定，客席本地改了也会被下一次视图同步覆盖。
+## 联机下选项由裁判校验并按席位投影：各席只看到/操作本方的选项。
 func _ic_opt_mod():
 	if state == null or state.profile == null:
 		return null
 	if not state.profile.has_method("special_candidates") \
 			or not state.profile.has_method("set_pomcus_enabled"):
-		return null
-	if _is_net() and net_guest != null:
 		return null
 	return state.profile
 
@@ -12958,6 +13119,8 @@ func _ic_opt_candidates(prof) -> Array:
 	var out: Array = []
 	for it in prof.special_candidates():
 		if _is_pve() and ai_side != "" and str(it.get("side", "")) == ai_side:
+			continue
+		if _is_net() and local_side != "" and str(it.get("side", "")) != local_side:
 			continue
 		out.append(it)
 	return out
@@ -12983,12 +13146,16 @@ func _ic_opt_alt_visible(prof) -> bool:
 		return false
 	if _is_pve() and ai_side != "" and _ic_opt_alt_side(prof) == ai_side:
 		return false
+	if _is_net() and local_side != "" and _ic_opt_alt_side(prof) != local_side:
+		return false
 	return true
 
 
 ## 选项是「设置项」不是行动：改完把撤回栈里各快照的 work_state 同步成新值，
 ## 否则玩家切完选项再按「撤回」，选项会跟着旧快照一起回滚。
 func _ic_opt_sync_undo(prof) -> void:
+	if _is_net():
+		return
 	if state == null or prof == null or not state.has_method("patch_undo_work_state"):
 		return
 	state.patch_undo_work_state(func(ws: Dictionary):
@@ -13067,6 +13234,8 @@ func _ic_opt_toggle_pomcus() -> void:
 	var prof = _ic_opt_mod()
 	if prof == null:
 		return
+	if _ic_net_op("opt_pomcus"):
+		return
 	if prof.has_method("pomcus_available") and not bool(prof.pomcus_available()):
 		_toast("9.1 不适用：本年代印面 9.1 清单没有 POMCUS 站点")
 		return
@@ -13083,6 +13252,8 @@ func _ic_opt_toggle_alt_setup() -> void:
 	if prof == null or not prof.has_method("set_alternate_setup") or state == null:
 		return
 	if not _ic_opt_alt_visible(prof):
+		return
+	if _ic_net_op("opt_alt"):
 		return
 	var r: Dictionary = prof.set_alternate_setup(state, not bool(prof.alternate_setup_enabled))
 	if not bool(r.get("ok", false)):
@@ -13106,6 +13277,9 @@ func _ic_opt_toggle_special(uid: String) -> void:
 			_toast("%s：这一批已到达，预设不再生效" % state.unit_name(uid))
 			return
 	var nxt := "box" if str(prof.special_choice_of(uid)) == "regular" else "regular"
+	if _ic_net_op("opt_special", {"uid": uid, "choice": nxt}):
+		ic_opt_sig = ""
+		return
 	prof.set_special_choice(uid, nxt)
 	_ic_opt_sync_undo(prof)
 	_toast("%s：%s" % [state.unit_name(uid),
@@ -13300,6 +13474,8 @@ func _build_runup_window() -> void:
 func _runup_roll() -> void:
 	if _runup_mod() == null:
 		return
+	if _ic_net_op("runup_roll"):
+		return
 	var r: Dictionary = state.profile.runup_finish_stack(state)
 	if not bool(r.get("ok", false)):
 		_toast(str(r.get("reason", "现在不能掷续掷骰")))
@@ -13318,6 +13494,8 @@ func _runup_roll() -> void:
 func _runup_end() -> void:
 	if _runup_mod() == null:
 		return
+	if _ic_net_op("runup_end"):
+		return
 	var r: Dictionary = state.profile.runup_declare_done(state)
 	if not bool(r.get("ok", false)):
 		_toast(str(r.get("reason", "现在不能结束")))
@@ -13329,6 +13507,8 @@ func _runup_end() -> void:
 
 func _runup_assemble(hx: String) -> void:
 	if _runup_mod() == null:
+		return
+	if _ic_net_op("runup_assemble", {"hex": hx}):
 		return
 	var r: Dictionary = state.profile.runup_assemble(state, hx)
 	if bool(r.get("ok", false)):

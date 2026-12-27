@@ -103,8 +103,19 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   （口径：陆地异国须有 national/iron_curtain/loc_1945 或 sea_line 覆盖，海格跳过）；Elbe-Seitenkanal
   9 条边为 L3 常量（同步测试已进 `test_ic_mapmove`）。可玩格国别、聚落地名、8.2a 港口格（Hamburg 46.20）
   均已核对；live 地图库仍由你维护，程序只读冻结快照。
-- **联机**：IC 联机入口已关闭（`net_caps.gd::scenario_gate` 对 `iron-curtain` 返回不可用，原因写明
-  Run-Up / 空战 / 核化武 / 登陆 / 选项等专规动作尚未接入联机裁判命令），当前仅支持单机。
+- **联机**：IC 联机入口已开放（`net_caps.gd::scenario_gate` 对 `iron-curtain` 返回可用）。
+  专规动作统一走裁判命令 `ic_action`（白名单 `protocol.gd::IC_ACTION_OPS`）：
+  空战 `air_assign/air_confirm/air_superiority/air_potential/air_losses` 与地面打击
+  `air_strike_start/air_strike_hex/air_strike_second/air_strike_finish/air_strike_cancel`，
+  特种弹药 `spec_release/spec_strike/spec_finish`，登陆 `landing_do`，
+  Run-Up `runup_roll/runup_end/runup_assemble`，选项 `opt_pomcus/opt_alt/opt_special`。
+  裁判按 `GameState` 与席位校验；空战指派/确认允许非行动方同时下达（7.3b），
+  其余按阶段归属方校验。`MatchSession._view_work` 下发 profile `workState`
+  （`view_mirror.gd` 经 `restore_work_state` 恢复），并用 `icAirSealed` 对 7.3b
+  保密名册按席位裁剪：双方确认前对手飞机盒位抹回 Available、界面显示封存。
+  最近一笔专规动作结果随视图 `lastIc` 下发，发令席弹与单机同口径提示/结果卡。
+  联机 PVE 的 AI 专规阶段由裁判 `_pump_ic_ai_beat` 代打（空战指派/确认/掷骰、
+  特种弹药收尾、登陆、地面打击、Run-Up 续掷骰）。
 - **数据/规则**：`rules.json` S3 勘误已改标 L3 作品/剧本 10.5 与 10.6（`affected_clause_ids`
   `IC-10.5` / `IC-10.6`，1983 取 IC5660 4-4-8，原文 5-5-9 仅留 `raw`）；10.5/10.6 `alternateSetup`
   已改 4-4-8，引擎已消费：作品选项窗新增“勘误 S3 备选初设：开/关”按钮（仅 Run-Up 第 1 回合、紧张度 0、
@@ -119,8 +130,7 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - **发行**：`export_presets.cfg` 已收为纯 IC Windows 预设（输出 `_工作文件/发布/SCS-IC-PC.exe`）。
   批次 34 已装好 Godot 4.8 Windows 导出模板（`%APPDATA%\Godot\export_templates\4.8.stable\`，只取
   `windows_{debug,release}_x86_64{,_console}.exe` + `version.txt`，脚本 `E:\godot\_install_tmp\fetch_tpl.py`）；
-  批次 39 用最新代码、第三轮数据同步与核/化/机模/登陆特效重新导出内嵌 pck 的单文件
-  `SCS-IC-PC.exe`（158,487,376 字节 ≈ 151.15 MiB，2026-12-27 16:56）。包内含 `data/works/ic/*.json`、
+  批次 39 首次导出；批次 40 联机开放后重新导出（158,518,448 字节 ≈ 151.18 MiB，2026-12-27 17:28）。包内含 `data/works/ic/*.json`、
   算子图与 `assets/fx/{aircraft/ic,audio,landing,nuke}` 特效素材（导出日志 `_工作文件/t39_export.log`
   可见对应 `.png.import` / `.ctex` 与 `ic_air_art.gd`），不含 `tests/` / `docs/` / `tools/` / `_工作文件/`；
   导出钩子自动摘掉 `_mcp_game_helper` 自动加载（导出后 `project.godot` 未被改动）。

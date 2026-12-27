@@ -36,9 +36,16 @@ const COMMAND_KINDS := ["setup_place", "setup_auto", "setup_confirm", "move", "f
 	"combat", "overrun", "barrage", "barrage_begin", "barrage_resolve", "air_strike", "air_split", "air_interrupt_begin",
 	"air_interrupt_end", "end_phase",
 	"repl_draw", "repl_place", "repl_return", "repl_flip", "repl_undo_flip",
-	"rule_action", "engineer"]
+	"rule_action", "engineer", "ic_action"]
 const RULE_ACTION_OPS := ["guard", "gold", "evacuate", "removeStanding", "reorganize",
 	"adHoc", "adHocSplit", "truckIn", "truckOut", "placeStanding", "buildGarrison"]
+## Iron Curtain 专规动作（Run-Up / 空战 / 特种弹药 / 登陆 / 选项）。
+## 裁判按当前 GameState 与席位校验，不在协议层存规则。
+const IC_ACTION_OPS := ["air_assign", "air_confirm", "air_superiority", "air_potential",
+	"air_losses", "air_strike_start", "air_strike_second", "air_strike_finish",
+	"air_strike_cancel", "air_strike_hex", "spec_release", "spec_finish",
+	"spec_strike", "landing_do", "runup_roll", "runup_end", "runup_assemble",
+	"opt_pomcus", "opt_alt", "opt_special"]
 const ENGINEER_KINDS := ["canal_bridge", "ferry", "setup_ferry", "ferry_down", "bridge"]
 const ANSWER_KINDS := ["combat_loss", "retreat_hop", "retreat_loss", "advance",
 	"overstack", "bridge", "reinforcement", "step_loss", "setup"]
@@ -86,6 +93,7 @@ const _PAYLOAD_KEYS := {
 	"repl_undo_flip": ["uid"],
 	"rule_action": ["uid", "op", "item", "upgrade"],
 	"engineer": ["uid", "kind", "hex"],
+	"ic_action": ["op", "iid", "box", "hex", "kind", "uid", "choice"],
 }
 
 
@@ -283,6 +291,36 @@ static func validate_payload(kind: String, payload) -> Dictionary:
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
 			if not _is_hex(str(payload.get("hex", ""))):
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
+		"ic_action":
+			var iop := str(payload.get("op", ""))
+			if not IC_ACTION_OPS.has(iop):
+				return {"ok": false, "error": ERR_BAD_PAYLOAD}
+			if iop in ["air_assign", "air_strike_start"]:
+				if not _is_ic_iid(str(payload.get("iid", ""))):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
+			if iop == "air_assign":
+				if not ["available", "superiority", "strike"].has(str(payload.get("box", ""))):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
+			if iop in ["air_strike_hex", "runup_assemble"]:
+				if not _is_hex(str(payload.get("hex", ""))):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
+			if iop in ["spec_release", "spec_strike"]:
+				if not ["nuclear", "chemical"].has(str(payload.get("kind", ""))):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
+			if iop == "spec_strike" and not _is_hex(str(payload.get("hex", ""))):
+				return {"ok": false, "error": ERR_BAD_PAYLOAD}
+			if iop == "landing_do":
+				if not ["air", "amp"].has(str(payload.get("kind", ""))):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
+				if not _is_hex(str(payload.get("hex", ""))):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
+			if iop == "landing_do" and not _is_ic_iid(str(payload.get("iid", ""))):
+				return {"ok": false, "error": ERR_BAD_PAYLOAD}
+			if iop == "opt_special":
+				if not _is_id_list([payload.get("uid", "")], 1):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
+				if not ["box", "regular"].has(str(payload.get("choice", ""))):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
 	return {"ok": true}
 
 
@@ -296,6 +334,18 @@ static func _is_hex(s: String) -> bool:
 		return false
 	for ch in s.to_upper():
 		if HEX_CHARS.find(ch) < 0:
+			return false
+	return true
+
+
+## IC 飞机实例 id 带 `#n` 序号（如 IC5063#1），常规算子 id 不带 `#`。
+static func _is_ic_iid(text: String) -> bool:
+	if text.length() < 1 or text.length() > MAX_ID:
+		return false
+	if text.count("#") > 1 or text.begins_with("#") or text.ends_with("#"):
+		return false
+	for ch in text:
+		if ch != "#" and ID_CHARS.find(ch) < 0:
 			return false
 	return true
 

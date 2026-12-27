@@ -45,6 +45,7 @@ var interrupt := {}             # 1.6b 插入态：{side, kind, turn, phase}
 var pending_barrage := {}       # 1.6b/1.6e 已宣布未结算的炮击：{side, target, picks, units, air, airBreakdown}
 var receipts := {}              # commandId -> {seq, digest, kind}
 var last_engineer := {}         # 最近一次工兵作业结果，供本席弹提示/掷骰卡
+var last_ic := {}               # 最近一次 IC 专规动作结果（随视图下发，客机弹提示/结果卡）
 var store = null                # NetMatchStore 或 null（纯内存测试）
 var last_error := ""
 ## 已随 committed 发给客席的累计公共战报条数（对齐 state.log_total，不受 200 行窗口裁剪影响）。
@@ -80,6 +81,7 @@ func setup_new(game_state, seat_map: Dictionary, store_ref = null,
 	pending_barrage = {}
 	receipts = {}
 	last_engineer = {}
+	last_ic = {}
 	store = store_ref
 	_ai_turn_mark = {}
 	_ai_stalled = false
@@ -243,6 +245,7 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 		else:
 			return _fail(Proto.ERR_ILLEGAL, "先结算已宣布的炮击")
 	if not interrupt_cmd and kind not in ["setup_place", "setup_auto", "setup_confirm"] \
+			and kind != "ic_action" \
 			and not (kind == "engineer" and str((payload as Dictionary).get("kind", "")) == "setup_ferry") \
 			and side != str(state.active_side):
 		# 1.6b：作品允许的打断方在自己的空袭阶段也能出手，不能只看 active_side。
@@ -273,6 +276,11 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 	if eng_last is Dictionary and not (eng_last as Dictionary).is_empty():
 		last_engineer = (eng_last as Dictionary).duplicate(true)
 		last_engineer["seq"] = seq
+	last_ic = {}
+	var ic_last = apply.get("ic", {})
+	if ic_last is Dictionary and not (ic_last as Dictionary).is_empty():
+		last_ic = (ic_last as Dictionary).duplicate(true)
+		last_ic["seq"] = seq
 	var events: Array = apply.get("events", state.log_lines.slice(
 		maxi(0, state.log_lines.size() - 3)))
 	var messages := _broadcast(Proto.make_committed(match_id, seq, {},
@@ -389,6 +397,8 @@ func _apply_command(kind: String, side: String, payload: Dictionary) -> Dictiona
 			return _do_air_split(side, payload)
 		"rule_action":
 			return _do_rule_action(side, payload)
+		"ic_action":
+			return _do_ic_action(side, payload)
 		"engineer":
 			return _do_engineer(side, payload)
 		"repl_draw", "repl_place", "repl_return", "repl_flip", "repl_undo_flip":
@@ -775,6 +785,212 @@ func _do_rule_action(side: String, payload: Dictionary) -> Dictionary:
 	return {"ok": true}
 
 
+## Iron Curtain 专规动作：客户端只报动作与参数，裁判按当前状态机校验并结算。
+## 空战指派/确认是双方同时的保密动作（不看 active_side）；空战掷骰、地面打击、
+## 特种弹药、登陆、Run-Up、选项按各自状态的归属方校验。
+func _do_ic_action(side: String, payload: Dictionary) -> Dictionary:
+	var prof = state.profile
+	if prof == null:
+		return {"ok": false, "error": Proto.ERR_UNSUPPORTED}
+	var op := str(payload.get("op", ""))
+	var result = null
+	var extra := {}
+	match op:
+		"air_assign":
+			if not prof.has_method("air_assign") or int(state.phase) != GameState.Phase.AIR_WAR:
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "当前不是空战阶段"}
+			var iid := str(payload.get("iid", ""))
+			var mod = prof.air_war_module()
+			var u: Dictionary = mod._find(iid)
+			if u.is_empty() or str(u.get("side", "")) != side:
+				return {"ok": false, "error": Proto.ERR_WRONG_SEAT, "detail": "只能指派本方的飞机"}
+			result = prof.air_assign(state, iid, str(payload.get("box", "")))
+			if not bool((result as Dictionary).get("ok", false)):
+				return _ic_reject(str((result as Dictionary).get("error", "")))
+		"air_confirm":
+			if not prof.has_method("air_confirm") or int(state.phase) != GameState.Phase.AIR_WAR:
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "当前不是空战阶段"}
+			result = prof.air_confirm(side)
+			if not bool((result as Dictionary).get("ok", false)):
+				return _ic_reject(str((result as Dictionary).get("error", "")))
+		"air_superiority", "air_potential", "air_losses":
+			if int(state.phase) != GameState.Phase.AIR_WAR:
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "当前不是空战阶段"}
+			if side != str(state.active_side):
+				return {"ok": false, "error": Proto.ERR_WRONG_SEAT, "detail": "现在不是你的行动阶段"}
+			var amod = prof.air_war_module()
+			if op == "air_superiority":
+				result = prof.air_resolve_superiority(state)
+				if not bool((result as Dictionary).get("ok", false)):
+					return _ic_reject(str((result as Dictionary).get("error", "")))
+			elif op == "air_potential":
+				if str(amod.stage) != "losses":
+					return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "还没到潜在损失检定"}
+				result = {"list": prof.air_potential_loss_check(state)}
+			else:
+				if str(amod.stage) != "resolve":
+					return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "还没到损失结算"}
+				result = {"list": prof.air_resolve_losses(state)}
+		"air_strike_start":
+			if int(state.phase) != GameState.Phase.GROUND_STRIKES or side != str(state.active_side):
+				return {"ok": false, "error": Proto.ERR_WRONG_SEAT, "detail": "现在不是你的地面打击阶段"}
+			result = prof.air_strike_start(state, str(payload.get("iid", "")))
+			if not bool((result as Dictionary).get("ok", false)):
+				return _ic_reject(str((result as Dictionary).get("error", "")))
+		"air_strike_second", "air_strike_finish", "air_strike_cancel", "air_strike_hex":
+			if int(state.phase) != GameState.Phase.GROUND_STRIKES or side != str(state.active_side):
+				return {"ok": false, "error": Proto.ERR_WRONG_SEAT, "detail": "现在不是你的地面打击阶段"}
+			var smod = prof.air_war_module()
+			var cur_iid := str(smod.strike.get("iid", ""))
+			match op:
+				"air_strike_second":
+					result = prof.air_strike_second(state)
+				"air_strike_finish":
+					result = prof.air_strike_finish(state)
+				"air_strike_cancel":
+					result = prof.air_strike_cancel(state)
+				_:
+					result = prof.air_strike_hex(state, str(payload.get("hex", "")))
+			if not bool((result as Dictionary).get("ok", false)):
+				return _ic_reject(str((result as Dictionary).get("error", "")))
+			if op == "air_strike_second":
+				extra["iid"] = cur_iid
+		"spec_release", "spec_finish", "spec_strike":
+			if int(state.phase) != GameState.Phase.SPECIAL_MUNITIONS:
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "当前不是特种弹药阶段"}
+			var mmod = prof.special_module()
+			if str(mmod.cur_side()) != side:
+				return {"ok": false, "error": Proto.ERR_WRONG_SEAT, "detail": "现在不是你的特种弹药时段"}
+			if str(mmod.stage) != "active":
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "特种弹药时段已结束"}
+			if op == "spec_finish":
+				result = prof.special_finish_side(state, side)
+			elif op == "spec_release":
+				result = prof.special_release(state, side, str(payload.get("kind", "")))
+			else:
+				result = prof.special_strike(state, side, str(payload.get("kind", "")),
+					str(payload.get("hex", "")))
+			if not bool((result as Dictionary).get("ok", false)):
+				return _ic_reject(str((result as Dictionary).get("error", "")))
+		"landing_do":
+			if int(state.phase) != GameState.Phase.LANDINGS or side != str(state.active_side):
+				return {"ok": false, "error": Proto.ERR_WRONG_SEAT, "detail": "现在不是你的登陆阶段"}
+			result = prof.landing_do(state, side, str(payload.get("iid", "")),
+				str(payload.get("hex", "")), str(payload.get("kind", "")))
+			if not bool((result as Dictionary).get("ok", false)):
+				return _ic_reject(str((result as Dictionary).get("error", "")))
+		"runup_roll", "runup_end", "runup_assemble":
+			if side != str(state.active_side) or int(state.phase) != GameState.Phase.MOVEMENT \
+					or str(prof.get("mode")) != "runup":
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "现在不是 Run-Up 移动阶段"}
+			if op == "runup_roll":
+				result = prof.runup_finish_stack(state)
+				if not bool((result as Dictionary).get("ok", false)):
+					return {"ok": false, "error": Proto.ERR_ILLEGAL,
+						"detail": str((result as Dictionary).get("reason", "现在不能掷续掷骰"))}
+				if bool((result as Dictionary).get("ended", false)):
+					var er: Dictionary = _do_end_phase(side)
+					if not bool(er.get("ok", false)):
+						return er
+			elif op == "runup_end":
+				result = prof.runup_declare_done(state)
+				if not bool((result as Dictionary).get("ok", false)):
+					return {"ok": false, "error": Proto.ERR_ILLEGAL,
+						"detail": str((result as Dictionary).get("reason", "现在不能结束"))}
+				var er2: Dictionary = _do_end_phase(side)
+				if not bool(er2.get("ok", false)):
+					return er2
+			else:
+				result = prof.runup_assemble(state, str(payload.get("hex", "")))
+				if not bool((result as Dictionary).get("ok", false)):
+					return {"ok": false, "error": Proto.ERR_ILLEGAL,
+						"detail": str((result as Dictionary).get("reason", "这一堆不能整备"))}
+		"opt_pomcus":
+			if side != "nato":
+				return {"ok": false, "error": Proto.ERR_WRONG_SEAT, "detail": "9.1 由北约方设定"}
+			if not prof.has_method("pomcus_available") or not bool(prof.pomcus_available()):
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "9.1 不适用于本剧本"}
+			prof.set_pomcus_enabled(not bool(prof.pomcus_enabled))
+			result = {"enabled": bool(prof.pomcus_enabled)}
+		"opt_alt":
+			if not prof.has_method("alternate_setup_available") or not bool(prof.alternate_setup_available()):
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "本剧本没有备选初设"}
+			var alt_side := ""
+			for e in prof.alternate_setup_entries():
+				if not (e is Dictionary):
+					continue
+				var uid := str(e.get("unit", e.get("unitId", "")))
+				if uid != "" and state.unit_defs.has(uid):
+					alt_side = str(state.unit_def(uid).get("side", ""))
+					break
+			if side != alt_side:
+				return {"ok": false, "error": Proto.ERR_WRONG_SEAT, "detail": "备选初设由该阵营设定"}
+			result = prof.set_alternate_setup(state, not bool(prof.alternate_setup_enabled))
+			if not bool((result as Dictionary).get("ok", false)):
+				return {"ok": false, "error": Proto.ERR_ILLEGAL,
+					"detail": str((result as Dictionary).get("error", "备选初设不可切换"))}
+		"opt_special":
+			var uid2 := str(payload.get("uid", ""))
+			var cand := {}
+			for it in prof.special_candidates():
+				if str(it.get("unitId", "")) == uid2:
+					cand = it
+					break
+			if cand.is_empty():
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "没有这一枚候选"}
+			if str(cand.get("side", "")) != side:
+				return {"ok": false, "error": Proto.ERR_WRONG_SEAT, "detail": "这一枚候选属于对方"}
+			if bool(cand.get("arrived", false)):
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "这一批已到达，预设不再生效"}
+			prof.set_special_choice(uid2, str(payload.get("choice", "")))
+			result = {"uid": uid2, "choice": prof.special_choice_of(uid2)}
+		_:
+			return {"ok": false, "error": Proto.ERR_BAD_PAYLOAD}
+	var ic := {"side": side, "op": op, "payload": payload.duplicate(true)}
+	if result is Dictionary:
+		ic["result"] = (result as Dictionary).duplicate(true)
+	elif result is Array:
+		ic["result"] = {"list": (result as Array).duplicate(true)}
+	else:
+		ic["result"] = result
+	for k in extra:
+		ic[k] = extra[k]
+	return {"ok": true, "ic": ic}
+
+
+## IC 状态机错误码 → 可操作中文提示（客户端也有一份同样口径的 toast）。
+func _ic_reject(code: String) -> Dictionary:
+	var text := code
+	match code:
+		"not_assign_stage": text = "现在不是空指派阶段"
+		"side_locked": text = "本方已确认指派，不能再改"
+		"role_or_weather": text = "该机派不进这个盒：角色面不符，或 Soup 只收全天候（W）面"
+		"not_superiority_stage": text = "双方尚未都确认指派，还不能掷空优"
+		"air_war_not_done": text = "空战四步尚未走完，不能出击"
+		"strike_in_progress": text = "还有一次空袭未收尾"
+		"not_your_air_unit": text = "现在不是这一方的玩家回合"
+		"not_in_strike_box": text = "该机不在 Strike 盒"
+		"not_strike_role": text = "该机的当前面不是打击面"
+		"soup_no_fly": text = "Soup 天气：非全天候机不能出击"
+		"no_enemy_in_hex": text = "该格没有敌军"
+		"not_continue_target": text = "只能续击相邻的、本次未打过的敌格"
+		"await_second_strike": text = "先确认 x2 第二击（或放弃）"
+		"no_active_strike": text = "当前没有进行中的空袭"
+		"already_struck": text = "本次出击已经开火，只能继续打完或按 x2 流程收尾"
+		"no_second_strike": text = "当前不需要第二击确认"
+		"no_airstrike_value": text = "该格没有空袭成功值（如 Ocean），不可打击"
+		"not_special_phase": text = "现在不是特种弹药阶段"
+		"not_your_slot": text = "现在不是这一方的特种弹药时段"
+		"bad_kind": text = "未知弹药类型"
+		"already_released": text = "该类武器本局已经释放过（7.5a：释放永久有效）"
+		"not_released": text = "还没宣布释放该类武器（7.5a：先【释放】，再用【打击】）"
+		"no_marker": text = "Special Assets 盒中该类标记已用尽"
+		"bad_hex": text = "不是地图格"
+		"entry_stripe": text = "东缘 Entry Area Stripe 格不可被特种弹药瞄准（7.5a；普通空袭不受此限）"
+		"7.6d：该单位已经在地图上，永久失去登陆能力": text = code
+	return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": text}
+
+
 ## 作品层工兵作业：客户端只报“哪名工兵、哪种作业、点哪格”，
 ## 裁判按自己的工兵候选重新校验格边并结算。
 func _do_engineer(side: String, payload: Dictionary) -> Dictionary:
@@ -1075,6 +1291,8 @@ func view_for(seat: String) -> Dictionary:
 		"reinf": _public_reinf(side),
 		"air": {},
 		"lastEngineer": last_engineer.duplicate(true),
+		"lastIc": last_ic.duplicate(true),
+		"icAirSealed": _ic_air_sealed(side),
 		"work": _view_work(seat),
 		"vp": vp,
 		# 联机 PVE：客机据此走与单机 PVE 同一套界面流程（AI 芯片/难度、AI 行动中、上一行动报告）。
@@ -1084,9 +1302,62 @@ func view_for(seat: String) -> Dictionary:
 	}
 
 
-## Iron Curtain 没有需要镜像到客机的专规动态层：客机用自己那份 GameState 和公开字段即可。
+## Iron Curtain 专规动态层：把 profile 的 work_state（空战/特种弹药/登陆/Run-Up/
+## 紧张度/选项等）下发，客机 ViewMirror 经 restore_work_state 恢复。
+## 7.3b 空战指派保密：双方都确认前，本席视图里对手飞机的盒位全部抹回 Available，
+## 并通过 icAirSealed 告诉界面把对手名册显示成「封存」。
 func _view_work(_seat: String = "") -> Dictionary:
-	return {}
+	if state == null or state.profile == null:
+		return {}
+	if not state.profile.has_method("capture_work_state"):
+		return {}
+	var ws: Dictionary = (state.profile.capture_work_state() as Dictionary).duplicate(true)
+	var side := seat_side(_seat)
+	var sealed := _ic_air_sealed(side)
+	if not sealed.is_empty():
+		var aw = ws.get("airwar", {})
+		if aw is Dictionary:
+			var masked: Array = []
+			for raw in (aw as Dictionary).get("units", []):
+				if not (raw is Dictionary):
+					continue
+				var u: Dictionary = (raw as Dictionary).duplicate(true)
+				if str(u.get("side", "")) != side:
+					u["box"] = "available"
+					u["face"] = "front"
+					u["return_turn"] = 0
+				masked.append(u)
+			(aw as Dictionary)["units"] = masked
+	return {"workState": ws}
+
+
+## 7.3b：本席视图里哪几方的空战名册应显示「封存」。
+## 双方都确认 → 无封存（全部揭晓）。否则对手永远封存；本方已确认时本方也封存
+## （与单机热座口径一致：确认后本方名册收起，等双方揭晓）。
+func _ic_air_sealed(side: String) -> Dictionary:
+	if state == null or state.profile == null or side == "":
+		return {}
+	if int(state.phase) != GameState.Phase.AIR_WAR:
+		return {}
+	if not state.profile.has_method("air_war_active") or not bool(state.profile.air_war_active()):
+		return {}
+	if not state.profile.has_method("air_war_module"):
+		return {}
+	var mod = state.profile.air_war_module()
+	if str(mod.stage) != "assign":
+		return {}
+	var assigned: Dictionary = mod.assigned
+	var all_done := bool(assigned.get("nato", false)) and bool(assigned.get("wp", false))
+	if all_done:
+		return {}
+	var out := {}
+	for raw in state.profile.side_ids():
+		var s := str(raw)
+		if s == side:
+			out[s] = bool(assigned.get(s, false))
+		else:
+			out[s] = true
+	return out
 
 
 ## 增援入场窗复用单人界面：只把「是否停窗 + 本回合待处理组」发给归属方，
@@ -1212,6 +1483,10 @@ func pump_ai_beat() -> Dictionary:
 	# 3) 人类插入空袭 / 已宣布炮击：行动权不在 AI，等人类走完。
 	if not interrupt.is_empty() or not pending_barrage.is_empty():
 		return {"ok": true, "acted": false}
+	# 3a) Iron Curtain 专规阶段（空战/特种弹药/登陆/地面打击/Run-Up 续掷骰）由裁判代 AI 走。
+	var ic_r: Dictionary = _pump_ic_ai_beat()
+	if not ic_r.is_empty():
+		return ic_r
 	var side := str(state.active_side)
 	if not _is_ai_side(side) or _ai_stalled:
 		return {"ok": true, "acted": false}
@@ -1276,6 +1551,191 @@ func pump_ai_beat() -> Dictionary:
 
 ## 增援阶段的非地面收尾：空袭拆分默认不拆（合法选择），补充兵走作品层既有的
 ## 自动落地路径。None / 非增援阶段 / 尚未开打时为空操作。
+## Iron Curtain 专规阶段的 AI 驱动。返回 {} = 不归 IC 专规处理（交给通用 AI）；
+## 返回 {ok, acted, ...} = 已提交或明确停表等人类。
+func _pump_ic_ai_beat() -> Dictionary:
+	if state.profile == null or ai_sides.is_empty():
+		return {}
+	var prof = state.profile
+	var phase := int(state.phase)
+	if phase == GameState.Phase.AIR_WAR:
+		return _ai_ic_air_war()
+	if phase == GameState.Phase.SPECIAL_MUNITIONS:
+		return _ai_ic_special()
+	if phase == GameState.Phase.LANDINGS:
+		if not _is_ai_side(str(state.active_side)):
+			return {}
+		return _ai_ic_landings(str(state.active_side))
+	if phase == GameState.Phase.GROUND_STRIKES:
+		if not _is_ai_side(str(state.active_side)):
+			return {}
+		return _ai_ic_ground_strikes(str(state.active_side))
+	if phase == GameState.Phase.MOVEMENT and str(prof.get("mode")) == "runup" \
+			and _is_ai_side(str(state.active_side)):
+		var rmod = prof.runup_module()
+		if bool(rmod.pending_roll) or str(rmod.open_hex) != "":
+			var before := snapshot()
+			var r: Dictionary = prof.runup_finish_stack(state)
+			if not bool(r.get("ok", false)):
+				_restore(before)
+				_ai_stalled = true
+				return {"ok": false, "acted": false, "detail": str(r.get("reason", "Run-Up 续掷骰失败"))}
+			if bool(r.get("ended", false)):
+				state.end_phase()
+			var events: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 3))
+			return _ai_commit(before, events)
+	return {}
+
+
+func _ai_ic_air_war() -> Dictionary:
+	var prof = state.profile
+	if not prof.has_method("air_war_module"):
+		return {}
+	var mod = prof.air_war_module()
+	var stage := str(mod.stage)
+	if stage == "assign":
+		for raw_side in ai_sides.keys():
+			var s := str(raw_side)
+			if bool(mod.assigned.get(s, false)):
+				continue
+			var before := snapshot()
+			for iid in mod.units_in(s, "available"):
+				var box := ""
+				if bool(mod.can_assign(state, str(iid), "strike")):
+					box = "strike"
+				elif bool(mod.can_assign(state, str(iid), "superiority")):
+					box = "superiority"
+				if box != "":
+					prof.air_assign(state, str(iid), box)
+			prof.air_confirm(s)
+			var events: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
+			return _ai_commit(before, events)
+		return {"ok": true, "acted": false}
+	var active := str(state.active_side)
+	if not _is_ai_side(active):
+		return {"ok": true, "acted": false}
+	var before2 := snapshot()
+	match stage:
+		"superiority":
+			var r: Dictionary = prof.air_resolve_superiority(state)
+			if not bool(r.get("ok", false)):
+				_restore(before2)
+				_ai_stalled = true
+				return {"ok": false, "acted": false, "detail": str(r.get("error", "空优掷骰失败"))}
+		"losses":
+			prof.air_potential_loss_check(state)
+		"resolve":
+			prof.air_resolve_losses(state)
+		"done":
+			state.end_phase()
+			if int(state.phase) == GameState.Phase.AIR_WAR and str(state.active_side) == active:
+				_restore(before2)
+				return {"ok": true, "acted": false}
+		_:
+			return {"ok": true, "acted": false}
+	var events2: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 3))
+	return _ai_commit(before2, events2)
+
+
+func _ai_ic_special() -> Dictionary:
+	var prof = state.profile
+	if not prof.has_method("special_module"):
+		return {"ok": true, "acted": false}
+	var mod = prof.special_module()
+	if str(mod.stage) != "active":
+		if _is_ai_side(str(state.active_side)):
+			var b0 := snapshot()
+			var active_before := str(state.active_side)
+			state.end_phase()
+			if int(state.phase) == GameState.Phase.SPECIAL_MUNITIONS \
+					and str(state.active_side) == active_before:
+				_restore(b0)
+				return {"ok": true, "acted": false}
+			var ev0: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
+			return _ai_commit(b0, ev0)
+		return {}
+	var cur := str(mod.cur_side())
+	if not _is_ai_side(cur):
+		return {"ok": true, "acted": false}
+	var before := snapshot()
+	prof.special_finish_side(state, cur)
+	var events: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
+	return _ai_commit(before, events)
+
+
+func _ai_ic_landings(side: String) -> Dictionary:
+	var prof = state.profile
+	var before := snapshot()
+	var n := 0
+	for raw in prof.landing_pool(side):
+		if not (raw is Dictionary):
+			continue
+		var iid := str((raw as Dictionary).get("iid", ""))
+		var kinds: Array = []
+		if bool((raw as Dictionary).get("amp", false)):
+			kinds.append("amp")
+		if bool((raw as Dictionary).get("air", false)):
+			kinds.append("air")
+		for kind in kinds:
+			var hs: Array = prof.landing_eligible(state, side, iid, str(kind))
+			if hs.is_empty():
+				continue
+			var r: Dictionary = prof.landing_do(state, side, iid, str(hs[0]), str(kind))
+			if bool(r.get("ok", false)):
+				n += 1
+			break
+	if n == 0:
+		state.end_phase()
+		if int(state.phase) == GameState.Phase.LANDINGS and str(state.active_side) == side:
+			_restore(before)
+			return {"ok": true, "acted": false}
+		var ev0: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
+		return _ai_commit(before, ev0)
+	var events: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 3))
+	return _ai_commit(before, events)
+
+
+func _ai_ic_ground_strikes(side: String) -> Dictionary:
+	var prof = state.profile
+	if not prof.has_method("air_war_module") or not prof.has_method("air_strike_value"):
+		return {}
+	var mod = prof.air_war_module()
+	var before := snapshot()
+	if str(mod.stage) != "done":
+		return {"ok": true, "acted": false}
+	if mod.strike_active():
+		if bool(mod.strike.get("await_second", false)):
+			prof.air_strike_finish(state)
+		else:
+			var targets: Array = mod.strike_targets(state)
+			if targets.is_empty():
+				if str(mod.strike.get("hex", "")) == "":
+					prof.air_strike_cancel(state)
+				else:
+					prof.air_strike_finish(state)
+			else:
+				prof.air_strike_hex(state, str(targets[0]))
+		var ev: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 3))
+		return _ai_commit(before, ev)
+	# 选一架 Strike 盒飞机；没有可打的敌格就收尾阶段。
+	var striker := ""
+	for raw in mod.units_in(side, "strike"):
+		var r: Dictionary = prof.air_strike_start(state, str(raw))
+		if bool(r.get("ok", false)):
+			striker = str(raw)
+			break
+	if striker == "":
+		var active_now := str(state.active_side)
+		state.end_phase()
+		if int(state.phase) == GameState.Phase.GROUND_STRIKES and str(state.active_side) == active_now:
+			_restore(before)
+			return {"ok": true, "acted": false}
+		var ev2: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
+		return _ai_commit(before, ev2)
+	var ev3: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
+	return _ai_commit(before, ev3)
+
+
 func _ai_settle_reinforcement(side: String) -> void:
 	if state.profile == null or int(state.phase) != GameState.Phase.REINFORCEMENT:
 		return
@@ -1488,6 +1948,7 @@ func snapshot() -> Dictionary:
 		"decision": decision.duplicate(true),
 		"interrupt": interrupt.duplicate(true),
 		"pendingBarrage": pending_barrage.duplicate(true),
+		"lastIc": last_ic.duplicate(true),
 		"receipts": receipts.duplicate(true),
 		"state": _capture_state(),
 	}
@@ -1531,6 +1992,7 @@ func _restore(snap: Dictionary) -> void:
 	decision_counter = int(snap.get("decisionCounter", decision_counter))
 	interrupt = (snap.get("interrupt", {}) as Dictionary).duplicate(true)
 	pending_barrage = (snap.get("pendingBarrage", {}) as Dictionary).duplicate(true)
+	last_ic = (snap.get("lastIc", {}) as Dictionary).duplicate(true)
 	receipts = (snap.get("receipts", {}) as Dictionary).duplicate(true)
 	var s: Dictionary = snap.get("state", {})
 	if s.is_empty():

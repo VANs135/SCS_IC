@@ -170,10 +170,20 @@ func _run() -> void:
 	app._refresh_ic_opt_window()
 	check("SOLO: options list shows both sides again", app.ic_opt_list.get_child_count(), n_all)
 
-	# review P3-3b：联机客席没有入口（选项由房主设定）
+	# 联机：选项由裁判校验下发，各席在联机下保留入口但只能看/改本方候选。
 	app.net_guest = RefCounted.new()
-	check_true("NET guest: _ic_opt_mod() is null", app._ic_opt_mod() == null)
+	app.local_side = "nato"
+	check_true("NET guest: _ic_opt_mod() keeps options hook", app._ic_opt_mod() != null)
+	var net_cands: Array = app._ic_opt_candidates(prof)
+	var net_all_nato := true
+	for c in net_cands:
+		if str((c as Dictionary).get("side", "")) != "nato":
+			net_all_nato = false
+	check("NET: options list only shows own side candidates", net_all_nato, true)
+	app.local_side = "wp"
+	check("NET: alt setup hidden when local seat is WP and alt is NATO", app._ic_opt_alt_visible(prof), false)
 	app.net_guest = null
+	app.local_side = ""
 	check_true("NET guest: host/solo still has the options hook", app._ic_opt_mod() != null)
 
 	# 关窗

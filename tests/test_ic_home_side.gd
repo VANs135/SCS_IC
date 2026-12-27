@@ -217,15 +217,15 @@ func _check_lobby_sides() -> void:
 			entry = e
 			break
 	check_true("lobby: IC entry present", not entry.is_empty())
-	# IC 专规动作未接入裁判命令协议：联机入口统一关闭，只留单机。
+	# IC 专规动作（Run-Up/空战/特种弹药/登陆/选项）已接入裁判命令 ic_action，联机入口开放。
 	var gate: Dictionary = NetCaps.scenario_gate(w_id, "10.3")
-	check("lobby: IC net entry closed", bool(gate.get("ok", true)), false)
-	check_true("lobby: IC net closed reason shown", str(gate.get("reason", "")).contains("单机"))
-	check("lobby: work_has_open_scenario false for IC",
-		NetCaps.work_has_open_scenario(w_id, entry.get("scenarios", []) as Array), false)
+	check("lobby: IC net entry open", bool(gate.get("ok", false)), true)
+	check("lobby: IC net open has no closed reason", str(gate.get("reason", "")), "")
+	check("lobby: work_has_open_scenario true for IC",
+		NetCaps.work_has_open_scenario(w_id, entry.get("scenarios", []) as Array), true)
 	var svc = LobbyServiceScript.new()
-	var rej: Dictionary = svc.create_room("p1", w_id, "10.3", "digest-x", "wp", "房", false, 0, 1, {})
-	check("lobby: create_room rejects while IC net closed", bool(rej.get("ok", true)), false)
+	var ok_room: Dictionary = svc.create_room("p1", w_id, "10.3", "digest-x", "wp", "房", false, 0, 1, {})
+	check("lobby: create_room allowed while IC net open", bool(ok_room.get("ok", false)), true)
 
 
 func _check_overstack_flow() -> void:

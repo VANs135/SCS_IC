@@ -4849,10 +4849,10 @@ func _update_preview_card() -> void:
 	preview_odds_cap.text = "战力比" + _shift_text(shift)
 	# 预判返回的是未移位的基列，这里先叠上地形位移再看表（2d6 表夹在列数内，逐行掷骰表夹在行数内）。
 	var base_col := int(pv.get("column", -1))
-	var dice_table := not state.crt_is_odds_rows()
-	var eff_col := state.column_after_shift(base_col, shift)
+	var dice_table: bool = not state.crt_is_odds_rows()
+	var eff_col: int = int(state.column_after_shift(base_col, shift))
 	var eff_name := state.column_name(eff_col)
-	var auto_col := base_col < 0 or eff_col < 0
+	var auto_col: bool = base_col < 0 or eff_col < 0
 	preview_odds.text = "自动 A1" if auto_col else (eff_name if eff_name != "" else str(pv.get("odds", "")))
 	preview_def_cap.text = "守 %s" % state.side_name(state.other_side(atk_side))
 	preview_def.text = "%.1f" % float(pv.get("defense", 0.0))
@@ -5731,6 +5731,12 @@ func _on_fx_event(kind: String, payload: Dictionary) -> void:
 			board.battle_fx.trigger_eliminated(payload)
 		"advance":
 			board.battle_fx.trigger_advance(payload)
+		"nuke":
+			board.battle_fx.trigger_nuke(payload)
+		"chem":
+			board.battle_fx.trigger_chem(payload)
+		"landing":
+			board.battle_fx.trigger_landing(payload)
 
 
 func _try_standing_pick(hx: String) -> void:
@@ -10147,7 +10153,7 @@ func _refresh_overstack() -> void:
 	if choice_count != null:
 		choice_count.text = "%d/%d" % [_oss_pick.size(), int(e["excess"])]
 	var count_ok := _oss_pick.size() == int(e["excess"])
-	var choice_valid := count_ok and state.overstack_choice_ok(
+	var choice_valid: bool = count_ok and state.overstack_choice_ok(
 		str(e.get("side", state.active_side)), str(e.get("hex", "")), e["ids"], _oss_pick)
 	choice_ok.disabled = not choice_valid
 	if choice_note != null:

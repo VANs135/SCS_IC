@@ -158,6 +158,10 @@ func strike(state, side: String, kind: String, hx: String) -> Dictionary:
 		mk[hx] = entry
 	if kind == "nuclear" and side == "nato":
 		entry["nato"] = true
+	# 7.5b/7.5c 表现层：先放打击动画，随后的消灭/减损特效会按爆点时刻对齐。
+	if state.has_signal("fx_event"):
+		state.fx_event.emit("nuke" if kind == "nuclear" else "chem",
+			{"hx": hx, "side": side, "kind": kind})
 	var results: Array = []
 	for raw in state.hex_units(hx):
 		var uid := str(raw)

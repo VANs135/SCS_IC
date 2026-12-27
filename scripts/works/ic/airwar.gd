@@ -507,6 +507,14 @@ func strike_hex(state, hx: String) -> Dictionary:
 		# No in-hex terrain carries a TEC Air Strike Success Value (e.g. Ocean):
 		# never invent a hit value — refuse the target and leave the run untouched.
 		return {"ok": false, "error": "no_airstrike_value"}
+	# 7.4 表现层：按出击空军单位的真实型号播动画（型号取自单位印面名）。
+	if state.has_signal("fx_event"):
+		var d: Dictionary = state.unit_def(base_of(str(strike.get("iid", ""))))
+		var model := str(d.get("name", ""))
+		if model == "":
+			model = state.unit_name(str(strike.get("iid", "")))
+		state.fx_event.emit("air_strike", {"target": hx, "side": side,
+			"model": model, "era": era})
 	var results: Array = []
 	var hits := 0
 	for uid in enemies:

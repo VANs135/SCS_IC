@@ -1174,6 +1174,9 @@ func _draw() -> void:
 				break
 		var draw_w: float = maxf(14.0, r * 1.35)
 		var draw_c := c3
+		# 核/化爆心格：本格还有单位活着时，整格算子跟着地面一起抖。
+		if battle_fx != null:
+			draw_c += battle_fx.unit_offset(hx)
 		var fade := 1.0
 		var rect := Rect2(draw_c - Vector2(draw_w, draw_w) * 0.5, Vector2(draw_w, draw_w))
 		var setup_glow := maxf(2.0, r * 0.09)

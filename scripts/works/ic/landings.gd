@@ -310,6 +310,11 @@ func land(state, side: String, iid: String, hx: String, kind: String, ctx: Dicti
 	# 7.6e: Nuke / Chem markers do not preclude landing; the 7.5d entry roll still
 	# happens — `_place_unit` fires profile.on_unit_placed for it.
 	state._place_unit(iid, hx, false)
+	# 7.6c 表现层：两栖登陆播"登陆艇自海上开来、触滩下船"的动画；
+	# 空降（7.6b）不走这条链路（伞降另有表现）。
+	if state.has_signal("fx_event"):
+		state.fx_event.emit("landing", {"hex": hx, "hx": hx, "side": side, "uid": iid,
+			"kind": kind, "name": str(e.get("name", iid)), "cls": str(e.get("cls", ""))})
 	var idx := pool_for(side).find(e)
 	if idx >= 0:
 		pool_for(side).remove_at(idx)

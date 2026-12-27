@@ -8,11 +8,31 @@ const TAU := PI * 2.0
 const DUR := {
 	"fire": 2.35, "arty": 4.1, "rocket": 5.4, "airstrike": 4.4,
 	"shipgun": 6.6, "shatter": 1.45, "advance": 0.95, "offmap_arty": 5.2,
+	"nuke": 14.2, "chem": 5.9, "landing": 6.4,
 }
 const AIR_TEX := {
 	"il2": "res://assets/fx/aircraft/il2.png",
 	"typhoon": "res://assets/fx/aircraft/typhoon.png",
 }
+## 冷战机型机模贴图（键前缀 "ic:"）：每型一张 512 级透明底顶视实拍级渲染图，
+## 机头朝上；缺图时才退 IcAirArt 参数化绘制。
+const IC_AIR_DIR := "res://assets/fx/aircraft/ic/"
+## 1945 年那批活塞机沿用既有贴图。
+const AIR_ERA_PROP := {"nato": "typhoon", "wp": "il2"}
+const AIR_ERA_JET := {"nato": "f4", "wp": "mig21"}
+## IcAirArt 里的活塞机机模键（音效仍用二战螺旋桨引擎；其余 ic: 键按喷气机配音）
+const IC_PROP := ["p47", "a20", "b26", "spitfire", "typhoon", "yak3", "yak9", "la7", "il2", "pe2"]
+## 两栖登陆艇贴图（写实 3D 渲染、透明底、船头朝上）：nato=钢制 LCU，wp=气垫登陆艇
+const LAND_DIR := "res://assets/fx/landing/"
+## 登陆表演节点（秒）：触滩 → 放跳板下船 → 算子落位 → 艇后退
+const LAND_TOUCH := 2.20
+const LAND_RAMP := 2.55
+const LAND_DONE := 3.45
+const LAND_BACK := 3.90
+## 核弹投下到起爆、化学炮弹落地到药剂铺开的时间点（秒）
+const NUKE_RELEASE := 0.95
+const NUKE_DETONATE := 2.15
+const CHEM_BURST := 1.70
 const MAX_SCENES := 24
 
 var board
@@ -69,6 +89,56 @@ func _hc(hx: String) -> Vector2:
 	if board == null or hx == "" or not board.state.hexes.has(hx):
 		return Vector2.ZERO
 	return board._hex_center(hx)
+
+
+func _ic_air_tex(key: String) -> Texture2D:
+	var ck := "ic:" + key
+	if _tex.has(ck):
+		return _tex[ck]
+	var path: String = IC_AIR_DIR + key + ".png"
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_tex[ck] = t
+	return t
+
+
+## 核爆 3D 体积贴图（写实渲染、透明底）：full=成熟蘑菇云，stem=早期升腾烟柱。
+static var _nuke_cache: Dictionary = {}
+
+
+func _nuke_tex(kind: String) -> Texture2D:
+	if _nuke_cache.has(kind):
+		return _nuke_cache[kind]
+	# 用烘焙好"底边羽化"的 soft 图：单次 draw_texture_rect 即可，
+	# 分块绘制会在半透明云体上留下横向接缝线（贴图边缘采样被钳制）。
+	var path := "res://assets/fx/nuke/cloud_%s_soft.png" % kind
+	if not ResourceLoader.exists(path):
+		path = "res://assets/fx/nuke/cloud_%s.png" % kind
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_nuke_cache[kind] = t
+	return t
+
+## 核爆原图（未烘焙底边羽化的整张）：只取它的下半段（柱 + 柱脚尘裙）当"云身"用。
+func _nuke_tex_raw(kind: String) -> Texture2D:
+	var key := "raw_" + kind
+	if _nuke_cache.has(key):
+		return _nuke_cache[key]
+	var path := "res://assets/fx/nuke/cloud_%s.png" % kind
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_nuke_cache[key] = t
+	return t
+
+
+## 登陆艇贴图（写实 3D 渲染、透明底、船头朝上）。
+static var _land_cache: Dictionary = {}
+
+
+func _land_tex(key: String) -> Texture2D:
+	if _land_cache.has(key):
+		return _land_cache[key]
+	var path: String = LAND_DIR + key + ".png"
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_land_cache[key] = t
+	return t
 
 
 func _air_tex(key: String) -> Texture2D:
@@ -239,11 +309,107 @@ func trigger_air(payload: Dictionary) -> void:
 	var side := str(payload.get("side", ""))
 	var res: Dictionary = payload.get("result", {}) if payload.get("result", {}) is Dictionary else {}
 	var breakdown := bool(res.get("breakdown", false))
-	# IC：空袭机按阵营取贴图——NATO 用台风，WP 用 IL-2。
-	var plane := "typhoon" if side == "nato" else "il2"
+	var plane := _air_plane_key(payload, side)
 	var asc := _add_scene("airstrike", {"hx": target, "payload": payload, "plane": plane, "breakdown": breakdown})
 	if not _pending_elim.is_empty():
 		_flush_elim(target, _impact_at(asc), false)
+
+
+## 空袭机模：payload 带 model（单位型号名）时按型号画；
+## 没带就按年代退：1945 活塞机 / 冷战喷气机，再按阵营取默认机型。
+func _air_plane_key(payload: Dictionary, side: String) -> String:
+	var model := str(payload.get("model", ""))
+	var era := int(payload.get("era", 0))
+	if model != "":
+		return "ic:" + IcAirArt.key_for(model)
+	if era > 0 and era <= 1945:
+		return str(AIR_ERA_PROP.get(side, "il2"))
+	return "ic:" + str(AIR_ERA_JET.get(side, "mig21"))
+
+
+## 核投送机影：7.5 的核标记不挂在任何空军算子上，所以这里不带具体型号时
+## 只画一架不冒充计数器的通用重轰（按阵营分涂装）；带 model 时照型号画。
+func _nuke_plane_key(payload: Dictionary, side: String) -> String:
+	var model := str(payload.get("model", ""))
+	if model != "":
+		return "ic:" + IcAirArt.key_for(model)
+	return "ic:" + ("bomber_wp" if side == "wp" else "bomber_nato")
+
+
+## 7.5b 核打击：轰炸机投弹 → 白光闪 → 冲击波 → 蘑菇云升起 → 地面焦痕。
+func trigger_nuke(payload: Dictionary) -> void:
+	var target := str(payload.get("target", payload.get("hx", "")))
+	if target == "" or board == null or not board.state.hexes.has(target):
+		return
+	var side := str(payload.get("side", ""))
+	var plane := _nuke_plane_key(payload, side)
+	var sc := _add_scene("nuke", {"hx": target, "payload": payload, "plane": plane})
+	if not _pending_elim.is_empty():
+		_flush_elim(target, _impact_at(sc), false)
+
+
+## 7.5c 化学武器：毒气炮弹落在格内，弹着后药剂铺开、沿格边向邻格扩散并滞留。
+func trigger_chem(payload: Dictionary) -> void:
+	var target := str(payload.get("target", payload.get("hx", "")))
+	if target == "" or board == null or not board.state.hexes.has(target):
+		return
+	var sc := _add_scene("chem", {"hx": target, "payload": payload})
+	if not _pending_elim.is_empty():
+		_flush_elim(target, _impact_at(sc), false)
+
+
+## 7.6c 两栖登陆：登陆艇自海面驶入沿海格、触滩、放艏跳板，算子下船落格，艇再退回海中。
+## 只做 seven 表现层：格与单位的落位由 landings.land() 当场完成，动画只负责"看着像从海上来的"。
+func trigger_landing(payload: Dictionary) -> void:
+	var hx := str(payload.get("hx", ""))
+	var uid := str(payload.get("uid", ""))
+	if board == null or hx == "" or not board.state.hexes.has(hx):
+		return
+	# 7.6b 空降另有伞降表现，这里只管两栖。
+	if str(payload.get("kind", "amp")) != "amp":
+		return
+	if uid != "" and not board.state.unit_state.has(uid):
+		return
+	var side := str(payload.get("side", ""))
+	var dir := _landing_dir(hx)
+	var craft := "hover_wp" if side == "wp" else "lcu_nato"
+	# 同一格连续登陆时依次排开，两条艇不叠在一起。
+	var delay := 0.0
+	for sc in _scenes:
+		if str(sc.get("kind", "")) == "landing" and str(sc.get("hx", "")) == hx:
+			delay = maxf(delay, float(sc.get("delay", 0.0)) + 1.15)
+	_add_scene("landing", {"hx": hx, "uid": uid, "side": side, "craft": craft, "dir": dir,
+		"delay": delay, "hide_uid": uid, "hide_until": LAND_DONE,
+		"cat": _march_category(uid) if uid != "" else "inf",
+		"name": str(payload.get("name", ""))})
+
+
+## 海在哪边：取该格所有 Ocean 邻格的合成方向；没有 Ocean 邻格（旧地图没标 natural）
+## 才退回「从屏幕中心朝外」，绝不因为查不到海就不播动画。
+func _landing_dir(hx: String) -> Vector2:
+	var C := _hc(hx)
+	if C == Vector2.ZERO:
+		return Vector2.DOWN
+	var h: Dictionary = board.state.hexes.get(hx, {})
+	var sum := Vector2.ZERO
+	var n := 0
+	for k in h.get("nb", []):
+		var nk := str(k)
+		if not board.state.hexes.has(nk):
+			continue
+		if str(board.state.hexes[nk].get("natural", "")) != "Ocean":
+			continue
+		var d: Vector2 = _hc(nk) - C
+		if d.length() < 0.001:
+			continue
+		sum += d.normalized()
+		n += 1
+	if n > 0 and sum.length() > 0.05:
+		return sum.normalized()
+	var out: Vector2 = C - board.size * 0.5
+	if out.length() < 0.001:
+		return Vector2.DOWN
+	return out.normalized()
 
 
 func _flush_elim(hx: String, delay: float, flush_all: bool) -> void:
@@ -298,6 +464,8 @@ func _impact_at(s: Dictionary) -> float:
 		"offmap_arty": return 1.60
 		"rocket": return 1.82
 		"shipgun": return 2.25
+		"nuke": return NUKE_DETONATE
+		"chem": return CHEM_BURST
 		"airstrike":
 			return _air_scene_impact(s)
 	return 0.0
@@ -364,10 +532,46 @@ func is_hex_hidden(hx: String) -> bool:
 ## 挺进动画期间，目标格上的该算子由动画层接管，直到滑入落位再显示真算子。
 func is_unit_hidden(uid: String, hx: String) -> bool:
 	for s in _scenes:
-		if str(s.get("kind", "")) == "advance" and str(s.get("uid", "")) == uid \
-				and str(s.get("hx", "")) == hx and float(s.get("t", 0.0)) < float(s.get("hide_until", 0.0)):
+		var kd := str(s.get("kind", ""))
+		if kd != "advance" and kd != "landing":
+			continue
+		if str(s.get("uid", "")) != uid and str(s.get("hide_uid", "")) != uid:
+			continue
+		if str(s.get("hx", "")) != hx:
+			continue
+		if float(s.get("t", 0.0)) < float(s.get("hide_until", 0.0)):
 			return true
 	return false
+
+
+## 核/化打击后，目标格若还有单位活着，整格算子跟着地面一起抖（盘面绘制时叠加的位移）。
+func unit_offset(hx: String) -> Vector2:
+	if _scenes.is_empty() or hx == "" or board == null:
+		return Vector2.ZERO
+	for s in _scenes:
+		var kind := str(s.get("kind", ""))
+		var base := 0.0
+		if kind == "nuke":
+			base = NUKE_DETONATE
+		elif kind == "chem":
+			base = CHEM_BURST
+		else:
+			continue
+		if str(s.get("hx", "")) != hx:
+			continue
+		var age := float(s.get("t", 0.0)) - base
+		if age < 0.0 or age > 2.6:
+			continue
+		if not board.state.hexes.has(hx):
+			continue
+		# 本格已经没有任何存活单位（全被消灭）就不用抖，交给破碎动画。
+		if board.state.hex_units(hx).is_empty():
+			continue
+		var amp: float = _r() * 0.085 * exp(-age * 2.4) * (1.0 - exp(-age * 60.0))
+		var ph := float(int(s["seed"])) * 0.7
+		return Vector2(sin(age * 46.0 + ph) + 0.4 * sin(age * 79.0),
+			cos(age * 39.0 + ph) * 0.75) * amp
+	return Vector2.ZERO
 
 
 func _process(delta: float) -> void:
@@ -465,16 +669,42 @@ func _cues_for(kind: String, s: Dictionary) -> Array:
 		"rocket": return [{"t": 0.12, "n": 16, "vol": 0.95}, {"t": 0.55, "n": 17, "vol": 0.78},
 			{"t": 1.82, "n": 18, "vol": 0.9}, {"t": 2.2, "n": 18, "vol": 0.72}, {"t": 2.52, "n": 18, "vol": 0.82}, {"t": 2.84, "n": 18, "vol": 0.7}]
 		"airstrike":
-			var eng_n := 25 if str(s.get("plane", "")) == "il2" else 24
+			var plane2 := str(s.get("plane", ""))
+			var jet := plane2.begins_with("ic:") and not IC_PROP.has(plane2.substr(3))
+			if jet:
+				# 喷气机：涡轮掠过 + 机炮连射 + 航弹
+				var jc: Array = [{"t": 0.06, "n": 41, "vol": 0.92},
+					{"t": 0.86, "n": 42, "vol": 0.66, "pitch": 1.06}]
+				if not bool(s.get("breakdown", false)):
+					jc.append({"t": 1.18, "n": 13, "vol": 0.68})
+					jc.append({"t": 2.34, "n": 14, "vol": 0.92})
+				return jc
+			var eng_n := 25 if plane2 == "il2" or plane2 == "ic:il2" else 24
 			var acues: Array = [{"t": 0.10, "n": eng_n, "vol": 0.9},
 				{"t": 0.93, "n": 12, "vol": 0.62, "pitch": 1.08}]
 			if not bool(s.get("breakdown", false)):
 				acues.append({"t": 1.20, "n": 13, "vol": 0.72})
 				acues.append({"t": 2.36, "n": 14, "vol": 0.92})
 			return acues
+		"nuke": return [{"t": 0.10, "n": 41, "vol": 0.85}, {"t": 0.55, "n": 15, "vol": 0.55},
+			{"t": NUKE_RELEASE + 0.10, "n": 13, "vol": 0.8, "pitch": 0.72},
+			{"t": NUKE_DETONATE, "n": 38, "vol": 1.0, "mix": 1.2},
+			{"t": NUKE_DETONATE + 0.45, "n": 39, "vol": 0.95, "mix": 1.25}]
+		"chem": return [{"t": 0.30, "n": 9, "vol": 0.62, "pitch": 0.92},
+			{"t": CHEM_BURST, "n": 40, "vol": 0.95}, {"t": CHEM_BURST + 0.12, "n": 10, "vol": 0.42, "pitch": 1.2}]
 		"shipgun": return [{"t": 0.5, "n": 34, "vol": 0.95, "mix": 1.15}, {"t": 1.15, "n": 20, "vol": 0.55}, {"t": 1.7, "n": 20, "vol": 0.52},
 			{"t": 2.25, "n": 21, "vol": 0.74}, {"t": 2.57, "n": 21, "vol": 0.68}, {"t": 2.89, "n": 21, "vol": 0.74}, {"t": 3.21, "n": 21, "vol": 0.68}]
 		"shatter": return [{"t": 0.0, "n": 10, "vol": 0.42, "pitch": 1.18, "mix": 0.8}]
+		"landing":
+			# 海面尾流（艇一直在水里推）→ 触滩刹车 → 下船（步兵军靴 / 装甲引擎）
+			var lc: Array = [{"t": 0.10, "n": 32, "vol": 0.58, "loop": true, "stop": LAND_BACK + 0.55},
+				{"t": LAND_TOUCH - 0.04, "n": 37, "vol": 0.66, "pitch": 1.05}]
+			if str(s.get("cat", "inf")) == "tank":
+				lc.append({"t": LAND_RAMP + 0.06, "n": 36, "vol": 0.8})
+			else:
+				lc.append({"t": LAND_RAMP + 0.04, "n": 35, "vol": 0.82, "loop": true,
+					"stop": LAND_RAMP + 0.95})
+			return lc
 	return []
 
 
@@ -482,6 +712,8 @@ func _cues_for(kind: String, s: Dictionary) -> Array:
 func _draw() -> void:
 	if board == null:
 		return
+	# 核/化标记的盘面残留（画在战斗动画之下，不挡算子与爆炸）
+	_draw_munition_marks()
 	for s in _scenes:
 		if float(s.get("delay", 0.0)) > 0.0 or str(s.get("kind", "")) == "shatter":
 			continue
@@ -494,6 +726,60 @@ func _draw() -> void:
 		_draw_march_ambient(_march_t)
 
 
+# ---------------------------------------------------------------- 核/化标记的盘面残留
+## 核打击格永久留焦痕（IC 的核标记不撤），化学格在整个战争回合内保持淡毒雾。
+## 只作提示，alpha 压得很低，算子与格号仍能看清。
+func _draw_munition_marks() -> void:
+	var st = board.state
+	if st == null or st.profile == null:
+		return
+	var mun = st.profile.munitions
+	if mun == null:
+		return
+	# 正在播核/化动画的格，标记留给动画自己画，免得焦痕/毒雾抢在起爆前露出来
+	var busy := {}
+	for s in _scenes:
+		var kd := str(s.get("kind", ""))
+		if kd == "nuke" or kd == "chem":
+			if s.has("t") and float(s["t"]) < DUR.get(kd, 1.0) + 0.2:
+				busy[str(s.get("hx", ""))] = true
+	var now := Time.get_ticks_msec() / 1000.0
+	for hx in mun.nuke.keys():
+		var key := str(hx)
+		if not st.hexes.has(key) or busy.has(key):
+			continue
+		var C := _hc(key)
+		var r: float = _r()
+		_nuke_scar(C, r)
+		# 残余辐射的极淡脉动
+		var pulse := 0.5 + 0.5 * sin(now * 1.6 + float(key.hash() % 100) * 0.1)
+		draw_circle(C, r * 0.55, Color(0.42, 0.34, 0.12, 0.05 + 0.05 * pulse))
+	for hx2 in mun.chem.keys():
+		var key2 := str(hx2)
+		if not st.hexes.has(key2) or busy.has(key2):
+			continue
+		var C2 := _hc(key2)
+		var r2: float = _r()
+		var t2 := now * 0.6 + float(key2.hash() % 50) * 0.2
+		for i in 5:
+			var a := float(i) / 5.0 * TAU + t2 * 0.25
+			var off := Vector2(cos(a + sin(t2 + float(i)) * 0.3), sin(a * 1.2 + t2 * 0.4)) * r2 * 0.45
+			draw_circle(C2 + off, r2 * (0.38 + 0.06 * float(i % 2)), Color(0.68, 0.78, 0.28, 0.075))
+		draw_circle(C2, r2 * 0.94, Color(0.62, 0.72, 0.24, 0.05))
+
+
+func _nuke_scar(C: Vector2, r: float) -> void:
+	# 永久性地表创伤：焦黑地皮 + 放射状冲刷痕 + 一圈冲击波压边
+	draw_circle(C, r * 0.94, Color(0.13, 0.11, 0.09, 0.34))
+	draw_circle(C, r * 0.74, Color(0.09, 0.08, 0.07, 0.42))
+	for i in 9:
+		var a := float(i) / 9.0 * TAU + float(i % 3) * 0.21
+		var p0: Vector2 = C + Vector2.from_angle(a) * r * 0.28
+		var p1: Vector2 = C + Vector2.from_angle(a) * r * (0.72 + 0.10 * float(i % 2))
+		draw_line(p0, p1, Color(0.07, 0.06, 0.05, 0.26), maxf(2.0, r * 0.10), true)
+	draw_arc(C, r * 0.96, 0.0, TAU, 40, Color(0.24, 0.20, 0.14, 0.30), maxf(1.6, r * 0.05), true)
+
+
 func _draw_scene(s: Dictionary, t: float) -> void:
 	match str(s["kind"]):
 		"fire": _draw_fire(s, t)
@@ -504,6 +790,9 @@ func _draw_scene(s: Dictionary, t: float) -> void:
 		"shipgun": _draw_shipgun(s, t)
 		"shatter": _draw_shatter(s, t)
 		"advance": _draw_advance(s, t)
+		"nuke": _draw_nuke(s, t)
+		"chem": _draw_chem(s, t)
+		"landing": _draw_landing(s, t)
 
 
 # ---------------------------------------------------------------- 基础基元
@@ -539,13 +828,59 @@ func _bez2(p0: Vector2, p1: Vector2, p2: Vector2, u: float) -> Vector2:
 func _soft_shadow(pos: Vector2, rx: float, ry: float, a: float) -> void:
 	if a <= 0.004 or rx <= 0.2:
 		return
-	var sx := 1.0
 	var sy := maxf(0.08, ry / maxf(0.01, rx))
-	draw_set_transform(pos, 0.0, Vector2(sx, sy))
-	draw_circle(Vector2.ZERO, rx, Color(0.03, 0.035, 0.02, a * 0.55))
-	draw_circle(Vector2.ZERO, rx * 0.72, Color(0.03, 0.035, 0.02, a * 0.5))
-	draw_circle(Vector2.ZERO, rx * 0.44, Color(0.03, 0.035, 0.02, a * 0.45))
+	draw_set_transform(pos, 0.0, Vector2(1.0, sy))
+	# 软边投影：贴图化高斯团，边界不出同心环
+	_blob(Vector2.ZERO, rx * 1.06, a * 0.52, Color(0.03, 0.035, 0.02))
+	_blob(Vector2.ZERO, rx * 0.74, a * 0.34, Color(0.02, 0.025, 0.015))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 底边羽化 + 周边渐隐的贴图：
+##  - feather：下缘按二次曲线淡出，让云脚融进地面焦土，不留直切线；
+##  - vig（0~1）：由外向内渐隐的强度，散场时从四周边缘先化开，云体主体留在原地。
+func _draw_tex_soft_bottom(tex: Texture2D, rect: Rect2, col: Color, feather: float,
+		vig: float = 0.0) -> void:
+	if tex == null or col.a <= 0.004:
+		return
+	var tw := float(tex.get_width())
+	var th := float(tex.get_height())
+	var f0 := 1.0 - clampf(feather, 0.02, 0.92)
+	var vv := clampf(vig, 0.0, 1.0)
+	var rows := 20 if vv <= 0.01 else 14
+	var cols := 1 if vv <= 0.01 else 10
+	var bh := rect.size.y / float(rows)
+	var bw := rect.size.x / float(cols)
+	var aspect := rect.size.x / maxf(1.0, rect.size.y)
+	for i in rows:
+		var v0 := float(i) / float(rows)
+		var v1 := float(i + 1) / float(rows)
+		var vm := (v0 + v1) * 0.5
+		var a_r := col.a
+		if vm > f0:
+			var uu := (vm - f0) / maxf(0.001, 1.0 - f0)
+			a_r *= 1.0 - uu * uu
+		if a_r <= 0.004:
+			continue
+		for j in cols:
+			var h0 := float(j) / float(cols)
+			var h1 := float(j + 1) / float(cols)
+			var hm := (h0 + h1) * 0.5
+			var a := a_r
+			if vv > 0.01:
+				var nd := Vector2((hm - 0.5) * 2.0 * aspect, (vm - 0.5) * 2.0).length() * 0.5
+				a *= 1.0 - vv * smoothstep(0.30, 0.96, nd)
+			if a <= 0.004:
+				continue
+			# 分块边界按整数像素对齐（floor/round 到同一套边界），既不重叠也不留缝；
+			# 重叠会叠出网格线，留缝会露出底图细线，两者都不可接受。
+			var src := Rect2(tw * h0, th * v0, tw * (h1 - h0), th * (v1 - v0))
+			var x0: float = floorf(rect.position.x + bw * float(j))
+			var x1: float = floorf(rect.position.x + bw * float(j + 1) + 0.5)
+			var y0: float = floorf(rect.position.y + bh * float(i))
+			var y1: float = floorf(rect.position.y + bh * float(i + 1) + 0.5)
+			var dst := Rect2(x0, y0, maxf(1.0, x1 - x0), maxf(1.0, y1 - y0))
+			draw_texture_rect_region(tex, dst, src, Color(col.r, col.g, col.b, a))
 
 
 func _smoke(pos: Vector2, r: float, alpha: float, col: Color = Color(0.76, 0.72, 0.61)) -> void:
@@ -556,10 +891,136 @@ func _smoke(pos: Vector2, r: float, alpha: float, col: Color = Color(0.76, 0.72,
 	draw_circle(pos - Vector2(r * 0.24, r * 0.28), r * 0.46, Color(minf(1.0, col.r * 1.13), minf(1.0, col.g * 1.1), minf(1.0, col.b * 1.05), alpha * 0.72))
 
 
+## 软边烟团：贴图化的高斯烟团，边界完全平滑（同心圆叠加会出现一圈圈环带）
+static var _ptex: ImageTexture = null
+var _ftex: Array = []                     # 火球贴图缓存（核爆用）
+var _btex: Array = []                     # 写实烟团贴图缓存（核云用）
+var _ltex: Array = []                     # 花椰菜状烟团贴图缓存（核云用）
+
+
+func _puff_tex() -> ImageTexture:
+	if _ptex == null:
+		var n := 128
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		var c := float(n - 1) * 0.5
+		for y in n:
+			for x in n:
+				var q := clampf(1.0 - Vector2(float(x) - c, float(y) - c).length() / c, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, pow(q, 1.30) * 0.88))
+		_ptex = ImageTexture.create_from_image(img)
+	return _ptex
+
+
+## 花椰菜状烟团贴图：256² 透明底，轮廓被角向噪声打碎、内部有团块结构（核云专用）
+func _lump_tex(k: int) -> Texture2D:
+	if _ltex.is_empty():
+		for i in 3:
+			var pth := "res://assets/fx/nuke/puff_lump_%d.png" % i
+			_ltex.append(load(pth) if ResourceLoader.exists(pth) else _puff_tex())
+	return _ltex[abs(k) % _ltex.size()]
+
+
+## 有体积的烟团：团块贴图 + 背光下层 + 受光上层，叠出来是翻卷的云团而不是光滑雾点
+func _lump_lit(pos: Vector2, rad: float, base: Color, alpha: float, k: int,
+		lit: Vector2 = Vector2(-0.36, -0.46)) -> void:
+	if alpha <= 0.003 or rad <= 0.3:
+		return
+	var dark := Color(base.r * 0.60, base.g * 0.58, base.b * 0.60)
+	var lite := Color(minf(1.0, base.r * 1.16), minf(1.0, base.g * 1.13), minf(1.0, base.b * 1.09))
+	_lump(pos, rad, base, alpha, k)
+	_lump(pos - lit * rad * 0.46, rad * 0.70, dark, alpha * 0.70, k + 1)
+	_lump(pos + lit * rad * 0.40, rad * 0.58, lite, alpha * 0.62, k + 2)
+
+
+## 火球贴图：image_gen 出的透明底燃烧火团（橙白、暗红外圈）
+func _fire_tex(k: int) -> Texture2D:
+	if _ftex.is_empty():
+		for i in 2:
+			var pth := "res://assets/fx/nuke/fire_%d.png" % (i + 1)
+			_ftex.append(load(pth) if ResourceLoader.exists(pth) else _puff_tex())
+	return _ftex[abs(k) % _ftex.size()]
+
+
+## 画一颗火球团：tint 控制"白热 → 橙 → 暗红"的冷却，alpha 控制出现与熄灭
+func _fire(pos: Vector2, rad: float, k: int, tint: Color, alpha: float) -> void:
+	if alpha <= 0.004 or rad <= 0.4:
+		return
+	draw_texture_rect(_fire_tex(k), Rect2(pos - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false,
+		Color(tint.r, tint.g, tint.b, clampf(alpha, 0.0, 1.0)))
+
+
+## 带色调的写实烟团：用来画地面扬尘（灰褐）等不是纯灰的烟
+func _billow_t(pos: Vector2, rad: float, k: int, tint: Color, alpha: float) -> void:
+	if alpha <= 0.004 or rad <= 0.4:
+		return
+	draw_texture_rect(_billow_tex(k), Rect2(pos - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false,
+		Color(tint.r, tint.g, tint.b, clampf(alpha, 0.0, 1.0)))
+
+
+## 单层花椰菜烟团
+func _lump(pos: Vector2, rad: float, col: Color, alpha: float, k: int) -> void:
+	if alpha <= 0.003 or rad <= 0.3:
+		return
+	draw_texture_rect(_lump_tex(k), Rect2(pos - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false,
+		Color(col.r, col.g, col.b, clampf(alpha, 0.0, 1.0)))
+
+
+func _blob(pos: Vector2, rad: float, alpha: float, col: Color) -> void:
+	if alpha <= 0.003 or rad <= 0.3:
+		return
+	draw_texture_rect(_puff_tex(), Rect2(pos - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false,
+		Color(col.r, col.g, col.b, clampf(alpha, 0.0, 1.0)))
+
+
+func _puff_soft(pos: Vector2, rad: float, alpha: float, col: Color) -> void:
+	_blob(pos, rad, alpha, col)
+
+
+## 球状烟团：软边团 + 斜上方受光 + 背光压边，俯视下也能读出体积（核爆/毒气共用）
+## lit 是受光方向（屏幕坐标，默认左上）。
+func _orb(pos: Vector2, rad: float, base: Color, alpha: float, lit: Vector2 = Vector2(-0.36, -0.46)) -> void:
+	if alpha <= 0.003 or rad <= 0.3:
+		return
+	var dark := Color(base.r * 0.62, base.g * 0.60, base.b * 0.62)
+	var lite := Color(minf(1.0, base.r * 1.22), minf(1.0, base.g * 1.18), minf(1.0, base.b * 1.12))
+	_puff_soft(pos, rad, alpha, base)
+	_puff_soft(pos - lit * rad * 0.55, rad * 0.62, alpha * 0.55, dark)
+	_puff_soft(pos + lit * rad * 0.45, rad * 0.58, alpha * 0.50, lite)
+
+
+## 致密烟团：6 层同心圆，中心迅速饱和、边缘仍然柔，用来堆有重量的云体
+func _puff_dense(pos: Vector2, rad: float, alpha: float, col: Color) -> void:
+	if alpha <= 0.003 or rad <= 0.3:
+		return
+	_blob(pos, rad, alpha, col)
+	_blob(pos, rad * 0.60, alpha * 0.72, col)
+
+
+## 致密球体：致密团 + 背光压边 + 受光高光（核云/气团的主颗粒）
+func _orb_dense(pos: Vector2, rad: float, base: Color, alpha: float, lit: Vector2 = Vector2(-0.36, -0.46)) -> void:
+	if alpha <= 0.003 or rad <= 0.3:
+		return
+	var dark := Color(base.r * 0.56, base.g * 0.54, base.b * 0.56)
+	var lite := Color(minf(1.0, base.r * 1.26), minf(1.0, base.g * 1.22), minf(1.0, base.b * 1.14))
+	_puff_dense(pos, rad, alpha, base)
+	_puff_soft(pos - lit * rad * 0.52, rad * 0.66, alpha * 0.62, dark)
+	_puff_soft(pos + lit * rad * 0.44, rad * 0.52, alpha * 0.46, lite)
+
+
+## 云团块：先垫一层暗轮廓再叠受光球体，块与块之间出现暗沟，轮廓才立得起来
+func _lobe(pos: Vector2, rad: float, base: Color, alpha: float, lit: Vector2 = Vector2(-0.36, -0.46)) -> void:
+	if alpha <= 0.003 or rad <= 0.3:
+		return
+	_blob(pos + Vector2(0.05, 0.07) * rad, rad * 1.06, alpha * 0.46, Color(0.27, 0.26, 0.24))
+	_orb_dense(pos, rad, base, alpha, lit)
+
+
 func _glow(pos: Vector2, radius: float, col: Color, alpha: float) -> void:
 	if alpha <= 0.004 or radius <= 0.3:
 		return
-	draw_circle(pos, radius, Color(col.r, col.g, col.b, alpha * 0.16))
+	# 软边光晕：高斯团叠出中心亮、边缘无界的渐变，大半径时不露硬圆边
+	_blob(pos, radius, alpha * 0.14, col)
+	_blob(pos, radius * 0.62, alpha * 0.12, col)
 	draw_circle(pos, radius * 0.64, Color(minf(1.0, col.r + 0.1), minf(1.0, col.g + 0.08), minf(1.0, col.b + 0.05), alpha * 0.36))
 	draw_circle(pos, radius * 0.36, Color(1.0, 0.96, 0.82, alpha * 0.75))
 
@@ -605,9 +1066,10 @@ func _scorch(pos: Vector2, age: float, s: float = 1.0) -> void:
 		return
 	draw_set_transform(pos + Vector2(0, 8), 0.0, Vector2(1.0, 0.52))
 	var R := 78.0 * s
-	draw_circle(Vector2.ZERO, R, Color(0.04, 0.035, 0.03, a * 0.22))
-	draw_circle(Vector2.ZERO, R * 0.74, Color(0.05, 0.04, 0.03, a * 0.36))
-	draw_circle(Vector2.ZERO, R * 0.46, Color(0.06, 0.05, 0.035, a * 0.72))
+	# 软边焦痕：三层高斯黑团，不出现"靶心"式的同心硬边
+	_blob(Vector2.ZERO, R * 1.04, a * 0.30, Color(0.05, 0.045, 0.035))
+	_blob(Vector2.ZERO, R * 0.68, a * 0.34, Color(0.045, 0.04, 0.03))
+	_blob(Vector2.ZERO, R * 0.38, a * 0.38, Color(0.035, 0.03, 0.025))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -745,6 +1207,24 @@ func _explosion(pos: Vector2, age: float, s: float = 1.0, seed: int = 1) -> void
 
 
 func _aircraft(key: String, pos: Vector2, rot: float, width: float, alpha: float = 1.0, shadow: bool = true, roll: float = 0.0, sx: float = 1.0) -> void:
+	if key.begins_with("ic:"):
+		if alpha <= 0.01:
+			return
+		var kk := key.substr(3)
+		var tic := _ic_air_tex(kk)
+		if tic != null:
+			var side := width * 0.60
+			if shadow:
+				draw_set_transform(pos + Vector2(13.0 * _k(), 17.0 * _k()), rot, Vector2(sx, 1.0))
+				draw_texture_rect(tic, Rect2(-side * 0.5, -side * 0.5, side, side), false, Color(0.0, 0.0, 0.0, 0.17 * alpha))
+			draw_set_transform(pos, rot, Vector2(maxf(0.15, 1.0 - absf(roll) * 0.55) * sx, 1.0))
+			draw_texture_rect(tic, Rect2(-side * 0.5, -side * 0.5, side, side), false, Color(1, 1, 1, alpha))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			return
+		draw_set_transform(pos, rot, Vector2(sx, 1.0))
+		IcAirArt.draw(self, kk, width * 0.52, alpha, shadow, 0.45)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	var tex := _air_tex(key)
 	if tex == null or alpha <= 0.01:
 		return
@@ -1429,6 +1909,160 @@ func _draw_advance(s: Dictionary, t: float) -> void:
 				k * (0.9 if heavy else 0.62), 0.85, 10, 0.85)
 
 
+# ---------------------------------------------------------------- 场景 22 两栖登陆（7.6c）
+## 登陆艇自海面驶入沿海格、触滩、放下艏跳板，算子沿跳板下船落格，艇再退入海中。
+## 海的方向取自该格的 Ocean 邻格（`_landing_dir`），艇的来向随海岸线变化，不是固定从左来。
+func _draw_landing(s: Dictionary, t: float) -> void:
+	var hx := str(s.get("hx", ""))
+	if not board.state.hexes.has(hx):
+		return
+	var C := _hc(hx)
+	var r: float = _r()
+	var k := r / 51.5
+	var dir: Vector2 = s.get("dir", Vector2.DOWN)
+	if dir.length() < 0.001:
+		dir = Vector2.DOWN
+	dir = dir.normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var inward := -dir                          # 艇的前进方向（朝岸）
+	var rot := atan2(inward.x, -inward.y)       # 贴图船头朝上，转到朝向岸
+	var uid := str(s.get("uid", ""))
+	var tex := _land_tex(str(s.get("craft", "lcu_nato")))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(s.get("seed", 1)) * 41 + 7
+	var ph := float(int(s.get("seed", 1))) * 0.9
+
+	# 艇体尺寸：艇长按 2.15 格定，宽度受长宽比约束（真实艇太细，略压窄一点才像棋子）
+	var hh := r * 2.15
+	var ww := r * 1.05
+	if tex != null:
+		ww = hh * float(tex.get_width()) / float(maxi(1, tex.get_height()))
+		ww = clampf(ww, r * 0.86, r * 1.30)
+
+	# 触滩时艏柱贴在海侧格边，艇身留在海上（艇心偏海侧半个艇长）
+	var bow_shore := C + dir * r * 0.94
+	var pos_beach := bow_shore + dir * hh * 0.5
+	var pos_start := bow_shore + dir * (hh * 0.5 + r * 2.30)
+
+	# ---------------- 岸线泡沫：贴在海侧格边，艇来了更亮
+	var shore_a := _cl((t - 0.05) / 0.5) * (1.0 - _cl((t - 5.30) / 1.10))
+	if shore_a > 0.01:
+		for i in 30:
+			var fj := (float(i) / 29.0 - 0.5) * 2.0
+			var n1 := sin(float(i) * 7.3 + ph * 3.0)
+			var n2 := sin(float(i) * 3.1 + ph * 1.7)
+			var pj: Vector2 = C + dir * (r * (0.94 + 0.035 * n1 + 0.05 * n2)) + perp * (fj * r * 0.72 + n1 * r * 0.04)
+			var pulse := 0.70 + 0.30 * sin(t * 2.2 + float(i) * 1.9 + ph)
+			_blob(pj, r * 0.072, 0.50 * shore_a * pulse, Color(0.94, 0.97, 1.0))
+			if i % 4 == 0:
+				_blob(pj + dir * r * 0.06, r * 0.040, 0.30 * shore_a, Color(1.0, 1.0, 1.0))
+
+	# ---------------- 航行 / 触滩 / 后退
+	var pos := pos_beach
+	var alpha := 1.0
+	var bob := 0.0
+	var speed := 0.0
+	if t < LAND_TOUCH:
+		var u := _cl(t / LAND_TOUCH)
+		pos = pos_start.lerp(pos_beach, lerpf(u, _ease_out(u), 0.45))
+		speed = 1.0 - u * 0.85
+		bob = sin(t * 3.0 + ph) * r * 0.018 * (1.0 - u * 0.6)
+	elif t < LAND_BACK:
+		pos = pos_beach + dir * r * 0.02 * _cl((t - LAND_TOUCH) / 0.30)
+		bob = sin(t * 5.2 + ph) * r * 0.006 * (1.0 - _cl((t - LAND_TOUCH) / 0.5))
+	else:
+		var u2 := _cl((t - LAND_BACK) / 1.55)
+		pos = (pos_beach + dir * r * 0.02).lerp(pos_start, _ease_out(u2) * 0.82)
+		alpha = 1.0 - _cl((u2 - 0.58) / 0.42)
+		speed = 0.95 * (1.0 - u2 * 0.25)
+		bob = sin(t * 3.4 + ph) * r * 0.016
+
+	# 尾流：艇后一串泡沫团 + 人字浪
+	if alpha > 0.3:
+		for i in 7:
+			var back := dir * hh * (0.42 + float(i) * 0.30)
+			var wob := sin(float(i) * 1.7 + t * 2.0 + ph) * r * 0.09
+			var pw: Vector2 = pos + back + perp * wob
+			var aw := (0.34 - float(i) * 0.036) * maxf(speed, 0.22) * alpha
+			if aw > 0.01:
+				_blob(pw, r * (0.20 + 0.05 * float(i)), aw, Color(0.88, 0.94, 0.96))
+
+	# 艏浪：艇还在走时艏柱两侧翻白
+	if speed > 0.05 and t < LAND_TOUCH + 0.2:
+		for sgn in [-1.0, 1.0]:
+			var bp: Vector2 = pos - dir * hh * 0.42 + perp * float(sgn) * ww * 0.42
+			_blob(bp, r * (0.16 + 0.10 * speed), 0.30 * speed * alpha, Color(1.0, 1.0, 1.0))
+
+	# 艇体：水面投影 + 贴图
+	pos += Vector2(0.0, bob)
+	if tex != null and alpha > 0.01:
+		draw_set_transform(pos + Vector2(0.10, 0.16) * r, rot, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-ww * 0.5, -hh * 0.5, ww, hh), false,
+			Color(0.03, 0.05, 0.06, 0.26 * alpha))
+		draw_set_transform(pos, rot, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-ww * 0.5, -hh * 0.5, ww, hh), false,
+			Color(1, 1, 1, alpha))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# 触滩：浪花炸开 + 冲击环
+	if t >= LAND_TOUCH and t < LAND_TOUCH + 0.90:
+		var ub := (t - LAND_TOUCH) / 0.90
+		# 水花：沿艏柱朝海侧半圆抛起再落下的水珠
+		for i in 13:
+			var a0 := -PI * 0.5 + (float(i) / 12.0 - 0.5) * 2.7
+			var v := 0.60 + rng.randf() * 0.55
+			var tau := ub * (1.05 + 0.30 * float(i % 3))
+			if tau > 1.0:
+				continue
+			var d0: Vector2 = dir.rotated(a0)
+			var px: Vector2 = bow_shore + d0 * r * (0.10 + v * 0.62 * tau)
+			var py := -sin(tau * PI) * r * (0.26 + v * 0.34)
+			var al := 0.90 * (1.0 - tau * tau)
+			_blob(px + Vector2(0, py), r * (0.048 + 0.024 * v), al, Color(0.93, 0.97, 1.0))
+			draw_line(px + Vector2(0, py), px + Vector2(0, py - r * (0.03 + 0.03 * v)),
+				Color(1, 1, 1, al * 0.55), maxf(1.0, 1.8 * k), true)
+
+	# 艏跳板：触滩后放下，算子落位后收起
+	if t >= LAND_TOUCH - 0.05 and t < LAND_BACK + 0.35:
+		var ur := _cl((t - (LAND_TOUCH - 0.05)) / 0.34)
+		if t > LAND_BACK:
+			ur = 1.0 - _cl((t - LAND_BACK) / 0.30)
+		if ur > 0.01:
+			var len_r := r * (0.10 + 0.62 * _ease_out(ur))
+			var p0: Vector2 = bow_shore
+			var p1: Vector2 = bow_shore - dir * len_r
+			var hw0: float = ww * 0.20 * (0.55 + 0.45 * ur)
+			var hw1: float = ww * 0.29 * (0.55 + 0.45 * ur)
+			var quad := PackedVector2Array([p0 + perp * hw0, p0 - perp * hw0,
+				p1 - perp * hw1, p1 + perp * hw1])
+			draw_colored_polygon(quad, Color(0.22, 0.23, 0.23, 0.92 * ur))
+			draw_polyline(PackedVector2Array([quad[3], quad[2], quad[1], quad[0]]),
+				Color(0.56, 0.58, 0.55, 0.80 * ur), maxf(1.0, 1.4 * k), true)
+			for ti in 4:
+				var tt := (float(ti) + 1.0) / 5.0
+				var c0: Vector2 = p0.lerp(p1, tt)
+				var hh2 := lerpf(hw0, hw1, tt) * 0.84
+				draw_line(c0 + perp * hh2, c0 - perp * hh2,
+					Color(0.48, 0.50, 0.48, 0.45 * ur), maxf(1.0, 1.2 * k), true)
+
+	# 算子下船：从跳板脚滑进格心，落位后交还真算子（is_unit_hidden 放行）
+	if uid != "" and t >= LAND_RAMP and t < LAND_DONE + 0.10:
+		var uo := _cl((t - LAND_RAMP) / (LAND_DONE - LAND_RAMP))
+		var eo := uo * uo * (3.0 - 2.0 * uo)
+		var from_p: Vector2 = bow_shore - dir * r * 0.34
+		var pp: Vector2 = from_p.lerp(C, eo)
+		var hop := -sin(eo * PI) * r * 0.055
+		_soft_shadow(pp + Vector2(0, r * 0.16), r * 0.34, r * 0.13, 0.22)
+		_counter(uid, pp + Vector2(0, hop), r * 1.24)
+		if uo > 0.05:
+			_dust(pp + Vector2(0, r * 0.12), (t - LAND_RAMP) * 0.6,
+				int(s.get("seed", 1)) + 5, k * 0.45, 0.5, 5, 0.35)
+	if t >= LAND_DONE and t < LAND_DONE + 0.55:
+		var ud := (t - LAND_DONE) / 0.55
+		_ring_at(C + Vector2(0, r * 0.12), r * (0.30 + 0.70 * _ease_out(ud)),
+			Color(0.92, 0.97, 1.0, 0.50 * (1.0 - ud)), maxf(1.2, 2.4 * k), 0.42)
+
+
 # ---------------------------------------------------------------- 场景 20 舰炮齐射
 func _draw_shipgun(s: Dictionary, t: float) -> void:
 	var hx := str(s.get("hx", ""))
@@ -1506,6 +2140,478 @@ func _draw_shipgun(s: Dictionary, t: float) -> void:
 	if t >= first_hit and t < first_hit + 3.0:
 		var u3 := (t - first_hit) / 3.0
 		_ring_at(C + Vector2(0, r * 0.2), r * (0.5 + 1.1 * _ease_out(u3)), Color(0.86, 0.93, 0.96, 0.5 * (1.0 - u3)), 2.2)
+
+
+# ---------------------------------------------------------------- 7.5b 核打击
+## 蘑菇云云体：纯程序化体积云，**不拼任何贴图**。
+## 物理读法：一团团致密烟团从地面被"抽"上去堆成柱，到顶后被顶向四周翻卷成伞盖
+## （中心隆起、外圈下垂并继续向外滚），整朵云的高度、宽度都随时间生长。
+## 每一团都是"软边团 + 背光压边 + 受光高光"的球（`_lobe`/`_orb_dense`），
+## 靠球与球之间的暗沟、上下明暗梯度读出立体，而不是一张平图。
+## 写实烟团贴图：image_gen 出的透明底浓烟团（左上受光），核云按粒子方式堆出来的基本颗粒
+func _billow_tex(k: int) -> Texture2D:
+	if _btex.is_empty():
+		for i in 3:
+			var pth := "res://assets/fx/nuke/billow_%d.png" % (i + 1)
+			_btex.append(load(pth) if ResourceLoader.exists(pth) else _puff_tex())
+	return _btex[abs(k) % _btex.size()]
+
+
+## 画一颗写实烟团：rad 为半边长，bright 调明暗（>1 提亮，<1 压暗），alpha 调浓淡
+func _billow(pos: Vector2, rad: float, k: int, bright: float, alpha: float) -> void:
+	if alpha <= 0.004 or rad <= 0.4:
+		return
+	var b := clampf(bright, 0.20, 1.70)
+	draw_texture_rect(_billow_tex(k), Rect2(pos - Vector2(rad, rad), Vector2(rad, rad) * 2.0), false,
+		Color(b, b, b * 1.02, clampf(alpha, 0.0, 1.0)))
+
+
+## 核爆蘑菇云：柱自地面往上滚、到顶后铺成伞盖。全部是写实烟团粒子的位置/尺寸/浓淡随时间变化，
+## 不做整图缩放、不做两张图交叉淡入。
+## 核爆"球"的上升轨迹：火球与烟球走同一条路（同一坐标），火退烟接才不断开。
+func _nuke_head_y(gnd_y: float, r: float, ta: float) -> float:
+	var t: float = maxf(ta, 0.0)
+	var rise: float = _ease_out(_cl(t / 3.60))
+	return gnd_y + r * 0.15 - r * 2.15 * rise - r * 0.20 * _cl((t - 4.20) / 5.00)
+
+
+func _nuke_head_r(r: float, ta: float) -> float:
+	var t: float = maxf(ta, 0.0)
+	return r * (0.40 + 0.60 * _ease_out(_cl(t / 2.10)))
+
+
+func _nuke_vol(gnd: Vector2, r: float, ta: float, ang: float, fade: float) -> void:
+	if fade <= 0.01 or ta < 0.45:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90210
+	var base_y: float = gnd.y + r * 0.80
+	var grow: float = _cl((ta - 0.45) / 0.80)                 # 烟球从火球里长出来的那 0.8 s
+	var hy: float = _nuke_head_y(gnd.y, r, ta)                # 球心：和火球完全同一个位置
+	var hr: float = _nuke_head_r(r, ta)
+	var spread: float = _ease_in_out(_cl((ta - 1.70) / 2.90))
+	var late: float = _cl((ta - 7.00) / 4.20)
+	var Rc: float = r * (0.20 + 1.18 * spread) * (1.0 + 0.12 * late)
+	var capH: float = r * (0.30 + 1.16 * spread)
+	var cap_y: float = hy - r * 0.30 * late
+
+	# ---- 1) 球体：就长在火球的位置上。火球先把它整个盖住，火一退（同一位置）露出的就是烟，
+	#      所以"火光变烟球"是同一个球在冷却，不是两个东西交接。
+	var ball_n := 30
+	for i in ball_n:
+		var th: float = float(i) * 2.39996 + ang + ta * 0.05
+		var rr: float = sqrt((float(i) + 0.5) / float(ball_n))
+		var dome: float = sqrt(maxf(0.0, 1.0 - rr * rr))
+		var bx: float = gnd.x + cos(th) * hr * rr * 0.98
+		var by: float = hy + sin(th) * hr * rr * 0.92 - hr * 0.12 * dome
+		var side: float = _cl(0.5 - cos(th) * 0.5)
+		var bright: float = 0.60 + 0.24 * dome + 0.10 * side
+		# 顶部先露烟、底部还压着火：dome 越大越早显形
+		var a2: float = fade * grow * (0.44 + 0.52 * dome) * (1.0 - 0.55 * late)
+		_billow(Vector2(bx, by), hr * (0.46 + 0.26 * dome), i, bright, a2)
+
+	# ---- 2) 烟柱 = 球升过之后留下的尾迹：沿"球在 age 秒前的位置"排一圈烟团，
+	#      越老越靠下、越细、越暗。球一直在升，柱就一直在往下续。
+	var trail_n := 24
+	var top_y: float = hy + hr * 0.55
+	for i in trail_n:
+		var u0: float = float(i) / float(trail_n)
+		var u: float = fmod(u0 + ta * 0.14, 1.0)              # 柱身持续向上滚
+		var ty: float = lerpf(base_y - r * 0.04, top_y, u)     # 柱底钉地、柱顶接进球心下方
+		var tx: float = gnd.x + sin(u * 3.1 + ang + float(i) * 2.3) * r * 0.075
+		var trad: float = hr * (0.34 + 0.26 * u)               # 越靠下越细，柱比球窄得多
+		var tb: float = 0.64 + 0.14 * u
+		var taa: float = fade * grow * (0.60 + 0.34 * u) * (1.0 - 0.50 * late)
+		_billow(Vector2(tx, ty), trad, i + 3, tb, taa)
+
+	# ---- 3) 伞盖：球升到高位后从球顶向四周翻卷成穹顶（球心即盖心，不再另起一个中心）
+	var puffs: Array = []
+	var cap_n := 64
+	for i in cap_n:
+		var th2: float = float(i) * 2.39996 + ang + ta * 0.04
+		var rr2: float = sqrt((float(i) + 0.5) / float(cap_n)) * 1.04
+		if rr2 > 0.22 + 0.84 * spread:
+			continue
+		var dome2: float = sqrt(maxf(0.0, 1.0 - pow(rr2 / 1.04, 2.0)))
+		var xx: float = gnd.x + cos(th2) * Rc * rr2
+		var yy: float = cap_y - capH * dome2 + r * 0.30 * (1.0 - dome2) \
+			+ sin(th2 * 2.0 + ta * 0.6) * r * 0.05
+		var rad2: float = r * (0.40 + 0.30 * dome2) * (0.90 + 0.18 * sin(float(i) * 1.73))
+		var side2: float = _cl(0.5 - cos(th2) * 0.5)
+		var bright2: float = 0.56 + 0.26 * dome2 + 0.10 * side2
+		var a3: float = fade * grow * (0.72 + 0.28 * dome2) * (1.0 - 0.55 * late)
+		puffs.append([Vector2(xx, yy), rad2, i, bright2, a3])
+	# 伞盖外沿的下垂滚边
+	var rim_n := 16
+	for i in rim_n:
+		var th3: float = TAU * float(i) / float(rim_n) + ang * 0.6 + 0.3
+		if spread < 0.30:
+			continue
+		var rr3: float = 0.72 + 0.24 * sin(float(i) * 2.1)
+		var xx3: float = gnd.x + cos(th3) * Rc * rr3
+		var yy3: float = cap_y + r * (0.20 + 0.10 * sin(float(i) * 1.3 + ta * 0.5))
+		puffs.append([Vector2(xx3, yy3), r * 0.42 * (0.9 + 0.2 * sin(float(i) * 2.7)),
+			i + 9, 0.54 + 0.08 * sin(float(i)), fade * grow * 0.62 * (1.0 - 0.55 * late)])
+	# 球底与柱顶之间的过渡团：把球和柱的肩接上，别读成"球插在杆子上"
+	for i in 8:
+		var ux := float(i) / 7.0 - 0.5
+		puffs.append([Vector2(gnd.x + ux * Rc * 0.62, cap_y + hr * (0.70 + 0.06 * float(i % 2))),
+			r * 0.58, i + 4, 0.80, fade * grow * 0.80 * (1.0 - 0.5 * late)])
+	puffs.sort_custom(func(p, q): return float(p[0].y) < float(q[0].y))
+	for pf in puffs:
+		_billow(pf[0], pf[1], pf[2], pf[3], pf[4])
+
+
+## 不规则云团轮廓：以 pos 为心的 40 边形，半径按几个不同频率的正弦扰动，读起来像自然翻卷的云体。
+func _cloud_blob(pos: Vector2, rad: float, rot: float, wob: float, col: Color) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var n := 40
+	for i in n:
+		var a := float(i) / float(n) * TAU
+		var m := 1.0 + 0.16 * sin(a * 3.0 + rot * 1.7) + 0.10 * sin(a * 5.0 - rot) + 0.06 * sin(a * 8.0 + rot * 0.6)
+		var rr := rad * m + wob * sin(a * 11.0 + rot * 2.3)
+		pts.append(pos + Vector2(cos(a + rot * 0.15), sin(a + rot * 0.15)) * rr)
+	draw_colored_polygon(pts, col)
+	return pts
+
+
+func _draw_nuke(s: Dictionary, t: float) -> void:
+	var hx := str(s.get("hx", ""))
+	if not board.state.hexes.has(hx):
+		return
+	var C := _hc(hx)
+	var r: float = _r()
+	var k := r / 51.5
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(s["seed"]) * 311 + 7
+	var ang := rng.randf() * TAU
+	var plane := str(s.get("plane", "ic:bomber_nato"))
+	var own_nuke := str(s.get("side", "")) != ""
+	_hex_mark(C, t, Color(0.94, 0.86, 0.42), r * 0.95, Color(0.9, 0.82, 0.34), 0.07, 2.2)
+
+	# ---- 投弹机：高空进场，投弹后爬升脱离
+	var dir := Vector2.from_angle(ang)
+	var perp := Vector2(-dir.y, dir.x)
+	var fly_end := NUKE_DETONATE + 1.1
+	if t < fly_end:
+		var u := _cl(t / fly_end)
+		var d := lerpf(-400.0, 380.0, pow(u, 0.85))
+		var lat := sin(u * PI) * 30.0
+		var pos: Vector2 = C + (dir * d + perp * lat) * k
+		var alpha := minf(1.0, t / 0.3) * (1.0 if t < NUKE_DETONATE else _cl(1.0 - (t - NUKE_DETONATE) / 1.1))
+		_aircraft(plane, pos, ang + PI * 0.5, 120.0 * k, _cl(alpha) * 0.92, true, sin(t * 2.0) * 0.04)
+
+	# ---- 弹体下坠
+	var bomb_from: Vector2 = C + (dir * -150.0 + perp * 10.0) * k
+	if t >= NUKE_RELEASE and t < NUKE_DETONATE + 0.02:
+		var u2 := _cl((t - NUKE_RELEASE) / (NUKE_DETONATE - NUKE_RELEASE))
+		var p := bomb_from.lerp(C, u2 * u2 * 0.55 + u2 * 0.45)
+		_bomb(p, (C - bomb_from).angle() + PI * 0.5, (0.9 + 0.5 * u2) * k)
+		for j in 3:
+			var uu := _cl(u2 - 0.05 * float(j + 1))
+			if uu > 0.0:
+				_smoke(bomb_from.lerp(C, uu), (3.0 + 2.0 * float(j)) * k, 0.16 * (1.0 - float(j) / 4.0) * u2,
+					Color(0.92, 0.90, 0.84))
+
+	# ---- 起爆
+	var ta := t - NUKE_DETONATE
+	if ta < 0.0:
+		return
+	var wind := Vector2(0.55, 0.28)          # 俯视下的高空风（只用于极轻微的对流抖动，云体不出本格）
+	var drift := wind * r * 0.035 * _cl((ta - 0.8) / 4.0)
+	var gnd: Vector2 = C + drift * 0.30             # 爆心地面基准（火球/烟球/尘环共用）
+
+	# 1) 核闪光：真实核爆第一下是"整屏白"——先约 0.12 s 全屏打白，再收成爆心一团极亮的白光
+	if ta < 0.75:
+		var whiten := _cl(1.0 - ta / 0.12)
+		if whiten > 0.01:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 1.0, 0.97, 0.94 * whiten))
+		var fl := _cl(1.0 - ta / 0.55)
+		if fl > 0.004:
+			# 只有软边团：硬圆盘会像在地图上贴了一块白纸
+			_blob(C, r * (1.00 + 2.60 * _ease_out(_cl(ta / 0.45))), 0.34 * fl, Color(1.0, 0.94, 0.80))
+			_blob(C, r * (0.62 + 0.95 * _ease_out(_cl(ta / 0.28))), 0.62 * fl, Color(1.0, 0.97, 0.90))
+			_blob(C, r * (0.34 + 0.52 * _ease_out(_cl(ta / 0.18))), 0.92 * fl, Color(1.0, 1.0, 0.99))
+
+	# 2) 冲击波：亮环只留极短一下，随后是逐团推进的尘墙（不是一条细椭圆）
+	if ta < 1.5:
+		var u3 := _cl(ta / 0.55)
+		_ring_at(C, r * (0.5 + 2.6 * _ease_out(u3)), Color(1.0, 0.97, 0.88, 0.34 * pow(1.0 - u3, 2.0)),
+			maxf(3.0, 9.0 * k * (1.0 - 0.5 * u3)), 0.55)
+		var u4 := _cl(ta / 1.5)
+		var front := r * (0.9 + 2.2 * _ease_out(u4))
+		for i in 48:
+			var a := float(i) / 48.0 * TAU + rng.randf_range(-0.04, 0.04)
+			var jitter := 1.0 + 0.04 * float(i % 5)
+			_blob(C + Vector2.from_angle(a) * front * jitter, r * (0.24 + 0.12 * rng.randf()) * (1.0 + 0.3 * u4),
+				0.15 * pow(1.0 - u4, 1.8), Color(0.80, 0.74, 0.63))
+		# 地面被火球照亮：几格内一圈暖光，随火球冷却退掉（把"光在地上"读出来）
+		if ta < 2.8:
+			_glow(C + Vector2(0.0, r * 0.12), r * (1.15 + 0.70 * _cl(ta / 0.65)),
+				Color(1.0, 0.52, 0.18), 0.26 * exp(-ta * 1.35))
+		# 掀起来的碎块：短亮拖尾划向外圈，给爆心一个向外炸开的动势
+		if ta < 1.25:
+			var ud := _cl(ta / 1.25)
+			for i in 24:
+				var ad := float(i) * 2.399 + rng.randf() * 0.5
+				var spd := r * (0.55 + 0.85 * rng.randf())
+				var p0 := C + Vector2.from_angle(ad) * spd * _ease_out(ud)
+				var p1 := C + Vector2.from_angle(ad) * spd * _ease_out(maxf(0.0, ud - 0.12))
+				draw_line(p1, p0, Color(1.0, 0.86, 0.62, 0.38 * (1.0 - ud)),
+					maxf(1.0, 1.8 * k), true)
+
+	# 3) 地面焦痕压在火球/云体下面，火球一亮就把它遮住，火球灭了才露出来
+	_scorch(C, ta, 1.15)
+
+	# 3a) 被打击格的地皮：整格压一层烧灼（六角与格边对齐），把"这一格被打过"写在格子里，
+	#     云脚、尘裙、残烟全部落在这块烧黑的地皮上，特效与格子就接上了。
+	var hex_burn := _cl((ta - 0.22) / 1.10) * (1.0 - _cl((ta - 9.40) / 2.60))
+	if hex_burn > 0.01:
+		var hp := HexGrid.hex_corners(C, r * 0.97)
+		draw_colored_polygon(hp, Color(0.16, 0.13, 0.09, 0.32 * hex_burn))
+		draw_colored_polygon(HexGrid.hex_corners(C, r * 0.76), Color(0.10, 0.08, 0.06, 0.34 * hex_burn))
+		# 沿六角边内侧密排烧斑：把格内那块色块的直边打碎，读成烧进地皮的伤，不是贴了个六边形
+		for i in 24:
+			var e0: Vector2 = hp[i / 4]
+			var e1: Vector2 = hp[(i / 4 + 1) % 6]
+			var pe := e0.lerp(e1, float(i % 4) / 3.0)
+			_blob(pe, r * (0.10 + 0.05 * float(i % 3)), 0.26 * hex_burn, Color(0.10, 0.09, 0.07))
+			if i % 3 == 0:
+				_blob(pe.lerp(C, 0.22), r * 0.09, 0.16 * hex_burn, Color(0.20, 0.17, 0.12))
+
+	# 3b) 常驻地面伤疤：_scorch 只活到 2.2 s，之后由这一层（焦土 + 碎土边）压住地面，
+	#     云体整个生命期都贴着"被烧过的地"，云散时才一起退掉。
+	var scar := _cl((ta - 0.30) / 1.30) * (1.0 - _cl((ta - 9.60) / 2.40))
+	if scar > 0.01:
+		var gnd0: Vector2 = C + drift * 0.30
+		var sr := r * (0.62 + 0.60 * _ease_out(_cl((ta - 0.30) / 3.20)))
+		draw_set_transform(gnd0 + Vector2(0.0, r * 0.10), 0.0, Vector2(1.0, 0.60))
+		_blob(Vector2.ZERO, sr * 1.10, 0.11 * scar, Color(0.12, 0.11, 0.08))
+		_blob(Vector2.ZERO, sr * 0.74, 0.20 * scar, Color(0.19, 0.16, 0.12))
+		_blob(Vector2.ZERO, sr * 0.42, 0.16 * scar, Color(0.26, 0.21, 0.15))
+		for i in 20:
+			var aa := TAU * float(i) / 20.0 + ang
+			var rr := sr * (0.84 + 0.20 * sin(float(i) * 2.7 + ang))
+			_blob(Vector2(cos(aa) * rr, sin(aa) * rr), r * (0.14 + 0.11 * float(i % 3)),
+				0.24 * scar * (0.65 + 0.35 * sin(float(i) * 1.9)), Color(0.15, 0.12, 0.09))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# 2b) 云体先画：烟球与烟柱压在地面层之下、火球之下——火还亮时它整个被火盖住，
+	#     火退下去的同一位置露出来的就是它，所以"火↔烟"是同一个球在冷却，不是两个图层交接。
+	var cap_fade := 1.0 - _cl((ta - 9.40) / 2.60)
+	_nuke_vol(gnd, r, ta, ang, cap_fade)
+
+	# 3) 火球：橙白火团由小撑大、上升、由白热冷却成暗红；
+	#    火球与烟球是同一条轨迹上的同一个球——火先亮，火退了（同一位置）接上的就是烟。
+	var fb_c: Vector2 = Vector2(C.x, _nuke_head_y(gnd.y, r, ta))
+	var fb_r: float = _nuke_head_r(r, ta)
+	if ta < 2.30:
+		var uf := _cl(ta / 2.30)
+		var fa := 1.0 - _cl((ta - 1.30) / 1.00)      # 1.3 s 起交棒给上升的烟柱
+		var hot := 1.0 - _cl(ta / 1.65)              # 冷却：白热 → 橙 → 暗红
+		if fa > 0.01:
+			var warm: float = (1.0 - uf * 0.72) * fa
+			_blob(fb_c, fb_r * 1.95, 0.13 * warm, Color(1.0, 0.62, 0.30))
+			_blob(fb_c, fb_r * 1.25, 0.20 * warm, Color(1.0, 0.78, 0.46))
+			_blob(fb_c, fb_r * (0.50 + 0.24 * uf), 0.86 * fa * _cl(0.30 + 1.30 * hot), Color(1.0, 0.97, 0.88))
+		for i in 9:
+			var th: float = float(i) * 2.39996 + ang
+			var rr: float = fb_r * (0.12 + 0.58 * sqrt((float(i) + 0.5) / 9.0))
+			var fp: Vector2 = fb_c + Vector2(cos(th), sin(th) * 0.86) * rr
+			var frad: float = fb_r * (0.68 + 0.20 * sin(float(i) * 1.7 + ta))
+			var tint := Color(1.0 + 0.40 * hot, 0.84 + 0.16 * hot, 0.62 + 0.30 * hot)
+			_fire(fp, frad, i, tint, fa * (0.80 + 0.20 * hot))
+
+	# 4) 蘑菇云：写实 3D 体积贴图 + 地面投影 / 尘裙 / 柱脚底火
+	#    上升叙事：烟球在火球位置上长出来并持续上升，它升过的地方留下烟柱，到顶翻卷成伞盖。
+	var tex_full := _nuke_tex("full")
+	var bottom_y := gnd.y + r * 0.92
+	var lift_u := _cl((ta - 1.00) / 5.20)
+	# 地面投影：云升高后影更大更散、往背光方向偏，读出"云在天上、格还在底下"
+	_soft_shadow(gnd + Vector2(0.24, 0.34) * r * (0.30 + 0.70 * lift_u),
+		r * (0.52 + 0.42 * lift_u), r * (0.26 + 0.14 * lift_u),
+		0.15 * _cl((ta - 0.30) / 0.9) * (1.0 - _cl((ta - 9.0) / 2.6)))
+	# 地面烟尘：爆心沿地面向外翻滚的尘环（真实核爆的基底尘环），外沿越推越淡；
+	# 内圈再压一层更密的尘裙，把柱脚埋进土里。
+	var skirt := _ease_out(_cl((ta - 0.12) / 2.60))
+	var dust_a := _cl((ta - 0.12) / 0.85) * (1.0 - _cl((ta - 8.0) / 3.0))
+	if dust_a > 0.012:
+		var ring_r: float = r * (0.48 + 1.35 * _ease_out(_cl((ta - 0.12) / 2.60)))
+		for i in 34:
+			var ad: float = TAU * float(i) / 34.0 + ang * 0.5
+			var jr: float = ring_r * (0.86 + 0.26 * sin(float(i) * 2.1 + 0.7))
+			var pd: Vector2 = gnd + Vector2(cos(ad) * jr, sin(ad) * jr * 0.44 + r * 0.06)
+			var fade_r: float = 1.0 - 0.55 * clampf(jr / (r * 2.50), 0.0, 1.0)
+			_billow_t(pd, r * (0.30 + 0.26 * skirt) * (0.90 + 0.18 * sin(float(i) * 2.7)),
+				i, Color(1.06, 0.96, 0.84), 0.17 * dust_a * fade_r)
+		for i in 18:
+			var ad2: float = TAU * float(i) / 18.0 + 1.1
+			var jr2: float = r * (0.42 + 0.62 * skirt) * (0.94 + 0.14 * sin(float(i) * 1.9))
+			_billow_t(gnd + Vector2(cos(ad2) * jr2, sin(ad2) * jr2 * 0.40 + r * 0.10),
+				r * (0.34 + 0.24 * skirt), i + 5, Color(0.98, 0.89, 0.78), 0.22 * dust_a)
+	# 柱脚底火：热从烟里透出来
+	if ta < 5.2:
+		var uw := clampf(1.0 - (ta - 0.25) / 4.8, 0.0, 1.0)
+		# 柱脚底火：用一圈大小不一的软边火团，别堆成一个亮圆盘
+		var hc: Vector2 = gnd + Vector2(0.0, -0.10 * r)
+		var hr0: float = r * (0.52 + 0.34 * uw)
+		for i in 7:
+			var ah := TAU * float(i) / 7.0 + 0.6
+			var rr2: float = hr0 * (0.52 + 0.30 * float((i * 3) % 4) / 3.0)
+			_blob(hc + Vector2(cos(ah) * rr2, sin(ah) * rr2 * 0.46),
+				r * (0.18 + 0.07 * float(i % 3)), 0.10 * uw, Color(1.0, 0.58, 0.22))
+	# 4a) 火头 → 云底的热颈：一条从地面火头往上顶的亮颈，把"火"和"云"接成同一条动线
+	var neck_a := _cl((ta - 0.45) / 0.60) * (1.0 - _cl((ta - 3.30) / 1.90))
+	if neck_a > 0.01:
+		var neck_y: float = gnd.y + r * 0.92 - lerpf(0.0, 0.58, _ease_out(_cl((ta - 0.30) / 1.60))) * r
+		_glow(Vector2(gnd.x, neck_y), r * (0.30 + 0.20 * _cl(ta / 2.20)), Color(1.0, 0.60, 0.22), 0.30 * neck_a)
+		for i in 5:
+			var un := _cl((ta - 0.55 - 0.30 * float(i)) / 1.20)
+			if un <= 0.01 or un >= 0.99:
+				continue
+			var pu: Vector2 = Vector2(gnd.x + sin(float(i) * 2.3 + ta * 1.1) * r * 0.10,
+				lerpf(gnd.y + r * 0.80, gnd.y + r * 0.26, un))
+			_blob(pu, r * (0.10 + 0.07 * un), 0.22 * sin(un * PI) * neck_a, Color(1.0, 0.86, 0.58))
+
+
+	# 4c) 柱脚埋地：把柱底那一排烟团"坐"进烧过的地面，别让它们浮在地上
+	if ta > 0.55:
+		var a3 := _cl((ta - 0.55) / 0.90) * (1.0 - _cl((ta - 9.40) / 2.60))
+		if a3 > 0.01:
+			var by3: float = gnd.y + r * 0.82
+			var w3: float = r * 2.30
+			draw_set_transform(Vector2(gnd.x, by3 + r * 0.04), 0.0, Vector2(1.0, 0.34))
+			_blob(Vector2.ZERO, w3 * 0.56, 0.15 * a3, Color(0.22, 0.19, 0.15))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			for i in 15:
+				var ax := float(i) / 14.0 - 0.5
+				var pf := 0.85 + 0.30 * sin(float(i) * 3.7 + ang)
+				var dy := (-0.05 if i % 2 == 0 else 0.03) * r + sin(float(i) * 2.1 + ang) * r * 0.04
+				var px: Vector2 = Vector2(gnd.x + ax * w3 * 0.92, by3 + dy)
+				_blob(px, r * (0.20 + 0.09 * pf), 0.22 * a3, Color(0.44, 0.40, 0.34))
+				if i % 3 == 0:
+					_blob(px + Vector2(0.0, r * 0.09), r * 0.13, 0.14 * a3, Color(0.30, 0.27, 0.22))
+
+	# 4e) 格边烧焦带：最后沿六角边内侧压一圈深色（画在尘裙之后），
+	#     即使地面被扬尘盖住，"这一格被打黑"的边界也始终读得出来
+	if hex_burn > 0.01:
+		var hp2 := HexGrid.hex_corners(C, r * 0.945)
+		var ring := hp2.duplicate()
+		ring.append(hp2[0])
+		draw_polyline(ring, Color(0.09, 0.07, 0.05, 0.34 * hex_burn), maxf(2.0, 6.0 * k), true)
+		for i in 12:
+			var aq := TAU * float(i) / 12.0 + 0.26
+			_blob(C + Vector2(cos(aq), sin(aq)) * r * 0.80, r * 0.13, 0.20 * hex_burn, Color(0.12, 0.10, 0.07))
+
+	# 5) 掀起的碎块已由上一段的短拖尾表现，不再叠深色圆点（会读成一圈珠子）
+
+	# 6) 起爆后的余震闪动：随蘑菇云上升一路压着地面闪，云升到多高就一直闪到云定住
+	if ta > 1.2 and ta < 7.4:
+		var pulse := (0.5 + 0.5 * sin(ta * 5.4)) * exp(-(ta - 1.2) * 0.42)
+		# 地面余火只用软边团（_glow 的实心圆芯在裸出的地面上会读成两个亮圆盘）
+		var pc: Vector2 = C + drift * 0.5 + Vector2(0.0, r * 0.10)
+		_blob(pc, r * (0.72 + 0.90 * _cl(ta / 4.0)), 0.10 * pulse, Color(1.0, 0.62, 0.26))
+		_blob(pc, r * (0.38 + 0.52 * _cl(ta / 4.0)), 0.12 * pulse, Color(1.0, 0.80, 0.46))
+
+
+# ---------------------------------------------------------------- 7.5c 化学武器
+## 毒气炮弹从地图外打进来，弹着后药剂在格内铺开并越过格边向邻格渗。
+func _draw_chem(s: Dictionary, t: float) -> void:
+	var hx := str(s.get("hx", ""))
+	if not board.state.hexes.has(hx):
+		return
+	var C := _hc(hx)
+	var r: float = _r()
+	var k := r / 51.5
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(s["seed"]) * 211 + 5
+	var ang := rng.randf() * TAU
+	var dir := Vector2.from_angle(ang)
+	_hex_mark(C, t, Color(0.78, 0.86, 0.34), r * 0.94, Color(0.70, 0.82, 0.28), 0.08, 2.0)
+	# ---- 弹道
+	var start: Vector2 = C - dir * 760.0 * k
+	if t < CHEM_BURST:
+		var u := _cl(t / CHEM_BURST)
+		var p := start.lerp(C, u)
+		p.y -= sin(u * PI) * 150.0 * k
+		draw_line(start.lerp(C, maxf(0.0, u - 0.06)), p, Color(1.0, 0.96, 0.78, 0.35), maxf(1.0, 2.0 * k), true)
+		draw_circle(p, maxf(1.6, 4.6 * k), Color(0.90, 0.88, 0.66, 0.9))
+		return
+	var ta := t - CHEM_BURST
+	# ---- 弹着：闷爆 + 液滴飞溅
+	if ta < 0.55:
+		var ub := ta / 0.55
+		_blob(C, (16.0 + 40.0 * ub) * k, 0.34 * (1.0 - ub), Color(0.86, 0.84, 0.62))
+		for i in 12:
+			var a2 := float(i) * 2.399 + rng.randf() * 0.5
+			var pp: Vector2 = C + Vector2.from_angle(a2) * r * (0.15 + 1.05 * _ease_out(ub))
+			pp.y -= sin(ub * PI) * 16.0 * k
+			draw_circle(pp, maxf(1.0, (4.0 * (1.0 - ub) + 0.8) * k), Color(0.74, 0.80, 0.30, 0.75 * (1.0 - ub)))
+	# ---- 药剂铺开：贴地气团（投影 → 剪影底 → 下缘暗 → 本体 → 顶部受光带）
+	var spread := _ease_out(_cl(ta / 1.6))
+	var fadec := _cl(ta / 0.45) * (1.0 - _cl((ta - 3.4) / 2.3))
+	var litc := Vector2(-0.40, -0.52)
+	var driftc := Vector2(sin(ta * 0.7) * 0.05, ta * 2.2 * k)
+	var bank_r := r * (0.30 + 1.00 * spread)
+	_soft_shadow(C + Vector2(0.16, 0.20) * r, bank_r * 1.04, bank_r * 0.56, 0.34 * fadec)
+	# 气团剪影：扁圆 + 谐波起伏，填两层让气团有厚度而不是一层薄雾
+	if spread > 0.02:
+		var gn := 56
+		var gp := PackedVector2Array()
+		for i in gn:
+			var ag := TAU * float(i) / float(gn) + ta * 0.15
+			var wob2 := 1.0 + 0.15 * sin(ag * 3.0 + 0.4) + 0.09 * sin(ag * 7.0 + 1.2) + 0.05 * sin(ag * 11.0 + 0.8)
+			var rr2 := bank_r * wob2
+			gp.append(C + driftc + Vector2(cos(ag) * rr2, sin(ag) * rr2 * 0.62))
+		draw_colored_polygon(gp, Color(0.50, 0.55, 0.26, 0.34 * fadec))
+		draw_colored_polygon(gp, Color(0.44, 0.50, 0.22, 0.24 * fadec))
+	# 下缘暗面：贴地那圈压暗，气团才"坐"在地上
+	for i in 14:
+		var ab := lerpf(PI * 0.08, PI * 0.92, float(i) / 13.0) + ta * 0.1
+		var fb := 0.60 + 0.10 * sin(float(i) * 1.7)
+		var pb: Vector2 = C + driftc + Vector2(cos(ab) * bank_r * fb, sin(ab) * bank_r * fb * 0.62) + Vector2(0.03, 0.05) * r
+		_blob(pb, bank_r * 0.32, 0.26 * fadec, Color(0.27, 0.33, 0.11))
+	# 本体气团：内部受光球，叠出翻滚的体积
+	for i in 8:
+		var a3 := TAU * float(i) / 8.0 + 0.6 + ta * 0.2
+		var f3 := 0.20 + 0.34 * float(i % 3) / 2.0
+		var p3: Vector2 = C + driftc + Vector2(cos(a3) * bank_r * f3, sin(a3) * bank_r * f3 * 0.62) \
+			- Vector2(0.0, 4.0 * k * spread)
+		_blob(p3, bank_r * (0.40 + 0.10 * float(i % 2)),
+			0.22 * fadec, Color(0.58, 0.64, 0.30))
+	# 外圈散烟：沿着气团边缘挂一圈极淡的雾，边缘化开、越出格边
+	for i in 16:
+		var ae := TAU * float(i) / 16.0 + 0.3 + ta * 0.08
+		var wob4 := 1.0 + 0.12 * sin(ae * 4.0 + 0.9)
+		var re := bank_r * (1.10 + 0.16 * sin(float(i) * 2.3)) * wob4
+		var pe: Vector2 = C + driftc + Vector2(cos(ae) * re, sin(ae) * re * 0.60)
+		_blob(pe, bank_r * 0.30, 0.14 * fadec, Color(0.56, 0.62, 0.30))
+	# 顶部受光带：沿上缘密排小团，气团顶面被照亮
+	for i in 24:
+		var u := float(i) / 23.0
+		var ag := lerpf(PI * 1.02, PI * 1.98, u) + ta * 0.12
+		var wob3 := 1.0 + 0.10 * sin(ag * 3.0 + 0.4) + 0.06 * sin(ag * 7.0 + 1.2)
+		var rr3 := bank_r * wob3 * 0.92
+		var pp2: Vector2 = C + driftc + Vector2(cos(ag) * rr3, sin(ag) * rr3 * 0.62)
+		_puff_soft(pp2, bank_r * 0.10, 0.26 * sin(u * PI) * fadec, Color(0.80, 0.85, 0.52))
+	# ---- 格边上的滚边（药剂越过格边）
+	if ta > 0.5:
+		for i in 6:
+			var a4 := float(i) / 6.0 * TAU
+			var edge: Vector2 = C + Vector2.from_angle(a4) * r * 1.02 + driftc * 0.7
+			var puff := 0.26 * _cl((ta - 0.5) / 0.8) * (1.0 - _cl((ta - 3.6) / 2.0))
+			_orb(edge, r * 0.24, Color(0.62, 0.72, 0.28), puff, litc)
+	# ---- 漂浮的雾团与颗粒
+	if ta > 0.3:
+		for i in 7:
+			var a6 := float(i) * 1.7 + ta * 0.4
+			var wob2 := sin(ta * 2.1 + float(i)) * 0.5
+			var p6: Vector2 = C + Vector2(cos(a6 + wob2), sin(a6 * 1.3)) * r * (0.32 + 0.52 * rng.randf())
+			p6.y -= ta * 2.4 * k
+			var al := 0.20 * (1.0 - _cl((ta - 2.0) / 3.2))
+			_orb(p6, r * (0.15 + 0.05 * float(i % 3)), Color(0.80, 0.90, 0.38), al, litc)
+	# ---- 落地处的浅色地面染色
+	draw_circle(C, r * 0.92, Color(0.60, 0.70, 0.26, 0.10 * _cl(ta / 0.5) * (1.0 - _cl((ta - 3.8) / 2.0))))
 
 
 # ---------------------------------------------------------------- 单位被消灭：算子破裂
@@ -1621,3 +2727,4 @@ func _draw_shatter(s: Dictionary, t: float) -> void:
 
 
 # === END ===
+

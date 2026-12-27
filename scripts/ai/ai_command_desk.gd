@@ -162,7 +162,7 @@ func _advice_combat(s: GameState) -> String:
 		return "战斗阶段：当前没有可发起的攻击，可直接结束阶段。"
 	if best_rank < 2:
 		return "若在 %s 发起战斗（%s），目前兵力比不足 1:1，建议继续集结。" % [place(s,best),_strength(s,best)]
-	var eff_col := s.column_after_shift(int(best_p.get("column", -1)), int(best_p.get("shift", 0)))
+	var eff_col: int = int(s.column_after_shift(int(best_p.get("column", -1)), int(best_p.get("shift", 0))))
 	var odds := s.column_name(eff_col)
 	if odds == "":
 		odds = str(best_p.get("odds", ""))

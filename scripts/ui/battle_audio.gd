@@ -18,6 +18,8 @@ const FILES := [
 	"31_aa_heavy.wav", "32_ship_wash_loop.wav", "33_ship_horn.wav",
 	"34_naval_gun_salvo.wav", "35_infantry_advance_loop.wav", "36_armor_advance.wav",
 	"37_seaplane_landing.wav",
+	"38_nuke_blast.wav", "39_nuke_rumble.wav", "40_chem_shell.wav",
+	"41_jet_pass.wav", "42_jet_cannon.wav",
 ]
 const POOL_SIZE := 14
 

@@ -202,6 +202,24 @@ func _run_ui() -> void:
 	app.position = Vector2.ZERO
 	app._airbox_fit()
 
+	# 联机回归（P2）：对手页签不显示确认按钮；直接调用也不能误确认本方/代确认对手
+	app.net_guest = {}
+	app.local_side = "wp"
+	app.airbox_side = "nato"
+	app._fill_airbox_window(mod)
+	check("net: opponent tab has no confirm button", app.airbox_actions.get_child_count(), 0)
+	app._airbox_confirm("nato")
+	check("net: confirm guard keeps own side unconfirmed", bool(mod.assigned.get("wp", false)), false)
+	check("net: confirm guard keeps opponent unconfirmed", bool(mod.assigned.get("nato", false)), false)
+	app.local_side = "nato"
+	app._fill_airbox_window(mod)
+	check("net: own tab keeps confirm button", app.airbox_actions.get_child_count(), 1)
+	app.net_guest = null
+	app.local_side = ""
+	app.airbox_side = "wp"
+	app._refresh()
+	await process_frame
+
 	# ---------- 7.3b 指派（UI 回调）
 	var wp_av: Array = mod.units_in("wp", "available")
 	var sup_iid := ""

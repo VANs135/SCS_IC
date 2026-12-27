@@ -12245,6 +12245,9 @@ func _airbox_assign(iid: String, box: String) -> void:
 
 
 func _airbox_confirm(side: String) -> void:
+	# 联机空战指派各自确认本方：即使界面切到对手页签，也绝不能代确认对手/误确认本方。
+	if _is_net() and side != local_side:
+		return
 	if _ic_net_op("air_confirm"):
 		return
 	if not state.profile.has_method("air_confirm"):
@@ -12505,11 +12508,13 @@ func _fill_airbox_window(mod) -> void:
 		# 逐步按钮：指派 → 确认 → 掷空优 → 潜在损失检定 → 损失结算。
 		match stage:
 			"assign":
-				var locked := bool(mod.assigned.get(airbox_side, false))
-				var cb := _airbox_btn(("已确认指派" if locked else "确认%s指派" % state.side_name(airbox_side)), not locked)
-				cb.disabled = locked
-				cb.pressed.connect(_airbox_confirm.bind(airbox_side))
-				airbox_actions.add_child(cb)
+				# 联机：确认按钮只属于本方页签；看对手页签时不显示，也不能代确认。
+				if not _is_net() or airbox_side == local_side:
+					var locked := bool(mod.assigned.get(airbox_side, false))
+					var cb := _airbox_btn(("已确认指派" if locked else "确认%s指派" % state.side_name(airbox_side)), not locked)
+					cb.disabled = locked
+					cb.pressed.connect(_airbox_confirm.bind(airbox_side))
+					airbox_actions.add_child(cb)
 			"superiority":
 				var sb := _airbox_btn("掷空优 2d6", true)
 				sb.pressed.connect(_airbox_resolve_superiority)

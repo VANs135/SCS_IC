@@ -105,6 +105,15 @@ func _run() -> void:
 		print("DEBUG air_assign ", r_assign)
 	check("air_assign accepted for own side", bool(r_assign.get("ok", false)), true)
 	check("aircraft moved to box", str(mod.unit_box(nato_iid)), nato_box)
+	# 7.3b 保密：指派期内 lastIc 不能绕过 workState 把对手的 iid/box 泄露给另一方。
+	var va_assign: Dictionary = sess.view_for("a")
+	var vb_assign: Dictionary = sess.view_for("b")
+	check("actor view keeps own air_assign lastIc",
+		str((va_assign.get("lastIc", {}) as Dictionary).get("op", "")), "air_assign")
+	check("opponent view redacts secret air_assign lastIc",
+		(vb_assign.get("lastIc", {}) as Dictionary).is_empty(), true)
+	check("opponent view lastIc does not leak aircraft id",
+		str(vb_assign.get("lastIc", {})).contains(nato_iid), false)
 	var wp_strike_iid := ""
 	for iid in mod.units_in("wp", "available"):
 		if bool(mod.can_assign(gs, str(iid), "strike")):
@@ -134,6 +143,8 @@ func _run() -> void:
 	# 5) 双方确认 → 进入空优，全部揭晓
 	check("NATO confirm ok", bool(_ic(sess, "a", "air_confirm").get("ok", false)), true)
 	check("WP still sees NATO sealed", bool((sess.view_for("b").get("icAirSealed", {}) as Dictionary).get("nato", false)), true)
+	check("opponent view redacts confirm during secret assign",
+		(sess.view_for("b").get("lastIc", {}) as Dictionary).is_empty(), true)
 	check("WP confirm ok", bool(_ic(sess, "b", "air_confirm").get("ok", false)), true)
 	check("stage -> superiority", str(mod.stage), "superiority")
 	check("seal lifted after both confirmed", (sess.view_for("b").get("icAirSealed", {}) as Dictionary).is_empty(), true)
@@ -169,11 +180,13 @@ func _run() -> void:
 		if not bool(mm.is_forbidden_target(gs, hx)):
 			target_hx = hx
 			break
+	var left_before := int(mm.left[cur_side][kind])
+	check_true("marker left has stock before strike", left_before > 0)
 	var r_strike: Dictionary = _ic(sess, cur_seat, "spec_strike", {"kind": kind, "hex": target_hx})
 	if not bool(r_strike.get("ok", false)):
 		print("DEBUG spec_strike kind=", kind, " hx=", target_hx, " ", r_strike)
 	check("spec_strike ok", bool(r_strike.get("ok", false)), true)
-	check("marker left decreases", int(mm.left[cur_side][kind]), int(mm.left[cur_side][kind]))
+	check("marker left decreases", int(mm.left[cur_side][kind]), left_before - 1)
 	check_true("lastIc carries spec result", str((sess.view_for(cur_seat).get("lastIc", {}) as Dictionary).get("op", "")) == "spec_strike")
 	# 双方收尾
 	for _i in 2:
@@ -289,6 +302,55 @@ func _run() -> void:
 	var beat: Dictionary = sess3.pump_ai_beat()
 	check("pve beat acted", bool(beat.get("acted", false)), true)
 	check("pve AI confirmed WP assignment", bool(gs3.profile.air_war_module().assigned.get("wp", false)), true)
+
+	# 14) 联机 PVE Run-Up：AI 开堆后只推一拍应继续移动，不能每走一步就抢先掷续掷骰
+	var gs4 := GameState.new()
+	check_true("pve runup scenario loads", gs4.load_work("iron-curtain", "10.1", 1234))
+	gs4.finish_reinforcement_decisions()
+	gs4.finish_reinforcement_decisions()
+	check("pve runup starts in movement", gs4.phase_key(), "movement")
+	var ai_runup_side := str(gs4.active_side)
+	var human_side := str(gs4.other_side(ai_runup_side))
+	var sess4 = MatchSession.new()
+	var sr4: Dictionary = sess4.setup_new(gs4, {"a": human_side}, null, "iron-curtain", "10.1",
+		{ai_runup_side: "recruit"})
+	check("pve runup session ok", bool(sr4.get("ok", false)), true)
+	var rumod = gs4.profile.runup_module()
+	var open_hx := ""
+	var open_uid := ""
+	for raw_uid in gs4.unit_state.keys():
+		var uid := str(raw_uid)
+		if gs4.unit_side(uid) != ai_runup_side or not gs4.is_alive(uid):
+			continue
+		var hx := str(gs4.unit_state[uid].get("hex", ""))
+		if hx == "":
+			continue
+		for raw_h in gs4.reachable(uid).keys():
+			var h := str(raw_h)
+			if h == hx or gs4.is_exit_hex(h) or gs4.stack_room_at(h, ai_runup_side) <= 0:
+				continue
+			open_hx = hx
+			open_uid = uid
+			break
+		if open_uid != "":
+			break
+	check_true("pve runup found a movable AI stack", open_uid != "")
+	if open_uid != "":
+		rumod.open_stack(gs4, open_hx)
+		var hex_before := str(gs4.unit_state[open_uid].get("hex", ""))
+		var rolls_before: int = (rumod.rolls as Array).size()
+		var beat_mv: Dictionary = sess4.pump_ai_beat()
+		check_true("pve runup AI beat acted", bool(beat_mv.get("acted", false)))
+		check("pve runup beat moved without premature roll",
+			(rumod.rolls as Array).size(), rolls_before)
+		var moved_any := false
+		for raw_m in rumod.stack_units.keys():
+			var muid := str(raw_m)
+			if str(gs4.unit_state.get(muid, {}).get("hex", "")) != hex_before:
+				moved_any = true
+				break
+		check_true("pve runup generic AI moved the open stack", moved_any)
+		check("pve runup stack stays open for continuation", str(rumod.open_hex), open_hx)
 
 	_finish()
 

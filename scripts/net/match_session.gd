@@ -1254,6 +1254,12 @@ func view_for(seat: String) -> Dictionary:
 	var vp: Dictionary = {}
 	if bool(state.game_over):
 		vp = state.compute_vp()
+	# 7.3b 保密：指派确认完毕前，非发令席的 lastIc 一律裁剪，避免 air_assign 的
+	# iid/box（以及确认动作）绕过 workState 封存从视图泄露给对手。
+	var ic_view: Dictionary = last_ic.duplicate(true)
+	if not ic_view.is_empty() and str(ic_view.get("side", "")) != side \
+			and _ic_air_secret_assign_active():
+		ic_view = {}
 	return {
 		"matchId": match_id,
 		"seq": seq,
@@ -1291,7 +1297,7 @@ func view_for(seat: String) -> Dictionary:
 		"reinf": _public_reinf(side),
 		"air": {},
 		"lastEngineer": last_engineer.duplicate(true),
-		"lastIc": last_ic.duplicate(true),
+		"lastIc": ic_view,
 		"icAirSealed": _ic_air_sealed(side),
 		"work": _view_work(seat),
 		"vp": vp,
@@ -1331,25 +1337,32 @@ func _view_work(_seat: String = "") -> Dictionary:
 	return {"workState": ws}
 
 
+## 7.3b：当前是否处于「双方都还没确认完」的空战秘密指派期。
+func _ic_air_secret_assign_active() -> bool:
+	if state == null or state.profile == null:
+		return false
+	if int(state.phase) != GameState.Phase.AIR_WAR:
+		return false
+	if not state.profile.has_method("air_war_active") or not bool(state.profile.air_war_active()):
+		return false
+	if not state.profile.has_method("air_war_module"):
+		return false
+	var mod = state.profile.air_war_module()
+	if str(mod.stage) != "assign":
+		return false
+	var assigned: Dictionary = mod.assigned
+	return not (bool(assigned.get("nato", false)) and bool(assigned.get("wp", false)))
+
+
 ## 7.3b：本席视图里哪几方的空战名册应显示「封存」。
 ## 双方都确认 → 无封存（全部揭晓）。否则对手永远封存；本方已确认时本方也封存
 ## （与单机热座口径一致：确认后本方名册收起，等双方揭晓）。
 func _ic_air_sealed(side: String) -> Dictionary:
 	if state == null or state.profile == null or side == "":
 		return {}
-	if int(state.phase) != GameState.Phase.AIR_WAR:
+	if not _ic_air_secret_assign_active():
 		return {}
-	if not state.profile.has_method("air_war_active") or not bool(state.profile.air_war_active()):
-		return {}
-	if not state.profile.has_method("air_war_module"):
-		return {}
-	var mod = state.profile.air_war_module()
-	if str(mod.stage) != "assign":
-		return {}
-	var assigned: Dictionary = mod.assigned
-	var all_done := bool(assigned.get("nato", false)) and bool(assigned.get("wp", false))
-	if all_done:
-		return {}
+	var assigned: Dictionary = state.profile.air_war_module().assigned
 	var out := {}
 	for raw in state.profile.side_ids():
 		var s := str(raw)
@@ -1570,20 +1583,8 @@ func _pump_ic_ai_beat() -> Dictionary:
 		if not _is_ai_side(str(state.active_side)):
 			return {}
 		return _ai_ic_ground_strikes(str(state.active_side))
-	if phase == GameState.Phase.MOVEMENT and str(prof.get("mode")) == "runup" \
-			and _is_ai_side(str(state.active_side)):
-		var rmod = prof.runup_module()
-		if bool(rmod.pending_roll) or str(rmod.open_hex) != "":
-			var before := snapshot()
-			var r: Dictionary = prof.runup_finish_stack(state)
-			if not bool(r.get("ok", false)):
-				_restore(before)
-				_ai_stalled = true
-				return {"ok": false, "acted": false, "detail": str(r.get("reason", "Run-Up 续掷骰失败"))}
-			if bool(r.get("ended", false)):
-				state.end_phase()
-			var events: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 3))
-			return _ai_commit(before, events)
+	# Run-Up 移动/整备/续掷骰整链由通用 AI（SimpleAI/TacticalAI 的 _step_runup）驱动；
+	# 这里不能抢先在 open_hex != "" 时掷骰，否则每走一步就强制掷骰并截断整堆移动。
 	return {}
 
 

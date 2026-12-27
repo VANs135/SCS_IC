@@ -891,19 +891,18 @@ func _render_main() -> void:
 	_add(page_root, _label(series_line, 9, C_MUTED),
 		Vector2(44, 190), Vector2(340, 16))
 
-	_menu_card(Vector2(556, 118), Vector2(318, 58), "单人游戏", "作品 → 剧本 → 阵营", "play",
+	_menu_card(Vector2(24, 342), Vector2(203, 46), "单人游戏", "", "play",
 		func(): _enter_solo())
-	_menu_card(Vector2(556, 180), Vector2(318, 58), "多人游戏",
-		"单人 PVE / PVP / 多 PVE / 组队 PVP", "swords",
+	_menu_card(Vector2(239, 342), Vector2(203, 46), "多人游戏", "", "swords",
 		func(): _goto("multi"), C_CARD2)
-	_menu_card(Vector2(556, 242), Vector2(318, 44), "设置", "", "gear",
+	_menu_card(Vector2(454, 342), Vector2(203, 46), "设置", "", "gear",
 		func(): _goto("settings"), C_CARD2)
-	_menu_card(Vector2(556, 284), Vector2(318, 44), "操作说明", "", "book",
+	_menu_card(Vector2(669, 342), Vector2(203, 46), "操作说明", "", "book",
 		func(): _open_general_manual(), C_CARD2)
 
-	var installed := _label("已装作品：" + " / ".join(names), 8, C_DIM)
-	installed.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_add(page_root, installed, Vector2(556, 344), Vector2(318, 16))
+	var installed := _label("已装作品：" + " / ".join(names), 8, C_MUTED)
+	installed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_add(page_root, installed, Vector2(576, 12), Vector2(298, 16))
 	var app_version := str(ProjectSettings.get_setting("application/config/version", "0.0.0"))
 	if app_version == "":
 		app_version = "0.0.0"

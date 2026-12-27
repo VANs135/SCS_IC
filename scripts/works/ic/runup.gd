@@ -274,13 +274,14 @@ func declare_done(state) -> Dictionary:
 ## 6.2b / 6.3: at Tension 5, place every remaining Run Up reinforcement, re-time the
 ## war-turn batches so War Turn 1 is the next turn, and let the profile reset the
 ## turn marker. Returns a summary for logging / tests.
-func outbreak(state) -> Dictionary:
+func outbreak(state, push_undo: bool = true) -> Dictionary:
 	var placed := 0
 	var placed_groups := 0
 	var held: Array = []
 	if state == null:
 		return {"placed": 0, "groups": 0, "retimed": 0, "lastTurn": 0}
-	state.push_undo("6.3 转入战争")
+	if push_undo:
+		state.push_undo("6.3 转入战争")
 	var runup_batches: Array = []
 	var rest: Array = []
 	for batch in state.due_reinforcements:

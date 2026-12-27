@@ -110,6 +110,8 @@ func _init() -> void:
 	# ------------------------------------------------------------ 1962+（三段骰表）
 	var g62 = GameState.new()
 	check_true("load 10.3", g62.load_work(WORK_ID, "10.3"))
+	# 1962+ 战斗（含 5.2a 突袭）只在战争阶段发生；Run-Up 的 6.0c 无战斗。
+	g62.profile.mode = "war"
 	check("1962 era", g62.profile.era(), 1962)
 	check("1962 crt is odds rows", g62.crt_is_odds_rows(), true)
 	check("1962 rows", (g62.crt.get("rows", []) as Array).size(), 8)

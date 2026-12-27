@@ -341,6 +341,7 @@ func _test_air_mobile_movement_and_retreat() -> void:
 
 func _test_air_mobile_overrun() -> void:
 	var gs = _fresh("10.3")
+	gs.profile.mode = "war"
 	var p = gs.profile
 	gs.active_side = "nato"
 	gs.phase = gs.Phase.MOVEMENT
@@ -359,6 +360,7 @@ func _test_air_mobile_overrun() -> void:
 
 	# TEM P: regular armor cannot attack across a pure major_river, hence cannot overrun it.
 	var gs2 = _fresh("10.3")
+	gs2.profile.mode = "war"
 	gs2.active_side = "nato"
 	gs2.phase = gs2.Phase.MOVEMENT
 	var dump2 := _empty_playable(gs2, ["50.22", "51.23"])
@@ -376,6 +378,7 @@ func _test_air_mobile_overrun() -> void:
 
 	# Regular armor may attack and Overrun across major_river+road (no Bridge token, 38.34 -> 39.34).
 	var gs2r = _fresh("10.3")
+	gs2r.profile.mode = "war"
 	gs2r.active_side = "nato"
 	gs2r.phase = gs2r.Phase.MOVEMENT
 	var dump2r := _empty_playable(gs2r, ["38.34", "39.34"])
@@ -392,6 +395,7 @@ func _test_air_mobile_overrun() -> void:
 	# Printed Bridge (TEC footnote[1], 39.34 SE -> 38.33 major_river+bridge):
 	# regular may attack across, but the feature does not allow Overrun; Air Mobile unaffected.
 	var gs2b = _fresh("10.3")
+	gs2b.profile.mode = "war"
 	gs2b.active_side = "nato"
 	gs2b.phase = gs2b.Phase.MOVEMENT
 	var dump2b := _empty_playable(gs2b, ["39.34", "38.33"])
@@ -415,6 +419,7 @@ func _test_air_mobile_overrun() -> void:
 
 	# Cannot launch from a Prohibited (Ocean) hex.
 	var gs3 = _fresh("10.3")
+	gs3.profile.mode = "war"
 	gs3.active_side = "nato"
 	gs3.phase = gs3.Phase.MOVEMENT
 	var dump3 := _empty_playable(gs3, ["62.14", "62.15"])
@@ -432,6 +437,7 @@ func _test_air_mobile_overrun() -> void:
 
 	# Cannot overrun from enemy-occupied hex into another enemy-occupied hex.
 	var gs4 = _fresh("10.3")
+	gs4.profile.mode = "war"
 	gs4.active_side = "nato"
 	gs4.phase = gs4.Phase.MOVEMENT
 	var dump4 := _empty_playable(gs4, ["50.22", "51.23"])
@@ -449,6 +455,7 @@ func _test_air_mobile_overrun() -> void:
 
 	# Air Mobile can overrun as a stack with non-Air Mobile units (target stack >1).
 	var gs5 = _fresh("10.3")
+	gs5.profile.mode = "war"
 	gs5.active_side = "nato"
 	gs5.phase = gs5.Phase.MOVEMENT
 	var dump5 := _empty_playable(gs5, ["62.15", "62.16"])

@@ -63,12 +63,44 @@ func setup(scenario: Dictionary) -> void:
 ## Start a new War Turn's air cycle (before Air Assignment).
 func begin_turn(turn_no: int) -> void:
 	turn = turn_no
+	# 7.3b / 7.4：上一回合留在任务盒里的飞机不能跨回合继续占盒；新回合
+	# 只能从 Available Box 重新指派（防旧存档/未清盒残留绕过指派）。
+	return_lingering_assignments()
 	assigned = {"nato": false, "wp": false}
 	stage = STAGE_ASSIGN
 	strike = {}
 	last_superiority = {}
 	last_check = []
 	last_resolution = []
+
+
+## 7.4：Ground Strikes 阶段结束时仍未出击的 Strike Box 飞机回 Available
+## （本回合未使用；次回合重新指派）。只动指定的一方，另一方还要用。
+func return_unused_strikes(side: String = "") -> Array:
+	var out: Array = []
+	for u in units:
+		if str(u.get("box", "")) != BOX_STRIKE:
+			continue
+		if side != "" and str(u.get("side", "")) != side:
+			continue
+		u["box"] = BOX_AVAILABLE
+		u["return_turn"] = 0
+		out.append(str(u.get("iid", "")))
+	return out
+
+
+## 新 War Turn 开场清掉任何仍滞留在 Superiority / Strike 盒的飞机（正常流程
+## 已在 7.3e / 7.4 回 Available；这里兜底读档或中途打断）。
+func return_lingering_assignments() -> Array:
+	var out: Array = []
+	for u in units:
+		var box := str(u.get("box", ""))
+		if box != BOX_SUPERIORITY and box != BOX_STRIKE:
+			continue
+		u["box"] = BOX_AVAILABLE
+		u["return_turn"] = 0
+		out.append(str(u.get("iid", "")))
+	return out
 
 
 ## 3.2 Weather Phase: one die, 1-2 Soup / 3-6 Fair.
@@ -186,6 +218,9 @@ func assign_face_for(state, iid: String, box: String) -> String:
 
 
 func can_assign(state, iid: String, box: String) -> bool:
+	var cur := unit_box(iid)
+	if cur != BOX_AVAILABLE and cur != BOX_SUPERIORITY and cur != BOX_STRIKE:
+		return false
 	return assign_face_for(state, iid, box) != ""
 
 
@@ -235,6 +270,11 @@ func assign(state, iid: String, box: String) -> Dictionary:
 	var side := str(u.get("side", ""))
 	if bool(assigned.get(side, false)):
 		return {"ok": false, "error": "side_locked"}
+	# 7.3b：只有 Available Box 的飞机能接受新指派（指派阶段内可改到另一个
+	# 任务盒或放回 Available）；Recovery / Destroyed / Potential Loss 盒不可指派。
+	var cur_box := str(u.get("box", ""))
+	if cur_box != BOX_AVAILABLE and cur_box != BOX_SUPERIORITY and cur_box != BOX_STRIKE:
+		return {"ok": false, "error": "not_available"}
 	if box == BOX_AVAILABLE:
 		u["box"] = BOX_AVAILABLE
 		return {"ok": true, "face": str(u.get("face", "front"))}

@@ -1191,6 +1191,13 @@ func on_phase_begin(state, side: String, phase_id: String) -> void:
 	# （R3 勘误后排在 Movement 之前）。空军 → Available Box；Special Assets → 2.3b 二选一。
 	if mode == "runup" and phase_id == "reinforcement" and state != null:
 		_run_arrivals(state, side, "runup", runup_turn)
+	# 7.4：Ground Strikes 阶段结束进入 Movement 时，本方 Strike Box 里没出击的
+	# 飞机全部回 Available Box（本回合不再出击，次回合重新指派）。
+	if mode == "war" and phase_id == "movement" and state != null:
+		var unused: Array = airwar.return_unused_strikes(side)
+		if not unused.is_empty():
+			state.log_event("7.4 Ground Strikes 结束：%s 架未出击飞机回 Available Box（%s）" % [
+				unused.size(), ", ".join(unused)])
 
 
 func on_player_turn_end(state, side: String) -> void:
@@ -1232,14 +1239,48 @@ func _second_side() -> String:
 	return "wp" if _first_side() == "nato" else "nato"
 
 
+## 6.2b / 6.3：开战时把尚未到期的 Run-Up 空军 / 特种资产增援也立即放完。
+## 常规增援批次由 runup.outbreak() 统一落到 Entry Area；这里按剧本里所有
+## period=="runup" 的到达回合补齐尚未记账的 (airReinforcements / specialReinforcements)，
+## arrival_done 保证已经到过的回合不会重复发。
+func _flush_remaining_runup_arrivals(state) -> int:
+	if state == null:
+		return 0
+	var turns: Array = []
+	for a in scenario.get("airReinforcements", []):
+		if a is Dictionary and str(a.get("period", "")) == "runup":
+			var t := int(a.get("periodTurn", 0))
+			if t > 0 and not turns.has(t):
+				turns.append(t)
+	for b in scenario.get("specialReinforcements", []):
+		if b is Dictionary and str(b.get("period", "")) == "runup":
+			var t := int(b.get("periodTurn", 0))
+			if t > 0 and not turns.has(t):
+				turns.append(t)
+	turns.sort()
+	var flushed := 0
+	for t in turns:
+		for sd in side_ids():
+			var key := "runup|%d|%s" % [int(t), str(sd)]
+			if bool(arrival_done.get(key, false)):
+				continue
+			_run_arrivals(state, str(sd), "runup", int(t))
+			flushed += 1
+	return flushed
+
+
 func _outbreak(state) -> void:
-	var r: Dictionary = runup.outbreak(state)
+	# 6.2b 的补发与 6.3 的常规增援落地同属一次“转入战争”状态变更：先压
+	# 撤销快照，再补齐空军/特种资产和常规批次，撤销时整步回退。
+	state.push_undo("6.3 转入战争")
+	var arrivals := _flush_remaining_runup_arrivals(state)
+	var r: Dictionary = runup.outbreak(state, false)
 	mode = "war"
 	war_turn = 1
 	state.log_event("紧张度达到 5（6.1）：执行 6.3 — 剩余 Run-Up 增援落地 %d 个（%d 批）、"
 		% [int(r.get("placed", 0)), int(r.get("groups", 0))]
-		+ "战争增援重排 %d 批、回合标记重置为战争回合 1（末回合 %d）" % [
-			int(r.get("retimed", 0)), int(r.get("lastTurn", 0))])
+		+ "空军/特种资产补发 %d 组、战争增援重排 %d 批、回合标记重置为战争回合 1（末回合 %d）" % [
+			arrivals, int(r.get("retimed", 0)), int(r.get("lastTurn", 0))])
 	state.push_notice("紧张度达 5：战争爆发（6.3），剩余 Run-Up 增援落地 %d 个" % int(r.get("placed", 0)),
 		"6.3 开战")
 	# 6.3 之后 7.0 全部生效：空战/特种弹药/登陆/天气从第一个战争回合起按 1.4 跑。
@@ -1807,6 +1848,9 @@ func overrun_state(_terrain: String, _tec: Dictionary) -> int:
 
 
 func unit_overrun_allowed(_state, _uid: String) -> bool:
+	# 6.0c：Run-Up 只能移动 / 增援 / 整备，绝无战斗（含移动阶段发起的 Overrun）。
+	if mode == "runup":
+		return false
 	# 5.2a：Air Mobile 可随堆叠参与 Overrun（限制见 overrun_unit_block_reason）。
 	return true
 

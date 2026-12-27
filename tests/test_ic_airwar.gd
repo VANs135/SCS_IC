@@ -139,6 +139,7 @@ func _init() -> void:
 	_test_ground_strike()
 	_test_x2_second_strike()
 	_test_runup_no_airwar()
+	_test_unused_strike_returns_and_assign_guard()
 	print("IC AIRWAR  fails=%d" % fails)
 	quit(0 if fails == 0 else 1)
 
@@ -700,3 +701,28 @@ func _test_runup_no_airwar() -> void:
 	check("10.1 on_turn_begin no-op", p.airwar.stage, "")
 	check("10.1 airwar turn still 0", p.airwar.turn, 0)
 	check("10.1 weather state untouched", p.weather_state, "Fair")
+
+
+## 7.4 / 7.3b：Ground Strikes 阶段结束时未出击的 Strike Box 飞机必须回 Available；
+## 新 War Turn 开场兜底清掉滞留任务盒；Recovery/Destroyed 盒不可再指派。
+func _test_unused_strike_returns_and_assign_guard() -> void:
+	var gs := _prep_107()
+	var p = gs.profile
+	var aw = p.airwar
+	check("unused striker starts in Strike Box", aw.unit_box("IC5562#1"), "strike")
+	p.on_phase_begin(gs, "wp", "movement")
+	check("7.4 unused striker returns Available when Ground Strikes ends",
+		aw.unit_box("IC5562#1"), "available")
+	# 次回合开场兜底：即使旧状态里还留在 Strike Box，也必须回 Available 才能重新指派。
+	var lu: Dictionary = aw._find("IC5562#1")
+	lu["box"] = aw.BOX_STRIKE
+	aw.begin_turn(2)
+	check("7.3b lingering Strike Box unit cleared at new War Turn",
+		aw.unit_box("IC5562#1"), "available")
+	# 只有 Available（或本回合已指派任务盒）能重新指派；Recovery 盒必须拒绝。
+	lu["box"] = aw.BOX_RECOVERY
+	check("7.3b recovery aircraft not offered for assignment",
+		aw.can_assign(gs, "IC5562#1", "strike"), false)
+	var r: Dictionary = p.air_assign(gs, "IC5562#1", "strike")
+	check("7.3b recovery aircraft cannot be assigned",
+		str(r.get("error", "")), "not_available")

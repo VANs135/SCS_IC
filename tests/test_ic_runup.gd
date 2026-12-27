@@ -736,12 +736,28 @@ func _test_outbreak() -> void:
 	d.profile.tension = 4
 	var ep := int(d.turn)
 	var lt_nominal := int(d.scenario.get("lastTurn", 0))
+	var runup_air_want := 0
+	for ra in d.scenario.get("airReinforcements", []):
+		if ra is Dictionary and str(ra.get("period", "")) == "runup":
+			runup_air_want += 1
 	var pre: Dictionary = d.profile.capture_work_state()
 	d.profile.on_player_turn_end(d, str(d.profile._second_side()))
 	check("10.4 outbreak switches to war", str(d.profile.get("mode")), "war")
 	check("6.3 10.4 lastTurn = epoch + 10 (nominal was 17)", int(d.scenario.get("lastTurn", 0)), ep + 10)
+	# 6.2b：开战时尚未到期的 Run-Up 空军（10.4 第 2/6 回合共 5 架）也要立即进 Available Box。
+	var arrived_air := 0
+	for u in d.profile.airwar.units:
+		if str(u.get("iid", "")).contains("#A"):
+			arrived_air += 1
+	check("6.2b all remaining Run-Up air reinforcements arrived at outbreak",
+		arrived_air, runup_air_want)
 	d.profile.restore_work_state(pre)
 	check("work state restore brings lastTurn back", int(d.scenario.get("lastTurn", 0)), lt_nominal)
+	var arrived_after_undo := 0
+	for u in d.profile.airwar.units:
+		if str(u.get("iid", "")).contains("#A"):
+			arrived_after_undo += 1
+	check("6.3 outbreak undo removes flushed Run-Up air reinforcements", arrived_after_undo, 0)
 
 
 ## 1.2a：Run-Up 回合数可变、战争回合固定 10 —— Run-Up 拖过名义长度时不能被末回合判定提前终局。
@@ -765,6 +781,26 @@ func _test_runup_extends_last_turn() -> void:
 	check("1.2a still in run-up after the tension roll", str(prof.get("mode")), "runup")
 	check("1.2a tension roll 1 at level 0 keeps tension", int(prof.tension), 0)
 	check("1.2a lastTurn moved with the run-up (13 + 1 + 10)", int(a.scenario.get("lastTurn", 0)), 24)
+
+
+# ---------------------------------------------------------------- 6.0c 无战斗 / 无突袭
+func _test_runup_no_overrun() -> void:
+	var a := _load("10.1")
+	_into_movement(a)
+	var uid := ""
+	for raw in a.unit_state:
+		var u := str(raw)
+		if a.unit_side(u) == "nato" and a.is_alive(u) \
+				and bool(a.unit_def(u).get("exploit", false)):
+			uid = u
+			break
+	check_true("10.1 has a NATO exploit unit", uid != "")
+	if uid == "":
+		return
+	check("6.0c Run-Up forbids Overrun", bool(a.profile.unit_overrun_allowed(a, uid)), false)
+	check("6.0c Run-Up yields no Overrun targets", a.overrun_targets_for(uid), [])
+	a.profile.mode = "war"
+	check("war restores Overrun permission", bool(a.profile.unit_overrun_allowed(a, uid)), true)
 
 
 # ---------------------------------------------------------------- 快照
@@ -836,6 +872,7 @@ func _init() -> void:
 	_test_autobahn_breaks()
 	_test_outbreak()
 	_test_runup_extends_last_turn()
+	_test_runup_no_overrun()
 	_test_snapshot()
 	_test_ai_runup()
 	print("IC RUNUP  pass=%d fails=%d" % [passes, fails])

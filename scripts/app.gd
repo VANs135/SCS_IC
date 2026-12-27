@@ -5068,6 +5068,8 @@ func _load_air_markers() -> Dictionary:
 func _reload_work_markers() -> void:
 	if state == null or state.profile == null:
 		return
+	# 换剧本 / 换作品后标记算子图缓存作废，按新作品的 markers.json 重读。
+	spec_marker_tex_cache.clear()
 	air_markers = _load_air_markers()
 	turn_markers = _load_turn_markers()
 	var status_tex := _load_status_markers()
@@ -8878,6 +8880,8 @@ func _refresh() -> void:
 		if (_is_barrage_phase() and not state.setup_active and state.offmap != null) else []
 	board.work_markers = []
 	board.edge_image_markers = []
+	# 7.5b/c：核/化标记落格（Nuke 永久留场、Chem 战争回合末移除，随模块状态自动增减）。
+	board.hex_marker_icons = _hex_marker_icons()
 	# 已完工的桥也走同一层格边图：作品层给了 marker 才画，没给的仍用线+菱形。
 	for work in state.engineer_works:
 		var bridge_img := str(work.get("marker", ""))
@@ -12327,7 +12331,10 @@ func _airbox_row_thumb(mod, iid: String, box_id: String) -> PanelContainer:
 
 ## 7.5 特种弹药标记算子图：markers.json pieces 里 marker_type = nuke / chem 的那枚
 ## （Nuclear Strike → IC-4-F_347 蘑菇云、Chemical Strike → IC-4-F_289 化学符号）。
+var spec_marker_tex_cache: Dictionary = {}
 func _spec_marker_tex(marker_type: String) -> Texture2D:
+	if spec_marker_tex_cache.has(marker_type):
+		return spec_marker_tex_cache[marker_type] as Texture2D
 	if state == null or state.profile == null:
 		return null
 	var f := FileAccess.open(str(state.profile.data_dir) + "markers.json", FileAccess.READ)
@@ -12338,8 +12345,33 @@ func _spec_marker_tex(marker_type: String) -> Texture2D:
 		return null
 	for p in cfg.get("pieces", []):
 		if p is Dictionary and str(p.get("marker_type", "")) == marker_type:
-			return _counter_tex_by_image(str(p.get("image", "")))
+			var tex := _counter_tex_by_image(str(p.get("image", "")))
+			spec_marker_tex_cache[marker_type] = tex
+			return tex
 	return null
+
+
+## 7.5b/c：盘面落格标记清单（board 在打击格上画 Nuke / Chem 标记算子图）。
+## 直接读规则模块的 nuke / chem 字典：Nuke 永久留场、Chem 战争回合末由 remove_chem() 清掉，
+## 所以清除后下一次 _refresh 自然不再下发该格标记。
+func _hex_marker_icons() -> Array:
+	var out: Array = []
+	if state == null or state.profile == null:
+		return out
+	if not state.profile.has_method("special_module"):
+		return out
+	var mod = state.profile.special_module()
+	if mod == null:
+		return out
+	var nuke_tex := _spec_marker_tex("nuke")
+	var chem_tex := _spec_marker_tex("chem")
+	if nuke_tex != null:
+		for hx in mod.nuke.keys():
+			out.append({"hex": str(hx), "kind": "nuke", "texture": nuke_tex})
+	if chem_tex != null:
+		for hx2 in mod.chem.keys():
+			out.append({"hex": str(hx2), "kind": "chem", "texture": chem_tex})
+	return out
 
 
 func _airbox_cell(text_value: String, color: Color, size: int = 9) -> Label:
@@ -12370,14 +12402,14 @@ func _airbox_err(err: String) -> void:
 	match err:
 		"not_assign_stage": text = "现在不是空指派阶段"
 		"side_locked": text = "本方已确认指派，不能再改"
-		"role_or_weather": text = "该机派不进这个盒：角色面不符，或 Soup 只收全天候（W）面"
+		"role_or_weather": text = "该机派不进这个盒：角色面不符，或浓雾（Soup）只收全天候（W）面"
 		"not_superiority_stage": text = "双方尚未都确认指派，还不能掷空优"
 		"air_war_not_done": text = "空战四步尚未走完，不能出击"
 		"strike_in_progress": text = "还有一次空袭未收尾"
 		"not_your_air_unit": text = "现在不是这一方的玩家回合"
 		"not_in_strike_box": text = "该机不在 Strike 盒"
 		"not_strike_role": text = "该机的当前面不是打击面"
-		"soup_no_fly": text = "Soup 天气：非全天候机不能出击"
+		"soup_no_fly": text = "浓雾天气（Soup）：非全天候机不能出击"
 		"no_enemy_in_hex": text = "该格没有敌军"
 		"not_continue_target": text = "只能续击相邻的、本次未打过的敌格"
 		"await_second_strike": text = "先确认 x2 第二击（或放弃）"
@@ -12713,7 +12745,7 @@ func _fill_airbox_window(mod) -> void:
 	for c in airbox_list.get_children():
 		airbox_list.remove_child(c)
 		c.queue_free()
-	var weather_cn := "浓汤 Soup" if str(mod.weather) == "Soup" else "晴朗 Fair"
+	var weather_cn := "浓雾 Soup" if str(mod.weather) == "Soup" else "晴朗 Fair"
 	airbox_title.text = "空战 · 第 %d 战争回合 · 天气 %s" % [int(mod.turn), weather_cn]
 	var sides: Array = _airbox_tab_sides(mod)
 	for side in sides:
@@ -12832,7 +12864,7 @@ func _fill_airbox_window(mod) -> void:
 						var ab := _airbox_btn(str(b[1]), ok, 40.0)
 						ab.disabled = not ok
 						if not ok:
-							ab.tooltip_text = "Soup 只收全天候（W）面" if str(mod.weather) == "Soup" \
+							ab.tooltip_text = "浓雾（Soup）只收全天候（W）面" if str(mod.weather) == "Soup" \
 								else "该机没有「%s」角色面" % str(b[1])
 						ab.pressed.connect(_airbox_assign.bind(iid, str(b[0])))
 						row.add_child(ab)
@@ -13079,6 +13111,10 @@ func _show_spec_result(r: Dictionary) -> void:
 	if lines.is_empty():
 		lines.append("目标格内没有单位")
 	lines.append("剩余%s标记：%d 枚" % ["核" if kind == "nuclear" else "化学", int(r.get("left", 0))])
+	if kind == "nuclear":
+		lines.append("已在 %s 放置 Nuke 标记：永久留场（7.5b）" % hx)
+	else:
+		lines.append("已在 %s 放置 Chem 标记：本战争回合末移除（7.5d）" % hx)
 	_show_result_card("%s %s" % [kn, hx], lines, [], 3.2)
 
 
@@ -13353,7 +13389,7 @@ func _fill_land_window(mod) -> void:
 	var ctx: Dictionary = state.profile.landing_ctx()
 	var info := "本阶段可用 Special Assets Box 内单位登陆（7.6a）；EZOC 无效；落地后永久失去登陆能力（7.6d）。"
 	info += "\n天气 %s%s；空优档 %s。" % [str(ctx.get("weather", "Fair")),
-		"（Soup：不得空降）" if str(ctx.get("weather", "Fair")) == "Soup" else "",
+		"（浓雾 Soup：不得空降）" if str(ctx.get("weather", "Fair")) == "Soup" else "",
 		state.profile.rules.air_sup_level(int(ctx.get("sup_idx", 0))).get("level", "?")]
 	if land_pick_iid != "":
 		info += "\n▶ 已选 %s（%s）：点地图高亮格落位；再点该单位取消。" % [state.unit_name(land_pick_iid),

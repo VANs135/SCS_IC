@@ -58,7 +58,7 @@ alternateSetupNote/errataApplied/errataAppliedViaInherit/victoryNote/firstSideNo
 
 ### IC 作品层（`scripts/works/ic/`）
 - `profile.gd`：侧别/配色、堆叠 2（commando/air 豁免）、Run-Up 阶段门控、紧张度掷骰+6.3 开战、
-  顶栏时间/天气芯片 3.2（Run-Up「Run-Up N · 紧张度 N · 天气 晴朗」/ 战争回合「战争回合 N/10 · 天气 浓汤/晴朗」，
+  顶栏时间/天气芯片 3.2（Run-Up「Run-Up N · 紧张度 N · 天气 晴朗」/ 战争回合「战争回合 N/10 · 天气 浓雾/晴朗」，
   悬停与点开列出 3.2 效果）、专规掷骰盘面提示（3.2 天气骰 / 6.1 紧张度骰 / 6.3 开战 / 8.2 崩溃检定 / 7.5d 入核化格），
   战争回合 NATO 崩溃检定 8.1、地形 MP/道路年份/渡口/柏林/禁入国、多地形取最高、空移、
   1945 简式补给 DRM、VP（城市分/崩溃理由）、增援入口 5.3/9.1/POMCUS/2.3b 选项、map_box_marks、
@@ -297,3 +297,53 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - 截图探针 `_工作文件/shot47_probe.gd` → `shot47_1..8.png`（10.3 SOLO 896×414）：空战指派/指派后/走完、特种弹药初始/落化武后、登陆/选中后、地面打击。
 - 验证：全量无 AI `_工作文件/run_all_no_ai.ps1`：`TOTAL PASS=3368 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 `--quit-after 60` exit 0 stderr 0 字节；定向 `test_ic_window_fit` 46/0、`test_ic_airwar_ui` 159/0、`test_ic_window_counter_art` 34/0、`test_ic_ui_skin` 54/0、`test_ic_residue` 94/0、`test_ic_staff_overlay` 15/0。
 - 提交范围：`scripts/app.gd`、`tests/test_ic_window_fit.gd`、`tests/test_ic_window_counter_art.gd`、`docs/IC接入交接.md`、本台账。未 push。
+
+## 15. 盘面核/化标记落格提示 + 天气译名「浓雾」（批次 48）
+
+- 来源：用户「核爆和化武标记要放在释放格进行提示，然后按规则保留或者移除，翻译也要优化一下，哪有天气叫浓汤的」。
+- 规则原文（`data/works/ic/rules.json`）：7.5b「Place a Nuke marker in the hex. Once placed, Nuke markers are never removed.」；
+  7.5c「Place a Chem marker in the hex.」；7.5d「Chem Marker Removal: Remove all Chem markers after the NATO Collapse
+  Check at the end of each War Turn.」（同条「Nuke Marker Removal: … 1,217,500 turns」为设计师玩笑，按约定不作规则，
+  依 7.5b 永久保留）；7.5e 同格同时有 Nuke+Chem 两种掷骰都做。逻辑层原本已按此实现（`profile.gd::on_player_turn_end`
+  战争回合末 `_second_side()` 时先 `_collapse_check` 再 `munitions.remove_chem()`，日志「7.5d 回合结束：移除 %d 枚
+  Chem 标记（Nuke 永久保留）」），本轮补盘面可视化与结果提示。
+- ① 盘面标记（`scripts/ui/board.gd` + `scripts/app.gd`）：
+  - `board.gd` 新增成员 `hex_marker_icons: Array`（每项 `{hex, texture, kind}`，外壳按规则状态推上来）；
+    `_draw()` 里在 `_draw_work_markers(r, view_rect)` 之后、`_draw_engineer_works` 之前调
+    `_draw_hex_marker_icons(r, view_rect)`；`_draw_hex_marker_icons` 遍历清单取格心 `map_to_screen` 出视口跳过、
+    同格按 `index` 叠排 `draw_texture_rect`；`hex_marker_rect(center, r, index=0)` 贴在六角格左下角
+    （`size = maxf(12.0, r * 0.56)`、`left = center.x - r * 0.80`、`top = center.y + r * 0.56 - index * size * 1.02`），
+    有守军时也可见、不压算子下缘攻防/移动数值；同格（7.5e）两枚向上叠。
+  - `app.gd`：`_spec_marker_tex(marker_type)` 加缓存 `spec_marker_tex_cache`（`_reload_work_markers()` 清空），
+    从 `markers.json` pieces 按 `marker_type` 取图（Nuke=`IC-4-F_347` 蘑菇云、Chem=`IC-4-F_289` 化学符号）；
+    新增 `_hex_marker_icons()` 读 `state.profile.special_module()` 的 `mod.nuke`/`mod.chem` 键生成清单；
+    `_refresh()` 在 `board.edge_image_markers = []` 之后推 `board.hex_marker_icons = _hex_marker_icons()`；
+    `_show_spec_result()` 正常分支结果卡加一行：「已在 %s 放置 Nuke 标记：永久留场（7.5b）」/
+    「已在 %s 放置 Chem 标记：本战争回合末移除（7.5d）」（repeat 分支未改）。
+- ② 天气译名「浓汤」→「浓雾」（保留 `Soup` 英文锚点）：
+  - `scripts/works/ic/profile.gd` 8 处：注释、`weather_label()`（`"浓雾" if weather_state == "Soup" else "晴朗"`）、
+    `time_tooltip`「3.2 天气：浓雾 Soup（仅带 W 的全天候飞机可用、不得空降）」、`time_lines` 首行与骰行
+    「每战争回合开始掷 1 骰：1–2 浓雾，3–6 晴朗」、`on_turn_begin` 日志中英顺序统一为「浓雾 Soup」/「晴朗 Fair」、
+    `push_notice`「浓雾 Soup：仅标 W 的全天候飞机可用、禁止空降」。
+  - `scripts/app.gd` 5 处：`_airbox_err` 两条、`weather_cn`（`浓雾 Soup`/`晴朗 Fair`）、空优按钮 tooltip、登陆窗 info
+    「（浓雾 Soup：不得空降）」；`scripts/net/match_session.gd` 2 条错误文案同改；`scripts/works/ic/landings.gd` 7.6b
+    「7.6b：浓雾（Soup）天气回合不能空降」。
+  - 数据/手动文档：`data/manual/operations.json` 3 条中文（天气 3.2、空降 7.6b、芯片说明）、
+    `data/works/ic/profile.json`（`airWar.allWeather.effect`）与 `tracks.json`（note）各 1 条（快照
+    `_工作文件/ic/src/works-ic/` 同步改字面，未重跑导入）；`docs/IC接入交接.md` 第 3 节现行描述改「浓雾/晴朗」；
+    台账历史批次段 4 行「浓汤」保留原文。全仓 grep「浓汤」仅剩台账历史 4 行。
+- 测试：新建 `tests/test_ic_board_markers.gd` 30 项——10.3 SOLO 896×414 走空战到特种弹药，核/化标记图非空且不同；
+  空守格与有守军格各落一枚 → `board.hex_marker_icons` 含 `{hex, kind, texture}` 且纹理 == `_spec_marker_tex(...)`；
+  `hex_marker_rect` 几何（左下角、`max(12, r*0.56)`、第二枚同列向上叠、小半径钳 12）；`on_player_turn_end(second)`
+  后 Chem 清空 / Nuke 保留、icons 剩 1 且为核图；手动补同格 Chem 后为两枚（7.5e）。
+  适配：`tests/test_ic_weather_ui.gd`（12 处浓雾，33/0）、`tests/test_ic_notice.gd`（天气骰 1 提示与晴朗日志，69/0）。
+- 截图探针 `_工作文件/shot48_probe.gd` → `shot48_1_board.png`（zoom6 化学标记空格 62.15）、
+  `shot48_2_occupied.png`（zoom6 核击守军格 58.19，不遮 2-3-8）、`shot48_3_after_turn_end.png`（回合末 Chem 消失、
+  Nuke 仍在）、`shot48_4_default_occupied.png` / `shot48_5_default_empty.png`（默认 zoom3.2 两枚标记约 16.6 逻辑像素可见）；
+  已目视确认标记清晰不压数值。
+- 验证：全量无 AI `_工作文件/run_all_no_ai.ps1`：`TOTAL PASS=3368 FAIL=0 ERR=0`（新测与批次 47 同类为 summary 式计数，
+  不打印逐条 PASS 行，`test_ic_board_markers FAIL=0 ERR=0`）；三门禁 exit 0；无头冒烟 `--quit-after 60` exit 0。
+- 提交范围：`scripts/app.gd`、`scripts/ui/board.gd`（仅本批 hunk，另一会话的 `battle_fx.paint_ground_marks` 调用未入库）、
+  `scripts/net/match_session.gd`、`scripts/works/ic/{profile,landings}.gd`、`data/manual/operations.json`、
+  `data/works/ic/{profile,tracks}.json`、`tests/test_ic_board_markers.gd`、`tests/test_ic_{weather_ui,notice}.gd`、
+  `docs/IC接入交接.md`、本台账。未 push。

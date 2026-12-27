@@ -314,7 +314,7 @@ func phase_end_block(state) -> String:
 
 
 func default_weather() -> String:
-	# IC 3.2 天气（晴朗 Fair / 浓汤 Soup）只影响空军与空降，地面结算固定按 Clear 走；
+	# IC 3.2 天气（晴朗 Fair / 浓雾 Soup）只影响空军与空降，地面结算固定按 Clear 走；
 	# 顶栏时间/天气芯片读下面的 time_label/time_tooltip/time_lines 显示当前天气与效果。
 	return "clear"
 
@@ -323,9 +323,9 @@ func has_weather() -> bool:
 	return false
 
 
-## 3.2 当前天气的中文名：Fair 晴朗 / Soup 浓汤。
+## 3.2 当前天气的中文名：Fair 晴朗 / Soup 浓雾。
 func weather_label() -> String:
-	return "浓汤" if weather_state == "Soup" else "晴朗"
+	return "浓雾" if weather_state == "Soup" else "晴朗"
 
 
 func time_label(state) -> String:
@@ -341,7 +341,7 @@ func time_label(state) -> String:
 ## 3.2 天气芯片悬停提示：一行说清当前天气的生效面。
 func time_tooltip(_state) -> String:
 	if weather_state == "Soup":
-		return "3.2 天气：浓汤 Soup（仅带 W 的全天候飞机可用、不得空降）；点击查看影响"
+		return "3.2 天气：浓雾 Soup（仅带 W 的全天候飞机可用、不得空降）；点击查看影响"
 	return "3.2 天气：晴朗 Fair（全部空军可用、允许空降）；点击查看影响"
 
 
@@ -349,12 +349,12 @@ func time_tooltip(_state) -> String:
 func time_lines(_state) -> Array:
 	var lines: Array = []
 	if weather_state == "Soup":
-		lines.append("3.2 天气：浓汤 Soup（仅带 W 全天候机可用，不得空降）")
+		lines.append("3.2 天气：浓雾 Soup（仅带 W 全天候机可用，不得空降）")
 	else:
 		lines.append("3.2 天气：晴朗 Fair（全部空军可用，允许空降）")
 	if mode == "runup":
 		lines.append("Run-Up 不掷天气，按剧本初值；开战后每回合掷 1 骰")
-	lines.append("每战争回合开始掷 1 骰：1–2 浓汤，3–6 晴朗")
+	lines.append("每战争回合开始掷 1 骰：1–2 浓雾，3–6 晴朗")
 	lines.append("不影响空中机动、两栖登陆、地面部队、战斗与核化打击")
 	return lines
 
@@ -402,9 +402,9 @@ func on_turn_begin(state) -> void:
 	var w: Dictionary = airwar.roll_weather(state)
 	weather_state = str(w.get("weather", "Fair"))
 	state.log_event("战争回合 %d 天气：%s（骰 %d）" % [
-		war_turn, "Soup 浓汤" if weather_state == "Soup" else "Fair 晴朗", int(w.get("roll", 0))])
+		war_turn, "浓雾 Soup" if weather_state == "Soup" else "晴朗 Fair", int(w.get("roll", 0))])
 	state.push_notice("天气骰 %d → %s" % [int(w.get("roll", 0)),
-		"浓汤 Soup：仅标 W 的全天候飞机可用、禁止空降" if weather_state == "Soup"
+		"浓雾 Soup：仅标 W 的全天候飞机可用、禁止空降" if weather_state == "Soup"
 		else "晴朗 Fair：全部空军可用、可空降"], "3.2 天气")
 	var back: Array = airwar.reinforce(war_turn)
 	if not back.is_empty():

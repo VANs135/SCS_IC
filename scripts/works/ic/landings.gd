@@ -192,7 +192,7 @@ func _settle(h: Dictionary) -> String:
 func _check_air(state, side: String, iid: String, hx: String, h: Dictionary, ctx: Dictionary) -> String:
 	# 7.6b Weather: no air drops in Soup turns.
 	if str(ctx.get("weather", "Fair")) == "Soup":
-		return "7.6b：Soup 天气回合不能空降"
+		return "7.6b：浓雾（Soup）天气回合不能空降"
 	# 7.6b Air Superiority: the track's airDrop row lists the classes allowed this turn.
 	var idx := int(ctx.get("sup_idx", -1))
 	if idx >= 0 and rules != null:

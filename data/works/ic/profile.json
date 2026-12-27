@@ -304,7 +304,7 @@
   },
   "allWeather": {
    "notation": "W",
-   "effect": "Soup 天气下照常运作（3.2）",
+   "effect": "浓雾（Soup）天气下照常运作（3.2）",
    "refs": [
     "2.2b",
     "3.2"

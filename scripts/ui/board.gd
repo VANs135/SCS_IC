@@ -101,6 +101,9 @@ var overlay_zoc: Dictionary = {}
 var overlay_zoc_alt: Dictionary = {}
 var overlay_supply: Dictionary = {}
 var work_markers: Array = []
+## 落格标记（IC 7.5 核/化标记）：每项 {hex, texture, kind}。由外壳按规则状态推上来
+## ——Nuke 永久留场、Chem 战争回合末移除，清单跟着模块的 nuke/chem 走。
+var hex_marker_icons: Array = []
 var show_vp: bool = true
 var victory_focus := ""
 var victory_route: Array = []
@@ -1330,6 +1333,7 @@ func _draw() -> void:
 		draw_rect(rmove.grow(1.5), Color(1.0, 0.88, 0.45, 0.95), false, 2.0)
 
 	_draw_work_markers(r, view_rect)
+	_draw_hex_marker_icons(r, view_rect)
 	_draw_engineer_works(r, view_rect)
 	_draw_edge_image_markers(r, view_rect)
 	if printed_tracks != null:
@@ -1365,6 +1369,36 @@ func _draw_work_markers(r: float, view_rect: Rect2) -> void:
 		var offset := Vector2(r * 0.69 - size * (index + 1), -r * 0.72)
 		draw_texture_rect(tex, Rect2(center + offset, Vector2.ONE * size), false)
 		counts[hx] = index + 1
+
+
+## 落格标记（核/化标记算子图）：画在算子之后、格左下角，有守军也看得见，不压算子
+## 下缘的攻防/移动数值；同一格同时有 Nuke 与 Chem 时向上叠排。
+func _draw_hex_marker_icons(r: float, view_rect: Rect2) -> void:
+	if hex_marker_icons.is_empty() or state == null:
+		return
+	var counts := {}
+	for item in hex_marker_icons:
+		if not (item is Dictionary):
+			continue
+		var hx := str(item.get("hex", ""))
+		var tex = item.get("texture", null)
+		var h: Dictionary = state.hexes.get(hx, {})
+		if h.is_empty() or tex == null:
+			continue
+		var center := map_to_screen(Vector2(float(h["cx"]), float(h["cy"])))
+		if not view_rect.has_point(center):
+			continue
+		var index := int(counts.get(hx, 0))
+		draw_texture_rect(tex, hex_marker_rect(center, r, index), false)
+		counts[hx] = index + 1
+
+
+## 落格标记的屏幕矩形：贴在六角格左下角（格内靠边），大小跟着格半径缩放。
+func hex_marker_rect(center: Vector2, r: float, index: int = 0) -> Rect2:
+	var size := maxf(12.0, r * 0.56)
+	var left := center.x - r * 0.80
+	var top := center.y + r * 0.56 - float(index) * size * 1.02
+	return Rect2(Vector2(left, top), Vector2.ONE * size)
 
 
 ## DZ/LZ 贴图：先走 res://，编辑器没导入时用 Image.load_from_file 兜底（headless 也能读）。

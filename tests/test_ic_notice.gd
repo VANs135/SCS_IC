@@ -133,7 +133,7 @@ func _test_weather() -> void:
 	check("3.2: title", _titles(ns), ["3.2 天气"])
 	var t := _text_of(ns, "3.2 天气")
 	check("3.2: fair text", t, "天气骰 5 → 晴朗 Fair：全部空军可用、可空降")
-	check_true("3.2: log line kept", gs.log_text(true).contains("战争回合 1 天气：Fair 晴朗（骰 5）"))
+	check_true("3.2: log line kept", gs.log_text(true).contains("战争回合 1 天气：晴朗 Fair（骰 5）"))
 
 	var gs2 := _load("10_3")
 	var p2 = gs2.profile
@@ -144,7 +144,7 @@ func _test_weather() -> void:
 	var ns2 := _notices(gs2)
 	check("3.2 soup: title", _titles(ns2), ["3.2 天气"])
 	check("3.2 soup: text", _text_of(ns2, "3.2 天气"),
-		"天气骰 1 → 浓汤 Soup：仅标 W 的全天候飞机可用、禁止空降")
+		"天气骰 1 → 浓雾 Soup：仅标 W 的全天候飞机可用、禁止空降")
 
 
 # ---------------------------------------------------------------- 6.1 / 6.3

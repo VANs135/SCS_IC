@@ -44,6 +44,7 @@ const MenuIconScript = preload("res://scripts/ui/menu_icon.gd")
 const AiDifficultyScript = preload("res://scripts/ai/ai_difficulty.gd")
 const GuideWindowScript = preload("res://scripts/ui/guide_window.gd")
 const OrientationGuardScript = preload("res://scripts/ui/orientation_guard.gd")
+const BgmPlayerScript = preload("res://scripts/ui/bgm_player.gd")
 
 ## 首页背景与作品卡封面只做屏幕尺寸的压暗底图，不按原图 5610×3630 整张上传：
 ## 原图会超过部分安卓 GPU 的 4096 纹理上限，也白占几十 MB 显存。
@@ -185,12 +186,16 @@ var _bg: TextureRect
 var _dim: ColorRect
 var page_root: Control
 var guide_window
+var _bgm_player
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	AppSettings.load_settings()
 	AppSettings.apply(get_window())
+	_bgm_player = BgmPlayerScript.new()
+	_bgm_player.name = "BgmPlayer"
+	add_child(_bgm_player)
 	_works = WorkCatalog.entries()
 	ai_difficulty = AiDifficultyScript.normalize(ai_difficulty)
 	if not _is_web():
@@ -1574,7 +1579,7 @@ func _open_general_manual() -> void:
 
 func _render_settings() -> void:
 	_header("设置", "main")
-	_hint("显示偏好会自动保存在本机", Vector2(10, 46), 500.0)
+	_hint("显示与音乐偏好会自动保存在本机", Vector2(10, 46), 500.0)
 
 	var row := _settings_row(Vector2(56, 92), "全屏", "无边框铺满屏幕")
 	_toggle(row, Vector2(690, 16), AppSettings.fullscreen, func():
@@ -1597,7 +1602,36 @@ func _render_settings() -> void:
 			AppSettings.apply(get_window())
 			_render())
 
-	row = _settings_row(Vector2(56, 224), "重置", "全屏关、缩放回到 100%")
+	row = _settings_row(Vector2(56, 224), "音乐音量",
+		"背景音乐随机播放；拖动滑条调节，自动保存")
+	var vol_label := _label("%d%%" % int(AppSettings.bgm_volume), 10, C_TEXT)
+	vol_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_add(row, vol_label, Vector2(692, 14), Vector2(54, 28))
+	var vol_slider := HSlider.new()
+	vol_slider.name = "BgmVolumeSlider"
+	vol_slider.min_value = 0.0
+	vol_slider.max_value = 100.0
+	vol_slider.step = 5.0
+	vol_slider.value = float(AppSettings.bgm_volume)
+	vol_slider.focus_mode = Control.FOCUS_NONE
+	vol_slider.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var track_style := _style(C_INSET, C_LINE, 5)
+	track_style.content_margin_top = 6.0
+	track_style.content_margin_bottom = 6.0
+	var fill_style := _style(C_AMBER, Color(0, 0, 0, 0), 5)
+	fill_style.content_margin_top = 6.0
+	fill_style.content_margin_bottom = 6.0
+	vol_slider.add_theme_stylebox_override("slider", track_style)
+	vol_slider.add_theme_stylebox_override("grabber_area", fill_style)
+	vol_slider.add_theme_stylebox_override("grabber_area_highlight", fill_style)
+	_add(row, vol_slider, Vector2(508, 14), Vector2(174, 28))
+	vol_slider.value_changed.connect(func(v: float) -> void:
+		AppSettings.set_bgm_volume(v)
+		vol_label.text = "%d%%" % int(AppSettings.bgm_volume)
+		_apply_bgm_volume())
+
+	row = _settings_row(Vector2(56, 290), "重置",
+		"全屏关、缩放回到 100%%、音乐音量回到 %d%%" % AppSettings.DEFAULT_BGM_VOLUME)
 	var reset := _panel(row, Vector2(636, 14), Vector2(116, 28), _style(C_CARD2, C_LINE, 5))
 	var reset_label := _label("恢复默认", 9, C_TEXT)
 	reset_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1605,14 +1639,20 @@ func _render_settings() -> void:
 	_hit(reset, func():
 		AppSettings.reset()
 		AppSettings.apply(get_window())
+		_apply_bgm_volume()
 		_render())
 
-	var done := _panel(page_root, Vector2(700, 330), Vector2(140, 32),
+	var done := _panel(page_root, Vector2(700, 356), Vector2(140, 32),
 		_style(C_GREEN, C_GREEN_LINE, 5))
 	var done_label := _label("完成", 10, Color(0.92, 0.95, 0.89))
 	done_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_add(done, done_label, Vector2.ZERO, done.size)
 	_hit(done, func(): _goto("main"))
+
+
+func _apply_bgm_volume() -> void:
+	if _bgm_player != null and is_instance_valid(_bgm_player):
+		_bgm_player.apply_volume()
 
 
 func _settings_row(pos: Vector2, title: String, note: String) -> Panel:

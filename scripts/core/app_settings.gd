@@ -7,24 +7,32 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 static var settings_path := PATH
 const SCALES := [1.0, 1.25, 1.5]
+const DEFAULT_BGM_VOLUME := 70
 
 static var fullscreen := false
 static var ui_scale := 1.0
+## 背景音乐音量（0–100）。设置页滑条修改，BgmPlayer 读取并映射成 dB。
+static var bgm_volume := DEFAULT_BGM_VOLUME
 
 
 static func load_settings() -> void:
+	fullscreen = false
+	ui_scale = 1.0
+	bgm_volume = DEFAULT_BGM_VOLUME
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) != OK:
 		return
 	fullscreen = bool(cfg.get_value("display", "fullscreen", false))
 	var s := float(cfg.get_value("display", "ui_scale", 1.0))
 	ui_scale = _nearest_scale(s)
+	bgm_volume = clampi(int(round(float(cfg.get_value("audio", "bgm_volume", DEFAULT_BGM_VOLUME)))), 0, 100)
 
 
 static func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "ui_scale", ui_scale)
+	cfg.set_value("audio", "bgm_volume", bgm_volume)
 	cfg.save(settings_path)
 
 
@@ -38,9 +46,15 @@ static func set_ui_scale(value: float) -> void:
 	save_settings()
 
 
+static func set_bgm_volume(value: float) -> void:
+	bgm_volume = clampi(int(round(value)), 0, 100)
+	save_settings()
+
+
 static func reset() -> void:
 	fullscreen = false
 	ui_scale = 1.0
+	bgm_volume = DEFAULT_BGM_VOLUME
 	save_settings()
 
 

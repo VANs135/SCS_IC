@@ -10968,6 +10968,7 @@ func _close_choice() -> void:
 
 ## 增援阶段左侧可能同时展开补充兵窗和拆分子窗；堆叠栏放到它们下方，
 ## 下方放不下时挪到左侧窗口右边，保证点开堆叠后算子行始终可点。
+## Run-Up 窗（6.0）同在左上角这一列，Run-Up 阶段选堆叠时也给它让位。
 func _stack_panel_position() -> Vector2:
 	var bottom := 52.0
 	var right := 10.0
@@ -10977,6 +10978,9 @@ func _stack_panel_position() -> Vector2:
 	if air_pick_window != null and air_pick_window.visible:
 		bottom = maxf(bottom, air_pick_window.position.y + air_pick_window.size.y + 4.0)
 		right = maxf(right, air_pick_window.position.x + air_pick_window.size.x + 6.0)
+	if runup_window != null and runup_window.visible:
+		bottom = maxf(bottom, runup_window.position.y + runup_window.size.y + 4.0)
+		right = maxf(right, runup_window.position.x + runup_window.size.x + 6.0)
 	# 按堆叠上限预留高度；贴底仍放不下就放到左侧窗口右边。
 	if right > 10.0 and bottom + 170.0 > size.y - 8.0:
 		return Vector2(right, 52)
@@ -13226,12 +13230,16 @@ func _runup_visible() -> bool:
 	return state.phase == GameState.Phase.MOVEMENT
 
 
+## Run-Up 窗压窄到左侧小窗（补充兵 268 / 拦截 294）一档，少占地图和堆叠窗的位置。
+const RUNUP_WIN_W := 288.0
+
+
 func _runup_fit() -> void:
 	if runup_window == null:
 		return
 	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
 	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
-	_fit_floating_window(runup_window, minf(398.0, maxf(260.0, vw - 20.0)),
+	_fit_floating_window(runup_window, minf(RUNUP_WIN_W, maxf(240.0, vw - 20.0)),
 		vh - runup_window.position.y - 32.0)
 
 
@@ -13251,14 +13259,14 @@ func _build_runup_window() -> void:
 	margin.add_theme_constant_override("margin_bottom", 6)
 	runup_window.add_child(margin)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", 3)
 	margin.add_child(box)
 	runup_title = Label.new()
 	runup_title.add_theme_font_size_override("font_size", 11)
 	runup_title.add_theme_color_override("font_color", Color(0.98, 0.84, 0.62))
 	box.add_child(runup_title)
 	runup_info = Label.new()
-	runup_info.custom_minimum_size.x = 240
+	runup_info.custom_minimum_size.x = 200
 	runup_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	runup_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	runup_info.add_theme_font_size_override("font_size", 9)
@@ -13351,8 +13359,10 @@ func _fill_runup_window(mod) -> void:
 		c.queue_free()
 	var side := str(state.active_side)
 	runup_title.text = "Run-Up · %s（6.0）" % state.side_name(side)
-	var info := "紧张度档 %d/5；本回合为 Run-Up 第 %d 回合。逐堆移动：每堆动完掷一次续掷骰（6.0e/f）。" % [
+	# 窄窗：紧张度/回合单独一行，移动与续掷骰另起一行，免得在“掷”字后断行。
+	var info := "紧张度档 %d/5；Run-Up 第 %d 回合。" % [
 		int(state.profile.tension), int(state.profile.runup_turn)]
+	info += "\n逐堆移动：每堆动完掷一次续掷骰（6.0e/f）。"
 	info += "\nRun-Up 期间没有 ZOC（6.0d），不能越过铁幕国界（6.0c）。"
 	if side == "nato" and state.profile.has_method("era") and state.profile.has_method("era_split") \
 			and int(state.profile.era()) > int(state.profile.era_split()):

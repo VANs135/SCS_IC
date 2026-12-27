@@ -165,6 +165,44 @@ func _run() -> void:
 	await process_frame
 	await _check_fit("1200 runup", a2, a2.runup_window)
 	check_true("1200 runup 按内容收紧 (h=%.0f)" % a2.runup_window.size.y, a2.runup_window.size.y < 210.0)
+	# Run-Up 窗压窄（旧 398），且 Run-Up 阶段选堆叠时堆叠窗要让位（旧时两窗同落 (10,52)，被整块盖住）。
+	check_true("1200 runup 窗宽压窄 (w=%.0f)" % a2.runup_window.size.x, a2.runup_window.size.x <= 300.0)
+	var open_side := str(g2.active_side)
+	var open_hx := ""
+	for raw in g2.unit_state:
+		var uid2 := str(raw)
+		if uid2 == "" or str(g2.unit_state[uid2].get("hex", "")) == "":
+			continue
+		if g2.unit_side(uid2) == open_side and g2.is_alive(uid2):
+			open_hx = str(g2.unit_state[uid2].get("hex", ""))
+			break
+	check_true("runup: 选堆叠前有可选格", open_hx != "")
+	a2._on_hex_clicked(open_hx)
+	await process_frame
+	await process_frame
+	await process_frame
+	var rw := Rect2(a2.runup_window.position, a2.runup_window.size)
+	var pw := Rect2(a2.panel.position, a2.panel.size)
+	check_true("1200 runup: 堆叠窗可见", a2.panel.visible)
+	check_true("1200 runup: 堆叠窗不压 Run-Up 窗 (panel=%s runup=%s)" % [str(pw), str(rw)],
+		not rw.intersects(pw))
+	check_true("1200 runup: 堆叠窗在视口内 (panel=%s vp=%s)" % [str(pw), str(a2.size)],
+		pw.position.x >= 0.0 and pw.position.y >= 0.0 \
+		and pw.position.x + pw.size.x <= a2.size.x + 0.5 \
+		and pw.position.y + pw.size.y <= a2.size.y + 0.5)
+	a2.size = V_DESIGN
+	a2._refresh()
+	await process_frame
+	await process_frame
+	await process_frame
+	rw = Rect2(a2.runup_window.position, a2.runup_window.size)
+	pw = Rect2(a2.panel.position, a2.panel.size)
+	check_true("896 runup: 堆叠窗不压 Run-Up 窗 (panel=%s runup=%s)" % [str(pw), str(rw)],
+		not rw.intersects(pw))
+	check_true("896 runup: 堆叠窗在视口内 (panel=%s vp=%s)" % [str(pw), str(a2.size)],
+		pw.position.x >= 0.0 and pw.position.y >= 0.0 \
+		and pw.position.x + pw.size.x <= a2.size.x + 0.5 \
+		and pw.position.y + pw.size.y <= a2.size.y + 0.5)
 	a2.queue_free()
 	await process_frame
 

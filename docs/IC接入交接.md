@@ -49,7 +49,8 @@ alternateSetupNote/errataApplied/errataAppliedViaInherit/victoryNote/firstSideNo
 ### 通规内核与界面（`scripts/core` / `ui` / `ai` / `net` / `app.gd`）
 - 流程/堆叠/ZOC/移动/战斗/撤退/推进/进击/补给/VP/回合轨/增援窗/撤销与存档快照。
 - 两段/通用界面：主菜单、设置、盘面、操作手册、参谋本地对话与立绘、盒轨标记（`map_box_marks` 按
-  state 落 TURN / TENSION / WEATHER / AIRSUP 四轨）、五扇 IC 浮窗（`airbox/spec/land/ic_opt/runup`，按内容收紧）。
+  state 落 TURN / TENSION / WEATHER / AIRSUP 四轨）、五扇 IC 浮窗（`airbox/spec/land/ic_opt/runup`，按内容收紧；
+  Run-Up 窗宽 288，Run-Up 移动阶段选堆叠时堆叠窗自动让位到其下方/右侧，不再被整块盖住）。
 - 盘面即时提示通道：`GameState.push_notice(text, title)` → `notice_event(text, title)` → `app.gd::_on_notice`
   逐条弹顶部 toast（`_notice_queue` 排队，前一条到点后弹下一条）；与 `state.notice`（一次性拦截原因、
   联机错误 detail）分开，不进日志、不参与规则。作品层只管在掷骰处调用。

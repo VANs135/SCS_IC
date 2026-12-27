@@ -122,6 +122,13 @@ func _run() -> void:
 	check_true("main: version line uses runtime engine version 4.8", main_text.contains("Godot 4.8"))
 	check("main: no four-work copy", _has_banned(main_text), "")
 	check_true("main: keep 896×414 layout hint", main_text.contains("896×414"))
+	var home_consts: Dictionary = home.get_script().get_script_constant_map()
+	check("main: background uses dual-flag cover",
+		str(home_consts.get("MENU_BG_MAP", "")), "res://assets/map/ic_cover.png")
+	var cover_path: String = home._cover_asset_path(
+		str(home_consts.get("MENU_BG_MAP", "")), int(home_consts.get("COVER_MAX_BG", 0)))
+	check("main: pre-generated 1400 cover exists", ResourceLoader.exists(cover_path), true)
+	check_true("main: dim lets cover show through", float(home_consts.get("MENU_BG_DIM", 1.0)) < 0.8)
 
 	# 2) SOLO 页文案数据驱动
 	home.mode_group = "solo"

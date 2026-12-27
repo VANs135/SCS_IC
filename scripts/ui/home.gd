@@ -4,7 +4,7 @@ extends Control
 ## pick and settings, then hands one launch context to the board shell
 ## (main.tscn) and waits for it to come back with Esc.
 
-const MENU_BG_MAP := "res://assets/map/ic.png"
+const MENU_BG_MAP := "res://assets/map/ic_cover.png"
 const GAME_SCENE := preload("res://main.tscn")
 ## 内置默认大厅信息（与本机 lobby_info.json 同格式；换正式服务器时替换此文件）。
 const DEFAULT_LOBBY_INFO_PATH := "res://data/net/default_lobby.json"
@@ -46,10 +46,12 @@ const GuideWindowScript = preload("res://scripts/ui/guide_window.gd")
 const OrientationGuardScript = preload("res://scripts/ui/orientation_guard.gd")
 const BgmPlayerScript = preload("res://scripts/ui/bgm_player.gd")
 
-## 首页背景与作品卡封面只做屏幕尺寸的压暗底图，不按原图 5610×3630 整张上传：
+## 首页背景与作品卡封面只做屏幕尺寸的压暗底图，不按 5610×3630 的原地图整张上传：
 ## 原图会超过部分安卓 GPU 的 4096 纹理上限，也白占几十 MB 显存。
 const COVER_MAX_BG := 1400
 const COVER_MAX_CARD := 900
+## 双旗主菜单封面压暗：太低会抢标题和卡片，太高会把封面藏掉。
+const MENU_BG_DIM := 0.68
 
 const C_BG := Color(0.043, 0.035, 0.027)
 const C_CARD := Color(0.098, 0.082, 0.063, 0.98)
@@ -226,7 +228,7 @@ func _ready() -> void:
 	add_child(_bg)
 
 	_dim = ColorRect.new()
-	_dim.color = Color(C_BG.r, C_BG.g, C_BG.b, 0.92)
+	_dim.color = Color(C_BG.r, C_BG.g, C_BG.b, MENU_BG_DIM)
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim)

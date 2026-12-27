@@ -257,6 +257,24 @@ func _run_ui() -> void:
 	app._airbox_show_side("nato")
 	check("confirm: actions row shows roll button", app.airbox_actions.get_child_count(), 1)
 
+	# 联机 UI 同单机：非行动席保留同一控件但置灰，直接调用也不生效
+	app.net_guest = {}
+	app.local_side = "nato"
+	app._fill_airbox_window(mod)
+	check("net: non-active airbox keeps roll button", app.airbox_actions.get_child_count(), 1)
+	check("net: non-active roll button disabled",
+		(app.airbox_actions.get_child(0) as Button).disabled, true)
+	app._airbox_resolve_superiority()
+	check("net: non-active roll call no-op", str(mod.stage), "superiority")
+	app.local_side = "wp"
+	app._fill_airbox_window(mod)
+	check("net: active roll button enabled",
+		(app.airbox_actions.get_child(0) as Button).disabled, false)
+	app.net_guest = null
+	app.local_side = ""
+	app._refresh()
+	await process_frame
+
 	# nato 也可指派（切到 nato 视图，指派失败的角色会被拦）
 	app._airbox_show_side("nato")
 	check("tab: viewed side switched", app.airbox_side, "nato")
@@ -285,6 +303,30 @@ func _run_ui() -> void:
 	var smod = gs.profile.special_module()
 	check("special: wp slot current", str(smod.cur_side()), "wp")
 	check("special: wp/ nato marker inventory drawn", app.spec_window.visible, true)
+	# 联机 UI 同单机：当前时段属于 wp；nato 席位看到同一套按钮但全部置灰、点击无效
+	app.net_guest = {}
+	app.local_side = "nato"
+	app._fill_spec_window(smod)
+	check("net spec: non-current slot keeps 5 buttons", app.spec_actions.get_child_count(), 5)
+	var spec_all_disabled := true
+	for c in app.spec_actions.get_children():
+		if c is Button and not (c as Button).disabled:
+			spec_all_disabled = false
+	check("net spec: non-current slot buttons all disabled", spec_all_disabled, true)
+	app._spec_release("chemical")
+	app._spec_aim("chemical")
+	app._spec_finish()
+	check("net spec: non-current release no-op", smod.is_released("wp", "chemical"), false)
+	check("net spec: non-current aim no-op", app.spec_aim_kind, "")
+	check("net spec: non-current finish no-op", str(smod.cur_side()), "wp")
+	app.local_side = "wp"
+	app._fill_spec_window(smod)
+	check("net spec: current slot release enabled",
+		(app.spec_actions.get_child(0) as Button).disabled, false)
+	app.net_guest = null
+	app.local_side = ""
+	app._refresh()
+	await process_frame
 	# 释放化武 → 瞄准 → 点盘面空格落标记
 	app._spec_release("chemical")
 	check("special: wp chem released", smod.is_released("wp", "chemical"), true)
@@ -338,6 +380,51 @@ func _run_ui() -> void:
 	app._refresh()
 	check("landings: land window visible", app.land_window.visible, true)
 	check("landings: airbox window hidden", app.airbox_window.visible, false)
+	# 联机 UI 同单机：行动方 wp 的登陆窗，nato 席位按钮置灰且选择/点格不生效
+	var lmod = gs.profile.landing_module()
+	var land_pool: Array = lmod.pool_for("wp")
+	check_true("landings: wp pool has landing units", not land_pool.is_empty())
+	app.net_guest = {}
+	app.local_side = "nato"
+	app.land_sig = ""
+	app._refresh_land_window()
+	var land_btn_count := 0
+	var land_btns_disabled := true
+	for row in app.land_list.get_children():
+		for c in row.get_children():
+			if c is Button:
+				land_btn_count += 1
+				if not (c as Button).disabled:
+					land_btns_disabled = false
+	check_true("net land: wp landing buttons drawn", land_btn_count > 0)
+	check("net land: non-active landing buttons disabled", land_btns_disabled, true)
+	var land_iid := str(land_pool[0].get("iid", ""))
+	var land_kind := "air" if bool(land_pool[0].get("air", false)) else "amp"
+	app._land_pick(land_iid, land_kind)
+	check("net land: non-active pick rejected", app.land_pick_iid, "")
+	app.land_pick_iid = land_iid
+	app.land_pick_kind = land_kind
+	check("net land: non-active hex click passes through", app._land_hex_click("__nope__"), false)
+	check("net land: non-active click keeps pick", app.land_pick_iid, land_iid)
+	app.local_side = "wp"
+	app.land_sig = ""
+	app._refresh_land_window()
+	var active_land_btn_ok := false
+	for row in app.land_list.get_children():
+		for c in row.get_children():
+			if c is Button and not (c as Button).disabled:
+				active_land_btn_ok = true
+	check("net land: active landing buttons enabled", active_land_btn_ok, true)
+	# 成功回执才清掉待落选择（失败时保留）
+	app._net_last_ic_sig = ""
+	app._net_consume_ic({"lastIc": {"seq": 987654, "side": "wp", "op": "landing_do",
+		"payload": {"iid": land_iid, "hex": "__x__", "kind": land_kind},
+		"result": {"ok": true, "name": "X"}}})
+	check("net land: success receipt clears pick", app.land_pick_iid, "")
+	app.net_guest = null
+	app.local_side = ""
+	app._refresh()
+	await process_frame
 	app._on_action("end")
 	check("end: landings → groundStrikes", gs.phase_key(), "groundStrikes")
 	check("end: still wp to move", gs.active_side, "wp")
@@ -377,6 +464,24 @@ func _run_ui() -> void:
 	# 空袭进行中不能结束 Ground Strikes
 	app._airbox_strike_start(striker)
 	check_true("strike: restart ok", mod.strike_active())
+	# 联机 UI 同单机：非行动席的空袭中按钮置灰，盘面点击不归它消费
+	app.net_guest = {}
+	app.local_side = "nato"
+	app._fill_airbox_window(mod)
+	check("net strike: non-active keeps cancel button", app.airbox_actions.get_child_count(), 1)
+	check("net strike: non-active cancel disabled",
+		(app.airbox_actions.get_child(0) as Button).disabled, true)
+	check("net strike: non-active map click not consumed", app._airbox_strike_click("__nope__"), false)
+	app._airbox_strike_cancel()
+	check_true("net strike: non-active cancel no-op", mod.strike_active())
+	app.local_side = "wp"
+	app._fill_airbox_window(mod)
+	check("net strike: active cancel enabled",
+		(app.airbox_actions.get_child(0) as Button).disabled, false)
+	app.net_guest = null
+	app.local_side = ""
+	app._refresh()
+	await process_frame
 	gs.notice = ""
 	gs.end_phase()
 	check("strike: phase end blocked while strike active", gs.phase_key(), "groundStrikes")

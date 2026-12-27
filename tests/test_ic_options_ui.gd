@@ -182,6 +182,16 @@ func _run() -> void:
 	check("NET: options list only shows own side candidates", net_all_nato, true)
 	app.local_side = "wp"
 	check("NET: alt setup hidden when local seat is WP and alt is NATO", app._ic_opt_alt_visible(prof), false)
+	# 联机 UI 同单机：POMCUS 按钮对非北约席位保留但置灰，直接调用无效
+	app._fill_ic_opt_window(prof)
+	check("NET: WP seat sees POMCUS button disabled", app.ic_opt_pomcus_btn.disabled, true)
+	var pomcus_before := bool(prof.pomcus_enabled)
+	app._ic_opt_toggle_pomcus()
+	check("NET: WP direct POMCUS call no-op", bool(prof.pomcus_enabled), pomcus_before)
+	app.local_side = "nato"
+	app._fill_ic_opt_window(prof)
+	check("NET: NATO seat sees POMCUS button enabled", app.ic_opt_pomcus_btn.disabled, false)
+	app.local_side = "wp"
 	app.net_guest = null
 	app.local_side = ""
 	check_true("NET guest: host/solo still has the options hook", app._ic_opt_mod() != null)

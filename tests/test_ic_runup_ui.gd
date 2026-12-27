@@ -96,6 +96,27 @@ func _run() -> void:
 		quit(1)
 		return
 	check("ui: declare enabled with no open stack", app.runup_end_btn.disabled, false)
+	# 联机 UI 同单机：非行动席保留 Run-Up 窗控件但置灰，点击 no-op
+	app.net_guest = {}
+	app.local_side = "wp"
+	app.runup_sig = ""
+	app._refresh_runup_window()
+	check("net: non-active declare disabled", app.runup_end_btn.disabled, true)
+	check("net: non-active roll disabled", app.runup_roll_btn.disabled, true)
+	var side_before_net := str(gs.active_side)
+	app._runup_end()
+	app._runup_roll()
+	check("net: non-active runup stays movement", gs.phase_key(), "movement")
+	check("net: non-active runup keeps side", str(gs.active_side), side_before_net)
+	app.local_side = "nato"
+	app.runup_sig = ""
+	app._refresh_runup_window()
+	check("net: active declare enabled", app.runup_end_btn.disabled, false)
+	check("net: active roll enabled", app.runup_roll_btn.disabled, false)
+	app.net_guest = null
+	app.local_side = ""
+	app.runup_sig = ""
+	app._refresh_runup_window()
 
 	# ---------- 6.0e/f：开堆之后必须掷续掷骰，「宣布结束」被禁用且点了也不放行
 	var pick := _movable(gs, "nato")

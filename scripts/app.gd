@@ -11091,6 +11091,14 @@ func _num_text(v: float) -> String:
 	return str(int(v)) if absf(v - roundf(v)) < 0.05 else "%.1f" % v
 
 
+## 联机 IC 控件与单机同口径：单机/同机由本地玩家包办两方；联机只有本席可操作，
+## 非本席保留同样的界面元素但按钮置灰，服务端仍做最终校验。
+func _ic_side_operable(side: String) -> bool:
+	if not _is_net():
+		return true
+	return local_side != "" and side == local_side
+
+
 ## 本机可操作方：PVE 只玩家侧；联机只本机固定席位；SOLO/同机 PVP 两边都算。
 func _is_human_side(side: String) -> bool:
 	if _is_pve():
@@ -11551,6 +11559,8 @@ func _net_consume_ic(view: Dictionary) -> void:
 				spec_aim_kind = ""
 				_show_spec_result(res)
 		"landing_do":
+			land_pick_iid = ""
+			land_pick_kind = ""
 			_toast("%s 于 %s %s完成" % [str((res as Dictionary).get("name", payload.get("iid", ""))) if res is Dictionary else str(payload.get("iid", "")),
 				str(payload.get("hex", "")), "空降" if str(payload.get("kind", "")) == "air" else "两栖登陆"])
 		"runup_roll":
@@ -12235,6 +12245,11 @@ func _ic_net_op(op: String, fields: Dictionary = {}) -> bool:
 
 
 func _airbox_assign(iid: String, box: String) -> void:
+	if _is_net():
+		var um = _airbox_mod()
+		var u: Dictionary = um._find(iid) if um != null and um.has_method("_find") else {}
+		if not _ic_side_operable(str(u.get("side", ""))):
+			return
 	if _ic_net_op("air_assign", {"iid": iid, "box": box}):
 		return
 	var r: Dictionary = state.profile.air_assign(state, iid, box)
@@ -12246,7 +12261,7 @@ func _airbox_assign(iid: String, box: String) -> void:
 
 func _airbox_confirm(side: String) -> void:
 	# 联机空战指派各自确认本方：即使界面切到对手页签，也绝不能代确认对手/误确认本方。
-	if _is_net() and side != local_side:
+	if not _ic_side_operable(side):
 		return
 	if _ic_net_op("air_confirm"):
 		return
@@ -12261,6 +12276,8 @@ func _airbox_confirm(side: String) -> void:
 
 
 func _airbox_resolve_superiority() -> void:
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if _ic_net_op("air_superiority"):
 		return
 	if not state.profile.has_method("air_resolve_superiority"):
@@ -12276,6 +12293,8 @@ func _airbox_resolve_superiority() -> void:
 
 
 func _airbox_potential_check() -> void:
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if _ic_net_op("air_potential"):
 		return
 	if not state.profile.has_method("air_potential_loss_check"):
@@ -12290,6 +12309,8 @@ func _airbox_potential_check() -> void:
 
 
 func _airbox_resolve_losses() -> void:
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if _ic_net_op("air_losses"):
 		return
 	if not state.profile.has_method("air_resolve_losses"):
@@ -12309,6 +12330,8 @@ func _airbox_resolve_losses() -> void:
 
 
 func _airbox_strike_start(iid: String) -> void:
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if _ic_net_op("air_strike_start", {"iid": iid}):
 		return
 	if not state.profile.has_method("air_strike_start"):
@@ -12330,6 +12353,8 @@ func _airbox_loss_text(loss: Dictionary) -> String:
 
 
 func _airbox_strike_second() -> void:
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if _ic_net_op("air_strike_second"):
 		return
 	if not state.profile.has_method("air_strike_second"):
@@ -12353,6 +12378,8 @@ func _airbox_strike_second() -> void:
 
 
 func _airbox_strike_finish() -> void:
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if _ic_net_op("air_strike_finish"):
 		return
 	if not state.profile.has_method("air_strike_finish"):
@@ -12365,6 +12392,8 @@ func _airbox_strike_finish() -> void:
 
 
 func _airbox_strike_cancel() -> void:
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if _ic_net_op("air_strike_cancel"):
 		return
 	if not state.profile.has_method("air_strike_cancel"):
@@ -12380,6 +12409,8 @@ func _airbox_strike_cancel() -> void:
 func _airbox_strike_click(hx: String) -> bool:
 	if state == null or state.phase != GameState.Phase.GROUND_STRIKES:
 		return false
+	if not _ic_side_operable(str(state.active_side)):
+		return false
 	var mod = _airbox_mod()
 	if mod == null or not mod.strike_active():
 		return false
@@ -12391,6 +12422,8 @@ func _airbox_strike_click(hx: String) -> bool:
 
 
 func _airbox_strike_hex(hx: String) -> void:
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if _ic_net_op("air_strike_hex", {"hex": hx}):
 		return
 	if not state.profile.has_method("air_strike_hex"):
@@ -12433,10 +12466,10 @@ func _refresh_airbox_window() -> void:
 	if not sides.has(airbox_side):
 		airbox_side = str(state.active_side) if sides.has(str(state.active_side)) else (
 			str(sides[0]) if not sides.is_empty() else "")
-	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s" % [state.phase_key(), str(mod.stage),
+	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s|%s" % [state.phase_key(), str(mod.stage),
 		int(mod.turn), str(mod.weather), str(mod.sup_idx), str(mod.assigned), str(mod.units),
 		str(mod.strike), airbox_side, str(mod.last_superiority), int(mod.last_check.size()),
-		int(mod.last_resolution.size()), str(state.active_side)]
+		int(mod.last_resolution.size()), str(state.active_side), str(local_side)]
 	if sig == airbox_sig:
 		return
 	airbox_sig = sig
@@ -12493,6 +12526,7 @@ func _fill_airbox_window(mod) -> void:
 	var in_air_phase: bool = state.phase == GameState.Phase.AIR_WAR
 	var info := ""
 	var act_side := str(state.active_side)
+	var act_operable := _ic_side_operable(act_side)
 	if in_air_phase:
 		match stage:
 			"assign":
@@ -12508,23 +12542,26 @@ func _fill_airbox_window(mod) -> void:
 		# 逐步按钮：指派 → 确认 → 掷空优 → 潜在损失检定 → 损失结算。
 		match stage:
 			"assign":
-				# 联机：确认按钮只属于本方页签；看对手页签时不显示，也不能代确认。
-				if not _is_net() or airbox_side == local_side:
+				# 联机：确认按钮只属于本方页签；单机保留两方页签可确认的原交互。
+				if _ic_side_operable(airbox_side):
 					var locked := bool(mod.assigned.get(airbox_side, false))
 					var cb := _airbox_btn(("已确认指派" if locked else "确认%s指派" % state.side_name(airbox_side)), not locked)
 					cb.disabled = locked
 					cb.pressed.connect(_airbox_confirm.bind(airbox_side))
 					airbox_actions.add_child(cb)
 			"superiority":
-				var sb := _airbox_btn("掷空优 2d6", true)
+				var sb := _airbox_btn("掷空优 2d6", act_operable)
+				sb.disabled = not act_operable
 				sb.pressed.connect(_airbox_resolve_superiority)
 				airbox_actions.add_child(sb)
 			"losses":
-				var pb := _airbox_btn("潜在损失检定", true)
+				var pb := _airbox_btn("潜在损失检定", act_operable)
+				pb.disabled = not act_operable
 				pb.pressed.connect(_airbox_potential_check)
 				airbox_actions.add_child(pb)
 			"resolve":
-				var lb := _airbox_btn("损失结算", true)
+				var lb := _airbox_btn("损失结算", act_operable)
+				lb.disabled = not act_operable
 				lb.pressed.connect(_airbox_resolve_losses)
 				airbox_actions.add_child(lb)
 	else:
@@ -12539,17 +12576,20 @@ func _fill_airbox_window(mod) -> void:
 			var cur := str(st.get("hex", ""))
 			if bool(st.get("await_second", false)):
 				info = "x2 第二击确认：%s 第一次出击已结束。第二击前重掷潜在损失（失败即进 Potential Loss 盒并结算，不能再打）。" % _airbox_unit_name(iid)
-				var qb := _airbox_btn("第二击（先重掷潜在损失）", true)
+				var qb := _airbox_btn("第二击（先重掷潜在损失）", act_operable)
+				qb.disabled = not act_operable
 				qb.pressed.connect(_airbox_strike_second)
 				airbox_actions.add_child(qb)
-				var ab := _airbox_btn("放弃第二击")
+				var ab := _airbox_btn("放弃第二击", act_operable)
+				ab.disabled = not act_operable
 				ab.pressed.connect(_airbox_strike_finish)
 				airbox_actions.add_child(ab)
 			else:
 				var nxt: Array = mod.strike_targets(state)
 				if cur == "":
 					info = "%s 第 %d 次出击：点盘面高亮的敌格（%d 个可选）。" % [_airbox_unit_name(iid), int(st.get("run", 1)), nxt.size()]
-					var xb := _airbox_btn("取消出击（未开火）")
+					var xb := _airbox_btn("取消出击（未开火）", act_operable)
+					xb.disabled = not act_operable
 					xb.pressed.connect(_airbox_strike_cancel)
 					airbox_actions.add_child(xb)
 				else:
@@ -12567,7 +12607,7 @@ func _fill_airbox_window(mod) -> void:
 		return
 	var assign_stage: bool = in_air_phase and stage == "assign"
 	var own_strike: bool = state.phase == GameState.Phase.GROUND_STRIKES and stage == "done" \
-		and airbox_side == act_side and not mod.strike_active()
+		and airbox_side == act_side and act_operable and not mod.strike_active()
 	for entry in AIRBOX_BOXES:
 		var box_id := str(entry[0])
 		var ids: Array = mod.units_in(airbox_side, box_id)
@@ -12582,7 +12622,7 @@ func _fill_airbox_window(mod) -> void:
 			airbox_list.add_child(row)
 			if assign_stage and box_id == AIRBOX_AVAILABLE:
 				row.add_child(_airbox_cell("%s　%s" % [_airbox_unit_name(iid), _airbox_unit_tag(iid)], Color(0.90, 0.88, 0.80)))
-				if not bool(mod.assigned.get(airbox_side, false)):
+				if not bool(mod.assigned.get(airbox_side, false)) and _ic_side_operable(airbox_side):
 					for b in [[AIRBOX_SUPERIORITY, "制空"], [AIRBOX_STRIKE, "打击"]]:
 						var ok: bool = mod.can_assign(state, iid, str(b[0]))
 						var ab := _airbox_btn(str(b[1]), ok, 40.0)
@@ -12595,7 +12635,7 @@ func _fill_airbox_window(mod) -> void:
 			elif assign_stage and (box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE):
 				row.add_child(_airbox_cell("%s　（%s 面）" % [_airbox_unit_name(iid),
 					_airbox_role_cn(str(mod.face_role(state, iid, str(mod.unit_face(iid)))))], Color(0.90, 0.88, 0.80)))
-				if not bool(mod.assigned.get(airbox_side, false)):
+				if not bool(mod.assigned.get(airbox_side, false)) and _ic_side_operable(airbox_side):
 					var ub := _airbox_btn("←", false, 28.0)
 					ub.tooltip_text = "放回 Available"
 					ub.pressed.connect(_airbox_assign.bind(iid, AIRBOX_AVAILABLE))
@@ -12721,10 +12761,12 @@ func _spec_err(err: String) -> void:
 
 
 func _spec_release(kind: String) -> void:
-	if _ic_net_op("spec_release", {"kind": kind}):
-		return
 	var mod = _spec_mod()
 	if mod == null:
+		return
+	if not _ic_side_operable(str(mod.cur_side())):
+		return
+	if _ic_net_op("spec_release", {"kind": kind}):
 		return
 	var r: Dictionary = state.profile.special_release(state, str(mod.cur_side()), kind)
 	if not bool(r.get("ok", false)):
@@ -12736,7 +12778,10 @@ func _spec_release(kind: String) -> void:
 
 
 func _spec_aim(kind: String) -> void:
-	if _spec_mod() == null:
+	var mod = _spec_mod()
+	if mod == null:
+		return
+	if not _ic_side_operable(str(mod.cur_side())):
 		return
 	# 再点一次同一颗＝取消瞄准。
 	spec_aim_kind = "" if spec_aim_kind == kind else kind
@@ -12762,11 +12807,13 @@ func _spec_ai_autofinish() -> void:
 
 
 func _spec_finish() -> void:
-	if _ic_net_op("spec_finish"):
-		spec_aim_kind = ""
-		return
 	var mod = _spec_mod()
 	if mod == null:
+		return
+	if not _ic_side_operable(str(mod.cur_side())):
+		return
+	if _ic_net_op("spec_finish"):
+		spec_aim_kind = ""
 		return
 	var cur := str(mod.cur_side())
 	var r: Dictionary = state.profile.special_finish_side(state, cur)
@@ -12785,6 +12832,8 @@ func _spec_finish() -> void:
 func _spec_hex_click(hx: String) -> bool:
 	var mod = _spec_mod()
 	if mod == null or spec_aim_kind == "" or str(mod.stage) != "active":
+		return false
+	if not _ic_side_operable(str(mod.cur_side())):
 		return false
 	if _ic_net_op("spec_strike", {"kind": spec_aim_kind, "hex": hx}):
 		return true
@@ -12836,14 +12885,18 @@ func _refresh_spec_window() -> void:
 	# PVE：轮到 AI 那一方的时段时自动收尾（简单 AI 本就不释放核/化武），
 	# 否则人类玩家要替 AI 点【完成】才能过阶段闸门（阶段归先手方，AI 回合不覆盖）。
 	var cur_side := str(mod.cur_side())
+	var operable := _ic_side_operable(cur_side)
+	if not operable and spec_aim_kind != "":
+		spec_aim_kind = ""
 	if _is_pve() and not _is_net() and cur_side != "" and cur_side == ai_side:
 		var akey := "%d|%d|%s" % [int(mod.turn), int(mod.slot), cur_side]
 		if akey != spec_ai_key:
 			spec_ai_key = akey
 			call_deferred("_spec_ai_autofinish")
-	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s" % [state.phase_key(), str(mod.stage),
+	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s" % [state.phase_key(), str(mod.stage),
 		int(mod.turn), str(mod.order), int(mod.slot), str(mod.done), str(mod.left),
-		str(mod.released), "%s|%d" % [spec_aim_kind, mod.nuke.size()], str(mod.chem.size())]
+		str(mod.released), "%s|%d" % [spec_aim_kind, mod.nuke.size()], str(mod.chem.size()),
+		str(local_side)]
 	if sig == spec_sig:
 		return
 	spec_sig = sig
@@ -12873,25 +12926,27 @@ func _fill_spec_window(mod) -> void:
 		info += "\n▶ 瞄准中（%s）：点地图上目标格打击；再点按钮取消。" % ("核打击" if spec_aim_kind == "nuclear" else "化武打击")
 	spec_info.text = info
 	var side := cur
+	var operable := _ic_side_operable(cur)
 	var rel: Dictionary = mod.released[side]
 	var lf: Dictionary = mod.left[side]
-	var rn := _spec_btn("已释放核武" if bool(rel["nuclear"]) else "释放核武", not bool(rel["nuclear"]))
-	rn.disabled = bool(rel["nuclear"])
+	var rn := _spec_btn("已释放核武" if bool(rel["nuclear"]) else "释放核武", operable and not bool(rel["nuclear"]))
+	rn.disabled = not operable or bool(rel["nuclear"])
 	rn.pressed.connect(_spec_release.bind("nuclear"))
 	spec_actions.add_child(rn)
-	var rc := _spec_btn("已释放化武" if bool(rel["chemical"]) else "释放化武", not bool(rel["chemical"]))
-	rc.disabled = bool(rel["chemical"])
+	var rc := _spec_btn("已释放化武" if bool(rel["chemical"]) else "释放化武", operable and not bool(rel["chemical"]))
+	rc.disabled = not operable or bool(rel["chemical"])
 	rc.pressed.connect(_spec_release.bind("chemical"))
 	spec_actions.add_child(rc)
-	var bn := _spec_btn("核打击…" if spec_aim_kind != "nuclear" else "核打击（瞄准中·点此取消）", spec_aim_kind == "nuclear")
-	bn.disabled = not bool(rel["nuclear"]) or int(lf["nuclear"]) <= 0
+	var bn := _spec_btn("核打击…" if spec_aim_kind != "nuclear" else "核打击（瞄准中·点此取消）", operable and spec_aim_kind == "nuclear")
+	bn.disabled = not operable or not bool(rel["nuclear"]) or int(lf["nuclear"]) <= 0
 	bn.pressed.connect(_spec_aim.bind("nuclear"))
 	spec_actions.add_child(bn)
-	var bc := _spec_btn("化武打击…" if spec_aim_kind != "chemical" else "化武打击（瞄准中·点此取消）", spec_aim_kind == "chemical")
-	bc.disabled = not bool(rel["chemical"]) or int(lf["chemical"]) <= 0
+	var bc := _spec_btn("化武打击…" if spec_aim_kind != "chemical" else "化武打击（瞄准中·点此取消）", operable and spec_aim_kind == "chemical")
+	bc.disabled = not operable or not bool(rel["chemical"]) or int(lf["chemical"]) <= 0
 	bc.pressed.connect(_spec_aim.bind("chemical"))
 	spec_actions.add_child(bc)
-	var fb := _spec_btn("完成%s时段" % state.side_name(side), true)
+	var fb := _spec_btn("完成%s时段" % state.side_name(side), operable)
+	fb.disabled = not operable
 	fb.pressed.connect(_spec_finish)
 	spec_actions.add_child(fb)
 	# ---- 库存 / 已放标记
@@ -12994,6 +13049,8 @@ func _land_err(err: String) -> void:
 func _land_pick(iid: String, kind: String) -> void:
 	if _land_mod() == null:
 		return
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if land_pick_iid == iid and land_pick_kind == kind:
 		land_pick_iid = ""
 		land_pick_kind = ""
@@ -13011,9 +13068,11 @@ func _land_hex_click(hx: String) -> bool:
 	var mod = _land_mod()
 	if mod == null or land_pick_iid == "" or land_pick_kind == "":
 		return false
+	if not _ic_side_operable(str(state.active_side)):
+		return false
 	if _ic_net_op("landing_do", {"iid": land_pick_iid, "hex": hx, "kind": land_pick_kind}):
-		land_pick_iid = ""
-		land_pick_kind = ""
+		# 联机不在提交前清掉待落单位：等裁判成功回执（_net_consume_ic）再清，
+		# 非法落格被拒时保留选择，与单机一致。
 		return true
 	var side := str(state.active_side)
 	var r: Dictionary = state.profile.landing_do(state, side, land_pick_iid, hx, land_pick_kind)
@@ -13035,10 +13094,14 @@ func _refresh_land_window() -> void:
 			land_window.visible = false
 		land_sig = ""
 		return
+	if not _ic_side_operable(str(state.active_side)):
+		land_pick_iid = ""
+		land_pick_kind = ""
 	land_window.visible = true
 	_land_fit()
-	var sig := "%s|%s|%d|%s" % [state.phase_key(), str(state.active_side),
-		mod.pool_for(str(state.active_side)).size(), "%s|%s" % [land_pick_iid, land_pick_kind]]
+	var sig := "%s|%s|%d|%s|%s" % [state.phase_key(), str(state.active_side),
+		mod.pool_for(str(state.active_side)).size(), "%s|%s" % [land_pick_iid, land_pick_kind],
+		str(local_side)]
 	if str(state.active_side) != "":
 		sig += "|%d" % int(mod.turn)
 	if sig == land_sig:
@@ -13056,6 +13119,7 @@ func _fill_land_window(mod) -> void:
 		c.queue_free()
 	var side := str(state.active_side)
 	var pool: Array = mod.pool_for(side)
+	var operable := _ic_side_operable(side)
 	land_title.text = "登陆 · %s（7.6）" % state.side_name(side)
 	var ctx: Dictionary = state.profile.landing_ctx()
 	var info := "本阶段可用 Special Assets Box 内单位登陆（7.6a）；EZOC 无效；落地后永久失去登陆能力（7.6d）。"
@@ -13082,7 +13146,8 @@ func _fill_land_window(mod) -> void:
 		row.add_child(lbl)
 		for kind in kinds:
 			var b := _spec_btn("空降…" if kind == "air" else "两栖…",
-				land_pick_iid == iid and land_pick_kind == kind, 62.0)
+				operable and land_pick_iid == iid and land_pick_kind == kind, 62.0)
+			b.disabled = not operable
 			b.pressed.connect(_land_pick.bind(iid, kind))
 			row.add_child(b)
 
@@ -13239,6 +13304,8 @@ func _ic_opt_toggle_pomcus() -> void:
 	var prof = _ic_opt_mod()
 	if prof == null:
 		return
+	if not _ic_side_operable("nato"):
+		return
 	if _ic_net_op("opt_pomcus"):
 		return
 	if prof.has_method("pomcus_available") and not bool(prof.pomcus_available()):
@@ -13315,8 +13382,8 @@ func _refresh_ic_opt_window() -> void:
 	var alt_vis := _ic_opt_alt_visible(prof)
 	var alt_on := alt_vis and bool(prof.alternate_setup_enabled)
 	var alt_lock := alt_vis and bool(prof.alternate_setup_locked(state))
-	var sig := "%d|%s|%d|%s|%s|%s" % [int(prof.era()), str(bool(prof.pomcus_enabled)),
-		int(state.phase), ",".join(bits), str(alt_on), str(alt_lock)]
+	var sig := "%d|%s|%d|%s|%s|%s|%s" % [int(prof.era()), str(bool(prof.pomcus_enabled)),
+		int(state.phase), ",".join(bits), str(alt_on), str(alt_lock), str(local_side)]
 	if sig == ic_opt_sig:
 		return
 	ic_opt_sig = sig
@@ -13332,15 +13399,18 @@ func _fill_ic_opt_window(prof) -> void:
 	var avail := true
 	if prof.has_method("pomcus_available"):
 		avail = bool(prof.pomcus_available())
+	var pomcus_operable := _ic_side_operable("nato")
 	var on := bool(prof.pomcus_enabled) and avail
-	ic_opt_pomcus_btn.disabled = not avail
+	ic_opt_pomcus_btn.disabled = not avail or not pomcus_operable
 	if avail:
 		ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：%s" % [int(prof.era()), "开" if on else "关"]
 		ic_opt_pomcus_btn.tooltip_text = "可选规则 9.1：开 → US/CA 增援改在印面点名的 POMCUS 格入场"
+		if not pomcus_operable:
+			ic_opt_pomcus_btn.tooltip_text += "\n联机仅北约席位可设定。"
 	else:
 		ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：不适用" % int(prof.era())
 		ic_opt_pomcus_btn.tooltip_text = "本年代印面 9.1 清单没有 POMCUS 站点 → 9.1 不适用，照 5.3b 入场"
-	_choice_button(ic_opt_pomcus_btn, on)
+	_choice_button(ic_opt_pomcus_btn, on and pomcus_operable)
 	var alt_on := false
 	var alt_lock := false
 	ic_opt_alt_btn.visible = alt_vis
@@ -13393,6 +13463,7 @@ var runup_window: PanelContainer
 var runup_title: Label
 var runup_info: Label
 var runup_list: VBoxContainer
+var runup_roll_btn: Button
 var runup_end_btn: Button
 var runup_sig := ""
 
@@ -13468,9 +13539,9 @@ func _build_runup_window() -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 3)
 	box.add_child(bar)
-	var roll_btn := _spec_btn("掷续掷骰（6.0f）", true, 0.0)
-	roll_btn.pressed.connect(_runup_roll)
-	bar.add_child(roll_btn)
+	runup_roll_btn = _spec_btn("掷续掷骰（6.0f）", true, 0.0)
+	runup_roll_btn.pressed.connect(_runup_roll)
+	bar.add_child(runup_roll_btn)
 	runup_end_btn = _spec_btn("宣布结束", false, 78.0)
 	runup_end_btn.pressed.connect(_runup_end)
 	bar.add_child(runup_end_btn)
@@ -13478,6 +13549,8 @@ func _build_runup_window() -> void:
 
 func _runup_roll() -> void:
 	if _runup_mod() == null:
+		return
+	if not _ic_side_operable(str(state.active_side)):
 		return
 	if _ic_net_op("runup_roll"):
 		return
@@ -13499,6 +13572,8 @@ func _runup_roll() -> void:
 func _runup_end() -> void:
 	if _runup_mod() == null:
 		return
+	if not _ic_side_operable(str(state.active_side)):
+		return
 	if _ic_net_op("runup_end"):
 		return
 	var r: Dictionary = state.profile.runup_declare_done(state)
@@ -13512,6 +13587,8 @@ func _runup_end() -> void:
 
 func _runup_assemble(hx: String) -> void:
 	if _runup_mod() == null:
+		return
+	if not _ic_side_operable(str(state.active_side)):
 		return
 	if _ic_net_op("runup_assemble", {"hex": hx}):
 		return
@@ -13533,8 +13610,9 @@ func _refresh_runup_window() -> void:
 		return
 	runup_window.visible = true
 	_runup_fit()
-	var sig := "%s|%s|%s|%s|%s|%d|%d" % [state.phase_key(), str(state.active_side),
-		str(mod.open_hex), str(mod.pending_roll), str(mod.done), int(mod.openings.size()), int(mod.assembled.size())]
+	var sig := "%s|%s|%s|%s|%s|%d|%d|%s" % [state.phase_key(), str(state.active_side),
+		str(mod.open_hex), str(mod.pending_roll), str(mod.done), int(mod.openings.size()),
+		int(mod.assembled.size()), str(local_side)]
 	if sig == runup_sig:
 		return
 	runup_sig = sig
@@ -13549,6 +13627,7 @@ func _fill_runup_window(mod) -> void:
 		runup_list.remove_child(c)
 		c.queue_free()
 	var side := str(state.active_side)
+	var operable := _ic_side_operable(side)
 	runup_title.text = "Run-Up · %s（6.0）" % state.side_name(side)
 	# 窄窗：紧张度/回合单独一行，移动与续掷骰另起一行，免得在“掷”字后断行。
 	var info := "紧张度档 %d/5；Run-Up 第 %d 回合。" % [
@@ -13571,9 +13650,12 @@ func _fill_runup_window(mod) -> void:
 	if str(mod.open_hex) != "":
 		info += "；已动单位 %d 个。" % int(mod.openings.size())
 	runup_info.text = info
+	if runup_roll_btn != null:
+		runup_roll_btn.disabled = not operable
 	if runup_end_btn != null:
 		# 6.0f：一堆动完还没掷续掷骰（或这堆还在动）时不能宣布结束。
-		runup_end_btn.disabled = bool(mod.done) or bool(mod.pending_roll) or str(mod.open_hex) != ""
+		runup_end_btn.disabled = not operable or bool(mod.done) \
+			or bool(mod.pending_roll) or str(mod.open_hex) != ""
 	# 6.2a：本方还有减损单位的格（可整备），一格一行。
 	var rows: Array = []
 	for raw in state.unit_state:
@@ -13600,8 +13682,8 @@ func _fill_runup_window(mod) -> void:
 		var lbl := _airbox_cell("%s · %d 个减损" % [hx, int(row["n"])], Color(0.88, 0.90, 0.80), 9)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(lbl)
-		var b := _spec_btn("整备…", str(mod.open_hex) == hx or str(mod.open_hex) == "", 62.0)
-		b.disabled = bool(mod.done) or bool(mod.pending_roll) \
+		var b := _spec_btn("整备…", operable and (str(mod.open_hex) == hx or str(mod.open_hex) == ""), 62.0)
+		b.disabled = not operable or bool(mod.done) or bool(mod.pending_roll) \
 			or (str(mod.open_hex) != "" and str(mod.open_hex) != hx)
 		b.pressed.connect(_runup_assemble.bind(hx))
 		line.add_child(b)

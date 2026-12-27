@@ -280,3 +280,20 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   含 `30.0` Wrocław）+ `B=1` 27 格（奇数行 1..49 与 `59.1`）；偶数行 `B=1` 退居内陆不再算（如 `42.1`）。NATO 西缘仍 `B==35`（40 格）。
   入场区 40 格里奇数行 21 格仍是 WP 补给源，偶数行 19 格里 18 格改由同行 `00` 列格当补给源（第 2 行 `2.1` 无 `00` 列，仍是补给源）。
   验证：`test_ic_supply_rhine` 全绿（新增 `30.0` 是源 / `42.1` 不是源 / `41.1` 是源 / 00 列护送格等断言）；全量无 AI `TOTAL PASS=3368 FAIL=0 ERR=0`。
+
+## 14. 空军 / 登陆 / 特种弹药三扇浮窗显示算子图片（批次 47）
+
+- 来源：用户「优化一下现在 IC 的空军窗口、登陆窗口和特种弹药，显示算子图片来显示信息，不要只显示文字」。
+- 共用助手（`scripts/app.gd`，都放在 `_airbox_cell` 前）：
+  - `_counter_tex_by_image(img)`：按 `units.json` / `markers.json` 里的图片文件名取 `panel.counter_textures`（键 = 去扩展名基名，`_load_counters` 已收集）。
+  - `_list_counter_thumb(tex, px, fallback, border, dim)`：`px×px` 深靛描边格（`_style` 半径 4、内边距 2）+ 等比居中 `TextureRect`；缺图退回文字短签不画空框；`dim` 压暗（Destroyed 盒用）。
+  - `_airbox_unit_tex(iid, face)`：正面 = `image`、背面 = `back_image`（`null`/空 退回正面），`iid` 先 `get_slice("#", 0)` 取定义；`_airbox_row_thumb(mod, iid, box_id)` 定面规则——Superiority / Strike 盒取 `mod.unit_face(iid)`（制空=正、打击=背），Available / Potential Loss / Recovery 显示正面。
+  - `_spec_marker_tex("nuke" | "chem")`：读 `markers.json` 的 `pieces`，按 `marker_type` 取 `Nuclear Strike`（`IC-4-F_347` 蘑菇云）/ `Chemical Strike`（`IC-4-F_289` 化学符号）。
+- 空战窗（`_fill_airbox_window`）：五盒名册每行头加 26px 算子缩略图（四种分支共用：Available 制空/打击按钮行、Superiority/Strike「←」行、Ground Strikes 出击行、Recovery 行，else 行同样有）；Destroyed 盒在文字行前加一排 22px 压暗小图。机名/面名文字与按钮结构不变（`test_ic_airwar_ui` 的 `_list_text` / 按钮数断言继续成立）。
+- 特种弹药窗（`_fill_spec_window`）：库存行改为 `[核标记图 30px] 核标记 余 N · 已/未释放 [化学标记图 30px] 化学标记 余 N · 已/未释放`（余量 0 时压暗）；每条已落 `Nuke 标记` / `Chem 标记` 行前加 22px 对应标记图。动作行 5 个按钮保持文字（加图会把 398 宽挤爆）。
+- 登陆窗（`_fill_land_window`）：每个盒内单位行头加 30px 该单位算子图（`_counter_texture(iid)`），选中时描边提亮成青色 `(0.63,0.93,1.0)` 与按钮高亮同口径；按钮仍是 row 的直接子节点。
+- 版式连带：`_airbox_cell` 加 `size_flags_vertical = SIZE_SHRINK_CENTER`（行高被缩略图撑到 26–30 时文字垂直居中）；窗高（`test_ic_window_fit` 实测）：`896 airWar/assign` need 442→482（封顶仍 330）；`1200 airWar/assign` 442→482；`1200 airWar/done` 323→443；`1200 specialMunitions` 161→177；`spec aim on` 178→194；`896/1200 landings` 157→181；`1200 groundStrikes` 340→460；`1200 ic_opt` 440、`runup` 141 不变。`test_ic_window_fit.gd` 的 done 上界按新行高 360→470（附注原因），其余断言未动。
+- 测试：新建 `tests/test_ic_window_counter_art.gd` 34 项——10.3 华约全体空军正/背图可取且双面机正≠背；Available 每行一图且首行=正面图；双面机（EG/Czech MiG-17）进 Strike 盒显示背面图、进 Superiority 盒显示正面图、放回 Available 回到正面图；空战走完五盒每机仍有图（含 Destroyed）；特种弹药库存行两枚标记图 + 落一枚 Chem 后新增一行化学标记图（仍带格号文字）；登陆窗每行图 = 该单位 `_counter_texture` 且行里仍有按钮；Ground Strikes 的 Strike 盒「出击」行 = 背面图 + 按钮。
+- 截图探针 `_工作文件/shot47_probe.gd` → `shot47_1..8.png`（10.3 SOLO 896×414）：空战指派/指派后/走完、特种弹药初始/落化武后、登陆/选中后、地面打击。
+- 验证：全量无 AI `_工作文件/run_all_no_ai.ps1`：`TOTAL PASS=3368 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 `--quit-after 60` exit 0 stderr 0 字节；定向 `test_ic_window_fit` 46/0、`test_ic_airwar_ui` 159/0、`test_ic_window_counter_art` 34/0、`test_ic_ui_skin` 54/0、`test_ic_residue` 94/0、`test_ic_staff_overlay` 15/0。
+- 提交范围：`scripts/app.gd`、`tests/test_ic_window_fit.gd`、`tests/test_ic_window_counter_art.gd`、`docs/IC接入交接.md`、本台账。未 push。

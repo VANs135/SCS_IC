@@ -12258,12 +12258,97 @@ func _airbox_unit_tag(iid: String) -> String:
 	return " / ".join(parts)
 
 
+## 按图片文件名取已装好的算子贴图：units.json 的 image / back_image、markers.json 的标记件
+## 都写文件名，panel.counter_textures 的键是去掉扩展名的基名（_load_counters 收集）。
+func _counter_tex_by_image(img: String) -> Texture2D:
+	if img == "" or panel == null or not is_instance_valid(panel):
+		return null
+	return panel.counter_textures.get(img.get_file().get_basename(), null) as Texture2D
+
+
+## 清单行里的算子缩略图：px×px 描边格 + 等比居中的算子图；缺图时退回文字短签，不画空格子。
+func _list_counter_thumb(tex: Texture2D, px: float, fallback: String = "",
+		border: Color = Color(0.255, 0.395, 0.545, 1.0), dim: bool = false) -> PanelContainer:
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = Vector2(px, px)
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fs := _style(Color(0.035, 0.045, 0.1, 0.96), border, 4)
+	fs.content_margin_left = 2
+	fs.content_margin_right = 2
+	fs.content_margin_top = 2
+	fs.content_margin_bottom = 2
+	frame.add_theme_stylebox_override("panel", fs)
+	if tex != null:
+		var pic := TextureRect.new()
+		pic.texture = tex
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if dim:
+			pic.modulate = Color(0.55, 0.6, 0.68, 0.7)
+		frame.add_child(pic)
+	else:
+		var l := Label.new()
+		l.text = fallback
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_font_size_override("font_size", 8)
+		l.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(l)
+	return frame
+
+
+## 空战名册行的算子贴图：正面 = image，背面 = back_image（缺背面图退回正面），和 airwar.unit_face 同口径。
+func _airbox_unit_tex(iid: String, face: String = "front") -> Texture2D:
+	if state == null:
+		return null
+	var d: Dictionary = state.unit_def(iid.get_slice("#", 0))
+	if d.is_empty():
+		return null
+	var img = d.get("image", null)
+	if face == "back":
+		var back = d.get("back_image", null)
+		if back != null and str(back) != "":
+			img = back
+	return _counter_tex_by_image("" if img == null else str(img))
+
+
+## 空战窗一行的小算子图：Superiority / Strike 盒显示该机当前面（制空=正、打击=背），
+## 其余盒（Available / Potential Loss / Recovery）显示正面。
+func _airbox_row_thumb(mod, iid: String, box_id: String) -> PanelContainer:
+	var face := "front"
+	if box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE:
+		face = str(mod.unit_face(iid))
+	return _list_counter_thumb(_airbox_unit_tex(iid, face), 26.0, _airbox_unit_name(iid).substr(0, 4))
+
+
+## 7.5 特种弹药标记算子图：markers.json pieces 里 marker_type = nuke / chem 的那枚
+## （Nuclear Strike → IC-4-F_347 蘑菇云、Chemical Strike → IC-4-F_289 化学符号）。
+func _spec_marker_tex(marker_type: String) -> Texture2D:
+	if state == null or state.profile == null:
+		return null
+	var f := FileAccess.open(str(state.profile.data_dir) + "markers.json", FileAccess.READ)
+	if f == null:
+		return null
+	var cfg = JSON.parse_string(f.get_as_text())
+	if not (cfg is Dictionary):
+		return null
+	for p in cfg.get("pieces", []):
+		if p is Dictionary and str(p.get("marker_type", "")) == marker_type:
+			return _counter_tex_by_image(str(p.get("image", "")))
+	return null
+
+
 func _airbox_cell(text_value: String, color: Color, size: int = 9) -> Label:
 	var l := Label.new()
 	l.text = text_value
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
@@ -12738,6 +12823,7 @@ func _fill_airbox_window(mod) -> void:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 3)
 			airbox_list.add_child(row)
+			row.add_child(_airbox_row_thumb(mod, iid, box_id))
 			if assign_stage and box_id == AIRBOX_AVAILABLE:
 				row.add_child(_airbox_cell("%s　%s" % [_airbox_unit_name(iid), _airbox_unit_tag(iid)], Color(0.93, 0.96, 1.0)))
 				if not bool(mod.assigned.get(airbox_side, false)) and _ic_side_operable(airbox_side):
@@ -12772,8 +12858,14 @@ func _fill_airbox_window(mod) -> void:
 	var dead: Array = mod.units_in(airbox_side, AIRBOX_DESTROYED)
 	if not dead.is_empty():
 		var names: Array = []
+		var dead_row := HBoxContainer.new()
+		dead_row.add_theme_constant_override("separation", 3)
+		airbox_list.add_child(dead_row)
 		for raw in dead:
-			names.append(_airbox_unit_name(str(raw)))
+			var diid := str(raw)
+			names.append(_airbox_unit_name(diid))
+			dead_row.add_child(_list_counter_thumb(_airbox_unit_tex(diid, "front"), 22.0,
+				_airbox_unit_name(diid).substr(0, 4), Color(0.52, 0.30, 0.40, 1.0), true))
 		airbox_list.add_child(_airbox_cell("Destroyed 已消灭 · %d：%s" % [dead.size(), "、".join(names)],
 			Color(0.95, 0.47, 0.66), 9))
 
@@ -13070,24 +13162,40 @@ func _fill_spec_window(mod) -> void:
 	fb.pressed.connect(_spec_finish)
 	spec_actions.add_child(fb)
 	# ---- 库存 / 已放标记（批次43 窗口隔离：库存行只列当前时段方，不列对手库存）
+	# 批次47：库存行与已落标记行都带标记算子图（核=蘑菇云 IC-4-F_347 / 化=化学符号 IC-4-F_289），不再纯文字。
 	var l: Dictionary = mod.left[cur]
 	var rl: Dictionary = mod.released[cur]
-	spec_list.add_child(_airbox_cell("%s：核标记 余 %d（%s）· 化学标记 余 %d（%s）" % [
-		state.side_name(cur), int(l["nuclear"]), "已释放" if bool(rl["nuclear"]) else "未释放",
-		int(l["chemical"]), "已释放" if bool(rl["chemical"]) else "未释放"],
-		Color(0.8, 0.87, 0.96), 9))
+	var nuke_tex := _spec_marker_tex("nuke")
+	var chem_tex := _spec_marker_tex("chem")
+	var inv := HBoxContainer.new()
+	inv.add_theme_constant_override("separation", 4)
+	spec_list.add_child(inv)
+	inv.add_child(_list_counter_thumb(nuke_tex, 30.0, "核", Color(0.62, 0.42, 0.52, 1.0), int(l["nuclear"]) <= 0))
+	inv.add_child(_airbox_cell("核标记 余 %d · %s" % [int(l["nuclear"]),
+		"已释放" if bool(rl["nuclear"]) else "未释放"], Color(0.8, 0.87, 0.96), 9))
+	inv.add_child(_list_counter_thumb(chem_tex, 30.0, "化", Color(0.30, 0.52, 0.46, 1.0), int(l["chemical"]) <= 0))
+	inv.add_child(_airbox_cell("化学标记 余 %d · %s" % [int(l["chemical"]),
+		"已释放" if bool(rl["chemical"]) else "未释放"], Color(0.8, 0.87, 0.96), 9))
 	var nkeys: Array = mod.nuke.keys()
 	nkeys.sort()
 	for hx in nkeys:
 		var e: Dictionary = mod.nuke[hx]
-		spec_list.add_child(_airbox_cell("Nuke 标记 %s · 由 %s 投放%s" % [str(hx), state.side_name(str(e.get("by", ""))),
+		var nrow := HBoxContainer.new()
+		nrow.add_theme_constant_override("separation", 3)
+		spec_list.add_child(nrow)
+		nrow.add_child(_list_counter_thumb(nuke_tex, 22.0, "核"))
+		nrow.add_child(_airbox_cell("Nuke 标记 %s · 由 %s 投放%s" % [str(hx), state.side_name(str(e.get("by", ""))),
 			"（8.3：该格算 WP 占领）" if bool(e.get("nato", false)) else "（8.3a：须有 WP 单位幸存才算 WP 占领）"],
 			Color(1.0, 0.6, 0.78), 9))
 	var ckeys: Array = mod.chem.keys()
 	ckeys.sort()
 	for hx in ckeys:
 		var ce: Dictionary = mod.chem[hx]
-		spec_list.add_child(_airbox_cell("Chem 标记 %s · 由 %s 投放（回合末移除）" % [str(hx),
+		var crow := HBoxContainer.new()
+		crow.add_theme_constant_override("separation", 3)
+		spec_list.add_child(crow)
+		crow.add_child(_list_counter_thumb(chem_tex, 22.0, "化"))
+		crow.add_child(_airbox_cell("Chem 标记 %s · 由 %s 投放（回合末移除）" % [str(hx),
 			state.side_name(str(ce.get("by", "")))], Color(0.52, 0.86, 1.0), 9))
 
 
@@ -13260,6 +13368,9 @@ func _fill_land_window(mod) -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 3)
 		land_list.add_child(row)
+		# 批次47：每行带该登陆单位的算子图（选中时描边提亮成青色，与按钮的高亮同口径）。
+		row.add_child(_list_counter_thumb(_counter_texture(iid), 30.0, str(e.get("name", iid)).substr(0, 4),
+			Color(0.63, 0.93, 1.0, 1.0) if land_pick_iid == iid else Color(0.255, 0.395, 0.545, 1.0)))
 		var lbl := _airbox_cell("%s（%s）" % [str(e.get("name", iid)),
 			"空降" if kinds == ["air"] else ("陆战" if kinds == ["amp"] else "空降/陆战")],
 			Color(0.93, 0.96, 1.0), 9)

@@ -106,8 +106,9 @@ func _run() -> void:
 	a._airbox_resolve_losses()
 	a._refresh()
 	await _check_fit("1200 airWar/done", a, a.airbox_window)
+	# 批次47：名册行头加 26px 算子缩略图（行高 15→26），done 窗 323→443，仍比旧固定高 536 矮近 100。
 	check_true("1200 airWar/done 比旧固定高(536)矮一大截 (h=%.0f)" % a.airbox_window.size.y,
-		a.airbox_window.size.y < 360.0)
+		a.airbox_window.size.y < 470.0)
 
 	# ---- 特种弹药窗
 	_set_view(a, V_BIG)

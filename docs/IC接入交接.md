@@ -374,3 +374,15 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - **验证**：定向 `test_ic_airwar_ui` 159/0、`test_ic_options_ui` 75/0、`test_ic_runup_ui` 60/0、`test_ic_runup` 256/0、`test_ic_landings` 108/0、`test_ic_notice` 69/0、`test_ic_weather_ui` 33/0、`test_ic_window_counter_art` 34/0、`test_ic_special_munitions` 308/0、`test_ic_why_box` 45/0；全量无 AI `_工作文件/run_all_no_ai.ps1`：`TOTAL PASS=3368 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 `--quit-after 60` exit 0。
 - **截图探针** `_工作文件/shot49_probe.gd` → `shot49_1_airbox_assign.png`（空战窗新标题/单行 info/短按钮）、`shot49_2_why_airbox.png`（左下角原因框「浓雾：非全天候机不能出击」）、`shot49_3_spec.png`（特种弹药窗 5 按钮 + 库存图）、`shot49_4_why_spec.png`（「先【释放】再【打击】」）、`shot49_5_land.png`（登陆窗）；已目视确认。
 - **提交范围**：`scripts/app.gd`、`scripts/net/match_session.gd`、`scripts/works/ic/{profile,landings,runup}.gd`、`tests/test_ic_why_box.gd`、`tests/test_ic_airwar_ui.gd`、`docs/IC接入交接.md`、本台账。未 push。
+
+
+## 17. 空军单/双面任务面（批次 50）
+
+- 来源：用户「一个空军型号的算子有两面就代表可以二选一执行任务，只有一面就只能干那面代表的任务；数量按剧本给定，例如 MiG-21 有打击和制空两面，一个算子只干一件事」。
+- **规则 2.2a**：面印 Superiority / Strike 表示当前角色，只能进对应的 Mission Box；双面机每回合指派时翻面二选一，选定后到下一回合才能改，仍算一步；苏军机只印单任务面（设计注：Non-Soviet Warsaw Pact aircraft are dual mission capable），正面右上角有炸弹/伞 + 箭头符号的才是双面。
+- **数据（未改）**：`data/works/ic/units.json` 67 条 air——双面 25（front=superiority、back=strike，`back_image` 非空）、单面 42（制空 16 + 打击 26，仅 front 面）。苏 MiG-21 `IC5555`、波 MiG-21 `IC6052` 是单面制空；捷/东德/匈 MiG-17/21（`IC6049`–`IC6051`、`IC5564`/`IC5566`/`IC5567`）是双面。混 W 双面机 0 架。8 本剧本 `airUnits` 架数与剧本卡一致（18/18/20/19/21/21/21/21），iid 无重复。
+- **`scripts/works/ic/airwar.gd`**：所有回 Available Box 的路径补 `face = "front"`——`assign(BOX_AVAILABLE)`（返回值 face 亦为 `"front"`）、`potential_loss_check()` 空优余机、`_resolve_loss_one()` 无事、`return_unused_strikes()`、`return_lingering_assignments()`、`reinforce()`、`_to_available()`。规则判定（`assign_face_for` / `can_assign` / `strike_start` / Soup 全候限制）不变。
+- **`scripts/app.gd`**：新增 `_airbox_role_faces(iid)`（从 `air_faces` 收集 role∈{superiority, strike} 的角色面，固定顺序；`air_faces` 缺失时用平铺 `role`/`role_back` 兜底，null 不算）。`_fill_airbox_window()` Available 行改按角色面出按钮：单面机只画 1 枚其唯一角色按钮，双面机画【制空】【打击】两枚二选一；`can_assign` 不满足（Soup 非 W）仍 disabled + `_why_on_disabled("浓雾只收全天候机")`；可用按钮 tooltip 标注「双面·本回合二选一」或「单面机：固定执行」。
+- **测试**：新建 `tests/test_ic_air_faces.gd` 111 项（数据自洽 / 剧本架数与开局 `airwar.units` / 单面派错 `role_or_weather` / 双面一机一盒与守恒 / 回可用复位正面 / 确认锁定 / 整轮空战后正视 / Soup / UI 按钮数与点击指派）。
+- **验证**：定向 `test_ic_airwar` 0 败、`test_ic_airwar_ui` 159/0、`test_ic_window_counter_art` 34/0、`test_ic_why_box` 45/0、`test_ic_window_fit` 46/0、`test_ic_weather_ui` 33/0；全量无 AI `TOTAL PASS=3368 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图 `_工作文件/shot50_1_wp_fair.png` / `shot50_1b_wp_fair_bottom.png` / `shot50_3b_wp_soup_bottom.png` 已目视。
+- **提交范围**：`scripts/app.gd`、`scripts/works/ic/airwar.gd`、`tests/test_ic_air_faces.gd`、`docs/IC接入交接.md`、`docs/待办事项-IC-2026-12-25.md`（本台账）。未 push。

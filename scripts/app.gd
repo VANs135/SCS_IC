@@ -12346,6 +12346,36 @@ func _airbox_unit_tag(iid: String) -> String:
 	return " / ".join(parts)
 
 
+## 2.2a：这枚空军算子的印面有哪几个任务面（superiority=制空 / strike=打击），按界面固定顺序。
+## 双面机返回两个角色（本回合二选一执行）；单面机只返回一个（只能执行那一面代表的任务）。
+func _airbox_role_faces(iid: String) -> Array:
+	if state == null:
+		return [AIRBOX_SUPERIORITY, AIRBOX_STRIKE]
+	var d: Dictionary = state.unit_def(iid.get_slice("#", 0))
+	var found: Array = []
+	var af = d.get("air_faces", {})
+	if af is Dictionary:
+		for face in af:
+			if af[face] is Dictionary:
+				var role := str(af[face].get("role", ""))
+				if (role == AIRBOX_SUPERIORITY or role == AIRBOX_STRIKE) and not found.has(role):
+					found.append(role)
+	# 旧数据兜底：没有 air_faces 时读平铺的 role / role_back（null 不算角色）。
+	if found.is_empty():
+		for key in ["role", "role_back"]:
+			var raw = d.get(key, null)
+			var r := "" if raw == null else str(raw)
+			if (r == AIRBOX_SUPERIORITY or r == AIRBOX_STRIKE) and not found.has(r):
+				found.append(r)
+	if found.is_empty():
+		return [AIRBOX_SUPERIORITY, AIRBOX_STRIKE]
+	var out: Array = []
+	for r in [AIRBOX_SUPERIORITY, AIRBOX_STRIKE]:
+		if found.has(r):
+			out.append(r)
+	return out
+
+
 ## 按图片文件名取已装好的算子贴图：units.json 的 image / back_image、markers.json 的标记件
 ## 都写文件名，panel.counter_textures 的键是去掉扩展名的基名（_load_counters 收集）。
 func _counter_tex_by_image(img: String) -> Texture2D:
@@ -12948,14 +12978,23 @@ func _fill_airbox_window(mod) -> void:
 			if assign_stage and box_id == AIRBOX_AVAILABLE:
 				row.add_child(_airbox_cell("%s　%s" % [_airbox_unit_name(iid), _airbox_unit_tag(iid)], Color(0.93, 0.96, 1.0)))
 				if not bool(mod.assigned.get(airbox_side, false)) and _ic_side_operable(airbox_side):
+					# 2.2a：一枚算子同一时刻只干一件事。双面机（背面印着另一个任务面）
+					# 在名册里给两枚按钮二选一；单面机只给它印面上的那一面，不再画另一面的无效按钮。
+					var role_faces: Array = _airbox_role_faces(iid)
 					for b in [[AIRBOX_SUPERIORITY, "制空"], [AIRBOX_STRIKE, "打击"]]:
+						if not role_faces.has(str(b[0])):
+							continue
 						var ok: bool = mod.can_assign(state, iid, str(b[0]))
 						var ab := _airbox_btn(str(b[1]), ok, 40.0)
 						ab.disabled = not ok
 						if not ok:
 							ab.tooltip_text = "浓雾只收全天候机" if str(mod.weather) == "Soup" \
-								else "该机没有「%s」面" % str(b[1])
+								else "该机当前不能派往此盒"
 							_why_on_disabled(ab, ab.tooltip_text)
+						elif role_faces.size() > 1:
+							ab.tooltip_text = "%s面 · 本回合二选一（选定后该机只执行这一个任务）" % str(b[1])
+						else:
+							ab.tooltip_text = "单面机：固定执行「%s」任务" % str(b[1])
 						ab.pressed.connect(_airbox_assign.bind(iid, str(b[0])))
 						row.add_child(ab)
 			elif assign_stage and (box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE):

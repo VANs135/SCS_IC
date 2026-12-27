@@ -84,6 +84,7 @@ func return_unused_strikes(side: String = "") -> Array:
 		if side != "" and str(u.get("side", "")) != side:
 			continue
 		u["box"] = BOX_AVAILABLE
+		u["face"] = "front"
 		u["return_turn"] = 0
 		out.append(str(u.get("iid", "")))
 	return out
@@ -98,6 +99,7 @@ func return_lingering_assignments() -> Array:
 		if box != BOX_SUPERIORITY and box != BOX_STRIKE:
 			continue
 		u["box"] = BOX_AVAILABLE
+		u["face"] = "front"
 		u["return_turn"] = 0
 		out.append(str(u.get("iid", "")))
 	return out
@@ -117,6 +119,7 @@ func reinforce(turn_no: int) -> Array:
 	for u in units:
 		if str(u.get("box", "")) == BOX_RECOVERY and int(u.get("return_turn", 0)) == turn_no:
 			u["box"] = BOX_AVAILABLE
+			u["face"] = "front"
 			u["return_turn"] = 0
 			back.append(str(u.get("iid", "")))
 	return back
@@ -276,8 +279,10 @@ func assign(state, iid: String, box: String) -> Dictionary:
 	if cur_box != BOX_AVAILABLE and cur_box != BOX_SUPERIORITY and cur_box != BOX_STRIKE:
 		return {"ok": false, "error": "not_available"}
 	if box == BOX_AVAILABLE:
+		# 回 Available Box 即翻回正面：本回合未选任务（双面机下一回合重新二选一）。
 		u["box"] = BOX_AVAILABLE
-		return {"ok": true, "face": str(u.get("face", "front"))}
+		u["face"] = "front"
+		return {"ok": true, "face": "front"}
 	var face := assign_face_for(state, iid, box)
 	if face == "":
 		return {"ok": false, "error": "role_or_weather"}
@@ -348,6 +353,7 @@ func potential_loss_check(state) -> Array:
 	for u in units:
 		if str(u.get("box", "")) == BOX_SUPERIORITY:
 			u["box"] = BOX_AVAILABLE
+			u["face"] = "front"
 	stage = STAGE_RESOLVE
 	last_check = checks
 	return checks
@@ -394,6 +400,7 @@ func _resolve_loss_one(state, u: Dictionary) -> Dictionary:
 			d["return_turn"] = back_turn
 	else:
 		u["box"] = BOX_AVAILABLE
+		u["face"] = "front"
 		u["return_turn"] = 0
 	return d
 
@@ -619,4 +626,5 @@ func _to_available(iid: String) -> void:
 	var u := _find(iid)
 	if not u.is_empty():
 		u["box"] = BOX_AVAILABLE
+		u["face"] = "front"
 		u["return_turn"] = 0

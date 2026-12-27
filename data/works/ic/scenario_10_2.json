@@ -2327,6 +2327,25 @@
    "name": "US 82 AB Div"
   }
  ],
+ "alternateSetup": [],
+ "alternateSetupNote": "",
+ "errataApplied": [],
+ "errataAppliedViaInherit": {
+  "from": "10.1",
+  "note": "本剧本初设沿用 10.1，勘误在该剧本已应用，这里不再重复列条目"
+ },
+ "victoryNote": "本剧本自带胜利清单；初设沿用 scenario 10.1。 判定：剧本结束时占据清单内 6/10 分。",
+ "firstSideNote": "WP 先手",
+ "notes": [
+  {
+   "raw": "Oh, give me land, lots of land under starry skies Don’t fence me in Let me ride through the wide open country ",
+   "why": "未归类"
+  },
+  {
+   "raw": "Victory: The Soviets win by occupying 6 of 10 of the followi",
+   "why": "Victory 段（单独解析）"
+  }
+ ],
  "source": {
   "clause": "IC-10.2",
   "page_first": 35,

@@ -1528,7 +1528,7 @@
      "group": "Mantua Ital Div"
     },
     {
-     "unitId": "IC5978",
+     "unitId": "IC5980",
      "stepLoss": false,
      "nation": "it",
      "class": "mech_infantry",
@@ -1815,7 +1815,7 @@
      "group": "1 US Inf Div"
     },
     {
-     "unitId": "IC5585",
+     "unitId": "IC5632",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -1849,7 +1849,7 @@
    "formation": "82 US Abn Div",
    "units": [
     {
-     "unitId": "IC5606",
+     "unitId": "IC5699",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2071,7 +2071,7 @@
    "formation": "2 US Arm Div",
    "units": [
     {
-     "unitId": "IC5583",
+     "unitId": "IC5603",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
@@ -2085,7 +2085,7 @@
      "group": "2 US Arm Div"
     },
     {
-     "unitId": "IC5632",
+     "unitId": "IC5606",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2109,14 +2109,14 @@
      "group": "4 US Inf Div"
     },
     {
-     "unitId": "IC5593",
+     "unitId": "IC5662",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "4 US Inf Div"
     },
     {
-     "unitId": "IC5595",
+     "unitId": "IC5663",
      "stepLoss": false,
      "nation": "us",
      "class": "mech_infantry",
@@ -2293,14 +2293,14 @@
      "group": "1 US Cav Div"
     },
     {
-     "unitId": "IC5688",
+     "unitId": "IC5583",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "1 US Cav Div"
     },
     {
-     "unitId": "IC5668",
+     "unitId": "IC5585",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2331,7 +2331,7 @@
      "group": "5 US Inf Div"
     },
     {
-     "unitId": "IC5690",
+     "unitId": "IC5668",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2498,7 +2498,7 @@
      "group": "101 US Abn Div"
     },
     {
-     "unitId": "IC5596",
+     "unitId": "IC5708",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2522,14 +2522,14 @@
      "group": "24 US Inf Div"
     },
     {
-     "unitId": "IC5603",
+     "unitId": "IC5688",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "24 US Inf Div"
     },
     {
-     "unitId": "IC5699",
+     "unitId": "IC5690",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -3671,6 +3671,62 @@
    "side": "wp",
    "type": "Abn Bde",
    "name": "Pol 6 AB Bde"
+  }
+ ],
+ "alternateSetup": [],
+ "alternateSetupNote": "",
+ "errataApplied": [
+  {
+   "id": "S5",
+   "ref": "L3 作品/剧本 10.7 与 10.8：柏林旅、苏空突旅、北约增援",
+   "pattern": "39\\.11\\s*\\(West\\s+Berlin\\)\\s*:\\s*1-3-0\\s+Inf\\s+Bde\\s*\\(Berlin\\)",
+   "to": "39.11 (West Berlin): 0-5-0 Inf Bde (Berlin)",
+   "hits": 1
+  },
+  {
+   "id": "S5",
+   "ref": "L3 作品/剧本 10.7 与 10.8：柏林旅、苏空突旅、北约增援",
+   "pattern": "38\\.10\\s*\\(West\\s+Berlin\\)\\s*:\\s*1-3-0\\s+Inf\\s+Bde\\s*\\(Berlin\\)",
+   "to": "38.10 (West Berlin): 0-5-0 Inf Bde (Berlin)",
+   "hits": 1
+  },
+  {
+   "id": "S5",
+   "ref": "L3 作品/剧本 10.7 与 10.8：柏林旅、苏空突旅、北约增援",
+   "pattern": "39\\.11\\s*\\(West\\s+Berlin\\)\\s*:\\s*1-2-0\\s+Inf\\s+Bde\\s*\\(Berlin\\)",
+   "to": "39.11 (West Berlin): 0-3-0 Inf Bde (Berlin)",
+   "hits": 1
+  },
+  {
+   "id": "S5",
+   "ref": "L3 作品/剧本 10.7 与 10.8：柏林旅、苏空突旅、北约增援",
+   "pattern": "1-3-5\\s+(?:Sov\\s+)?Air\\s+Ass(?:a)?lt\\s+Bde\\s*\\(83\\)",
+   "to": "1-3-10 Sov Air Aslt Bde (83)",
+   "hits": 1
+  },
+  {
+   "id": "S6",
+   "ref": "L3 作品/剧本 10.3-10.8：西德 9 Lehr 装甲旅初设格",
+   "pattern": "38\\.28\\s*\\(M[üu]nster\\)",
+   "to": "43.19",
+   "hits": 1
+  }
+ ],
+ "errataAppliedViaInherit": {},
+ "victoryNote": "本剧本无印刷逐格城市清单；WP 进攻剧本按 8.0/8.1/8.2 判定：取得 Victory Reason 且占据柏林四格后掷 NATO 崩溃骰，第 10 回合结束未崩溃则 NATO 胜。",
+ "firstSideNote": "WP 先手",
+ "notes": [
+  {
+   "raw": "All for freedom and for pleasure Nothing ever lasts forever Everybody wants to rule the world With the revolut",
+   "why": "未归类"
+  },
+  {
+   "raw": "Available",
+   "why": "未归类"
+  },
+  {
+   "raw": "Available",
+   "why": "未归类"
   }
  ],
  "source": {

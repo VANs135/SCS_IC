@@ -109,8 +109,8 @@
      "formation": "1 US Inf Div",
      "printed": "Turn 3 Mannheim (23.27): 1 US Inf Div (4-4-8 Mech Inf Bde (1), 5-3-8 Arm Bde (2))",
      "units": [
-      "IC5580",
-      "IC5601"
+      "IC5626",
+      "IC5627"
      ],
      "scenarios": [
       "10_4"
@@ -125,8 +125,8 @@
      "formation": "2 US Arm Div",
      "printed": "Turn 4 Mönchengladbach (34.32): 2 US Arm Div (6-4-8 Arm Bde (1), 5-3-8 Arm Bde (2))",
      "units": [
-      "IC5579",
-      "IC5627"
+      "IC5600",
+      "IC5601"
      ],
      "scenarios": [
       "10_4"
@@ -141,8 +141,8 @@
      "formation": "1 US Cav Div",
      "printed": "Turn 5 Maastricht (33.35): 1 US Cav Div (6-4-8 Arm Bde (1), 4-4-8 Mech Inf Bde (2), 3-3-8 Arm Bde (3))",
      "units": [
-      "IC5587",
-      "IC5602",
+      "IC5579",
+      "IC5580",
       "IC5581"
      ],
      "scenarios": [
@@ -183,9 +183,9 @@
      "formation": "1 US Inf Div",
      "printed": "Turn 3 Mannheim (23.27): 1 US Inf Div (4-4-8 Mech Inf Bde (1), 5-3-8 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
      "units": [
-      "IC5580",
-      "IC5601",
-      "IC5585"
+      "IC5626",
+      "IC5627",
+      "IC5632"
      ],
      "scenarios": [
       "10_5",
@@ -201,9 +201,9 @@
      "formation": "2 US Arm Div",
      "printed": "Turn 4 Mönchengladbach (34.32): 2 US Arm Div (6-4-8 Arm Bde (1), 5-3-8 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
      "units": [
-      "IC5579",
-      "IC5627",
-      "IC5632"
+      "IC5600",
+      "IC5601",
+      "IC5606"
      ],
      "scenarios": [
       "10_5",
@@ -219,9 +219,9 @@
      "formation": "4 US Inf Div",
      "printed": "Turn 4 Kaiserslautern (23.30): 4 US Inf Div (5-4-8 Mech Inf Bde (1), 5-3-8 Arm Bde (2), 4-4-8 Mech Inf Bde (3), 4-4-[10] Attack Helo Bde (4))",
      "units": [
-      "IC5628",
-      "IC5644",
-      "IC5588",
+      "IC5658",
+      "IC5659",
+      "IC5660",
       "IC5664"
      ],
      "scenarios": [
@@ -238,10 +238,10 @@
      "formation": "1 US Cav Div",
      "printed": "Turn 5 Maastricht (33.35): 1 US Cav Div (6-4-8 Arm Bde (1), 4-4-8 Mech Inf Bde (2), 3-3-8 Arm Bde (3), 4-4-[10] Attack Helo Bde (4))",
      "units": [
-      "IC5587",
-      "IC5602",
+      "IC5579",
+      "IC5580",
       "IC5581",
-      "IC5668"
+      "IC5585"
      ],
      "scenarios": [
       "10_5",
@@ -259,7 +259,7 @@
      "units": [
       "IC5665",
       "IC5666",
-      "IC5690"
+      "IC5668"
      ],
      "scenarios": [
       "10_5",
@@ -330,7 +330,7 @@
      "units": [
       "IC5629",
       "IC5630",
-      "IC5585"
+      "IC5632"
      ],
      "scenarios": [
       "10_7",
@@ -346,9 +346,9 @@
      "formation": "2 US Arm Div",
      "printed": "Turn 4 Mönchengladbach (34.32): 2 Arm Div (6-6-9 Arm Bde (1), 7-7-9 Mech Inf Bde (2), 4-4-[10] Attack Helo Bde (4))",
      "units": [
-      "IC5583",
+      "IC5603",
       "IC5604",
-      "IC5632"
+      "IC5606"
      ],
      "scenarios": [
       "10_7",
@@ -365,8 +365,8 @@
      "printed": "Turn 4 Kaiserslautern (23.30): 4 Inf Div (8-6-9 Mech Inf Bde (1), 7-5-9 Arm Bde (2), 5-5-9 Mech Inf Bde (3), 4-4-[10] Attack Helo Bde (4))",
      "units": [
       "IC5661",
-      "IC5593",
-      "IC5595",
+      "IC5662",
+      "IC5663",
       "IC5664"
      ],
      "scenarios": [
@@ -384,8 +384,8 @@
      "printed": "Turn 5 Maastricht (33.35): 1 Cav Div (7-7-9 Mech Inf Bde (1), 6-6-9 Arm Bde (2), 4-4-[10] Attack Helo Bde (4))",
      "units": [
       "IC5582",
-      "IC5688",
-      "IC5668"
+      "IC5583",
+      "IC5585"
      ],
      "scenarios": [
       "10_7",
@@ -403,7 +403,7 @@
      "units": [
       "IC5665",
       "IC5666",
-      "IC5690"
+      "IC5668"
      ],
      "scenarios": [
       "10_7",

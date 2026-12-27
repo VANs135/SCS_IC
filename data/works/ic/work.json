@@ -5,7 +5,47 @@
  "series": "SCS",
  "seriesVersion": "1.8",
  "rulesVersion": "1.10",
- "dataVersion": "2026-12-26-ic-batch6-map",
+ "dataVersion": "2026-12-26a",
+ "status": "four-layers-ready",
+ "dataAudit": {
+  "date": "2026-12-26",
+  "round": 3,
+  "fixed": [
+   "OOA 增援绑定六层根因（父编队收窄、两种父编队语序、三分番、剥 (n) 尾缀、专名必须对上、条主=members[0]）→ 初设∩增援重号 25 处清零",
+   "2.1 显示名两处真笔误（IC5644 Arn→Arm、IC5780 Lehf→Lehr）；IC5978 Garbldi 为 2.1 法定缩写，保留不改",
+   "勘误 S3 备选初设由 10.3（1962，误挂）挪至 10.5/10.6（1983），按年代取 IC5660",
+   "勘误 S4c（82 Abn Div 航空旅标记 (4)→(Avn)）登记到 1983/1989 增援条目 errataRefs"
+  ],
+  "gaps": [
+   "G-1983-LAHR-T7",
+   "G-AIR-REUSE-1975",
+   "G-S3-ALT-BDE76"
+  ],
+  "regression": "ic_validate.py fails=0(134 项)；ic_validate_scenarios.py fails=0 warns=0 ok=20；ic_check_setup_reinf.py conflicts=0；ic_reinforcements.py 372/372 + 422/422 + 42/42",
+  "scripts": "E:\\Project_SCS\\SCS\\_工作文件\\ic\\（ic_reinforcements / ic_validate_scenarios / ic_fix_names_20261226 / ic_errata_20261226 / ic_meta_20261226）"
+ },
+ "rulesAudit": {
+  "date": "2026-12-25",
+  "round": 2,
+  "methods": [
+   "条款正文=原文连续子串（125+6 全过）",
+   "全文覆盖率（净长 176131，未覆盖 2.3%＝版权页/章标题行/已移出目录）",
+   "三张主表逐格目检 + 核化表矢量坐标校验",
+   "TEM 列心像素实测（Any/Mech/Leg 列归属）",
+   "地图四轨按盘面版裁切目读（张力逐档 1 骰 6 面全覆盖校验、空降符号按兵种键判读）"
+  ],
+  "fixed": [
+   "层级按完整号判定（5.0a、6.0a–6.0g 由章改子条，标题与首句回补）",
+   "1.1 尾部目录移存 meta.toc",
+   "CRT 的 drm/legend/notes/procedure 透传",
+   "新增两张 TEC 与道路年份表",
+   "profile 补 8 项（R3/R1/8.3/西柏林/多地形/禁入国/空移/四轨）"
+  ],
+  "digitized": [
+   "tracks.json：Turn / Tension / Air Superiority / Weather 四轨"
+  ],
+  "report": "E:\\Project_SCS\\Iron_Curtain\\数据库\\IC-规则层深度核对-2026-12-25.md"
+ },
  "eraSplit": 1945,
  "mapHexCount": 2017,
  "scenarios": [
@@ -24,7 +64,10 @@
   "profile": "res://scripts/works/ic/profile.gd",
   "rules": "res://scripts/works/ic/rules.gd",
   "tables": "res://scripts/works/ic/tables.gd",
-  "airwar": "res://scripts/works/ic/airwar.gd"
+  "airwar": "res://scripts/works/ic/airwar.gd",
+  "landings": "res://scripts/works/ic/landings.gd",
+  "munitions": "res://scripts/works/ic/munitions.gd",
+  "runup": "res://scripts/works/ic/runup.gd"
  },
- "notes": "IC 专规集接入：双年代 TEM/TEC/CRT、四轨、Run-Up 张力轨、地形/道路年份/渡口/柏林/禁入国、堆叠2+直升机、空移、突袭需exploit、天气Fair/Soup、1945简式补给(CRT DRM)、1962三段骰CRT、VP城市/崩溃判定、空战7.3+地面打击7.4规则引擎(airwar)。核化/化学、登陆、Run-Up续掷骰、入场类别与空战界面为后续缺口（数据已入库）。"
+ "notes": "专规条款、勘误、10 套图表（TEM + 两代 TEC + 两代 CRT + 核化 + 空中损失 + 道路年份 + 地图四轨）、1052 件算子、10.1–10.8 剧本初设与五张 Order of Arrival 增援表已入库；规则层第二轮深度核对完成（64 项自检 fails=0）；地图四轨已数字化；地图层第 1–5b 步在素材库均有产物（标定、格内地形、格边水网、道路铁路、桥渡、城名/点状地物），但尚未装配成 works-ic 的地图数据，且 B=0/B=35 两列、多格大城与沿海格待修；剧本初设（格位）未接入；10.9–10.12 仅模块有剧本文件、规则正文缺失。单位层：517 枚二步单位减损面（back）A-D-M 已按背图印值录入；规则层：125 条款/11 勘误，容器条款 15 条为章条标题（正文在子条）；剧本层：10.1–10.8 胜利条件已结构化（城市占领 4 本 / 8.2 Victory Reasons 4 本），10.9–10.12 正文零命中、胜利条件留空并注明兜底。 步数/减损面已按 2.1f 三条判据复核：二步 517（背面印值且边框更浅）、一步 454（模块背面空白）、空军 67 恒 1 步；初设 [reduced] 13 处全部为二步件。"
 }

@@ -626,9 +626,12 @@ func _test_pomcus_option() -> void:
 	var u1: Dictionary = (unlisted.get("units", []) as Array)[0]
 	check("9.1 on: unlisted units still use 5.3b (POMCUS pool)",
 		pd.reinforcement_unit_pool(d, "nato", u1, unlisted, [], {}).size(), _pomcus_total(d))
-	# 1975 Turn 4: 2 US Arm Div (IC5579, IC5627) → Mönchengladbach 34.32
-	check("9.1 on (1975): IC5579 → Mönchengladbach 34.32",
-		str(pd._pomcus_hexes().get("IC5579", "")), "34.32")
+	# 1975 Turn 4: 2 US Arm Div 6-4-8 Arm Bde (1) = IC5600 → Mönchengladbach 34.32
+	# （IC5579 是 1 Cav Div 1 旅，走 Turn 5 Maastricht 33.35，见下条）
+	check("9.1 on (1975): IC5600 → Mönchengladbach 34.32",
+		str(pd._pomcus_hexes().get("IC5600", "")), "34.32")
+	check("9.1 on (1975): IC5579 (1 Cav Div 1) → Maastricht 33.35",
+		str(pd._pomcus_hexes().get("IC5579", "")), "33.35")
 	# 1989（10.7）：印面 Turn 9 的两枚按 OOA war 回合 8 对齐
 	var c := _load("10.7")
 	var pc = c.profile
@@ -690,7 +693,8 @@ func _test_single_label_fix() -> void:
 	var cids := _ground_ids(c)
 	check_true("10.7 war T5 carries 194 via IC5709", cids.has("IC5709"))
 	check_true("10.7 war T5 carries 197 via IC5710", cids.has("IC5710"))
-	check("10.7 no longer references IC5662 (194 was mis-bound)", cids.has("IC5662"), false)
+	# 1989 4 师 2 旅（7-5-9）本来就是 IC5662，属正常引用；194 的错绑由 IC5709 承担
+	check_true("10.7 4 US Inf Div 2 Bde (7-5-9) = IC5662", cids.has("IC5662"))
 	check("10.7 no longer references IC5580 (197 was mis-bound)", cids.has("IC5580"), false)
 	var b256 := {}
 	for b in c.scenario.get("reinforcements", []):

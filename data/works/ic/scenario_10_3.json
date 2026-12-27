@@ -2566,12 +2566,12 @@
      "m": 5,
      "type": "Abn Bde",
      "labels": "22",
-     "unit": "IC5231",
-     "unitName": "Czech 22 AB Bde"
+     "unit": "IC5853",
+     "unitName": "WG 22/1Geb Mtn Bde (1)"
     }
    ],
    "raw": "1-2-5 Abn Bde (22)",
-   "side": "wp"
+   "side": "nato"
   },
   {
    "box": "Air Units Box",
@@ -2788,10 +2788,52 @@
    "name": "Pol 6 AB Bde"
   },
   {
-   "unit": "IC5231",
-   "side": "wp",
+   "unit": "IC5853",
+   "side": "nato",
    "type": "Abn Bde",
-   "name": "Czech 22 AB Bde"
+   "name": "WG 22/1Geb Mtn Bde (1)"
+  }
+ ],
+ "alternateSetup": [],
+ "alternateSetupNote": "",
+ "errataApplied": [
+  {
+   "id": "S2",
+   "ref": "L3 作品/剧本 10.3：捷克师与 WP 特种资产箱",
+   "pattern": "4-4-7\\s+(?:Czech\\s+)?Mech\\s+Inf\\s+Div\\s*\\(18\\)",
+   "to": "3-4-7 Czech Mech Inf Div (18)",
+   "hits": 1
+  },
+  {
+   "id": "S2",
+   "ref": "L3 作品/剧本 10.3：捷克师与 WP 特种资产箱",
+   "pattern": "1-3-5\\s+Abn\\s+Bdes?\\s*\\(25,\\s*26\\)",
+   "to": "2-3-5 Abn Bde (25, 26)",
+   "hits": 1
+  },
+  {
+   "id": "S6",
+   "ref": "L3 作品/剧本 10.3-10.8：西德 9 Lehr 装甲旅初设格",
+   "pattern": "38\\.28\\s*\\(M[üu]nster\\)",
+   "to": "43.19",
+   "hits": 1
+  }
+ ],
+ "errataAppliedViaInherit": {},
+ "victoryNote": "本剧本无印刷逐格城市清单；WP 进攻剧本按 8.0/8.1/8.2 判定：取得 Victory Reason 且占据柏林四格后掷 NATO 崩溃骰，第 10 回合结束未崩溃则 NATO 胜。",
+ "firstSideNote": "WP 先手",
+ "notes": [
+  {
+   "raw": "If I had a hammer I’d hammer in the morning I’d hammer in the evening All over this land The Berlin Crisis of ",
+   "why": "未归类"
+  },
+  {
+   "raw": "Available",
+   "why": "未归类"
+  },
+  {
+   "raw": "Available",
+   "why": "未归类"
   }
  ],
  "source": {

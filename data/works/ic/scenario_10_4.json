@@ -1291,7 +1291,7 @@
      "group": "Mantua Ital Div"
     },
     {
-     "unitId": "IC5978",
+     "unitId": "IC5980",
      "stepLoss": false,
      "nation": "it",
      "class": "mech_infantry",
@@ -1529,14 +1529,14 @@
    "formation": "1 US Inf Div",
    "units": [
     {
-     "unitId": "IC5580",
+     "unitId": "IC5626",
      "stepLoss": false,
      "nation": "us",
      "class": "mech_infantry",
      "group": "1 US Inf Div"
     },
     {
-     "unitId": "IC5601",
+     "unitId": "IC5627",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
@@ -1740,14 +1740,14 @@
    "formation": "2 US Arm Div",
    "units": [
     {
-     "unitId": "IC5579",
+     "unitId": "IC5600",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "2 US Arm Div"
     },
     {
-     "unitId": "IC5627",
+     "unitId": "IC5601",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
@@ -1865,14 +1865,14 @@
    "formation": "1 US Cav Div",
    "units": [
     {
-     "unitId": "IC5587",
+     "unitId": "IC5579",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "1 US Cav Div"
     },
     {
-     "unitId": "IC5602",
+     "unitId": "IC5580",
      "stepLoss": false,
      "nation": "us",
      "class": "mech_infantry",
@@ -3066,6 +3066,34 @@
    "side": "wp",
    "type": "Marine Inf Bde",
    "name": "Pol 7 Mar Bde"
+  }
+ ],
+ "alternateSetup": [],
+ "alternateSetupNote": "",
+ "errataApplied": [
+  {
+   "id": "S6",
+   "ref": "L3 作品/剧本 10.3-10.8：西德 9 Lehr 装甲旅初设格",
+   "pattern": "38\\.28\\s*\\(M[üu]nster\\)",
+   "to": "43.19",
+   "hits": 1
+  }
+ ],
+ "errataAppliedViaInherit": {},
+ "victoryNote": "本剧本无印刷逐格城市清单；WP 进攻剧本按 8.0/8.1/8.2 判定：取得 Victory Reason 且占据柏林四格后掷 NATO 崩溃骰，第 10 回合结束未崩溃则 NATO 胜。",
+ "firstSideNote": "WP 先手",
+ "notes": [
+  {
+   "raw": "Is this the real life? Is this just fantasy? Caught in a landslide No escape from reality This scenario envisi",
+   "why": "未归类"
+  },
+  {
+   "raw": "Available",
+   "why": "未归类"
+  },
+  {
+   "raw": "Available",
+   "why": "未归类"
   }
  ],
  "source": {

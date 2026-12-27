@@ -1528,7 +1528,7 @@
      "group": "Mantua Ital Div"
     },
     {
-     "unitId": "IC5978",
+     "unitId": "IC5980",
      "stepLoss": false,
      "nation": "it",
      "class": "mech_infantry",
@@ -1815,7 +1815,7 @@
      "group": "1 US Inf Div"
     },
     {
-     "unitId": "IC5585",
+     "unitId": "IC5632",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -1849,7 +1849,7 @@
    "formation": "82 US Abn Div",
    "units": [
     {
-     "unitId": "IC5606",
+     "unitId": "IC5699",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2071,7 +2071,7 @@
    "formation": "2 US Arm Div",
    "units": [
     {
-     "unitId": "IC5583",
+     "unitId": "IC5603",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
@@ -2085,7 +2085,7 @@
      "group": "2 US Arm Div"
     },
     {
-     "unitId": "IC5632",
+     "unitId": "IC5606",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2109,14 +2109,14 @@
      "group": "4 US Inf Div"
     },
     {
-     "unitId": "IC5593",
+     "unitId": "IC5662",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "4 US Inf Div"
     },
     {
-     "unitId": "IC5595",
+     "unitId": "IC5663",
      "stepLoss": false,
      "nation": "us",
      "class": "mech_infantry",
@@ -2293,14 +2293,14 @@
      "group": "1 US Cav Div"
     },
     {
-     "unitId": "IC5688",
+     "unitId": "IC5583",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "1 US Cav Div"
     },
     {
-     "unitId": "IC5668",
+     "unitId": "IC5585",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2331,7 +2331,7 @@
      "group": "5 US Inf Div"
     },
     {
-     "unitId": "IC5690",
+     "unitId": "IC5668",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2498,7 +2498,7 @@
      "group": "101 US Abn Div"
     },
     {
-     "unitId": "IC5596",
+     "unitId": "IC5708",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -2522,14 +2522,14 @@
      "group": "24 US Inf Div"
     },
     {
-     "unitId": "IC5603",
+     "unitId": "IC5688",
      "stepLoss": false,
      "nation": "us",
      "class": "armor",
      "group": "24 US Inf Div"
     },
     {
-     "unitId": "IC5699",
+     "unitId": "IC5690",
      "stepLoss": false,
      "nation": "us",
      "class": "aviation",
@@ -3719,6 +3719,25 @@
    "side": "wp",
    "type": "Abn Bde",
    "name": "Pol 6 AB Bde"
+  }
+ ],
+ "alternateSetup": [],
+ "alternateSetupNote": "",
+ "errataApplied": [],
+ "errataAppliedViaInherit": {
+  "from": "10.7",
+  "note": "本剧本初设沿用 10.7，勘误在该剧本已应用，这里不再重复列条目"
+ },
+ "victoryNote": "本剧本自带胜利清单；初设沿用 scenario 10.7。 判定：剧本结束时占据清单内 6/10 分。",
+ "firstSideNote": "NATO 先手（4.2）",
+ "notes": [
+  {
+   "raw": "We didn’t start the ﬁre It was always burning Since the world’s been turning We didn’t start the ﬁre No we did",
+   "why": "未归类"
+  },
+  {
+   "raw": "Victory: NATO wins by occupying 6 of 10 of the following cit",
+   "why": "Victory 段（单独解析）"
   }
  ],
  "source": {

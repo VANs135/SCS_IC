@@ -2310,6 +2310,50 @@
    "name": "US 82 AB Div"
   }
  ],
+ "alternateSetup": [],
+ "alternateSetupNote": "",
+ "errataApplied": [
+  {
+   "id": "S1",
+   "ref": "L3 作品/剧本 10.1 与 10.2：苏军初设两处",
+   "pattern": "3-4-5\\s+(?:Sov\\s+)?Inf\\s+Div\\s*\\(90\\)",
+   "to": "3-4-5 Sov Abn Div (9 Gd)",
+   "hits": 1
+  },
+  {
+   "id": "S1",
+   "ref": "L3 作品/剧本 10.1 与 10.2：苏军初设两处",
+   "pattern": "2-3-5\\s+(?:Sov\\s+)?Inf\\s+Div\\s*\\(52\\s+Gd\\)",
+   "to": "3-4-5 Sov Inf Div (52 Gd)",
+   "hits": 1
+  }
+ ],
+ "errataAppliedViaInherit": {},
+ "victoryNote": "逐格城市胜利清单见 victory.cityHexes。 判定：剧本结束时占据清单内 6/11 分。",
+ "firstSideNote": "无论胜负，NATO 先手（4.2 NATO 为侵略方）",
+ "notes": [
+  {
+   "raw": "There’ll be a hot time in the town of Berlin When the Yanks go marching in I wanna be there, boy, and spread s",
+   "why": "未归类"
+  },
+  {
+   "raw": "Victory: The Western Allies win by occupying 6 of 11 of the ",
+   "why": "Victory 段（单独解析）"
+  },
+  {
+   "raw": "Available",
+   "why": "未归类"
+  },
+  {
+   "hex": "34.7",
+   "raw": "Inf Div (75 Gd)",
+   "why": "该格无 A-D-MA 条目"
+  },
+  {
+   "raw": "Available",
+   "why": "未归类"
+  }
+ ],
  "source": {
   "clause": "IC-10.1",
   "page_first": 33,

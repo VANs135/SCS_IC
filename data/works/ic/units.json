@@ -22612,8 +22612,8 @@
   },
   {
    "id": "IC5644",
-   "name": "US 2/3 Arn Bde (1)",
-   "entry": "US 2/3 Arn Bde (1)",
+   "name": "US 2/3 Arm Bde (1)",
+   "entry": "US 2/3 Arm Bde (1)",
    "side": "nato",
    "nation": "us",
    "nation_zh": "美国",
@@ -22677,7 +22677,10 @@
    "white_band": false,
    "era_basis": "2.1b: 顶部白条=1945-only / 面内白框=1962-only / 无符号=通用；按计数器图像顶带近纯白像素占比实测",
    "era_symbol": "none",
-   "era_symbol_white_ratio": 0.0
+   "era_symbol_white_ratio": 0.0,
+   "data_notes": [
+    "显示名按印面改正：US 2/3 Arn Bde (1) → US 2/3 Arm Bde (1)（印面 2/3 Inf 装甲符号；2.1 缩写表为 Arm）"
+   ]
   },
   {
    "id": "IC5651",
@@ -32244,8 +32247,8 @@
   },
   {
    "id": "IC5780",
-   "name": "WG 9 Lehf/3Pz Arm Bde (3)",
-   "entry": "WG 9 Lehf/3Pz Arm Bde (3)",
+   "name": "WG 9 Lehr/3Pz Arm Bde (3)",
+   "entry": "WG 9 Lehr/3Pz Arm Bde (3)",
    "side": "nato",
    "nation": "wg",
    "nation_zh": "西德",
@@ -32308,7 +32311,10 @@
    "white_band": false,
    "era_basis": "2.1b: 顶部白条=1945-only / 面内白框=1962-only / 无符号=通用；按计数器图像顶带近纯白像素占比实测",
    "era_symbol": "none",
-   "era_symbol_white_ratio": 0.0
+   "era_symbol_white_ratio": 0.0,
+   "data_notes": [
+    "显示名按印面改正：WG 9 Lehf/3Pz Arm Bde (3) → WG 9 Lehr/3Pz Arm Bde (3)（印面 9 Lehr/3Pz）"
+   ]
   },
   {
    "id": "IC5781",

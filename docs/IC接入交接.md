@@ -115,8 +115,18 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   - 9.1 POMCUS 指定格被敌进入致 `_entry_last_ok` 失败时，回退到任意可用 POMCUS 格（`_entry_category_hexes`）——保持现状，用户裁定按此。
   - 8.3 核袭占格计入 8.2 全部理由：被 NATO 核袭过的格一律算 WP 占领，8.2 第 5 条“莱茵河以西 ≥3 格”也计这些格（`_west_of_rhine_hexes(state, mun)` 在 WP 非空移进击单位格之外并入 NATO 核袭格；WP 自袭格仍按 8.3a 须有幸存 WP 单位）。
   - 3.1a + TEC Key[1] 原文 “…across hexside this or other terrain features”：全部攻方各自跨到某一种格边战斗地形即生效，所跨类型可不同（`profile.gd::hexside_combat_terrains` 返回去重集合，7.2b 仍只下移一次，3.1c 任一为 No Retreat 即不退）；只要有一个攻方没跨格边地形则整体不生效；Air Mobile 参战一律抵消。
-- **发行**：`export_presets.cfg` 已收为纯 IC Windows 预设（输出 `_工作文件/发布/SCS-IC-PC.exe`）；
-  本机 Godot 4.8 导出模板未安装，尚未实际导出 exe / 真机验证。
+- **发行**：`export_presets.cfg` 已收为纯 IC Windows 预设（输出 `_工作文件/发布/SCS-IC-PC.exe`）。
+  批次 34 已装好 Godot 4.8 Windows 导出模板（`%APPDATA%\Godot\export_templates\4.8.stable\`，只取
+  `windows_{debug,release}_x86_64{,_console}.exe` + `version.txt`，脚本 `E:\godot\_install_tmp\fetch_tpl.py`），
+  并实际导出内嵌 pck 的单文件 `SCS-IC-PC.exe`（151.1 MB）。包内含 `data/works/ic/*.json` 与算子图，
+  不含 `tests/` / `docs/` / `tools/` / `_工作文件/`；导出钩子自动摘掉 `_mcp_game_helper` 自动加载
+  （导出后 `project.godot` 未被改动）。
+  验收（证据在 `_工作文件/`）：无头冒烟 `--headless --quit-after 60` exit 0 无 ERROR（`t34_exe_smoke*.log`，
+  verbose 日志见 home→main→app→profile→map 加载链）；真窗口用 `PrintWindow` 抓图 `t34_exe_win_*.png`
+  走通 主菜单 → 选择作品（铁幕 · 8 个剧本 · 2017 格）→ 选择剧本（10.3）→ 我执北约 → 盘面 / 第 1 回合
+  北约增援窗 / 参谋坞渲染正常。退出时的 `WARNING: 1 ObjectDB instance was leaked at exit`（`RefCounted`）
+  在编辑器同参数对照（`--headless --quit-after 30`，`t34_edit30_err.txt`）同样出现，属 `--quit-after`
+  提前退出路径的既有残留，非导出特有。
 - 参谋只走本地（军情/拟案/托管在本机计算，不联网）。
 
 ## 6. 运行与重烘

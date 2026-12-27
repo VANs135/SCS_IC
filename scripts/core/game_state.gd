@@ -1787,13 +1787,15 @@ func movement_block_reason(uid: String) -> String:
 	var ma := effective_ma(uid)
 	if ma <= 0.0:
 		return "no_ma"
-	if float(st.get("mp_spent", 0.0)) >= ma - 0.001:
-		return "mp_spent"
-	# 作品层的额外禁动（IC 6.0e 逐堆移动、6.0c 不得越过铁幕格边等）。
+	# 作品层的额外禁动（IC 6.0e 逐堆移动、Run-Up 阶段已结束/欠掷续掷骰等）。
+	# 放在 mp_spent 之前：阶段已结束（runup_done）这类“更硬”的原因优先于「MP 用完」，
+	# 尤其单位是点「停下」（finish_move 记满 MP）之后才掷骰的。
 	if profile != null and profile.has_method("extra_movement_block"):
 		var extra := str(profile.extra_movement_block(self, uid))
 		if extra != "":
 			return extra
+	if float(st.get("mp_spent", 0.0)) >= ma - 0.001:
+		return "mp_spent"
 	return ""
 
 

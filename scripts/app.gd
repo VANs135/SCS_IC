@@ -5332,9 +5332,8 @@ func _enemy_at(hx: String) -> bool:
 	return state != null and not state.enemy_units_at(hx, state.active_side).is_empty()
 
 
-## SOLO is the one mode where a single person runs both sides, so the handover
-## window and the other side's unit details are allowed. Every other mode keeps
-## each half-turn to its own side's UI.
+## SOLO（同机热座）：一个人轮流扮两方。界面不因此混在一起 —— 窗口/页签/清单行
+## 仍只给「当前视角方」（_viewer_side），对手方的不画、不可操作，轮到对面时自动交接。
 func _is_solo() -> bool:
 	return str(game_mode).to_upper() == "SOLO"
 
@@ -5401,7 +5400,8 @@ func _net_sync_ai_view(view: Dictionary, notify: bool = true) -> void:
 
 ## Whose eyes are looking at the board: PVE always the human; a networked
 ## seat stays fixed no matter which half-turn is active; SOLO/hot-seat follows
-## the active side because the same person runs both.
+## the acting side — plus the in-phase hand-overs (7.3b secret assignment /
+## 7.5 munitions slots, see _hotseat_actor_side) so only one side's UI is on screen.
 func _viewer_side() -> String:
 	if state == null:
 		return ""
@@ -5409,15 +5409,45 @@ func _viewer_side() -> String:
 		return player_side
 	if local_side != "":
 		return local_side
+	var hot := _hotseat_actor_side()
+	if hot != "":
+		return hot
 	return state.active_side
 
 
-## 私有窗口的归属门禁：只有本机可操作的侧别才看得见。没有显式座位的
-## SOLO/同机 PVP 仍两边都可见；联机固定座位只开本机席位。
+## SOLO/同机（无固定席位，非联机）：同一人轮流扮两方，视角跟着「此刻轮到谁做决定」：
+##  - 7.5 特种弹药：跟当前时段方（munitions.cur_side），一方时段收尾即交接给另一方；
+##  - 7.3b 空战秘密指派：跟还没确认指派的那一方（确认后自动交接给对方；双方确认才揭晓）。
+## 其余时刻返回 ""（视角跟行动方 state.active_side）。
+func _hotseat_actor_side() -> String:
+	if state == null or _is_pve() or _is_net() or local_side != "":
+		return ""
+	var smod = _spec_mod()
+	if smod != null and str(smod.stage) == "active":
+		var cs := str(smod.cur_side())
+		if cs != "":
+			return cs
+	var amod = _airbox_mod()
+	if amod != null and state.phase == GameState.Phase.AIR_WAR and str(amod.stage) == "assign" \
+			and amod.has_method("secret_assignment") and bool(amod.secret_assignment()) \
+			and state.profile != null and state.profile.has_method("side_ids"):
+		# 先给行动方指派；行动方确认（名册封存）后自动交接给还没确认的那一方。
+		var act := str(state.active_side)
+		if not bool(amod.assigned.get(act, false)):
+			return act
+		for raw in state.profile.side_ids():
+			var s := str(raw)
+			if not bool(amod.assigned.get(s, false)):
+				return s
+	return ""
+
+
+## 私有窗口/控件的归属门禁：只有当前视角方（_viewer_side）的窗口看得见、点得了。
+## SOLO/同机也按视角方隔离（与联机席位同口径）；PVE 只玩家方；联机只本机席位。
 func _side_can_see(side: String) -> bool:
 	if side == "":
 		return false
-	return _is_human_side(side)
+	return side == _viewer_side()
 
 
 ## Phase UI isolation: only units of the viewing side get a detail card.
@@ -6322,7 +6352,8 @@ func _select_hex(hx: String, expand: bool, only_ids: Array = []) -> void:
 	mode = "normal"
 	selected_stacks.clear()
 	var ids: Array = state.hex_units(hx)
-	var shown: Array = ids if _is_solo() else _own_ids(ids)
+	# 批次43 窗口隔离：SOLO 也按视角方只展开本方单位；点敌方堆只高亮不展开对手算子明细。
+	var shown: Array = _own_ids(ids)
 	# A moving counter keeps its own selection even when it stops on a friendly
 	# stack. Expanding to the whole destination stack would hide its remaining MP
 	# behind an immobile neighbour and end the move by accident.
@@ -8875,6 +8906,9 @@ func _refresh() -> void:
 	_refresh_work_rule_menu()
 	_refresh_reinf_window()
 	_refresh_repl_window()
+	# 批次43：Run-Up 窗常显后，要与同在左上角 (10,52) 的增援/补充兵窗让位，
+	# 所以等它们的可见性/高度定下来后再刷 Run-Up 窗。
+	_refresh_runup_window()
 	board.held_reinf = state.held_reinforcement_marks() if state.has_method(
 		"held_reinforcement_marks") else []
 	board.done_units = _phase_done_units()
@@ -10295,9 +10329,11 @@ func _open_step_loss_choice() -> void:
 	var e: Dictionary = _br_choices[0]
 	var pending: Dictionary = e["pending"]
 	var sl_side := _step_loss_side(pending)
-	# 这一侧不归本机操作：PVE 交给 AI 按无界面路径选；联机对手侧只隐藏，
-	# 不把选择权交给本机，也不替对方代选。
-	if not _side_can_see(sl_side):
+	# 战损选择属于被点名那一方（常是防守方，未必是行动方/视角方）：
+	#  - SOLO/同机人类扮两方（_is_human_side 为真）：照常开窗让玩家替该方选；
+	#  - PVE 轮到 AI 那一方：本机不代选，走 AI 的无界面路径；
+	#  - 联机非本机席位：只隐藏，不把选择权交给本机，也不替对方代选。
+	if not _is_human_side(sl_side):
 		# 联机 PVE 的 AI 方减损由裁判代答（Flow.K_STEP_LOSS），本机不代选。
 		if not _is_pve() or _is_net():
 			return
@@ -10998,21 +11034,18 @@ func _close_choice() -> void:
 	_set_cstage("")
 
 
-## 增援阶段左侧可能同时展开补充兵窗和拆分子窗；堆叠栏放到它们下方，
+## 增援阶段左侧可能同时展开补充兵窗、增援窗、Run-Up 窗；堆叠栏放到它们下方，
 ## 下方放不下时挪到左侧窗口右边，保证点开堆叠后算子行始终可点。
-## Run-Up 窗（6.0）同在左上角这一列，Run-Up 阶段选堆叠时也给它让位。
 func _stack_panel_position() -> Vector2:
 	var bottom := 52.0
 	var right := 10.0
-	if repl_window != null and repl_window.visible:
-		bottom = maxf(bottom, repl_window.position.y + repl_window.size.y + 4.0)
-		right = maxf(right, repl_window.position.x + repl_window.size.x + 6.0)
-	if air_pick_window != null and air_pick_window.visible:
-		bottom = maxf(bottom, air_pick_window.position.y + air_pick_window.size.y + 4.0)
-		right = maxf(right, air_pick_window.position.x + air_pick_window.size.x + 6.0)
-	if runup_window != null and runup_window.visible:
-		bottom = maxf(bottom, runup_window.position.y + runup_window.size.y + 4.0)
-		right = maxf(right, runup_window.position.x + runup_window.size.x + 6.0)
+	for w in [repl_window, air_pick_window, runup_window, reinf_window]:
+		if w == null or not (w as Control).visible:
+			continue
+		var c: Control = w
+		if c.position.x <= 10.5:
+			bottom = maxf(bottom, c.position.y + c.size.y + 4.0)
+		right = maxf(right, c.position.x + c.size.x + 6.0)
 	# 按堆叠上限预留高度；贴底仍放不下就放到左侧窗口右边。
 	if right > 10.0 and bottom + 170.0 > size.y - 8.0:
 		return Vector2(right, 52)
@@ -11035,7 +11068,8 @@ func _peek_stack(hx: String) -> void:
 	if state == null:
 		return
 	var ids: Array = state.hex_units(hx)
-	var shown: Array = ids if _is_solo() else _own_ids(ids)
+	# 批次43 窗口隔离：SOLO 也不看对手算子明细（同联机 _own_ids 口径）。
+	var shown: Array = _own_ids(ids)
 	if shown.is_empty():
 		_peek_hex = ""
 		panel.visible = false
@@ -11115,15 +11149,23 @@ func _num_text(v: float) -> String:
 	return str(int(v)) if absf(v - roundf(v)) < 0.05 else "%.1f" % v
 
 
-## 联机 IC 控件与单机同口径：单机/同机由本地玩家包办两方；联机只有本席可操作，
-## 非本席保留同样的界面元素但按钮置灰，服务端仍做最终校验。
+## 批次43 窗口隔离：IC 专规窗口控件只属于当前视角方（_viewer_side）——
+## PVE 只玩家方；联机只本机席位；SOLO/同机跟当前行动方（7.3b 指派交接 / 7.5 时段交接见
+## _hotseat_actor_side）。非视角方控件的界面元素保留但按钮置灰，直接调用也被这里拦下。
 func _ic_side_operable(side: String) -> bool:
+	return side != "" and side == _viewer_side()
+
+
+## 作品选项（2.3b 候选 / 9.1 POMCUS）：设置项不是行动 —— 单机（SOLO/PVE，含同机）
+## 本机玩家都能设；联机只有本机席位可设。候选/备选初设的可见性另按 _ic_opt_* 过滤。
+func _ic_opt_settable(side: String) -> bool:
 	if not _is_net():
 		return true
 	return local_side != "" and side == local_side
 
 
-## 本机可操作方：PVE 只玩家侧；联机只本机固定席位；SOLO/同机 PVP 两边都算。
+## 本机可扮演的方：PVE 只玩家侧；联机只本机固定席位；SOLO/同机 PVP 两边都算。
+## （战斗战损/撤退选择等决策窗的归属；窗口隔离的「视角方」口径见 _viewer_side。）
 func _is_human_side(side: String) -> bool:
 	if _is_pve():
 		return side == player_side
@@ -12255,8 +12297,48 @@ func _airbox_err(err: String) -> void:
 
 
 func _airbox_show_side(side: String) -> void:
+	# 批次43 窗口隔离：7.3b 秘密指派期只给本视角方（确认即交接），不许切到对手名册；
+	# 双方确认揭晓后两方名册都是公开信息，可切去只读查看。
+	var mod = _airbox_mod()
+	if mod == null or state.profile == null:
+		return
+	if not state.profile.side_ids().has(side):
+		return
+	if str(mod.stage) == "assign" and mod.has_method("secret_assignment") and bool(mod.secret_assignment()) \
+			and not _side_can_see(side):
+		return
 	airbox_side = side
 	_refresh()
+
+
+## 7.3b 秘密指派期（双方同时、各自保密）：名册只给本视角方，确认后自动交接。
+func _airbox_secret_assign(mod) -> bool:
+	return mod != null and state != null and state.phase == GameState.Phase.AIR_WAR \
+		and str(mod.stage) == "assign" and mod.has_method("secret_assignment") \
+		and bool(mod.secret_assignment())
+
+
+## 空战窗可见性（批次43 窗口隔离）：
+##  - 秘密指派期：双方各自都要指派，窗口属于本视角方（SOLO 确认即交接 / 联机各自席位 / PVE 玩家）；
+##  - 揭晓后：窗口属于行动方 —— 只有视角方 == 行动方才开窗。
+func _airbox_visible(mod) -> bool:
+	if mod == null or not _airbox_on():
+		return false
+	if _airbox_secret_assign(mod):
+		return _side_can_see(_viewer_side())
+	return _side_can_see(str(state.active_side))
+
+
+## 页签只画本视角方（秘密指派期）；揭晓后两方名册都可看（对手页签只读）。
+func _airbox_tab_sides(mod) -> Array:
+	var sides: Array = state.profile.side_ids() if state.profile != null else []
+	if not _airbox_secret_assign(mod):
+		return sides
+	var out: Array = []
+	var viewer := _viewer_side()
+	if sides.has(viewer):
+		out.append(viewer)
+	return out
 
 
 func _ic_net_op(op: String, fields: Dictionary = {}) -> bool:
@@ -12269,11 +12351,11 @@ func _ic_net_op(op: String, fields: Dictionary = {}) -> bool:
 
 
 func _airbox_assign(iid: String, box: String) -> void:
-	if _is_net():
-		var um = _airbox_mod()
-		var u: Dictionary = um._find(iid) if um != null and um.has_method("_find") else {}
-		if not _ic_side_operable(str(u.get("side", ""))):
-			return
+	# 批次43：SOLO/PVE/联机同口径 —— 只能指派本视角方的飞机（联机裁判仍再校验）。
+	var um = _airbox_mod()
+	var u: Dictionary = um._find(iid) if um != null and um.has_method("_find") else {}
+	if not _ic_side_operable(str(u.get("side", ""))):
+		return
 	if _ic_net_op("air_assign", {"iid": iid, "box": box}):
 		return
 	var r: Dictionary = state.profile.air_assign(state, iid, box)
@@ -12284,7 +12366,8 @@ func _airbox_assign(iid: String, box: String) -> void:
 
 
 func _airbox_confirm(side: String) -> void:
-	# 联机空战指派各自确认本方：即使界面切到对手页签，也绝不能代确认对手/误确认本方。
+	# 空战指派各自确认本方：只有当前视角方能确认自己那一方；切到对手页签（揭晓后只读）
+	# 也绝不能代确认对手。SOLO 确认后视角自动交接给对方（_hotseat_actor_side）。
 	if not _ic_side_operable(side):
 		return
 	if _ic_net_op("air_confirm"):
@@ -12469,7 +12552,7 @@ func _airbox_strike_hex(hx: String) -> void:
 
 func _refresh_airbox_window() -> void:
 	var mod = _airbox_mod()
-	if airbox_window == null or mod == null or not _airbox_on():
+	if airbox_window == null or mod == null or not _airbox_visible(mod):
 		if airbox_window != null:
 			airbox_window.visible = false
 		airbox_sig = ""
@@ -12478,22 +12561,25 @@ func _refresh_airbox_window() -> void:
 	airbox_window.visible = true
 	_airbox_fit()
 	var sides: Array = state.profile.side_ids() if state.profile != null else []
-	# 换阶段（airWar → groundStrikes）或换手时，页签跟到行动方：热座里刚在对方页签
-	# 确认过指派时，进入地面打击不该停在对方名册上（那会让行动方的 Strike 盒点不了）。
-	var ctx := "%s|%s" % [state.phase_key(), str(state.active_side)]
+	# 批次43 窗口隔离：视角（7.3b 秘密指派确认即交接；联机本机席位；揭晓后＝行动方）
+	# 或阶段变化时，名册页跟到视角方，不停在对手名册上。
+	var viewer := _viewer_side()
+	var ctx := "%s|%s|%s" % [state.phase_key(), str(state.active_side), viewer]
 	if ctx != airbox_ctx:
 		airbox_ctx = ctx
-		if _is_net() and local_side != "" and sides.has(local_side):
-			airbox_side = local_side
+		if sides.has(viewer):
+			airbox_side = viewer
 		elif sides.has(str(state.active_side)):
 			airbox_side = str(state.active_side)
+	if _airbox_secret_assign(mod) and sides.has(viewer):
+		airbox_side = viewer
 	if not sides.has(airbox_side):
 		airbox_side = str(state.active_side) if sides.has(str(state.active_side)) else (
 			str(sides[0]) if not sides.is_empty() else "")
-	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s|%s" % [state.phase_key(), str(mod.stage),
+	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%d|%d|%s|%s|%s" % [state.phase_key(), str(mod.stage),
 		int(mod.turn), str(mod.weather), str(mod.sup_idx), str(mod.assigned), str(mod.units),
 		str(mod.strike), airbox_side, str(mod.last_superiority), int(mod.last_check.size()),
-		int(mod.last_resolution.size()), str(state.active_side), str(local_side)]
+		int(mod.last_resolution.size()), str(state.active_side), str(local_side), viewer]
 	if sig == airbox_sig:
 		return
 	airbox_sig = sig
@@ -12536,7 +12622,7 @@ func _fill_airbox_window(mod) -> void:
 		c.queue_free()
 	var weather_cn := "浓汤 Soup" if str(mod.weather) == "Soup" else "晴朗 Fair"
 	airbox_title.text = "空战 · 第 %d 战争回合 · 天气 %s" % [int(mod.turn), weather_cn]
-	var sides: Array = state.profile.side_ids()
+	var sides: Array = _airbox_tab_sides(mod)
 	for side in sides:
 		var tab_text := state.side_name(str(side))
 		if _airbox_sealed(str(side), mod):
@@ -12566,7 +12652,7 @@ func _fill_airbox_window(mod) -> void:
 		# 逐步按钮：指派 → 确认 → 掷空优 → 潜在损失检定 → 损失结算。
 		match stage:
 			"assign":
-				# 联机：确认按钮只属于本方页签；单机保留两方页签可确认的原交互。
+				# 7.3b 秘密指派期名册只属本视角方（SOLO 确认即交接），轮到自己才画确认按钮。
 				if _ic_side_operable(airbox_side):
 					var locked := bool(mod.assigned.get(airbox_side, false))
 					var cb := _airbox_btn(("已确认指派" if locked else "确认%s指派" % state.side_name(airbox_side)), not locked)
@@ -12904,11 +12990,13 @@ func _refresh_spec_window() -> void:
 		spec_sig = ""
 		spec_aim_kind = ""
 		return
-	spec_window.visible = true
+	# 批次43 窗口隔离：特种弹药窗只属于当前时段方（= 视角方）。SOLO 由 _hotseat_actor_side
+	# 跟 cur_side 交接，联机/PVE 在非本席时段不显示窗口；PVE 的 AI 时段仍照常自动收尾。
+	var cur_side := str(mod.cur_side())
+	spec_window.visible = _side_can_see(cur_side)
 	_spec_fit()
 	# PVE：轮到 AI 那一方的时段时自动收尾（简单 AI 本就不释放核/化武），
 	# 否则人类玩家要替 AI 点【完成】才能过阶段闸门（阶段归先手方，AI 回合不覆盖）。
-	var cur_side := str(mod.cur_side())
 	var operable := _ic_side_operable(cur_side)
 	if not operable and spec_aim_kind != "":
 		spec_aim_kind = ""
@@ -12917,10 +13005,10 @@ func _refresh_spec_window() -> void:
 		if akey != spec_ai_key:
 			spec_ai_key = akey
 			call_deferred("_spec_ai_autofinish")
-	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s" % [state.phase_key(), str(mod.stage),
+	var sig := "%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [state.phase_key(), str(mod.stage),
 		int(mod.turn), str(mod.order), int(mod.slot), str(mod.done), str(mod.left),
 		str(mod.released), "%s|%d" % [spec_aim_kind, mod.nuke.size()], str(mod.chem.size()),
-		str(local_side)]
+		str(local_side), _viewer_side()]
 	if sig == spec_sig:
 		return
 	spec_sig = sig
@@ -12973,14 +13061,13 @@ func _fill_spec_window(mod) -> void:
 	fb.disabled = not operable
 	fb.pressed.connect(_spec_finish)
 	spec_actions.add_child(fb)
-	# ---- 库存 / 已放标记
-	for s in ["nato", "wp"]:
-		var l: Dictionary = mod.left[s]
-		var rl: Dictionary = mod.released[s]
-		spec_list.add_child(_airbox_cell("%s：核标记 余 %d（%s）· 化学标记 余 %d（%s）" % [
-			state.side_name(s), int(l["nuclear"]), "已释放" if bool(rl["nuclear"]) else "未释放",
-			int(l["chemical"]), "已释放" if bool(rl["chemical"]) else "未释放"],
-			Color(0.8, 0.87, 0.96), 9))
+	# ---- 库存 / 已放标记（批次43 窗口隔离：库存行只列当前时段方，不列对手库存）
+	var l: Dictionary = mod.left[cur]
+	var rl: Dictionary = mod.released[cur]
+	spec_list.add_child(_airbox_cell("%s：核标记 余 %d（%s）· 化学标记 余 %d（%s）" % [
+		state.side_name(cur), int(l["nuclear"]), "已释放" if bool(rl["nuclear"]) else "未释放",
+		int(l["chemical"]), "已释放" if bool(rl["chemical"]) else "未释放"],
+		Color(0.8, 0.87, 0.96), 9))
 	var nkeys: Array = mod.nuke.keys()
 	nkeys.sort()
 	for hx in nkeys:
@@ -13121,7 +13208,9 @@ func _refresh_land_window() -> void:
 	if not _ic_side_operable(str(state.active_side)):
 		land_pick_iid = ""
 		land_pick_kind = ""
-	land_window.visible = true
+	# 批次43 窗口隔离：登陆窗只属于行动方（= 视角方）。PVE/联机轮到对手方时段不显示；
+	# 控件仍按同口径补齐（非视角方按钮置灰）。
+	land_window.visible = _side_can_see(str(state.active_side))
 	_land_fit()
 	var sig := "%s|%s|%d|%s|%s" % [state.phase_key(), str(state.active_side),
 		mod.pool_for(str(state.active_side)).size(), "%s|%s" % [land_pick_iid, land_pick_kind],
@@ -13328,7 +13417,7 @@ func _ic_opt_toggle_pomcus() -> void:
 	var prof = _ic_opt_mod()
 	if prof == null:
 		return
-	if not _ic_side_operable("nato"):
+	if not _ic_opt_settable("nato"):
 		return
 	if _ic_net_op("opt_pomcus"):
 		return
@@ -13423,7 +13512,7 @@ func _fill_ic_opt_window(prof) -> void:
 	var avail := true
 	if prof.has_method("pomcus_available"):
 		avail = bool(prof.pomcus_available())
-	var pomcus_operable := _ic_side_operable("nato")
+	var pomcus_operable := _ic_opt_settable("nato")
 	var on := bool(prof.pomcus_enabled) and avail
 	ic_opt_pomcus_btn.disabled = not avail or not pomcus_operable
 	if avail:
@@ -13502,12 +13591,35 @@ func _runup_mod():
 	return state.profile.runup_module()
 
 
-## 6.0e：Run-Up 移动阶段才开这块面板（增援/整备/续掷骰都在这里）。
+## 6.0：Run-Up 期间这块面板常显（增援段 + 移动段都在；增援段里按钮置灰，提示先落完
+## 增援并确认再移动）。改为战争回合（mode != "runup"）/终局/部署阶段时不显示。
 func _runup_visible() -> bool:
 	var mod = _runup_mod()
-	if mod == null:
+	if mod == null or state.game_over or state.setup_active:
 		return false
-	return state.phase == GameState.Phase.MOVEMENT
+	return state.phase == GameState.Phase.REINFORCEMENT or state.phase == GameState.Phase.MOVEMENT
+
+
+## 批次43：Run-Up 窗常显后，与同在左上角 (10,52) 的增援/补充兵窗（宽 306 / 268）让位：
+## 默认 (10,52)；增援/补充兵窗在左上角时顺到它们正下方，下方已放不下一扇可读的
+## Run-Up 窗时改放到它们右侧 —— 两窗不互相压住。
+func _runup_place() -> void:
+	if runup_window == null or not runup_window.visible:
+		return
+	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
+	var y := 52.0
+	var right := 10.0
+	for w in [reinf_window, repl_window]:
+		if w == null or not (w as Control).visible:
+			continue
+		var c: Control = w
+		if c.position.x <= 10.5:
+			y = maxf(y, c.position.y + c.size.y + 4.0)
+			right = maxf(right, c.position.x + c.size.x + 6.0)
+	if y > 52.0 and y + 84.0 > vh - 8.0:
+		runup_window.position = Vector2(right, 52.0)
+	else:
+		runup_window.position = Vector2(10.0, y)
 
 
 ## Run-Up 窗压窄到左侧小窗（补充兵 268 / 拦截 294）一档，少占地图和堆叠窗的位置。
@@ -13576,10 +13688,14 @@ func _runup_roll() -> void:
 		return
 	if not _ic_side_operable(str(state.active_side)):
 		return
+	if _marching:
+		_toast("单位还在移动：先让它停下（点该堆自身格），再掷续掷骰")
+		return
 	if _ic_net_op("runup_roll"):
 		return
 	var r: Dictionary = state.profile.runup_finish_stack(state)
 	if not bool(r.get("ok", false)):
+		# 批次43：这一堆还在移动（有单位没停下）/ 非移动阶段 → 规则层拒绝，这里只提示不改状态。
 		_toast(str(r.get("reason", "现在不能掷续掷骰")))
 		_refresh()
 		return
@@ -13598,6 +13714,8 @@ func _runup_end() -> void:
 		return
 	if not _ic_side_operable(str(state.active_side)):
 		return
+	if _marching:
+		return
 	if _ic_net_op("runup_end"):
 		return
 	var r: Dictionary = state.profile.runup_declare_done(state)
@@ -13613,6 +13731,8 @@ func _runup_assemble(hx: String) -> void:
 	if _runup_mod() == null:
 		return
 	if not _ic_side_operable(str(state.active_side)):
+		return
+	if _marching:
 		return
 	if _ic_net_op("runup_assemble", {"hex": hx}):
 		return
@@ -13633,10 +13753,12 @@ func _refresh_runup_window() -> void:
 		runup_sig = ""
 		return
 	runup_window.visible = true
+	_runup_place()
 	_runup_fit()
-	var sig := "%s|%s|%s|%s|%s|%d|%d|%s" % [state.phase_key(), str(state.active_side),
+	var moving: Array = mod.unfinished_movers(state) if mod.has_method("unfinished_movers") else []
+	var sig := "%s|%s|%s|%s|%s|%d|%d|%s|%s|%d|%s" % [state.phase_key(), str(state.active_side),
 		str(mod.open_hex), str(mod.pending_roll), str(mod.done), int(mod.openings.size()),
-		int(mod.assembled.size()), str(local_side)]
+		int(mod.assembled.size()), str(local_side), str(moving), moving.size(), str(_marching)]
 	if sig == runup_sig:
 		return
 	runup_sig = sig
@@ -13652,6 +13774,8 @@ func _fill_runup_window(mod) -> void:
 		c.queue_free()
 	var side := str(state.active_side)
 	var operable := _ic_side_operable(side)
+	var move_phase: bool = state.phase == GameState.Phase.MOVEMENT
+	var moving: Array = mod.unfinished_movers(state) if mod.has_method("unfinished_movers") else []
 	runup_title.text = "Run-Up · %s（6.0）" % state.side_name(side)
 	# 窄窗：紧张度/回合单独一行，移动与续掷骰另起一行，免得在“掷”字后断行。
 	var info := "紧张度档 %d/5；Run-Up 第 %d 回合。" % [
@@ -13664,22 +13788,30 @@ func _fill_runup_window(mod) -> void:
 	if not bool(mod.has_curtain_data()):
 		info += "（边界数据未入库，暂不拦越界——待核）"
 	var st := "未开堆"
-	if bool(mod.pending_roll):
+	if not move_phase:
+		st = "增援段：先在增援窗落完增援并【确认】，再进入移动段"
+	elif bool(mod.pending_roll):
 		st = "整备 %s 完成，待掷续掷骰" % str(mod.open_hex)
+	elif str(mod.open_hex) != "" and not moving.is_empty():
+		st = "%s 这一堆还在移动（%d 个单位没停下）：先在盘面点该堆自身格让它停下，再掷续掷骰" % [
+			str(mod.open_hex), moving.size()]
 	elif str(mod.open_hex) != "":
 		st = "正在动 %s 这一堆（动完先掷续掷骰）" % str(mod.open_hex)
 	elif bool(mod.done):
 		st = "本阶段已结束"
 	info += "\n▶ %s" % st
-	if str(mod.open_hex) != "":
+	if move_phase and str(mod.open_hex) != "":
 		info += "；已动单位 %d 个。" % int(mod.openings.size())
 	runup_info.text = info
 	if runup_roll_btn != null:
-		runup_roll_btn.disabled = not operable
+		# 6.0f：只在移动段、这一堆真动了且已停下（没有还在走的单位）时才给掷续掷骰。
+		var ready: bool = move_phase and not bool(mod.done) \
+			and (bool(mod.pending_roll) or (str(mod.open_hex) != "" and moving.is_empty() and not _marching))
+		runup_roll_btn.disabled = not (operable and ready)
 	if runup_end_btn != null:
 		# 6.0f：一堆动完还没掷续掷骰（或这堆还在动）时不能宣布结束。
-		runup_end_btn.disabled = not operable or bool(mod.done) \
-			or bool(mod.pending_roll) or str(mod.open_hex) != ""
+		runup_end_btn.disabled = not operable or not move_phase or bool(mod.done) \
+			or bool(mod.pending_roll) or str(mod.open_hex) != "" or not moving.is_empty() or _marching
 	# 6.2a：本方还有减损单位的格（可整备），一格一行。
 	var rows: Array = []
 	for raw in state.unit_state:
@@ -13706,9 +13838,9 @@ func _fill_runup_window(mod) -> void:
 		var lbl := _airbox_cell("%s · %d 个减损" % [hx, int(row["n"])], Color(0.93, 0.96, 1.0), 9)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(lbl)
-		var b := _spec_btn("整备…", operable and (str(mod.open_hex) == hx or str(mod.open_hex) == ""), 62.0)
-		b.disabled = not operable or bool(mod.done) or bool(mod.pending_roll) \
-			or (str(mod.open_hex) != "" and str(mod.open_hex) != hx)
+		var b := _spec_btn("整备…", operable and move_phase and (str(mod.open_hex) == hx or str(mod.open_hex) == ""), 62.0)
+		b.disabled = not operable or not move_phase or bool(mod.done) or bool(mod.pending_roll) \
+			or (str(mod.open_hex) != "" and str(mod.open_hex) != hx) or _marching
 		b.pressed.connect(_runup_assemble.bind(hx))
 		line.add_child(b)
 

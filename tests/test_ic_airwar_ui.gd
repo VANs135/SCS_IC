@@ -185,7 +185,8 @@ func _run_ui() -> void:
 	check("app: air box window visible", app.airbox_window.visible, true)
 	check("app: phase chip shows both sides", app.phase_chip_label.text.contains("空战（双方）"), true)
 	check("app: end button names air war", app.end_button.text, "结束空战  →")
-	check("app: tabs for two sides", app.airbox_tabs.get_child_count(), 2)
+	# 批次43 窗口隔离：7.3b 秘密指派期名册只给本视角方（SOLO 先给行动方 wp）一页。
+	check("app: secret assign shows only the viewed side tab", app.airbox_tabs.get_child_count(), 1)
 	check_true("app: five boxes drawn", app.airbox_list.get_child_count() > 5)
 	check_true("app: actions row has confirm for viewed side", app.airbox_actions.get_child_count() == 1)
 	# 当前查看方默认 = 行动方 wp
@@ -241,17 +242,36 @@ func _run_ui() -> void:
 	app._airbox_assign(sup_iid, "available")
 	check("confirm: locked side cannot reassign", mod.unit_box(sup_iid), before_box)
 	check("confirm: stage still assign until both", str(mod.stage), "assign")
-	# 7.3b 保密：wp 已确认、nato 还没 → wp 名册只显示「封存」，不揭晓盒内分布
+	# 7.3b 保密：wp 已确认、nato 还没 → wp 名册已封存；SOLO 确认后视角自动交接给 nato。
 	check("seal: wp sealed while nato pending", app._airbox_sealed("wp", mod), true)
 	check("seal: nato not sealed", app._airbox_sealed("nato", mod), false)
+	check("handover: SOLO confirm passes the window to the other side", app.airbox_side, "nato")
+	check("handover: one tab (nato only) during secret assign", app.airbox_tabs.get_child_count(), 1)
+	check_true("handover: nato sees own roster, not the sealed wp one",
+		_list_text(app).contains(app._airbox_unit_name(sup_iid)) == false)
+	# SOLO 里不能代确认还没轮到的/已封存的对方：先切回 wp 视角试确认 nato 应被拦。
+	app._airbox_confirm("wp")
+	check("handover: own confirm not double-applied", bool(mod.assigned.get("nato", false)), false)
+	# PVE（玩家 wp / AI nato）：wp 已确认在等 AI → 窗停在本方封存页，不揭晓盒内分布。
+	app.game_mode = "PVE"
+	app.player_side = "wp"
+	app.ai_side = "nato"
+	app._refresh()
 	var sealed_text: String = _list_text(app)
 	check_true("seal: list says 封存", sealed_text.contains("指派已封存"))
 	check_true("seal: sealed list hides plane names", not sealed_text.contains(app._airbox_unit_name(sup_iid)))
-	check_true("seal: tab marks the sealed side", _node_text(app.airbox_tabs.get_child(0)).contains("封存")
-		or _node_text(app.airbox_tabs.get_child(1)).contains("封存"))
+	check("seal: PVE tab marks the sealed side", _node_text(app.airbox_tabs.get_child(0)).contains("封存"), true)
+	app._airbox_confirm("nato")
+	check("seal: PVE cannot confirm the AI side", bool(mod.assigned.get("nato", false)), false)
+	app.game_mode = "SOLO"
+	app._refresh()
+	app._airbox_show_side("wp")
+	check("seal: secret assign refuses switching to the other side", app.airbox_side, "nato")
 	app._airbox_confirm("nato")
 	check("confirm: both sides → superiority stage", str(mod.stage), "superiority")
 	check("seal: nothing sealed once both confirmed", app._airbox_sealed("wp", mod), false)
+	app._refresh()
+	check("reveal: both tabs back after both confirmed", app.airbox_tabs.get_child_count(), 2)
 	app._airbox_show_side("wp")
 	check_true("seal: names revealed after both confirm", _list_text(app).contains(app._airbox_unit_name(sup_iid)))
 	app._airbox_show_side("nato")

@@ -260,6 +260,11 @@ func _step_runup() -> Dictionary:
 		if _runup_move_stack(mod, open_hx):
 			counts["runup"] = int(counts.get("runup", 0)) + 1
 			return {"acted": true}
+		# 6.0f：玩家要先点「停下」（finish_move 记满 MP）才轮得到续掷骰；AI 同口径，
+		# 走不动了这一堆先记满 MA，再掷（否则规则层按「还在移动」拒绝）。
+		var stop_ids: Array = _runup_stack_ids(mod, open_hx)
+		if not stop_ids.is_empty() and state.has_method("finish_move"):
+			state.finish_move(stop_ids)
 		var done_roll: Dictionary = state.profile.runup_finish_stack(state)
 		return {"acted": bool(done_roll.get("ok", false)), "runup_roll": true}
 	var asm := _runup_assembly_hex(mod)

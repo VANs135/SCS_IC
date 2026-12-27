@@ -226,3 +226,23 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   8.0 文本 / 胜利窗 10.3/10.5/10.7 列主胜利条件且 10.1 仍走 VP 表）；窗口探针 `_工作文件/scenbrief_probe2.gd`
   （8 本全截 `_工作文件/scenbrief_new_*.png`，实测滚轮：背景 scroll_vertical 0→49/42/24 回 0，胜利条件 0→24 回 0，
   vbar.visible 始终 false）与 `_工作文件/victory_window_probe.gd`（对局胜利窗 `_工作文件/vw_main_10_3.png`、`vw_main_10_1.png`）。
+
+## 11. 窗口隔离 + Run-Up 常显 + 未停下禁掷续掷骰（批次 43）
+
+- 视角方（`app._viewer_side()`）：PVE → `player_side`；联机 → `local_side`；SOLO/同机 → `_hotseat_actor_side()` 非空用它，
+  否则 `state.active_side`。`_hotseat_actor_side()` 只处理两处阶段内交接：7.5 特种弹药跟 `munitions.cur_side()`；
+  7.3b 空战秘密指派跟「还没确认」的那一方（行动方先，确认即交接到对方；双方确认后回落 `active_side`）。
+- 窗口归属：`_side_can_see(side) = side == _viewer_side()`；`_ic_side_operable(side)` 同口径（SOLO 也按视角方：
+  非视角方控件照旧画但置灰，直接调用也被拦）。空战窗秘密指派期只有本视角方 1 个页签，揭晓后两方页签可看（对手只读）。
+  特种弹药窗 `visible = _side_can_see(cur_side)`、库存行只列当前时段方；登陆窗 `visible = _side_can_see(active_side)`；
+  `_select_hex`/`_peek_stack` 统一 `_own_ids`（SOLO 不展开对手算子明细）；战损选择窗仍按 `_is_human_side`（SOLO 防守方照选）。
+  作品选项（2.3b/POMCUS）是设置窗不是行动，走新助手 `_ic_opt_settable`（单机可设、联机只本席）。
+- Run-Up 窗（6.0）常显：`_runup_visible()` = Run-Up 模式 `REINFORCEMENT` 或 `MOVEMENT`；`_runup_place()` 在增援/补充兵窗
+  占左上角时把 Run-Up 窗顺到其正下方（下方放不下放右侧）；`_refresh()` 中 `_refresh_runup_window()` 排在增援/补充兵窗之后；
+  `_stack_panel_position()` 同时避让 `repl/air_pick/runup/reinf` 四窗。增援段 Run-Up 按钮全灰，提示先落完增援并确认。
+- 未停下禁掷（6.0e/f）：`runup.gd::unfinished_movers(state)` 列出开堆成员里 `0 < mp_spent < effective_ma` 的单位；
+  `finish_stack` 闸门：Run-Up 模式下非移动阶段拒绝、未停下拒绝；`simple_ai` 先 `finish_move` 再掷；
+  `app._runup_roll/_runup_end/_runup_assemble` 加 `_marching` 守卫；`runup_roll_btn` 只在移动段且已停下（或欠掷骰）启用。
+  `game_state.movement_block_reason` 把作品层 `extra_movement_block` 提到 `mp_spent` 之前（`runup_done` 优先于 MP 用完）。
+- 验证：全量无 AI `TOTAL PASS=3324 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图探针 `_工作文件/shot43_probe.gd`
+  → `shot43_1..6.png`（增援段两窗不重叠 / 移动中两钮置灰 / 停下后可掷 / 10.3 SOLO 空战单页签 → 确认后移交对方页签）。

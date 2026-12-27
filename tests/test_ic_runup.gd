@@ -229,6 +229,14 @@ func _test_no_zoc() -> void:
 	check("war keeps normal ZOC", bool(a.profile.suppresses_all_zoc(a)), false)
 
 
+## 批次43（6.0e/f）：玩家点「停下」（结束移动）= finish_move 记满 MP；停下后才轮到掷续掷骰。
+func _stop(state) -> void:
+	var mod = state.profile.runup_module()
+	if mod == null:
+		return
+	state.finish_move(mod.stack_units.keys())
+
+
 # ---------------------------------------------------------------- 6.0e 逐堆移动
 func _test_stack_gating() -> void:
 	var a := _load("10.1")
@@ -336,6 +344,9 @@ func _test_merge_after_roll() -> void:
 	a.unit_state[ua]["hex"] = "8.13"
 	a.unit_state[ub]["hex"] = "10.13"
 	check_true("A moves into B's hex", a.move_unit(ua, "10.13"))
+	check("batch43: rolling before the stack stops is refused",
+		bool(a.profile.runup_finish_stack(a).get("ok", true)), false)
+	_stop(a)
 	var r: Dictionary = a.profile.runup_finish_stack(a)
 	check("roll 5 keeps the phase going", bool(r.get("ended", false)), false)
 	var f: Dictionary = a.walk_field(ub)
@@ -420,6 +431,7 @@ func _test_done_and_phase_guards() -> void:
 	var pick := _movable(a, "nato")
 	if not pick.is_empty():
 		a.move_unit(str(pick[0]), str(pick[2]))
+		_stop(a)
 	var r: Dictionary = a.profile.runup_finish_stack(a)
 	check("roll 1 ends the phase", bool(r.get("ended", false)), true)
 	var hx := _first_own_hex(a, "nato")
@@ -451,6 +463,7 @@ func _test_continuation() -> void:
 		check_true("needed a movable unit", false)
 		return
 	a.move_unit(str(pick[0]), str(pick[2]))
+	_stop(a)
 	var r: Dictionary = a.profile.runup_finish_stack(a)
 	check_true("roll returns", bool(r.get("ok", false)))
 	check("6.0f roll 1 ends the phase", bool(r.get("ended", false)), true)
@@ -463,6 +476,7 @@ func _test_continuation() -> void:
 	var pickb := _movable(b, "wp")
 	if not pickb.is_empty():
 		b.move_unit(str(pickb[0]), str(pickb[2]))
+		_stop(b)
 		var rb: Dictionary = b.profile.runup_finish_stack(b)
 		check("10.2 soviet roll 2 continues", bool(rb.get("ended", false)), false)
 	# 换成西盟回合：骰 2 落在 1–3 里，直接结束本方移动阶段。
@@ -473,6 +487,7 @@ func _test_continuation() -> void:
 	check_true("a nato unit can move in 10.2", not pickn.is_empty())
 	if not pickn.is_empty():
 		b2.move_unit(str(pickn[0]), str(pickn[2]))
+		_stop(b2)
 		var rn: Dictionary = b2.profile.runup_finish_stack(b2)
 		check("4.3e 10.2 nato ends on a roll of 2", bool(rn.get("ended", false)), true)
 	var c := _load("10.2", [4])
@@ -481,9 +496,43 @@ func _test_continuation() -> void:
 	var pickc := _movable(c, "nato")
 	if not pickc.is_empty():
 		c.move_unit(str(pickc[0]), str(pickc[2]))
+		_stop(c)
 		var rc: Dictionary = c.profile.runup_finish_stack(c)
 		check("4.3e 10.2 nato rolls 4 and continues", bool(rc.get("ended", false)), false)
 		check_true("the phase stays open", not bool(c.profile.runup_module().done))
+
+
+## 批次43（6.0e/f）：单位没停下（没点停下、也没走完 MP）时不得掷续掷骰；停下后放行；
+## 非移动阶段（增援段）直接拒绝，避免先掷骰后落增援。
+func _test_unstopped_mover_guard() -> void:
+	var a := _load("10.1", [5])
+	_into_movement(a)
+	var mod = a.profile.runup_module()
+	var pick := _movable(a, "nato")
+	check_true("guard: a movable nato unit exists", not pick.is_empty())
+	if pick.is_empty():
+		return
+	var uid := str(pick[0])
+	check("guard: no unfinished mover before any move", mod.unfinished_movers(a).size(), 0)
+	check_true("guard: move lands", a.move_unit(uid, str(pick[2])))
+	check("guard: the partial mover is pending", mod.unfinished_movers(a).has(uid), true)
+	var r: Dictionary = a.profile.runup_finish_stack(a)
+	check("guard: roll refused while the mover is not stopped", bool(r.get("ok", true)), false)
+	check_true("guard: refusal explains how to stop", str(r.get("reason", "")).contains("还在移动"))
+	check("guard: refused roll leaves the stack open", str(mod.open_hex), str(pick[1]))
+	check("guard: refused roll consumes no roll", (mod.rolls as Array).size(), 0)
+	check("guard: refused roll does not mark done", bool(mod.done), false)
+	a.finish_move([uid])
+	check("guard: no pending mover after stop", mod.unfinished_movers(a).size(), 0)
+	var r2: Dictionary = a.profile.runup_finish_stack(a)
+	check("guard: roll allowed after the stop", bool(r2.get("ok", false)), true)
+	# 增援段不得掷续掷骰。
+	var b := _load("10.1", [5])
+	check("guard: 10.1 opens in reinforcement", b.phase_key(), "reinforcement")
+	var rb: Dictionary = b.profile.runup_finish_stack(b)
+	check("guard: roll refused outside the movement phase", bool(rb.get("ok", true)), false)
+	check_true("guard: refusal names the phase", str(rb.get("reason", "")).contains("移动阶段"))
+	check("guard: no roll consumed in reinforcement", (b.profile.runup_module().rolls as Array).size(), 0)
 
 
 # ---------------------------------------------------------------- 6.2a 整备
@@ -872,6 +921,7 @@ func _init() -> void:
 	_test_again_full_ma()
 	_test_done_and_phase_guards()
 	_test_continuation()
+	_test_unstopped_mover_guard()
 	_test_assembly()
 	_test_curtain()
 	_test_national_borders()

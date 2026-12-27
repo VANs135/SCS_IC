@@ -6,6 +6,8 @@ extends SceneTree
 ##  - 续掷骰继续 → 「宣布结束」可用，点后换手并推进 Run-Up 回合。
 ##  - 5.3b 增援窗（逐格手动选格）：Run-Up 接手时先停在增援阶段、增援窗开着（若当回合有增援批），
 ##    点「确认」后进移动阶段。
+##  - 批次43：Run-Up 窗全程常显（增援段也显示，与增援窗让位不重叠）；单位还在走（没点停下
+##    /没走完 MP）时「掷续掷骰」禁用，直接调用也被规则层拒绝。
 ## 运行：godot --headless --path . --script tests/test_ic_runup_ui.gd
 
 var fails := 0
@@ -76,6 +78,15 @@ func _run() -> void:
 	var gs = app.state
 	check_true("app: 10.1 loaded", gs != null and gs.profile != null)
 	check("app: 10.1 opens in run-up", str(gs.profile.get("mode")), "runup")
+	# 批次43：增援段 Run-Up 窗口也常显，和增援窗（10,52）让位不重叠；增援段按钮置灰。
+	app._refresh()
+	await process_frame
+	check("batch43: run-up window visible in reinforcement", app.runup_window.visible, true)
+	check("batch43: run-up roll disabled in reinforcement", app.runup_roll_btn.disabled, true)
+	check("batch43: run-up declare disabled in reinforcement", app.runup_end_btn.disabled, true)
+	if app.reinf_window.visible and app.runup_window.visible:
+		check_true("batch43: run-up window sits below the reinforcement window",
+			app.runup_window.position.y >= app.reinf_window.position.y + app.reinf_window.size.y)
 	# R3：Run-Up 回合序是增援 → 移动；增援窗开着时点「结束阶段」只结算增援段（按全部入场收尾），
 	# 停在移动阶段开头，不连带结束移动阶段。
 	for i in range(4):
@@ -96,6 +107,7 @@ func _run() -> void:
 		quit(1)
 		return
 	check("ui: declare enabled with no open stack", app.runup_end_btn.disabled, false)
+	check("ui: roll disabled before any stack moved", app.runup_roll_btn.disabled, true)
 	# 联机 UI 同单机：非行动席保留 Run-Up 窗控件但置灰，点击 no-op
 	app.net_guest = {}
 	app.local_side = "wp"
@@ -112,7 +124,7 @@ func _run() -> void:
 	app.runup_sig = ""
 	app._refresh_runup_window()
 	check("net: active declare enabled", app.runup_end_btn.disabled, false)
-	check("net: active roll enabled", app.runup_roll_btn.disabled, false)
+	check("net: active roll stays disabled until a stack is stopped", app.runup_roll_btn.disabled, true)
 	app.net_guest = null
 	app.local_side = ""
 	app.runup_sig = ""
@@ -138,6 +150,22 @@ func _run() -> void:
 	check("6.0f: still the same side to move", str(gs.active_side), side_before)
 	check_true("6.0f: the phase is not marked done", not bool(app._runup_mod().done))
 
+	# ---------- 批次43：单位还在走（没点停下、也没走完 MP）→ 掷续掷骰禁用，点了也被规则层拒绝
+	check("batch43: roll disabled while the mover has not stopped", app.runup_roll_btn.disabled, true)
+	check_true("batch43: unfinished mover detected", app._runup_mod().unfinished_movers(gs).has(str(pick[0])))
+	app._runup_roll()
+	await process_frame
+	check("batch43: clicking roll while moving is refused", app._runup_mod().rolls.size(), 0)
+	check_true("batch43: refused roll keeps the stack open", str(app._runup_mod().open_hex) != "")
+	check("batch43: refused roll keeps the same side", str(gs.active_side), side_before)
+
+	# ---------- 停下（结束移动）后才轮到续掷骰
+	gs.finish_move([str(pick[0])])
+	app._refresh()
+	await process_frame
+	check("batch43: roll enabled after the mover stops", app.runup_roll_btn.disabled, false)
+	check("batch43: no unfinished movers after stop", app._runup_mod().unfinished_movers(gs).size(), 0)
+
 	# ---------- 6.0f：续掷骰骰 1 → 本方 Movement Phase 完成，自动换手
 	_force_roll(gs, 1)
 	app._runup_roll()
@@ -153,6 +181,12 @@ func _run() -> void:
 	app._refresh()
 	await process_frame
 	check_true("ui: reinforcement window visible for wp", app.reinf_window.visible)
+	check("batch43: run-up window also visible for wp in reinforcement", app.runup_window.visible, true)
+	check("batch43: wp run-up buttons greyed in reinforcement",
+		app.runup_roll_btn.disabled and app.runup_end_btn.disabled, true)
+	if app.reinf_window.visible:
+		check_true("batch43: wp run-up window clear of the reinforcement window",
+			app.runup_window.position.y >= app.reinf_window.position.y + app.reinf_window.size.y)
 	app._reinf_confirm()
 	await process_frame
 	await process_frame
@@ -170,6 +204,14 @@ func _run() -> void:
 		app._refresh()
 		await process_frame
 		check("ui: declare disabled again while wp's stack is open", app.runup_end_btn.disabled, true)
+		check("batch43: wp roll disabled while moving", app.runup_roll_btn.disabled, true)
+		app._runup_roll()
+		await process_frame
+		check("batch43: wp roll refused while moving", app._runup_mod().rolls.size(), 1)
+		gs.finish_move([str(pick2[0])])
+		app._refresh()
+		await process_frame
+		check("batch43: wp roll enabled after stop", app.runup_roll_btn.disabled, false)
 		_force_roll(gs, 5)
 		app._runup_roll()
 		await process_frame

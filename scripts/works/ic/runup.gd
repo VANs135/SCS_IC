@@ -178,14 +178,43 @@ func note_move(state, uid: String, path: Array) -> void:
 	openings[uid] = true
 
 
+## 6.0e：开堆这一堆里还在走、没「停下」的成员 —— 已花过 MP（mp_spent > 0）却还有余量
+## （mp_spent < 当前 MA），也没被 finish_move 记满。它们还能继续动，玩家得先让这些单位停下
+## （盘面点该堆自身格 = 结束移动，或把 MP 走完），才轮得到掷续掷骰（6.0f）。
+func unfinished_movers(state) -> Array:
+	var out: Array = []
+	if state == null or open_hex == "":
+		return out
+	for raw in stack_units:
+		var uid := str(raw)
+		if not state.unit_state.has(uid) or not state.is_alive(uid):
+			continue
+		var spent := float(state.unit_state[uid].get("mp_spent", 0.0))
+		if spent <= 0.01:
+			continue
+		var ma: float = float(state.effective_ma(uid))
+		if ma > 0.0 and spent < ma - 0.001:
+			out.append(uid)
+	return out
+
+
 # ---------------------------------------------------------------- continuation (6.0f)
 ## Roll the continuation die for the stack just moved (or assembled). `state` must be
-## the live game.
+## the live game. Run-Up 回合里只有移动阶段、且这一堆已停下（没有还在走的单位）才给掷
+## （战争回合不走 Run-Up，直接调本函数做提示/规则查询时不拦阶段）。
 func finish_stack(state) -> Dictionary:
 	if done:
 		return {"ok": false, "reason": "本阶段已结束"}
+	if state != null and state.profile != null and str(state.profile.get("mode")) == "runup" \
+			and state.phase != state.Phase.MOVEMENT:
+		return {"ok": false, "reason": "只有移动阶段才能掷续掷骰（增援段先落完增援再移动）"}
 	if open_hex == "" and not pending_roll:
 		return {"ok": false, "reason": "还没有动过的堆"}
+	# 6.0e/f：这一堆还有单位在走（没点停下）→ 不许掷续掷骰，先停下（结束移动）。
+	if not pending_roll:
+		var moving: Array = unfinished_movers(state)
+		if not moving.is_empty():
+			return {"ok": false, "reason": "这一堆还在移动（%d 个单位没停下）：先在盘面点该堆自身格让它停下（结束移动），再掷续掷骰" % moving.size()}
 	var side := str(state.active_side)
 	var roll: int = int(state.roll_d6())
 	var ends := ends_on(side)

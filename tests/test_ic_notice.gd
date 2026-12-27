@@ -264,6 +264,8 @@ func _test_runup_die() -> void:
 			hx = k
 			break
 	check_true("6.0f: found hex", hx != "")
+	# 批次43（6.0e/f）：续掷骰只在 Run-Up 移动阶段给掷；段先切到移动段再开堆。
+	gs.phase = GameState.Phase.MOVEMENT
 	p.runup.open_hex = hx
 	_dice(gs, [1])
 	var r: Dictionary = p.runup.finish_stack(gs)

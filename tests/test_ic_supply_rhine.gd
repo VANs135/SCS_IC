@@ -68,13 +68,18 @@ func _test_supply_sources() -> void:
 				continue
 			if int(h.get("B", 0)) == 35:
 				nato_want.append(hx)
-			if int(h.get("B", 0)) == 1:
-				wp_want.append(hx)
+			# WP 东缘：B<=1 的边列 + 东邻（nb[0]）不在图上（live 00 半格列入库后，
+			# 偶数行 B=0 是边缘，偶数行 B=1 不再是边缘）。
+			if int(h.get("B", 0)) <= 1:
+				var wnb: Array = h.get("nb", [])
+				var east := str(wnb[0]) if wnb.size() == 6 else ""
+				if east == "" or not gs.hexes.has(east):
+					wp_want.append(hx)
 		var nato: Array = p.supply_sources(gs.hexes, "nato")
 		var wp: Array = p.supply_sources(gs.hexes, "wp")
 		check("4.3h %s NATO sources = west map edge (B=35)" % sc,
 			nato.size(), nato_want.size())
-		check("4.3h %s WP sources = east map edge (B=1)" % sc,
+		check("4.3h %s WP sources = east map edge (B<=1 column, no east neighbour)" % sc,
 			wp.size(), wp_want.size())
 		var nato_ok := true
 		for hx in nato:
@@ -83,23 +88,59 @@ func _test_supply_sources() -> void:
 		check_true("4.3h %s NATO sources contain only B=35" % sc, nato_ok)
 		var wp_ok := true
 		for hx in wp:
-			if int((gs.hexes[hx] as Dictionary).get("B", 0)) != 1:
+			var wh: Dictionary = gs.hexes[hx]
+			var wnb2: Array = wh.get("nb", [])
+			var east2 := str(wnb2[0]) if wnb2.size() == 6 else ""
+			if int(wh.get("B", 0)) > 1 or (east2 != "" and gs.hexes.has(east2)):
 				wp_ok = false
-		check_true("4.3h %s WP sources contain only B=1" % sc, wp_ok)
-		# 4.3h 补给源 = 友方地图边缘整列（NATO 西缘 / WP 东缘），不是 Entry Area 红带：
-		# WP 的 A–D 入场区（live entry_letter 标注）是东缘的子集，必须全部算作 WP 补给源。
-		var ent := {}
+		check_true("4.3h %s WP sources are all on the east map edge" % sc, wp_ok)
+		check_true("4.3h %s 00-column 30.0 Wrocław is a WP supply source" % sc, wp.has("30.0"))
+		check_true("4.3h %s even-row B=1 interior hex 42.1 is not a WP source" % sc, not wp.has("42.1"))
+		check_true("4.3h %s odd-row B=1 edge hex 41.1 is a WP source" % sc, wp.has("41.1"))
+		# 4.3h 补给源 = 友方地图边缘格，不是 Entry Area 红带：入场区沿「01 列」画，
+		# 偶数行在 00 列入库后 01 列退居内陆（不再算补给源），其东邻的 00 列格才是边缘补给源。
+		var ent_odd_total := 0
+		var ent_odd_in := 0
+		var ent_even_total := 0
+		var ent_even_with00 := 0
+		var ent_even_hit := 0
+		var ent_even_00_ok := 0
+		var ent_even_solo_ok := 0
 		for letter in p.entry_areas:
 			var area: Dictionary = p.entry_areas[letter]
-			if str(area.get("side", "")) == "wp":
-				for hx in area.get("hexes", []):
-					ent[str(hx)] = true
-		var covered := true
-		for hx in ent:
-			if not wp.has(hx):
-				covered = false
-		check_true("4.3h %s every WP entry-area hex is a WP supply source" % sc, covered)
-		check_true("4.3h %s WP entry areas stay inside the east map edge" % sc, ent.size() < wp.size())
+			if str(area.get("side", "")) != "wp":
+				continue
+			for hx in area.get("hexes", []):
+				var eh := str(hx)
+				var row := int(eh.split(".")[0])
+				if row % 2 == 1:
+					ent_odd_total += 1
+					if wp.has(eh):
+						ent_odd_in += 1
+				else:
+					ent_even_total += 1
+					var e0 := "%d.0" % row
+					if gs.hexes.has(e0):
+						# 有 00 列的偶数行：01 列退居内陆，边缘补给源是 00 列
+						ent_even_with00 += 1
+						if wp.has(eh):
+							ent_even_hit += 1
+						if wp.has(e0):
+							ent_even_00_ok += 1
+					else:
+						# 没 00 列（第 1–3 行图幅被图表框截断）：该行 01 列本身就是东缘
+						if wp.has(eh):
+							ent_even_solo_ok += 1
+		check_true("4.3h %s WP entry areas have both odd and even rows" % sc,
+			ent_odd_total > 0 and ent_even_total > 0)
+		check("4.3h %s every odd-row WP entry-area hex is a WP supply source" % sc,
+			ent_odd_in, ent_odd_total)
+		check("4.3h %s even-row entry hexes (01 col) are interior, not WP sources" % sc,
+			ent_even_hit, 0)
+		check("4.3h %s every even-row entry band hex has its 00-column edge escort as WP source" % sc,
+			ent_even_00_ok, ent_even_with00)
+		check("4.3h %s even rows without a 00 column keep their 01 hex as WP source" % sc,
+			ent_even_solo_ok, ent_even_total - ent_even_with00)
 
 
 func _line_fake(edge_b: int) -> Dictionary:

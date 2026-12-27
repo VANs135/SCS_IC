@@ -275,4 +275,8 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - 连带：`tests/test_ic_reinf_window.gd` 的 D 区池子改动态比对 `entry_area_hexes("D")`；`tests/test_ic_supply_rhine.gd`
   按 4.3h 原文把「WP 补给缘 == WP 入场区」改成「每个 WP 入场区格都是 WP 补给源（东缘 B=1 50 格的子集）」。
 - 验证：全量无 AI `TOTAL PASS=3356 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0。
-- 待确认（未改）：live 加偶数行 `00` 列后，4.3h 的 WP 补给源仍按 `B==1`（不含 `00` 列、含偶数行 `.1`），是否改按「最东边缘格」待定。
+- 4.3h 补给源（批次 46，用户「可以改」）：WP 东缘改按「最东边缘格」——`scripts/works/ic/profile.gd::supply_sources`
+  对 WP 走 `_is_east_map_edge()`（可玩格 + `B<=1` + `nb[0]` 东邻不在图上），共 50 格：`B=0` 23 格（live 的 00 半格列，
+  含 `30.0` Wrocław）+ `B=1` 27 格（奇数行 1..49 与 `59.1`）；偶数行 `B=1` 退居内陆不再算（如 `42.1`）。NATO 西缘仍 `B==35`（40 格）。
+  入场区 40 格里奇数行 21 格仍是 WP 补给源，偶数行 19 格里 18 格改由同行 `00` 列格当补给源（第 2 行 `2.1` 无 `00` 列，仍是补给源）。
+  验证：`test_ic_supply_rhine` 全绿（新增 `30.0` 是源 / `42.1` 不是源 / `41.1` 是源 / 00 列护送格等断言）；全量无 AI `TOTAL PASS=3368 FAIL=0 ERR=0`。

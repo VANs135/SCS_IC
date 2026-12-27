@@ -1881,15 +1881,33 @@ func supply_rules_ready(_side: String = "") -> bool:
 	return false
 
 
-## 4.3h：双方各自沿自己的友善地图边缘格补给（NATO 西缘 B=35，WP 东缘 B=1）。
+## 4.3h：双方各自沿自己的友善地图边缘格补给（NATO 西缘 B=35；WP 东缘 = 最东的边缘列）。
+## 东缘按格邻接表判：东邻（nb[0]，地图 A 行自下而上 / B 列自东向西安放）不在图上才算边缘格，
+## 且只取 B<=1 的边列——live 的 00 半格列入库（如 30.0 Wrocław）后，偶数行 B=0 是东缘、
+## 偶数行 B=1 已不是边缘（不再算补给源）。
 func supply_sources(hexes: Dictionary, side: String) -> Array:
 	var out: Array = []
-	var edge_b := 35 if side != "wp" else 1
+	var wp := side == "wp"
 	for hx in hexes:
 		var h: Dictionary = hexes[hx]
-		if int(h.get("B", 0)) == edge_b and bool(h.get("playable", false)):
+		if not bool(h.get("playable", false)):
+			continue
+		if wp:
+			if _is_east_map_edge(hexes, hx, h):
+				out.append(str(hx))
+		elif int(h.get("B", 0)) == 35:
 			out.append(str(hx))
 	return out
+
+
+func _is_east_map_edge(hexes: Dictionary, hx: String, h: Dictionary) -> bool:
+	if int(h.get("B", 0)) > 1:
+		return false
+	var nb: Array = h.get("nb", [])
+	if nb.size() != 6:
+		return true
+	var east := str(nb[0])
+	return east == "" or not hexes.has(east)
 
 
 ## cityPoints 胜利条件里「occupying」的阵营：优先读取剧本显式 winnerSide，

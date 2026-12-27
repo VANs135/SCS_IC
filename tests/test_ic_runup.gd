@@ -751,6 +751,12 @@ func _test_outbreak() -> void:
 			arrived_air += 1
 	check("6.2b all remaining Run-Up air reinforcements arrived at outbreak",
 		arrived_air, runup_air_want)
+	var log_has_groups := false
+	for ln in d.all_log_lines:
+		if str(ln).contains("空军/特种资产补发 2 组"):
+			log_has_groups = true
+	check_true("6.2b outbreak log counts only non-empty Run-Up arrival groups (2)",
+		log_has_groups)
 	d.profile.restore_work_state(pre)
 	check("work state restore brings lastTurn back", int(d.scenario.get("lastTurn", 0)), lt_nominal)
 	var arrived_after_undo := 0

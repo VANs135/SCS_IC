@@ -4,9 +4,9 @@ extends Control
 ## “顶部一小条 + 下方大片背景”。这里盖一层全屏提示请玩家横屏；横屏后自动
 ## 隐藏，不参与任何规则与输入逻辑。
 
-const C_BG := Color(0.043, 0.035, 0.027, 0.985)
-const C_TEXT := Color(0.93, 0.89, 0.82)
-const C_AMBER := Color(0.85, 0.64, 0.29)
+const C_BG := Color(0.035, 0.045, 0.1, 0.985)
+const C_TEXT := Color(0.93, 0.96, 1.0)
+const C_AMBER := Color(0.52, 0.86, 1.0)
 
 var _title: Label
 var _hint: Label

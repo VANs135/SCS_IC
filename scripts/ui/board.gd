@@ -129,8 +129,8 @@ var _long_press_seq := 0
 var _hover_hex := ""
 var battle_fx: BattleFx = null
 
-const BOARD_BG := Color(0.043, 0.035, 0.027)
-const GRID_COLOR := Color(0.08, 0.07, 0.05, 0.20)
+const BOARD_BG := Color(0.035, 0.045, 0.100)
+const GRID_COLOR := Color(0.32, 0.42, 0.58, 0.18)
 const EXIT_FILL := Color(0.30, 0.52, 0.86, 0.30)
 const EXIT_EDGE := Color(0.62, 0.80, 1.00, 0.95)
 const EXIT_TEXT := Color(0.90, 0.95, 1.00, 0.95)

@@ -10,10 +10,10 @@ const BORDER := 1.0
 const OFFSET := Vector2(12.0, 10.0)
 const EDGE_MARGIN := 4.0
 
-const BG_COLOR := Color(0.063, 0.102, 0.141, 0.96)
-const BORDER_COLOR := Color(0.498, 0.639, 0.769, 0.92)
-const NAME_COLOR := Color(0.949, 0.909, 0.835)
-const COORD_COLOR := Color(0.949, 0.78, 0.361)
+const BG_COLOR := Color(0.062, 0.078, 0.155, 0.96)
+const BORDER_COLOR := Color(0.42, 0.68, 0.92, 0.92)
+const NAME_COLOR := Color(0.93, 0.96, 1.0)
+const COORD_COLOR := Color(0.63, 0.93, 1.0)
 
 var _row: HBoxContainer
 var _name_label: Label
@@ -33,9 +33,8 @@ func _init() -> void:
 	sb.content_margin_right = PAD_X - BORDER
 	sb.content_margin_top = PAD_Y - BORDER
 	sb.content_margin_bottom = PAD_Y - BORDER
-	sb.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
-	sb.shadow_size = 2
-	sb.shadow_offset = Vector2(0.0, 1.0)
+	sb.shadow_color = Color(BORDER_COLOR.r, BORDER_COLOR.g, BORDER_COLOR.b, 0.45)
+	sb.shadow_size = 4
 	add_theme_stylebox_override("panel", sb)
 
 	_row = HBoxContainer.new()

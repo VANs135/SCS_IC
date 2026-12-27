@@ -16,17 +16,17 @@ signal standing_pressed
 
 ## 左侧单位窗：按 Pixso 指派窗的深蓝底 + 星标标题 + 算子格 + 勾选角标。
 ## 只做单位显示与点选，功能入口仍由盘面与底部按钮承担。
-const C_BG := Color(0.063, 0.102, 0.141, 0.97)
-const C_PANEL := Color(0.086, 0.129, 0.176, 1.0)
-const C_INSET := Color(0.055, 0.086, 0.118, 0.96)
-const C_INSET_LINE := Color(0.145, 0.216, 0.290, 1.0)
-const C_LINE := Color(0.180, 0.263, 0.345, 1.0)
-const C_ACCENT := Color(0.486, 0.212, 0.137, 0.98)
-const C_TEXT := Color(0.93, 0.94, 0.95, 1.0)
-const C_MUTED := Color(0.49, 0.545, 0.60, 1.0)
-const C_DIM := Color(0.35, 0.40, 0.45, 1.0)
-const C_AMBER := Color(0.878, 0.698, 0.353, 1.0)
-const C_RED := Color(0.718, 0.263, 0.180, 1.0)
+const C_BG := Color(0.062, 0.078, 0.155, 0.97)
+const C_PANEL := Color(0.07, 0.088, 0.17, 1.0)
+const C_INSET := Color(0.062, 0.078, 0.155, 0.96)
+const C_INSET_LINE := Color(0.16, 0.24, 0.38, 1.0)
+const C_LINE := Color(0.16, 0.24, 0.38, 1.0)
+const C_ACCENT := Color(0.4, 0.13, 0.31, 0.98)
+const C_TEXT := Color(0.93, 0.96, 1.0, 1.0)
+const C_MUTED := Color(0.55, 0.68, 0.84, 1.0)
+const C_DIM := Color(0.44, 0.53, 0.65, 1.0)
+const C_AMBER := Color(0.52, 0.86, 1.0, 1.0)
+const C_RED := Color(0.86, 0.32, 0.6, 1.0)
 
 var state
 var counter_textures: Dictionary = {}
@@ -85,8 +85,8 @@ func setup(game_state, counters: Dictionary = {}) -> void:
 	s.content_margin_right = 0
 	s.content_margin_top = 0
 	s.content_margin_bottom = 4
-	s.shadow_color = Color(0, 0, 0, 0.45)
-	s.shadow_size = 8
+	s.shadow_color = Color(0.36, 0.93, 1.0, 0.30)
+	s.shadow_size = 10
 	add_theme_stylebox_override("panel", s)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -126,6 +126,9 @@ func _style(bg: Color, border: Color = C_LINE, radius: int = 4) -> StyleBoxFlat:
 	s.corner_radius_top_right = radius
 	s.corner_radius_bottom_left = radius
 	s.corner_radius_bottom_right = radius
+	if radius >= 5:
+		s.shadow_color = Color(border.r, border.g, border.b, border.a * 0.45)
+		s.shadow_size = 4
 	s.content_margin_left = 5
 	s.content_margin_right = 5
 	s.content_margin_top = 3
@@ -138,7 +141,7 @@ func _label(text_value: String, size: int, color: Color, weight: String = "") ->
 	l.text = text_value
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
+	l.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.35))
 	l.add_theme_constant_override("shadow_offset_x", 1)
 	l.add_theme_constant_override("shadow_offset_y", 1)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -187,7 +190,7 @@ func _header(title: String, _subtitle: String = "", limit_text: String = "") -> 
 	close.flat = true
 	close.custom_minimum_size = Vector2(16, 16)
 	close.add_theme_font_size_override("font_size", 9)
-	close.add_theme_color_override("font_color", Color(0.62, 0.68, 0.74))
+	close.add_theme_color_override("font_color", Color(0.55, 0.68, 0.84))
 	close.pressed.connect(func(): action_pressed.emit("cancel"))
 	row.add_child(close)
 	var line := ColorRect.new()
@@ -278,12 +281,12 @@ func _mark_status(host: Control, uid: String, mark_size: float, inset: float = 0
 	tag.name = "混乱标记"
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ts := StyleBoxFlat.new()
-	ts.bg_color = Color(0.05, 0.06, 0.07, 0.96)
+	ts.bg_color = Color(0.035, 0.045, 0.1, 0.96)
 	ts.border_width_left = 1
 	ts.border_width_right = 1
 	ts.border_width_top = 1
 	ts.border_width_bottom = 1
-	ts.border_color = Color(0.95, 0.78, 0.38, 0.96)
+	ts.border_color = Color(0.63, 0.93, 1.0, 0.96)
 	ts.corner_radius_top_left = 2
 	ts.corner_radius_top_right = 2
 	ts.corner_radius_bottom_left = 2
@@ -304,7 +307,7 @@ func _mark_status(host: Control, uid: String, mark_size: float, inset: float = 0
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", int(round(maxf(7.0, mark_size * 0.48))))
-	lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.76))
+	lbl.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.add_child(lbl)
 	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -330,7 +333,7 @@ func _mark_carried(host: Control, uid: String, host_size: float, inset: float = 
 		box.name = "携带缩略%d" % i
 		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.05, 0.04, 0.03, 0.96)
+		st.bg_color = Color(0.035, 0.045, 0.1, 0.96)
 		st.border_width_left = 1
 		st.border_width_right = 1
 		st.border_width_top = 1
@@ -404,11 +407,11 @@ func _add_counter_thumb(h: HBoxContainer, uid: String, side: String, selected: b
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		badge.add_theme_font_size_override("font_size", 9)
-		badge.add_theme_color_override("font_color", Color(0.97, 0.91, 0.80))
-		var side_col := Color(0.55, 0.55, 0.55)
+		badge.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+		var side_col := Color(0.6, 0.7, 0.83)
 		if state != null and state.profile != null:
 			side_col = state.profile.side_color(side)
-		var bs := _style(side_col, Color(0.72, 0.56, 0.35), 3)
+		var bs := _style(side_col, Color(0.42, 0.73, 0.9), 3)
 		bs.content_margin_left = 2
 		bs.content_margin_right = 2
 		badge.add_theme_stylebox_override("normal", bs)
@@ -420,7 +423,7 @@ func _add_counter_thumb(h: HBoxContainer, uid: String, side: String, selected: b
 	frame.custom_minimum_size = Vector2(32, 32)
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var fs := _style(Color(0.06, 0.05, 0.04, 0.95), C_AMBER if selected else C_INSET_LINE, 3)
+	var fs := _style(Color(0.035, 0.045, 0.1, 0.95), C_AMBER if selected else C_INSET_LINE, 3)
 	fs.content_margin_left = 1
 	fs.content_margin_right = 1
 	fs.content_margin_top = 1
@@ -470,7 +473,7 @@ func _ensure_inset() -> void:
 
 func _row_style(selected: bool) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.16, 0.21, 0.26, 0.98) if selected else Color(0.043, 0.071, 0.098, 0.95)
+	s.bg_color = Color(0.16, 0.24, 0.38, 0.98) if selected else Color(0.048, 0.06, 0.125, 0.95)
 	# 选中只用高亮边框表示，不动贴图明暗。
 	var w := 2 if selected else 1
 	s.border_width_left = w
@@ -478,6 +481,9 @@ func _row_style(selected: bool) -> StyleBoxFlat:
 	s.border_width_top = w
 	s.border_width_bottom = w
 	s.border_color = C_AMBER if selected else C_INSET_LINE
+	if selected:
+		s.shadow_color = Color(C_AMBER.r, C_AMBER.g, C_AMBER.b, 0.35)
+		s.shadow_size = 3
 	s.corner_radius_top_left = 3
 	s.corner_radius_top_right = 3
 	s.corner_radius_bottom_left = 3
@@ -514,9 +520,9 @@ func _unit_row(uid: String, selected: bool, disabled: bool = false, dim := true,
 		and state.unit_phase_done(uid)
 	# 通用表现：没被选中、或这一阶段已经行动完的单位，贴图压暗。
 	if blocked:
-		b.modulate = Color(0.30, 0.30, 0.28, 0.62)
+		b.modulate = Color(0.12, 0.145, 0.26, 0.62)
 	elif dim and (done or not selected):
-		b.modulate = Color(0.36, 0.36, 0.36, 0.80)
+		b.modulate = Color(0.295, 0.342, 0.414, 0.8)
 	if not disabled and not blocked:
 		b.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.pressed:
@@ -542,7 +548,7 @@ func _unit_row(uid: String, selected: bool, disabled: bool = false, dim := true,
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		badge.add_theme_font_size_override("font_size", 9)
-		badge.add_theme_color_override("font_color", Color(0.97, 0.91, 0.80))
+		badge.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(badge)
 		_mark_status(badge, uid, 18.0)
@@ -699,10 +705,10 @@ func _rebuild_barrage() -> void:
 		sb.custom_minimum_size = Vector2(0, 22)
 		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sb.add_theme_font_size_override("font_size", 8)
-		sb.add_theme_stylebox_override("normal", _style(Color(0.24, 0.19, 0.10), C_AMBER, 6))
-		sb.add_theme_stylebox_override("hover", _style(Color(0.32, 0.25, 0.12), C_AMBER, 6))
-		sb.add_theme_stylebox_override("pressed", _style(Color(0.16, 0.12, 0.07), C_AMBER, 6))
-		sb.add_theme_color_override("font_color", Color(0.96, 0.88, 0.66))
+		sb.add_theme_stylebox_override("normal", _style(Color(0.075, 0.2, 0.34), C_AMBER, 6))
+		sb.add_theme_stylebox_override("hover", _style(Color(0.1, 0.27, 0.42), C_AMBER, 6))
+		sb.add_theme_stylebox_override("pressed", _style(Color(0.07, 0.088, 0.17), C_AMBER, 6))
+		sb.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 		sb.pressed.connect(func(): standing_pressed.emit())
 		row.add_child(sb)
 		_fire_button(not barrage_picked.is_empty() or barrage_pending, row)
@@ -741,7 +747,7 @@ func _air_row(air_id: String, selected: bool) -> void:
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		badge.add_theme_font_size_override("font_size", 9)
-		badge.add_theme_color_override("font_color", Color(0.97, 0.91, 0.80))
+		badge.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(badge)
 	if air_rating > 0:
@@ -781,11 +787,11 @@ func _fire_button(enabled: bool, into: Container = null) -> void:
 	b.custom_minimum_size = Vector2(0, 22)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 8)
-	b.add_theme_stylebox_override("normal", _style(C_ACCENT, Color(0.694, 0.329, 0.227), 6))
-	b.add_theme_stylebox_override("hover", _style(Color(0.56, 0.25, 0.16), Color(0.76, 0.38, 0.26), 6))
-	b.add_theme_stylebox_override("pressed", _style(Color(0.40, 0.17, 0.11), Color(0.694, 0.329, 0.227), 6))
-	b.add_theme_stylebox_override("disabled", _style(Color(0.14, 0.12, 0.10), C_INSET_LINE, 6))
-	b.add_theme_color_override("font_color", Color(0.95, 0.91, 0.85))
+	b.add_theme_stylebox_override("normal", _style(C_ACCENT, Color(0.86, 0.32, 0.6), 6))
+	b.add_theme_stylebox_override("hover", _style(Color(0.86, 0.32, 0.6), Color(0.86, 0.32, 0.6), 6))
+	b.add_theme_stylebox_override("pressed", _style(Color(0.4, 0.13, 0.31), Color(0.86, 0.32, 0.6), 6))
+	b.add_theme_stylebox_override("disabled", _style(Color(0.062, 0.078, 0.155), C_INSET_LINE, 6))
+	b.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 	b.add_theme_color_override("font_disabled_color", C_DIM)
 	b.pressed.connect(func(): fire_pressed.emit())
 	if into != null:

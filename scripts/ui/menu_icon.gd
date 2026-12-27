@@ -6,10 +6,10 @@ extends Control
 ## 这里把常用图标收成一组矢量画法，位置由 Control 的矩形决定，居中由代码保证。
 
 var kind := "play"
-var color := Color(0.96, 0.91, 0.82)
+var color := Color(0.93, 0.96, 1.0)
 
 
-func _init(icon_kind: String = "play", icon_color: Color = Color(0.96, 0.91, 0.82)) -> void:
+func _init(icon_kind: String = "play", icon_color: Color = Color(0.93, 0.96, 1.0)) -> void:
 	kind = icon_kind
 	color = icon_color
 	mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -502,8 +502,8 @@ class DieFace:
 	func _draw() -> void:
 		var px := minf(size.x, size.y)
 		var r := Rect2(Vector2(1.5, 1.5), Vector2(px, px) - Vector2(3, 3))
-		draw_rect(r, Color(0.95, 0.90, 0.80, 1.0), true)
-		draw_rect(r, Color(0.58, 0.44, 0.22, 1.0), false, 1.4)
+		draw_rect(r, Color(0.93, 0.96, 1.0, 1.0), true)
+		draw_rect(r, Color(0.32, 0.56, 0.74, 1.0), false, 1.4)
 		var c := r.position + r.size * 0.5
 		var d := px * 0.24
 		var dot := maxf(1.6, px * 0.085)
@@ -524,13 +524,13 @@ class DieFace:
 				pts = [Vector2(-d, -d), Vector2(d, -d), Vector2(-d, 0.0),
 					Vector2(d, 0.0), Vector2(-d, d), Vector2(d, d)]
 		for p in pts:
-			draw_circle(c + p, dot, Color(0.16, 0.12, 0.08))
+			draw_circle(c + p, dot, Color(0.07, 0.088, 0.17))
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
-	bg.color = Color(0.043, 0.035, 0.027)
+	bg.color = Color(0.035, 0.045, 0.1)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var guard = OrientationGuardScript.new()
@@ -819,7 +819,7 @@ func _build_hex_tip() -> void:
 	add_child(_hex_tip)
 
 
-func _style(bg: Color, border: Color = Color(0, 0, 0, 0), radius: int = 0) -> StyleBoxFlat:
+func _style(bg: Color, border: Color = Color(0.0, 0.0, 0.0, 0.0), radius: int = 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	if border.a > 0.0:
@@ -828,10 +828,22 @@ func _style(bg: Color, border: Color = Color(0, 0, 0, 0), radius: int = 0) -> St
 		s.border_width_top = 1
 		s.border_width_bottom = 1
 		s.border_color = border
+		# 合成器皮肤：圆角按钮/面板带同色霓虹外发光；radius < 5 的小格子不发光，免得糊成一片。
+		if radius >= 5:
+			s.shadow_color = Color(border.r, border.g, border.b, border.a * 0.45)
+			s.shadow_size = 4
 	s.corner_radius_top_left = radius
 	s.corner_radius_top_right = radius
 	s.corner_radius_bottom_left = radius
 	s.corner_radius_bottom_right = radius
+	return s
+
+
+## 合成器皮肤：给描边方框加同色霓虹外发光（与主菜单 _neon_style 同款）。
+func _neon_glow(s: StyleBoxFlat, size: int = 4, alpha: float = 0.5) -> StyleBoxFlat:
+	s.shadow_color = Color(s.border_color.r, s.border_color.g, s.border_color.b,
+		s.border_color.a * alpha)
+	s.shadow_size = size
 	return s
 
 
@@ -848,16 +860,17 @@ func _chip(text_value: String, width: float, color: Color, height: float = 24.0)
 	var p := PanelContainer.new()
 	p.custom_minimum_size = Vector2(width, height)
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.141, 0.118, 0.090, 1.0)
+	s.bg_color = Color(0.062, 0.078, 0.155, 1.0)
 	s.border_width_left = 1
 	s.border_width_right = 1
 	s.border_width_top = 1
 	s.border_width_bottom = 1
-	s.border_color = Color(0.267, 0.212, 0.133, 1.0)
+	s.border_color = Color(0.255, 0.395, 0.545, 1.0)
 	s.corner_radius_top_left = 7
 	s.corner_radius_top_right = 7
 	s.corner_radius_bottom_left = 7
 	s.corner_radius_bottom_right = 7
+	_neon_glow(s, 4)
 	p.add_theme_stylebox_override("panel", s)
 	var l := _label(text_value, 10, color)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -878,7 +891,7 @@ func _build_top_bar() -> void:
 	h.alignment = BoxContainer.ALIGNMENT_BEGIN
 	top_bar.add_child(h)
 
-	var weather := _chip("", 30, Color(0.85, 0.64, 0.29), 26.0)
+	var weather := _chip("", 30, Color(0.52, 0.86, 1.0), 26.0)
 	weather_label = weather["label"]
 	weather_label.visible = false
 	weather_icon = TextureRect.new()
@@ -898,11 +911,11 @@ func _build_top_bar() -> void:
 	weather_chip.mouse_exited.connect(_hide_weather)
 	h.add_child(weather_chip)
 
-	var turn := _chip("第 11 / 14 回合", 100, Color(0.93, 0.89, 0.82), 26.0)
+	var turn := _chip("第 11 / 14 回合", 100, Color(0.93, 0.96, 1.0), 26.0)
 	turn_label = turn["label"]
 	h.add_child(turn["panel"])
 
-	var vp := _chip("★ 0", 40, Color(0.85, 0.64, 0.29), 26.0)
+	var vp := _chip("★ 0", 40, Color(0.52, 0.86, 1.0), 26.0)
 	vp_label = vp["label"]
 	var score_chip: Control = vp["panel"]
 	score_chip.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -916,37 +929,39 @@ func _build_top_bar() -> void:
 	phase_chip = PanelContainer.new()
 	phase_chip.custom_minimum_size = Vector2(118, 26)
 	var ps := StyleBoxFlat.new()
-	ps.bg_color = Color(0.486, 0.212, 0.137, 1.0)
+	ps.bg_color = Color(0.4, 0.13, 0.31, 1.0)
 	ps.border_width_left = 1
 	ps.border_width_right = 1
 	ps.border_width_top = 1
 	ps.border_width_bottom = 1
-	ps.border_color = Color(0.694, 0.329, 0.227, 1.0)
+	ps.border_color = Color(0.86, 0.32, 0.6, 1.0)
 	ps.corner_radius_top_left = 7
 	ps.corner_radius_top_right = 7
 	ps.corner_radius_bottom_left = 7
 	ps.corner_radius_bottom_right = 7
+	_neon_glow(ps, 4)
 	ps.content_margin_left = 7
 	ps.content_margin_right = 7
 	phase_chip.add_theme_stylebox_override("panel", ps)
 	h.add_child(phase_chip)
-	phase_chip_label = _label("★ 移动阶段", 9, Color(0.96, 0.91, 0.82))
+	phase_chip_label = _label("★ 移动阶段", 9, Color(0.93, 0.96, 1.0))
 	phase_chip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	phase_chip.add_child(phase_chip_label)
 
 	var air := PanelContainer.new()
 	air.custom_minimum_size = Vector2(26, 26)
 	var asb := StyleBoxFlat.new()
-	asb.bg_color = Color(0.141, 0.118, 0.090, 1.0)
+	asb.bg_color = Color(0.062, 0.078, 0.155, 1.0)
 	asb.border_width_left = 1
 	asb.border_width_right = 1
 	asb.border_width_top = 1
 	asb.border_width_bottom = 1
-	asb.border_color = Color(0.267, 0.212, 0.133, 1.0)
+	asb.border_color = Color(0.255, 0.395, 0.545, 1.0)
 	asb.corner_radius_top_left = 7
 	asb.corner_radius_top_right = 7
 	asb.corner_radius_bottom_left = 7
 	asb.corner_radius_bottom_right = 7
+	_neon_glow(asb, 3)
 	asb.content_margin_left = 4
 	asb.content_margin_right = 5
 	air.add_theme_stylebox_override("panel", asb)
@@ -966,16 +981,17 @@ func _build_top_bar() -> void:
 	var ammo := PanelContainer.new()
 	ammo.custom_minimum_size = Vector2(8, 24)
 	var msb := StyleBoxFlat.new()
-	msb.bg_color = Color(0.141, 0.118, 0.090, 1.0)
+	msb.bg_color = Color(0.062, 0.078, 0.155, 1.0)
 	msb.border_width_left = 1
 	msb.border_width_right = 1
 	msb.border_width_top = 1
 	msb.border_width_bottom = 1
-	msb.border_color = Color(0.267, 0.212, 0.133, 1.0)
+	msb.border_color = Color(0.255, 0.395, 0.545, 1.0)
 	msb.corner_radius_top_left = 7
 	msb.corner_radius_top_right = 7
 	msb.corner_radius_bottom_left = 7
 	msb.corner_radius_bottom_right = 7
+	_neon_glow(msb, 3)
 	msb.content_margin_left = 6
 	msb.content_margin_right = 6
 	ammo.add_theme_stylebox_override("panel", msb)
@@ -988,7 +1004,7 @@ func _build_top_bar() -> void:
 	ammo_chip.add_child(ammo_chip_row)
 
 	# PVE 只读状态：显示难度，不提供切换，避免盘面多一层入口。
-	var ai_box := _chip("AI 老兵", 62, Color(0.82, 0.64, 0.35), 24.0)
+	var ai_box := _chip("AI 老兵", 62, Color(0.52, 0.86, 1.0), 24.0)
 	ai_chip = ai_box["panel"]
 	ai_chip_label = ai_box["label"]
 	ai_chip.name = "AiDifficultyChip"
@@ -1009,7 +1025,7 @@ func _build_track_links() -> void:
 		var chip: Control = link[0].get_parent()
 		chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		chip.gui_input.connect(_track_input.bind(link[1], chip))
-	_track_hint = _label("", 10, Color("#ffe6b2"))
+	_track_hint = _label("", 10, Color("#cfeeff"))
 	var style := _top_style()
 	style.bg_color.a = 0.90
 	style.content_margin_top = 3
@@ -1085,12 +1101,12 @@ func _refresh_track_hint() -> void:
 
 func _top_style() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.090, 0.075, 0.059, 1.0)
+	s.bg_color = Color(0.048, 0.06, 0.125, 1.0)
 	s.border_width_left = 1
 	s.border_width_right = 1
 	s.border_width_top = 1
 	s.border_width_bottom = 1
-	s.border_color = Color(0.267, 0.212, 0.133, 1.0)
+	s.border_color = Color(0.255, 0.395, 0.545, 1.0)
 	s.corner_radius_top_left = 8
 	s.corner_radius_top_right = 8
 	s.corner_radius_bottom_left = 8
@@ -1099,6 +1115,7 @@ func _top_style() -> StyleBoxFlat:
 	s.content_margin_right = 5
 	s.content_margin_top = 5
 	s.content_margin_bottom = 5
+	_neon_glow(s, 4)
 	return s
 
 
@@ -1116,7 +1133,7 @@ func _build_menu_chip() -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	b.flat = true
 	b.add_theme_font_size_override("font_size", 15)
-	b.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82))
+	b.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 	b.tooltip_text = "设置：操作说明 / 下载记录 / 回主菜单"
 	b.pressed.connect(_open_menu)
 	menu_chip.add_child(b)
@@ -1130,8 +1147,8 @@ func _build_menu_chip() -> void:
 	menu_popup.add_separator()
 	menu_popup.add_item("回主菜单", 2)
 	menu_popup.add_theme_font_size_override("font_size", 10)
-	menu_popup.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82))
-	menu_popup.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.88))
+	menu_popup.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+	menu_popup.add_theme_color_override("font_hover_color", Color(0.93, 0.96, 1.0))
 	menu_popup.add_theme_stylebox_override("panel", _top_style())
 	menu_popup.id_pressed.connect(_on_menu_id)
 	add_child(menu_popup)
@@ -1763,16 +1780,16 @@ func _build_setup_auto() -> void:
 	setup_auto_button.text = "自动初设"
 	setup_auto_button.focus_mode = Control.FOCUS_NONE
 	setup_auto_button.add_theme_font_size_override("font_size", 9)
-	setup_auto_button.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82))
-	setup_auto_button.add_theme_color_override("font_disabled_color", Color(0.40, 0.36, 0.29))
+	setup_auto_button.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+	setup_auto_button.add_theme_color_override("font_disabled_color", Color(0.12, 0.145, 0.26))
 	setup_auto_button.add_theme_stylebox_override("normal", _style(
-		Color(0.141, 0.118, 0.090, 1.0), Color(0.267, 0.212, 0.133, 1.0), 7))
+		Color(0.062, 0.078, 0.155, 1.0), Color(0.255, 0.395, 0.545, 1.0), 7))
 	setup_auto_button.add_theme_stylebox_override("hover", _style(
-		Color(0.22, 0.17, 0.10, 1.0), Color(0.545, 0.416, 0.204, 1.0), 7))
+		Color(0.075, 0.2, 0.34, 1.0), Color(0.36, 0.93, 1.0, 1.0), 7))
 	setup_auto_button.add_theme_stylebox_override("pressed", _style(
-		Color(0.12, 0.10, 0.07, 1.0), Color(0.72, 0.55, 0.26, 1.0), 7))
+		Color(0.045, 0.13, 0.22, 1.0), Color(0.42, 0.73, 0.9, 1.0), 7))
 	setup_auto_button.add_theme_stylebox_override("disabled", _style(
-		Color(0.070, 0.059, 0.043, 1.0), Color(0.157, 0.129, 0.098, 1.0), 7))
+		Color(0.045, 0.055, 0.135, 1.0), Color(0.07, 0.088, 0.17, 1.0), 7))
 	setup_auto_button.tooltip_text = "把本方仍在锚格的初设单位自动散开；之后仍可双击堆叠改放"
 	setup_auto_button.visible = false
 	setup_auto_button.pressed.connect(_auto_setup_side)
@@ -1788,16 +1805,16 @@ func _build_setup_auto() -> void:
 	setup_ferry_button.text = "指定渡口"
 	setup_ferry_button.focus_mode = Control.FOCUS_NONE
 	setup_ferry_button.add_theme_font_size_override("font_size", 9)
-	setup_ferry_button.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82))
-	setup_ferry_button.add_theme_color_override("font_disabled_color", Color(0.40, 0.36, 0.29))
+	setup_ferry_button.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+	setup_ferry_button.add_theme_color_override("font_disabled_color", Color(0.12, 0.145, 0.26))
 	setup_ferry_button.add_theme_stylebox_override("normal", _style(
-		Color(0.18, 0.14, 0.09, 1.0), Color(0.545, 0.416, 0.204, 1.0), 7))
+		Color(0.07, 0.088, 0.17, 1.0), Color(0.36, 0.93, 1.0, 1.0), 7))
 	setup_ferry_button.add_theme_stylebox_override("hover", _style(
-		Color(0.24, 0.19, 0.12, 1.0), Color(0.72, 0.55, 0.26, 1.0), 7))
+		Color(0.085, 0.23, 0.37, 1.0), Color(0.42, 0.73, 0.9, 1.0), 7))
 	setup_ferry_button.add_theme_stylebox_override("pressed", _style(
-		Color(0.12, 0.10, 0.07, 1.0), Color(0.72, 0.55, 0.26, 1.0), 7))
+		Color(0.045, 0.13, 0.22, 1.0), Color(0.42, 0.73, 0.9, 1.0), 7))
 	setup_ferry_button.add_theme_stylebox_override("disabled", _style(
-		Color(0.070, 0.059, 0.043, 1.0), Color(0.157, 0.129, 0.098, 1.0), 7))
+		Color(0.045, 0.055, 0.135, 1.0), Color(0.07, 0.088, 0.17, 1.0), 7))
 	setup_ferry_button.tooltip_text = "5.4/5.7：工兵初设在封锁格内，先指定一处渡口再确认初设"
 	setup_ferry_button.visible = false
 	setup_ferry_button.pressed.connect(_start_setup_ferry)
@@ -1824,8 +1841,8 @@ func _build_rule_actions() -> void:
 	rule_popup = PopupMenu.new()
 	rule_popup.name = "专规动作"
 	rule_popup.add_theme_font_size_override("font_size", 10)
-	rule_popup.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82))
-	rule_popup.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.88))
+	rule_popup.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+	rule_popup.add_theme_color_override("font_hover_color", Color(0.93, 0.96, 1.0))
 	rule_popup.add_theme_stylebox_override("panel", _top_style())
 	rule_popup.id_pressed.connect(_on_rule_action)
 	add_child(rule_popup)
@@ -1838,7 +1855,7 @@ func _build_air_pick() -> void:
 	air_pick_window = PanelContainer.new()
 	air_pick_window.position = Vector2(10, 52)
 	air_pick_window.add_theme_stylebox_override("panel", _style(
-		Color(0.10, 0.08, 0.14, 0.97), Color(0.52, 0.40, 0.78, 1.0), 7))
+		Color(0.09, 0.05, 0.14, 0.97), Color(0.8, 0.45, 0.92, 1.0), 7))
 	air_pick_window.visible = false
 	air_pick_window.z_index = 20
 	add_child(air_pick_window)
@@ -1853,7 +1870,7 @@ func _build_air_pick() -> void:
 	box.add_child(head)
 	air_pick_title = Label.new()
 	air_pick_title.add_theme_font_size_override("font_size", 10)
-	air_pick_title.add_theme_color_override("font_color", Color(0.88, 0.84, 0.98))
+	air_pick_title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.98))
 	head.add_child(air_pick_title)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1869,7 +1886,7 @@ func _build_air_pick() -> void:
 	air_pick_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	air_pick_hint.custom_minimum_size = Vector2(250, 0)
 	air_pick_hint.add_theme_font_size_override("font_size", 8)
-	air_pick_hint.add_theme_color_override("font_color", Color(0.74, 0.70, 0.60))
+	air_pick_hint.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 	box.add_child(air_pick_hint)
 	# 复用炮击窗的“算子卡”排法：每枚可用空袭一张卡，按“未拆分 / 已拆”
 	# 两排列出。拆分窗和点名窗用同一张窗，不再另开一个数量行小窗。
@@ -1879,7 +1896,7 @@ func _build_air_pick() -> void:
 	air_pick_unsp_label = Label.new()
 	air_pick_unsp_label.text = "未拆分"
 	air_pick_unsp_label.add_theme_font_size_override("font_size", 8)
-	air_pick_unsp_label.add_theme_color_override("font_color", Color(0.95, 0.82, 0.54))
+	air_pick_unsp_label.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 	air_pick_rows.add_child(air_pick_unsp_label)
 	air_pick_grid = GridContainer.new()
 	air_pick_grid.columns = 7
@@ -1889,7 +1906,7 @@ func _build_air_pick() -> void:
 	air_pick_bd_label = Label.new()
 	air_pick_bd_label.text = "已拆"
 	air_pick_bd_label.add_theme_font_size_override("font_size", 8)
-	air_pick_bd_label.add_theme_color_override("font_color", Color(0.64, 0.82, 0.98))
+	air_pick_bd_label.add_theme_color_override("font_color", Color(0.8, 0.92, 1.0))
 	air_pick_rows.add_child(air_pick_bd_label)
 	air_pick_bd_grid = GridContainer.new()
 	air_pick_bd_grid.columns = 7
@@ -2117,11 +2134,11 @@ func _air_pick_card(tex: Texture2D) -> Button:
 	b.custom_minimum_size = Vector2(38, 38)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_stylebox_override("normal", _style(
-		Color(0.11, 0.10, 0.08, 1.0), Color(0.30, 0.25, 0.15, 1.0), 3))
+		Color(0.062, 0.078, 0.155, 1.0), Color(0.255, 0.395, 0.545, 1.0), 3))
 	b.add_theme_stylebox_override("hover", _style(
-		Color(0.17, 0.14, 0.09, 1.0), Color(0.55, 0.44, 0.24, 1.0), 3))
+		Color(0.07, 0.088, 0.17, 1.0), Color(0.32, 0.56, 0.74, 1.0), 3))
 	b.add_theme_stylebox_override("pressed", _style(
-		Color(0.24, 0.19, 0.10, 1.0), Color(1.0, 0.78, 0.28, 1.0), 3))
+		Color(0.075, 0.2, 0.34, 1.0), Color(0.63, 0.93, 1.0, 1.0), 3))
 	var pic := TextureRect.new()
 	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pic.offset_left = 1
@@ -2137,12 +2154,12 @@ func _air_pick_card(tex: Texture2D) -> Button:
 
 
 func _air_pick_style(b: Button, selected: bool) -> void:
-	var line := Color(1.0, 0.78, 0.28, 1.0) if selected else Color(0.30, 0.25, 0.15, 1.0)
-	var bg := Color(0.26, 0.20, 0.10, 1.0) if selected else Color(0.11, 0.10, 0.08, 1.0)
+	var line := Color(0.63, 0.93, 1.0, 1.0) if selected else Color(0.255, 0.395, 0.545, 1.0)
+	var bg := Color(0.075, 0.2, 0.34, 1.0) if selected else Color(0.062, 0.078, 0.155, 1.0)
 	var normal := _style(bg, line, 4)
 	var hover := _style(
-		Color(0.30, 0.23, 0.11, 1.0) if selected else Color(0.17, 0.14, 0.09, 1.0), line, 4)
-	var pressed := _style(Color(0.35, 0.26, 0.10, 1.0), line, 4)
+		Color(0.1, 0.28, 0.42, 1.0) if selected else Color(0.07, 0.088, 0.17, 1.0), line, 4)
+	var pressed := _style(Color(0.1, 0.28, 0.42, 1.0), line, 4)
 	if selected:
 		for side in ["left", "right", "top", "bottom"]:
 			normal.set("border_width_" + side, 3)
@@ -2335,16 +2352,16 @@ func _window_row(text: String, selected: bool) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(0, 19)
 	b.add_theme_font_size_override("font_size", 9)
-	b.add_theme_color_override("font_color", Color(0.93, 0.90, 0.83))
-	b.add_theme_color_override("font_hover_color", Color(1.0, 0.94, 0.80))
-	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.90, 0.62))
-	b.add_theme_color_override("font_disabled_color", Color(0.52, 0.48, 0.40))
+	b.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+	b.add_theme_color_override("font_hover_color", Color(0.93, 0.96, 1.0))
+	b.add_theme_color_override("font_pressed_color", Color(0.63, 0.93, 1.0))
+	b.add_theme_color_override("font_disabled_color", Color(0.52, 0.62, 0.76))
 	b.add_theme_stylebox_override("normal", _style(
-		Color(0.26, 0.20, 0.10, 1.0) if selected else Color(0.110, 0.098, 0.078, 1.0),
-		Color(1.0, 0.78, 0.28, 1.0) if selected else Color(0.24, 0.20, 0.13, 1.0),
+		Color(0.075, 0.2, 0.34, 1.0) if selected else Color(0.062, 0.078, 0.155, 1.0),
+		Color(0.63, 0.93, 1.0, 1.0) if selected else Color(0.255, 0.395, 0.545, 1.0),
 		4 if not selected else 5))
 	b.add_theme_stylebox_override("hover", _style(
-		Color(0.22, 0.17, 0.10, 1.0), Color(0.545, 0.416, 0.204, 1.0), 4))
+		Color(0.075, 0.2, 0.34, 1.0), Color(0.36, 0.93, 1.0, 1.0), 4))
 	return b
 
 
@@ -2515,7 +2532,7 @@ func _build_bridge_window() -> void:
 	bridge_window.position = Vector2(10, 52)
 	bridge_window.size = Vector2(196, 156)
 	bridge_window.add_theme_stylebox_override("panel", _style(
-		Color(0.086, 0.070, 0.055, 0.97), Color(0.44, 0.28, 0.18, 1.0), 8))
+		Color(0.048, 0.06, 0.125, 0.97), Color(0.255, 0.395, 0.545, 1.0), 8))
 	bridge_window.visible = false
 	add_child(bridge_window)
 	var margin := MarginContainer.new()
@@ -2530,7 +2547,7 @@ func _build_bridge_window() -> void:
 	bridge_title = Label.new()
 	bridge_title.text = "3.2 爆破判定"
 	bridge_title.add_theme_font_size_override("font_size", 10)
-	bridge_title.add_theme_color_override("font_color", Color(0.95, 0.84, 0.58))
+	bridge_title.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 	box.add_child(bridge_title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -2545,12 +2562,12 @@ func _build_bridge_window() -> void:
 	bridge_counter_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bridge_counter_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bridge_counter_label.add_theme_font_size_override("font_size", 8)
-	bridge_counter_label.add_theme_color_override("font_color", Color(0.88, 0.84, 0.74))
+	bridge_counter_label.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 	row.add_child(bridge_counter_label)
 	bridge_hint = Label.new()
 	bridge_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bridge_hint.add_theme_font_size_override("font_size", 8)
-	bridge_hint.add_theme_color_override("font_color", Color(0.70, 0.66, 0.58))
+	bridge_hint.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 	box.add_child(bridge_hint)
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 4)
@@ -2664,7 +2681,7 @@ func _build_reinf_window() -> void:
 	reinf_window.position = Vector2(10, 52)
 	reinf_window.size = Vector2(272, 240)
 	reinf_window.add_theme_stylebox_override("panel", _style(
-		Color(0.078, 0.076, 0.070, 0.97), Color(0.34, 0.33, 0.30, 1.0), 8))
+		Color(0.048, 0.06, 0.125, 0.97), Color(0.12, 0.145, 0.26, 1.0), 8))
 	reinf_window.visible = false
 	add_child(reinf_window)
 	var margin := MarginContainer.new()
@@ -2681,7 +2698,7 @@ func _build_reinf_window() -> void:
 	reinf_title = Label.new()
 	reinf_title.text = "增援入场"
 	reinf_title.add_theme_font_size_override("font_size", 10)
-	reinf_title.add_theme_color_override("font_color", Color(0.86, 0.88, 0.92))
+	reinf_title.add_theme_color_override("font_color", Color(0.8, 0.92, 1.0))
 	head.add_child(reinf_title)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2713,13 +2730,13 @@ func _build_reinf_window() -> void:
 	# 此时设长文案会被按逐字换行算出几百像素的最小高度，把增援窗撑大且不回落。
 	reinf_hint.custom_minimum_size = Vector2(280, 0)
 	reinf_hint.add_theme_font_size_override("font_size", 8)
-	reinf_hint.add_theme_color_override("font_color", Color(0.74, 0.70, 0.60))
+	reinf_hint.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 	box.add_child(reinf_hint)
 	# 底部一行：左「自动入场」作用于当前入场区整页；右「确认」收尾。
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 4)
 	box.add_child(foot)
-	reinf_auto_button = _reinf_button("自动入场", Color(0.20, 0.36, 0.21))
+	reinf_auto_button = _reinf_button("自动入场", Color(0.05, 0.26, 0.34))
 	reinf_auto_button.tooltip_text = "把当前入场区的待入场编制一次铺开"
 	reinf_auto_button.pressed.connect(_reinf_auto_enter)
 	foot.add_child(reinf_auto_button)
@@ -2728,11 +2745,11 @@ func _build_reinf_window() -> void:
 	confirm.focus_mode = Control.FOCUS_NONE
 	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm.add_theme_font_size_override("font_size", 9)
-	confirm.add_theme_color_override("font_color", Color(0.94, 0.92, 0.86))
+	confirm.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 	confirm.add_theme_stylebox_override("normal", _style(
-		Color(0.16, 0.30, 0.17, 1.0), Color(0.35, 0.60, 0.36, 1.0), 5))
+		Color(0.04, 0.2, 0.27, 1.0), Color(0.3, 0.8, 0.85, 1.0), 5))
 	confirm.add_theme_stylebox_override("hover", _style(
-		Color(0.20, 0.38, 0.21, 1.0), Color(0.45, 0.72, 0.45, 1.0), 5))
+		Color(0.06, 0.3, 0.4, 1.0), Color(0.5, 0.9, 0.93, 1.0), 5))
 	confirm.pressed.connect(_reinf_confirm)
 	foot.add_child(confirm)
 	# 收起后的增援入口与「可用空降」同位：左侧顶栏下方，点一下把原窗放回来。
@@ -2745,11 +2762,11 @@ func _build_reinf_window() -> void:
 	reinf_open_button.offset_bottom = 78
 	reinf_open_button.focus_mode = Control.FOCUS_NONE
 	reinf_open_button.add_theme_font_size_override("font_size", 9)
-	reinf_open_button.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82))
+	reinf_open_button.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 	reinf_open_button.add_theme_stylebox_override("normal", _style(
-		Color(0.141, 0.118, 0.090, 1.0), Color(0.267, 0.212, 0.133, 1.0), 7))
+		Color(0.062, 0.078, 0.155, 1.0), Color(0.255, 0.395, 0.545, 1.0), 7))
 	reinf_open_button.add_theme_stylebox_override("hover", _style(
-		Color(0.22, 0.17, 0.10, 1.0), Color(0.545, 0.416, 0.204, 1.0), 7))
+		Color(0.075, 0.2, 0.34, 1.0), Color(0.36, 0.93, 1.0, 1.0), 7))
 	reinf_open_button.visible = false
 	reinf_open_button.pressed.connect(func():
 		_reinf_open = true
@@ -2766,7 +2783,7 @@ func _build_repl_window() -> void:
 	repl_window.size = Vector2(268, 0)
 	repl_window.custom_minimum_size = Vector2(270, 0)
 	repl_window.add_theme_stylebox_override("panel", _style(
-		Color(0.070, 0.078, 0.086, 0.97), Color(0.30, 0.36, 0.42, 1.0), 8))
+		Color(0.048, 0.06, 0.125, 0.97), Color(0.44, 0.53, 0.65, 1.0), 8))
 	repl_window.visible = false
 	add_child(repl_window)
 	var margin := MarginContainer.new()
@@ -2780,7 +2797,7 @@ func _build_repl_window() -> void:
 	box.add_child(head)
 	repl_title = Label.new()
 	repl_title.add_theme_font_size_override("font_size", 10)
-	repl_title.add_theme_color_override("font_color", Color(0.84, 0.90, 0.96))
+	repl_title.add_theme_color_override("font_color", Color(0.8, 0.92, 1.0))
 	head.add_child(repl_title)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2794,7 +2811,7 @@ func _build_repl_window() -> void:
 	head.add_child(close)
 	repl_points = Label.new()
 	repl_points.add_theme_font_size_override("font_size", 10)
-	repl_points.add_theme_color_override("font_color", Color(0.96, 0.90, 0.72))
+	repl_points.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 	box.add_child(repl_points)
 	repl_scroll = ScrollContainer.new()
 	repl_scroll.custom_minimum_size = Vector2(252, 0)
@@ -2810,7 +2827,7 @@ func _build_repl_window() -> void:
 	repl_hint.custom_minimum_size = Vector2(252, 0)
 	repl_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	repl_hint.add_theme_font_size_override("font_size", 8)
-	repl_hint.add_theme_color_override("font_color", Color(0.72, 0.76, 0.80))
+	repl_hint.add_theme_color_override("font_color", Color(0.55, 0.68, 0.84))
 	box.add_child(repl_hint)
 
 
@@ -2874,8 +2891,8 @@ func _repl_counter_thumb(parent: Control, uid: String, selected: bool, clickable
 	var frame := PanelContainer.new()
 	frame.custom_minimum_size = Vector2(40, 40)
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var fs := _style(Color(0.070, 0.062, 0.055, 0.96),
-		Color(1.0, 0.78, 0.28, 1.0) if selected else Color(0.30, 0.25, 0.18, 1.0), 4)
+	var fs := _style(Color(0.035, 0.045, 0.1, 0.96),
+		Color(0.63, 0.93, 1.0, 1.0) if selected else Color(0.255, 0.395, 0.545, 1.0), 4)
 	fs.content_margin_left = 2
 	fs.content_margin_right = 2
 	fs.content_margin_top = 2
@@ -2889,7 +2906,7 @@ func _repl_counter_thumb(parent: Control, uid: String, selected: bool, clickable
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override("font_size", 8)
-		label.add_theme_color_override("font_color", Color(0.96, 0.90, 0.78))
+		label.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 		frame.add_child(label)
 	else:
 		if clickable:
@@ -2917,7 +2934,7 @@ func _repl_counter_row(title: String, recs: Array, clickable: bool) -> void:
 	var label := Label.new()
 	label.text = title
 	label.add_theme_font_size_override("font_size", 8)
-	label.add_theme_color_override("font_color", Color(0.72, 0.76, 0.80))
+	label.add_theme_color_override("font_color", Color(0.55, 0.68, 0.84))
 	repl_list.add_child(label)
 	var flow := HFlowContainer.new()
 	flow.add_theme_constant_override("h_separation", 2)
@@ -3213,7 +3230,7 @@ func _build_track_window() -> void:
 	track_window.size = Vector2(430, 168)
 	track_window.visible = false
 	track_window.add_theme_stylebox_override("panel", _style(
-		Color(0.085, 0.080, 0.066, 0.97), Color(0.52, 0.43, 0.24, 1.0), 6))
+		Color(0.048, 0.06, 0.125, 0.97), Color(0.32, 0.56, 0.74, 1.0), 6))
 	add_child(track_window)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -3227,7 +3244,7 @@ func _build_track_window() -> void:
 	box.add_child(head)
 	track_title = Label.new()
 	track_title.add_theme_font_size_override("font_size", 10)
-	track_title.add_theme_color_override("font_color", Color(0.90, 0.86, 0.72))
+	track_title.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
 	track_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(track_title)
 	var close := Button.new()
@@ -3235,11 +3252,11 @@ func _build_track_window() -> void:
 	close.focus_mode = Control.FOCUS_NONE
 	close.custom_minimum_size = Vector2(22, 20)
 	close.add_theme_font_size_override("font_size", 11)
-	close.add_theme_color_override("font_color", Color(0.85, 0.82, 0.74))
+	close.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 	close.add_theme_stylebox_override("normal", _style(
-		Color(0.16, 0.15, 0.12, 1.0), Color(0.38, 0.33, 0.22), 4))
+		Color(0.07, 0.088, 0.17, 1.0), Color(0.255, 0.395, 0.545), 4))
 	close.add_theme_stylebox_override("hover", _style(
-		Color(0.30, 0.24, 0.14, 1.0), Color(0.62, 0.50, 0.28), 4))
+		Color(0.085, 0.23, 0.37, 1.0), Color(0.42, 0.73, 0.9), 4))
 	close.pressed.connect(func(): track_window.visible = false)
 	head.add_child(close)
 	var scroll := ScrollContainer.new()
@@ -3290,7 +3307,7 @@ func _open_track_window(turn_no: int, data: Dictionary) -> void:
 func _track_counter(uid: String) -> Control:
 	var cell := _counter_cell(uid, 42.0)
 	cell.add_theme_stylebox_override("panel", _style(
-		Color(0.11, 0.10, 0.08, 1.0), Color(0.30, 0.25, 0.15, 1.0), 4))
+		Color(0.062, 0.078, 0.155, 1.0), Color(0.255, 0.395, 0.545, 1.0), 4))
 	return cell
 
 
@@ -3360,12 +3377,12 @@ func _refresh_reinf_window() -> void:
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var active := key == _reinf_tab
 		tb.add_theme_stylebox_override("normal", _style(
-			Color(0.22, 0.20, 0.14, 1.0) if active else Color(0.11, 0.10, 0.08, 1.0),
-			Color(0.85, 0.70, 0.34, 1.0) if active else Color(0.26, 0.23, 0.16, 1.0), 4))
+			Color(0.098, 0.118, 0.22, 1.0) if active else Color(0.062, 0.078, 0.155, 1.0),
+			Color(0.52, 0.86, 1.0, 1.0) if active else Color(0.098, 0.118, 0.22, 1.0), 4))
 		tb.add_theme_stylebox_override("hover", _style(
-			Color(0.26, 0.22, 0.13, 1.0), Color(0.65, 0.52, 0.26, 1.0), 4))
+			Color(0.255, 0.395, 0.545, 1.0), Color(0.42, 0.73, 0.9, 1.0), 4))
 		tb.add_theme_color_override("font_color",
-			Color(1.0, 0.90, 0.62) if active else Color(0.80, 0.77, 0.68))
+			Color(0.63, 0.93, 1.0) if active else Color(0.8, 0.87, 0.96))
 		tb.pressed.connect(func():
 			if _reinf_tab != key:
 				_reinf_sel.clear()
@@ -3414,10 +3431,10 @@ func _refresh_reinf_window() -> void:
 			if opt_side == "":
 				opt_side = state.active_side
 			var enter_optional := _reinf_button("入场 · %s +%d VP" % [
-				state.side_name(opt_side), int(c["vpCost"])], Color(0.20, 0.36, 0.21))
+				state.side_name(opt_side), int(c["vpCost"])], Color(0.05, 0.26, 0.34))
 			enter_optional.pressed.connect(func(): _reinf_decide(idx, "enter"))
 			optional_row.add_child(enter_optional)
-			var decline := _reinf_button("放弃", Color(0.22, 0.22, 0.26))
+			var decline := _reinf_button("放弃", Color(0.1, 0.12, 0.22))
 			decline.pressed.connect(func(): _reinf_decide(idx, "decline"))
 			optional_row.add_child(decline)
 		elif bool(c.get("shiftable", false)) and int(c.get("count", 0)) > 0:
@@ -3428,13 +3445,13 @@ func _refresh_reinf_window() -> void:
 			var cw: Array = c.get("cw", [])
 			var ccw: Array = c.get("ccw", [])
 			var b1 := _reinf_button("顺 %s" % "/".join(cw) if not cw.is_empty() else "顺 —",
-				Color(0.22, 0.22, 0.26))
+				Color(0.1, 0.12, 0.22))
 			b1.disabled = cw.is_empty()
 			if not cw.is_empty():
 				b1.pressed.connect(func(): _reinf_decide(idx, "cw"))
 			row.add_child(b1)
 			var b2 := _reinf_button("逆 %s" % "/".join(ccw) if not ccw.is_empty() else "逆 —",
-				Color(0.22, 0.22, 0.26))
+				Color(0.1, 0.12, 0.22))
 			b2.disabled = ccw.is_empty()
 			if not ccw.is_empty():
 				b2.pressed.connect(func(): _reinf_decide(idx, "ccw"))
@@ -3560,7 +3577,7 @@ func _counter_cell(uid: String, px: float, dim: bool = false) -> PanelContainer:
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if dim:
-			tr.modulate = Color(0.42, 0.42, 0.40, 0.55)
+			tr.modulate = Color(0.344, 0.399, 0.483, 0.55)
 		cell.add_child(tr)
 	else:
 		var l := Label.new()
@@ -3577,10 +3594,10 @@ func _reinf_counter(uid: String, index: int, selected: bool, spent: bool = false
 	var cell := _counter_cell(uid, 42.0, spent)
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP
 	var sb := _style(
-		Color(0.06, 0.06, 0.05, 1.0) if spent else (
-			Color(0.26, 0.20, 0.10, 1.0) if selected else Color(0.11, 0.10, 0.08, 1.0)),
-		Color(0.20, 0.19, 0.16, 1.0) if spent else (
-			Color(1.0, 0.78, 0.28, 1.0) if selected else Color(0.30, 0.25, 0.15, 1.0)), 4)
+		Color(0.035, 0.045, 0.1, 1.0) if spent else (
+			Color(0.075, 0.2, 0.34, 1.0) if selected else Color(0.062, 0.078, 0.155, 1.0)),
+		Color(0.098, 0.118, 0.22, 1.0) if spent else (
+			Color(0.63, 0.93, 1.0, 1.0) if selected else Color(0.255, 0.395, 0.545, 1.0)), 4)
 	if selected:
 		for side in ["left", "right", "top", "bottom"]:
 			sb.set("border_width_" + side, 3)
@@ -3595,7 +3612,7 @@ func _reinf_counter(uid: String, index: int, selected: bool, spent: bool = false
 		tick.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		tick.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 		tick.add_theme_font_size_override("font_size", 9)
-		tick.add_theme_color_override("font_color", Color(1.0, 0.84, 0.35))
+		tick.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(tick)
 	cell.gui_input.connect(func(ev: InputEvent):
@@ -3712,10 +3729,10 @@ func _reinf_button(text: String, bg: Color) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 8)
-	b.add_theme_color_override("font_color", Color(0.94, 0.92, 0.86))
-	b.add_theme_color_override("font_disabled_color", Color(0.48, 0.47, 0.44))
-	b.add_theme_stylebox_override("normal", _style(bg, Color(0.42, 0.42, 0.38), 5))
-	b.add_theme_stylebox_override("hover", _style(bg.lightened(0.12), Color(0.62, 0.60, 0.50), 5))
+	b.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
+	b.add_theme_color_override("font_disabled_color", Color(0.52, 0.62, 0.76))
+	b.add_theme_stylebox_override("normal", _style(bg, Color(0.12, 0.145, 0.26), 5))
+	b.add_theme_stylebox_override("hover", _style(bg.lightened(0.12), Color(0.66, 0.75, 0.87), 5))
 	return b
 
 
@@ -3757,12 +3774,12 @@ func _build_mode_banner() -> void:
 	mode_banner.position = Vector2(10, 300)
 	mode_banner.size = Vector2(300, 26)
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.141, 0.106, 0.180, 1.0)
+	s.bg_color = Color(0.2, 0.08, 0.24, 1.0)
 	s.border_width_left = 1
 	s.border_width_right = 1
 	s.border_width_top = 1
 	s.border_width_bottom = 1
-	s.border_color = Color(0.478, 0.353, 0.659, 1.0)
+	s.border_color = Color(0.8, 0.45, 0.92, 1.0)
 	s.corner_radius_top_left = 6
 	s.corner_radius_top_right = 6
 	s.corner_radius_bottom_left = 6
@@ -3771,6 +3788,7 @@ func _build_mode_banner() -> void:
 	s.content_margin_right = 4
 	s.content_margin_top = 2
 	s.content_margin_bottom = 2
+	_neon_glow(s, 4)
 	mode_banner.add_theme_stylebox_override("panel", s)
 	mode_banner.visible = false
 	mode_banner.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -3785,7 +3803,7 @@ func _build_mode_banner() -> void:
 	mode_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	mode_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(mode_icon)
-	mode_banner_label = _label("空袭 · 点击紫色目标", 9, Color(0.93, 0.89, 0.96))
+	mode_banner_label = _label("空袭 · 点击紫色目标", 9, Color(0.95, 0.8, 0.98))
 	mode_banner_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(mode_banner_label)
 	var close := Button.new()
@@ -3795,7 +3813,7 @@ func _build_mode_banner() -> void:
 	close.flat = true
 	close.custom_minimum_size = Vector2(18, 18)
 	close.add_theme_font_size_override("font_size", 12)
-	close.add_theme_color_override("font_color", Color(0.72, 0.65, 0.82))
+	close.add_theme_color_override("font_color", Color(0.8, 0.45, 0.92))
 	close.pressed.connect(_exit_air_mode)
 	h.add_child(close)
 
@@ -3806,12 +3824,12 @@ func _build_phase_banner() -> void:
 	phase_banner.visible = false
 	phase_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.060, 0.052, 0.043, 0.96)
+	s.bg_color = Color(0.035, 0.045, 0.1, 0.96)
 	s.border_width_left = 1
 	s.border_width_right = 1
 	s.border_width_top = 1
 	s.border_width_bottom = 1
-	s.border_color = Color(0.58, 0.48, 0.28, 0.90)
+	s.border_color = Color(0.32, 0.56, 0.74, 0.9)
 	s.corner_radius_top_left = 6
 	s.corner_radius_top_right = 6
 	s.corner_radius_bottom_left = 6
@@ -3820,9 +3838,10 @@ func _build_phase_banner() -> void:
 	s.content_margin_right = 10
 	s.content_margin_top = 3
 	s.content_margin_bottom = 3
+	_neon_glow(s, 5)
 	phase_banner.add_theme_stylebox_override("panel", s)
 	add_child(phase_banner)
-	phase_banner_label = _label("", 10, Color(0.96, 0.88, 0.66))
+	phase_banner_label = _label("", 10, Color(0.63, 0.93, 1.0))
 	phase_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	phase_banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	phase_banner.add_child(phase_banner_label)
@@ -3880,7 +3899,7 @@ func _build_weather() -> void:
 	odds_pill.offset_top = -38
 	odds_pill.offset_right = 470
 	odds_pill.offset_bottom = -16
-	var ops := _style(Color(0.063, 0.102, 0.141, 1.0), Color(0.28, 0.37, 0.46, 1.0), 5)
+	var ops := _style(Color(0.062, 0.078, 0.155, 1.0), Color(0.255, 0.395, 0.545, 1.0), 5)
 	ops.content_margin_left = 6
 	ops.content_margin_right = 6
 	ops.content_margin_top = 1
@@ -3888,19 +3907,19 @@ func _build_weather() -> void:
 	odds_pill.add_theme_stylebox_override("panel", ops)
 	odds_pill.visible = false
 	add_child(odds_pill)
-	odds_label = _label("", 8, Color(0.95, 0.78, 0.36))
+	odds_label = _label("", 8, Color(0.63, 0.93, 1.0))
 	odds_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	odds_pill.add_child(odds_label)
 
 
 func _weather_style() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.063, 0.102, 0.141, 0.97)
+	s.bg_color = Color(0.062, 0.078, 0.155, 0.97)
 	s.border_width_left = 1
 	s.border_width_right = 1
 	s.border_width_top = 1
 	s.border_width_bottom = 1
-	s.border_color = Color(0.28, 0.37, 0.46, 1.0)
+	s.border_color = Color(0.255, 0.395, 0.545, 1.0)
 	s.corner_radius_top_left = 8
 	s.corner_radius_top_right = 8
 	s.corner_radius_bottom_left = 8
@@ -3909,6 +3928,7 @@ func _weather_style() -> StyleBoxFlat:
 	s.content_margin_right = 8
 	s.content_margin_top = 5
 	s.content_margin_bottom = 6
+	_neon_glow(s, 4)
 	return s
 
 
@@ -3975,12 +3995,12 @@ func _fill_weather() -> void:
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		head.add_child(icon)
 	var title := _label("第 %d 回合 · %s" % [state.turn, _time_label()], 9,
-		Color(0.85, 0.64, 0.29))
+		Color(0.52, 0.86, 1.0))
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(title)
 	weather_body.add_child(head)
 	for line in _time_lines():
-		var l := _label(line, 8, Color(0.73, 0.68, 0.60))
+		var l := _label(line, 8, Color(0.8, 0.87, 0.96))
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		weather_body.add_child(l)
@@ -4042,12 +4062,12 @@ func _weather_icon() -> String:
 
 func _tool_style() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color(0.090, 0.075, 0.059, 1.0)
+	s.bg_color = Color(0.048, 0.06, 0.125, 1.0)
 	s.border_width_left = 1
 	s.border_width_right = 1
 	s.border_width_top = 1
 	s.border_width_bottom = 1
-	s.border_color = Color(0.267, 0.212, 0.133, 1.0)
+	s.border_color = Color(0.255, 0.395, 0.545, 1.0)
 	s.corner_radius_top_left = 7
 	s.corner_radius_top_right = 7
 	s.corner_radius_bottom_left = 7
@@ -4056,6 +4076,7 @@ func _tool_style() -> StyleBoxFlat:
 	s.content_margin_right = 6
 	s.content_margin_top = 4
 	s.content_margin_bottom = 4
+	_neon_glow(s, 3, 0.42)
 	return s
 
 
@@ -4100,8 +4121,8 @@ func _build_tools() -> void:
 	undo_button.offset_bottom = 34
 	undo_button.add_theme_stylebox_override("normal", _tool_toggle_style(false))
 	undo_button.add_theme_stylebox_override("disabled", _style(
-		Color(0.055, 0.047, 0.035, 1.0), Color(0.157, 0.129, 0.098, 1.0), 5))
-	undo_button.add_theme_color_override("font_disabled_color", Color(0.33, 0.30, 0.25))
+		Color(0.035, 0.045, 0.1, 1.0), Color(0.07, 0.088, 0.17, 1.0), 5))
+	undo_button.add_theme_color_override("font_disabled_color", Color(0.12, 0.145, 0.26))
 	undo_button.pressed.connect(_undo)
 	add_child(undo_button)
 
@@ -4111,15 +4132,15 @@ func _build_tools() -> void:
 	end_button.custom_minimum_size = Vector2(96, 24)
 	end_button.add_theme_font_size_override("font_size", 9)
 	end_button.add_theme_stylebox_override("normal", _style(
-		Color(0.18, 0.42, 0.24), Color(0.275, 0.573, 0.353), 5))
+		Color(0.05, 0.26, 0.34), Color(0.3, 0.9, 0.95), 5))
 	end_button.add_theme_stylebox_override("hover", _style(
-		Color(0.22, 0.52, 0.29), Color(0.32, 0.64, 0.40), 5))
+		Color(0.07, 0.36, 0.46), Color(0.42, 0.95, 1.0), 5))
 	end_button.add_theme_stylebox_override("pressed", _style(
-		Color(0.14, 0.34, 0.19), Color(0.275, 0.573, 0.353), 5))
+		Color(0.04, 0.2, 0.27), Color(0.3, 0.9, 0.95), 5))
 	end_button.add_theme_stylebox_override("disabled", _style(
-		Color(0.055, 0.047, 0.035, 1.0), Color(0.157, 0.129, 0.098, 1.0), 5))
-	end_button.add_theme_color_override("font_color", Color(0.92, 0.95, 0.89))
-	end_button.add_theme_color_override("font_disabled_color", Color(0.33, 0.30, 0.25))
+		Color(0.035, 0.045, 0.1, 1.0), Color(0.07, 0.088, 0.17, 1.0), 5))
+	end_button.add_theme_color_override("font_color", Color(0.82, 0.96, 0.95))
+	end_button.add_theme_color_override("font_disabled_color", Color(0.12, 0.145, 0.26))
 	end_button.pressed.connect(func(): _on_action("end"))
 	h.add_child(end_button)
 	_refresh_toggles()
@@ -4131,14 +4152,14 @@ func _build_toast() -> void:
 	toast = PanelContainer.new()
 	toast.visible = false
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var s := _style(Color(0.063, 0.102, 0.141, 0.97), Color(0.28, 0.37, 0.46, 1.0), 6)
+	var s := _style(Color(0.062, 0.078, 0.155, 0.97), Color(0.255, 0.395, 0.545, 1.0), 6)
 	s.content_margin_left = 10
 	s.content_margin_right = 10
 	s.content_margin_top = 4
 	s.content_margin_bottom = 4
 	toast.add_theme_stylebox_override("panel", s)
 	add_child(toast)
-	toast_label = _label("", 9, Color(0.93, 0.89, 0.82))
+	toast_label = _label("", 9, Color(0.93, 0.96, 1.0))
 	toast.add_child(toast_label)
 	toast_timer = Timer.new()
 	toast_timer.one_shot = true
@@ -4223,14 +4244,14 @@ func _tool_button(text_value: String, width: float) -> Button:
 
 
 func _tool_toggle_style(on: bool) -> StyleBoxFlat:
-	return _style(Color(0.098, 0.082, 0.063, 1.0) if on else Color(0.070, 0.059, 0.043, 1.0),
-		Color(0.545, 0.416, 0.204, 1.0) if on else Color(0.231, 0.180, 0.133, 1.0), 5)
+	return _style(Color(0.075, 0.19, 0.32, 1.0) if on else Color(0.045, 0.055, 0.135, 1.0),
+		Color(0.36, 0.93, 1.0, 1.0) if on else Color(0.255, 0.395, 0.545, 1.0), 5)
 
 
 func _paint_toggle(b: Button, on: bool) -> void:
 	b.add_theme_stylebox_override("normal", _tool_toggle_style(on))
 	b.add_theme_color_override("font_color",
-		Color(0.85, 0.64, 0.29) if on else Color(0.60, 0.55, 0.46))
+		Color(0.52, 0.86, 1.0) if on else Color(0.66, 0.75, 0.87))
 
 
 func _refresh_toggles() -> void:
@@ -4263,7 +4284,7 @@ func _build_dialog() -> void:
 	dialog.offset_top = -132
 	dialog.offset_bottom = 132
 	dialog.visible = false
-	var ds := _style(Color(0.063, 0.102, 0.141, 0.99), Color(0.28, 0.37, 0.46, 1.0), 8)
+	var ds := _style(Color(0.062, 0.078, 0.155, 0.99), Color(0.255, 0.395, 0.545, 1.0), 8)
 	ds.content_margin_left = 12
 	ds.content_margin_right = 12
 	ds.content_margin_top = 8
@@ -4274,7 +4295,7 @@ func _build_dialog() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	dialog.add_child(v)
-	dialog_title = _label("", 12, Color(0.95, 0.95, 0.90))
+	dialog_title = _label("", 12, Color(0.93, 0.96, 1.0))
 	v.add_child(dialog_title)
 	dialog_body = RichTextLabel.new()
 	dialog_body.add_theme_font_size_override("normal_font_size", 10)
@@ -4302,10 +4323,10 @@ func _build_dialog() -> void:
 	ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ok.add_theme_font_size_override("font_size", 10)
 	ok.add_theme_stylebox_override("normal", _style(
-		Color(0.09, 0.12, 0.16, 1.0), Color(0.95, 0.72, 0.36, 1.0), 5))
+		Color(0.07, 0.088, 0.17, 1.0), Color(0.63, 0.93, 1.0, 1.0), 5))
 	ok.add_theme_stylebox_override("hover", _style(
-		Color(0.13, 0.17, 0.22, 1.0), Color(0.95, 0.78, 0.42, 1.0), 5))
-	ok.add_theme_color_override("font_color", Color(0.95, 0.78, 0.42))
+		Color(0.16, 0.24, 0.38, 1.0), Color(0.63, 0.93, 1.0, 1.0), 5))
+	ok.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 	ok.pressed.connect(func():
 		dialog.visible = false
 		dialog_restore.visible = false
@@ -4395,13 +4416,13 @@ func _make_combat_card(width: float, with_dice: bool, click_hide: bool) -> Dicti
 	card.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	card.visible = false
 	card.mouse_filter = Control.MOUSE_FILTER_STOP if click_hide else Control.MOUSE_FILTER_IGNORE
-	var st := _style(Color(0.098, 0.086, 0.075, 0.98), Color(0.60, 0.46, 0.24, 1.0), 8)
+	var st := _style(Color(0.048, 0.06, 0.125, 0.98), Color(0.42, 0.73, 0.9, 1.0), 8)
 	st.content_margin_left = 6
 	st.content_margin_right = 6
 	st.content_margin_top = 3
 	st.content_margin_bottom = 3
-	st.shadow_color = Color(0, 0, 0, 0.45)
-	st.shadow_size = 12
+	st.shadow_color = Color(0.42, 0.73, 0.9, 0.45)
+	st.shadow_size = 10
 	card.add_theme_stylebox_override("panel", st)
 
 	var v := VBoxContainer.new()
@@ -4414,7 +4435,7 @@ func _make_combat_card(width: float, with_dice: bool, click_hide: bool) -> Dicti
 	head.add_theme_constant_override("separation", 4)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(head)
-	var star := _label("★", 10, Color(0.95, 0.72, 0.36))
+	var star := _label("★", 10, Color(0.63, 0.93, 1.0))
 	star.custom_minimum_size = Vector2(13, 0)
 	head.add_child(star)
 	var titles := VBoxContainer.new()
@@ -4422,16 +4443,16 @@ func _make_combat_card(width: float, with_dice: bool, click_hide: bool) -> Dicti
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(titles)
-	var title := _label("", 12, Color(0.96, 0.94, 0.89))
+	var title := _label("", 12, Color(0.93, 0.96, 1.0))
 	titles.add_child(title)
-	var sub := _label("", 6, Color(0.60, 0.56, 0.50))
+	var sub := _label("", 6, Color(0.66, 0.75, 0.87))
 	titles.add_child(sub)
 	var dice := HBoxContainer.new()
 	dice.add_theme_constant_override("separation", 3)
 	dice.alignment = BoxContainer.ALIGNMENT_END
 	dice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(dice)
-	var close_mark := _label("×", 8, Color(0.55, 0.52, 0.48))
+	var close_mark := _label("×", 8, Color(0.66, 0.75, 0.87))
 	close_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(close_mark)
 
@@ -4445,9 +4466,9 @@ func _make_combat_card(width: float, with_dice: bool, click_hide: bool) -> Dicti
 	stats.add_theme_constant_override("separation", 4)
 	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	combat.add_child(stats)
-	var atk_box := _stat_box(Color(0.93, 0.72, 0.36), false, 76.0)
-	var odds_box := _stat_box(Color(0.95, 0.92, 0.86), true, 84.0)
-	var def_box := _stat_box(Color(0.76, 0.82, 0.60), false, 76.0)
+	var atk_box := _stat_box(Color(0.52, 0.86, 1.0), false, 76.0)
+	var odds_box := _stat_box(Color(0.93, 0.96, 1.0), true, 84.0)
+	var def_box := _stat_box(Color(0.55, 0.88, 0.9), false, 76.0)
 	for b in [atk_box, odds_box, def_box]:
 		stats.add_child(b["node"])
 
@@ -4459,12 +4480,12 @@ func _make_combat_card(width: float, with_dice: bool, click_hide: bool) -> Dicti
 		combat_dice = HBoxContainer.new()
 		combat_dice.add_theme_constant_override("separation", 3)
 		combat_dice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dice_sum = _label("", 8, Color(0.90, 0.86, 0.78))
-		result = _label("", 12, Color(0.95, 0.72, 0.36))
-		result_hint = _label("", 6, Color(0.60, 0.56, 0.50))
+		dice_sum = _label("", 8, Color(0.93, 0.96, 1.0))
+		result = _label("", 12, Color(0.63, 0.93, 1.0))
+		result_hint = _label("", 6, Color(0.66, 0.75, 0.87))
 		var strip := PanelContainer.new()
 		strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ss := _style(Color(0.125, 0.114, 0.102, 1.0), Color(0.216, 0.192, 0.157, 1.0), 5)
+		var ss := _style(Color(0.062, 0.078, 0.155, 1.0), Color(0.098, 0.118, 0.22, 1.0), 5)
 		ss.content_margin_left = 5
 		ss.content_margin_right = 5
 		ss.content_margin_top = 2
@@ -4484,7 +4505,7 @@ func _make_combat_card(width: float, with_dice: bool, click_hide: bool) -> Dicti
 		dice_row.add_theme_constant_override("separation", 3)
 		dice_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mid.add_child(dice_row)
-		dice_row.add_child(_label("2d6", 7, Color(0.60, 0.56, 0.50)))
+		dice_row.add_child(_label("2d6", 7, Color(0.66, 0.75, 0.87)))
 		dice_row.add_child(combat_dice)
 		dice_row.add_child(dice_sum)
 		var right := HBoxContainer.new()
@@ -4493,11 +4514,11 @@ func _make_combat_card(width: float, with_dice: bool, click_hide: bool) -> Dicti
 		right.add_theme_constant_override("separation", 3)
 		right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		layer.add_child(right)
-		right.add_child(_label("结果", 7, Color(0.60, 0.56, 0.50)))
+		right.add_child(_label("结果", 7, Color(0.66, 0.75, 0.87)))
 		right.add_child(result)
 		right.add_child(result_hint)
 
-	var crt_head := _label("", 6, Color(0.58, 0.54, 0.48))
+	var crt_head := _label("", 6, Color(0.66, 0.75, 0.87))
 	combat.add_child(crt_head)
 	var crt_grid := GridContainer.new()
 	crt_grid.columns = 1
@@ -4505,7 +4526,7 @@ func _make_combat_card(width: float, with_dice: bool, click_hide: bool) -> Dicti
 	crt_grid.add_theme_constant_override("v_separation", 1)
 	crt_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	combat.add_child(crt_grid)
-	var crt_note := _label("", 6, Color(0.50, 0.47, 0.42))
+	var crt_note := _label("", 6, Color(0.52, 0.62, 0.76))
 	crt_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	crt_note.custom_minimum_size = Vector2(width - 12.0, 0)
 	combat.add_child(crt_note)
@@ -4516,7 +4537,7 @@ func _make_combat_card(width: float, with_dice: bool, click_hide: bool) -> Dicti
 	body.scroll_active = false
 	body.custom_minimum_size = Vector2(width - 12.0, 0)
 	body.add_theme_font_size_override("normal_font_size", 9)
-	body.add_theme_color_override("default_color", Color(0.90, 0.86, 0.78))
+	body.add_theme_color_override("default_color", Color(0.93, 0.96, 1.0))
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(body)
 
@@ -4537,7 +4558,7 @@ func _stat_box(value_color: Color, centered: bool, min_w: float) -> Dictionary:
 	p.custom_minimum_size = Vector2(min_w, 0)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var s := _style(Color(0.153, 0.137, 0.122, 1.0), Color(0.235, 0.204, 0.165, 1.0), 5)
+	var s := _style(Color(0.07, 0.088, 0.17, 1.0), Color(0.098, 0.118, 0.22, 1.0), 5)
 	s.content_margin_left = 4
 	s.content_margin_right = 4
 	s.content_margin_top = 1
@@ -4548,7 +4569,7 @@ func _stat_box(value_color: Color, centered: bool, min_w: float) -> Dictionary:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER if centered else BoxContainer.ALIGNMENT_BEGIN
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(row)
-	var cap := _label("", 6, Color(0.62, 0.58, 0.52))
+	var cap := _label("", 6, Color(0.66, 0.75, 0.87))
 	var value := _label("", 11, value_color)
 	row.add_child(cap)
 	row.add_child(value)
@@ -4583,16 +4604,16 @@ func _fill_crt(grid: GridContainer, spans: Array, roll: int) -> void:
 		var to_roll := int(span["to"])
 		var hot := roll > 0 and roll >= from_roll and roll <= to_roll
 		var text := ("%d" % from_roll) if from_roll == to_roll else ("%d-%d" % [from_roll, to_roll])
-		_set_crt_cell(grid.get_child(i) as PanelContainer, text, Color(0.66, 0.62, 0.56), hot, 7)
+		_set_crt_cell(grid.get_child(i) as PanelContainer, text, Color(0.66, 0.75, 0.87), hot, 7)
 	for i in n:
 		var span: Dictionary = spans[i]
 		var from_roll := int(span["from"])
 		var to_roll := int(span["to"])
 		var hot := roll > 0 and roll >= from_roll and roll <= to_roll
 		var res := str(span["result"])
-		var color := Color(0.95, 0.72, 0.36) if hot else Color(0.88, 0.84, 0.76)
+		var color := Color(0.63, 0.93, 1.0) if hot else Color(0.93, 0.96, 1.0)
 		if res == "-":
-			color = Color(0.70, 0.66, 0.60)
+			color = Color(0.8, 0.87, 0.96)
 		_set_crt_cell(grid.get_child(n + i) as PanelContainer, res, color, hot, res_size)
 
 
@@ -4603,7 +4624,7 @@ func _crt_cell(text_value: String, size: int, height: float) -> PanelContainer:
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.set_meta("hot", false)
 	p.add_theme_stylebox_override("panel", _crt_style(false))
-	var l := _label(text_value, size, Color(0.88, 0.84, 0.76))
+	var l := _label(text_value, size, Color(0.93, 0.96, 1.0))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	return p
@@ -4626,8 +4647,8 @@ func _set_crt_cell(cell: PanelContainer, text_value: String, color: Color, hot: 
 
 
 func _crt_style(hot: bool) -> StyleBoxFlat:
-	var bg := Color(0.230, 0.184, 0.114, 1.0) if hot else Color(0.192, 0.173, 0.153, 1.0)
-	var border := Color(0.85, 0.64, 0.29, 1.0) if hot else Color(0.255, 0.227, 0.192, 1.0)
+	var bg := Color(0.1, 0.28, 0.42, 1.0) if hot else Color(0.07, 0.088, 0.17, 1.0)
+	var border := Color(0.52, 0.86, 1.0, 1.0) if hot else Color(0.098, 0.118, 0.22, 1.0)
 	var s := _style(bg, border, 4)
 	s.content_margin_left = 2
 	s.content_margin_right = 2
@@ -4766,7 +4787,7 @@ func _show_combat_card(title: String, d: Dictionary) -> void:
 	result_sub.remove_theme_color_override("font_color")
 	if bool(d.get("alternate", false)):
 		result_sub.text = "城市替代结果：守方只吃 d#，D# / r# 作废（攻方照常）"
-		result_sub.add_theme_color_override("font_color", Color(0.93, 0.74, 0.42))
+		result_sub.add_theme_color_override("font_color", Color(0.52, 0.86, 1.0))
 	result_atk_cap.text = "攻 %s" % state.side_name(atk_side)
 	result_atk.text = "%.1f" % atk
 	result_odds_cap.text = "战力比" + _shift_text(shift)
@@ -5160,11 +5181,11 @@ func _refresh_ammo_chip() -> void:
 	if entries.is_empty() and state.has_method("ammo_text"):
 		var fallback := state.ammo_text(viewer)
 		if fallback != "":
-			entries = [{"text": fallback, "color": Color(0.78, 0.70, 0.52)}]
+			entries = [{"text": fallback, "color": Color(0.42, 0.73, 0.9)}]
 	if entries.is_empty():
 		ammo_chip.visible = false
 		return
-	var title_label := _label(title, 9, Color(0.78, 0.70, 0.52))
+	var title_label := _label(title, 9, Color(0.42, 0.73, 0.9))
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ammo_chip_row.add_child(title_label)
 	for raw in entries:
@@ -5172,8 +5193,8 @@ func _refresh_ammo_chip() -> void:
 		var text := str(entry.get("text", ""))
 		if text == "":
 			continue
-		var color: Variant = entry.get("color", Color(0.78, 0.70, 0.52))
-		var value_label := _label(text, 9, color if color is Color else Color(0.78, 0.70, 0.52))
+		var color: Variant = entry.get("color", Color(0.42, 0.73, 0.9))
+		var value_label := _label(text, 9, color if color is Color else Color(0.42, 0.73, 0.9))
 		value_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		ammo_chip_row.add_child(value_label)
 	if ammo_chip_row.get_child_count() <= 1:
@@ -5892,7 +5913,7 @@ func _refresh_air_marks(count: int, side := "") -> void:
 			var m := Label.new()
 			m.text = "机"
 			m.add_theme_font_size_override("font_size", 10)
-			m.add_theme_color_override("font_color", Color(0.82, 0.76, 0.62))
+			m.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 			m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			air_marks.add_child(m)
 	if air_chip != null:
@@ -6349,7 +6370,7 @@ func _select_hex(hx: String, expand: bool, only_ids: Array = []) -> void:
 	board.selected_units = selected_units.duplicate()
 	board.selected_unit = selected_unit
 	board.selection_color = Color(0.72, 0.40, 0.26) if shown.is_empty() and not ids.is_empty() \
-		else Color(1.0, 0.82, 0.25)
+		else Color(0.63, 0.93, 1.0)
 	board.target_hex = ""
 	board.clear_selection_highlights()
 	board.queue_redraw()
@@ -7715,7 +7736,7 @@ func _refresh_assign() -> void:
 
 func _assign_group_row(letter: String, uids: Array) -> void:
 	var row_box := PanelContainer.new()
-	var rs := _style(Color(0.09, 0.11, 0.14, 0.95), Color(0.20, 0.26, 0.33, 1.0), 4)
+	var rs := _style(Color(0.062, 0.078, 0.155, 0.95), Color(0.16, 0.24, 0.38, 1.0), 4)
 	rs.content_margin_left = 3
 	rs.content_margin_right = 3
 	rs.content_margin_top = 1
@@ -7726,7 +7747,7 @@ func _assign_group_row(letter: String, uids: Array) -> void:
 	row.add_theme_constant_override("separation", 3)
 	row_box.add_child(row)
 	var bar := ColorRect.new()
-	bar.color = Color(0.878, 0.698, 0.353)
+	bar.color = Color(0.52, 0.86, 1.0)
 	bar.custom_minimum_size = Vector2(2, 0)
 	row.add_child(bar)
 	var picked := 0
@@ -7736,8 +7757,8 @@ func _assign_group_row(letter: String, uids: Array) -> void:
 	# 组标可点：整堆一起加入/移出进攻；单个算子仍由右侧算子格切换。
 	var tag := PanelContainer.new()
 	tag.custom_minimum_size = Vector2(22, 0)
-	var ts := _style(Color(0.10, 0.12, 0.16, 0.95),
-		Color(0.95, 0.72, 0.36) if picked > 0 else Color(0.20, 0.26, 0.33), 3)
+	var ts := _style(Color(0.07, 0.088, 0.17, 0.95),
+		Color(0.63, 0.93, 1.0) if picked > 0 else Color(0.16, 0.24, 0.38), 3)
 	ts.content_margin_left = 1
 	ts.content_margin_right = 1
 	ts.content_margin_top = 1
@@ -7757,11 +7778,11 @@ func _assign_group_row(letter: String, uids: Array) -> void:
 	tag_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	tag_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.add_child(tag_col)
-	var letter_label := _label(letter, 9, Color(0.62, 0.66, 0.72))
+	var letter_label := _label(letter, 9, Color(0.55, 0.68, 0.84))
 	letter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	letter_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag_col.add_child(letter_label)
-	var count_label := _label("%d/%d" % [picked, uids.size()], 8, Color(0.95, 0.78, 0.40))
+	var count_label := _label("%d/%d" % [picked, uids.size()], 8, Color(0.63, 0.93, 1.0))
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag_col.add_child(count_label)
@@ -7779,8 +7800,8 @@ func _assign_cell(uid: String) -> Control:
 	var interactive := _cstage == "assign"
 	var b := PanelContainer.new()
 	b.custom_minimum_size = CHOICE_CELL
-	var bs := _style(Color(0.04, 0.06, 0.08, 0.98),
-		Color(0.95, 0.72, 0.36) if on else Color(0.145, 0.20, 0.26), 3)
+	var bs := _style(Color(0.048, 0.06, 0.125, 0.98),
+		Color(0.63, 0.93, 1.0) if on else Color(0.16, 0.24, 0.38), 3)
 	bs.content_margin_left = 1
 	bs.content_margin_right = 1
 	bs.content_margin_top = 1
@@ -7793,7 +7814,7 @@ func _assign_cell(uid: String) -> Control:
 		b.gui_input.connect(func(e):
 			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 				_assign_toggle(uid))
-	b.modulate = Color(1, 1, 1, 1) if on else Color(0.56, 0.58, 0.63, 0.9)
+	b.modulate = Color(1.0, 1.0, 1.0, 1.0) if on else Color(0.55, 0.68, 0.84, 0.9)
 	var tex: Texture2D = panel._counter_texture(uid) if panel != null else null
 	if tex != null:
 		var pic := TextureRect.new()
@@ -8182,8 +8203,8 @@ func _orp_cell(uid: String) -> VBoxContainer:
 	var on := _orp_pick == uid
 	var b := PanelContainer.new()
 	b.custom_minimum_size = CHOICE_CELL
-	var bs := _style(Color(0.04, 0.06, 0.08, 0.98),
-		Color(0.95, 0.72, 0.36) if on else Color(0.145, 0.20, 0.26), 3)
+	var bs := _style(Color(0.048, 0.06, 0.125, 0.98),
+		Color(0.63, 0.93, 1.0) if on else Color(0.16, 0.24, 0.38), 3)
 	bs.content_margin_left = 1
 	bs.content_margin_right = 1
 	bs.content_margin_top = 1
@@ -8210,7 +8231,7 @@ func _orp_cell(uid: String) -> VBoxContainer:
 	name_lbl.text = state.unit_name(uid)
 	name_lbl.add_theme_font_size_override("font_size", 7)
 	name_lbl.add_theme_color_override("font_color",
-		Color(0.95, 0.82, 0.58) if on else Color(0.66, 0.70, 0.76))
+		Color(0.63, 0.93, 1.0) if on else Color(0.55, 0.68, 0.84))
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(name_lbl)
@@ -8527,6 +8548,7 @@ func _chip_style(bg: Color, border: Color) -> StyleBoxFlat:
 	s.corner_radius_top_right = 6
 	s.corner_radius_bottom_left = 6
 	s.corner_radius_bottom_right = 6
+	_neon_glow(s, 4)
 	return s
 
 
@@ -8730,10 +8752,10 @@ func _refresh() -> void:
 		var split_open := split_side != "" and air_pick_window != null \
 			and air_pick_window.visible and _air_pick_hex == ""
 		air_chip.add_theme_stylebox_override("panel", _chip_style(
-			Color(0.141, 0.106, 0.180, 1.0) if _air_mode or split_open \
-				else Color(0.141, 0.118, 0.090, 1.0),
-			Color(0.478, 0.353, 0.659, 1.0) if _air_mode or split_open \
-				else Color(0.267, 0.212, 0.133, 1.0)))
+			Color(0.2, 0.08, 0.24, 1.0) if _air_mode or split_open \
+				else Color(0.062, 0.078, 0.155, 1.0),
+			Color(0.8, 0.45, 0.92, 1.0) if _air_mode or split_open \
+				else Color(0.255, 0.395, 0.545, 1.0)))
 		air_chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND \
 			if _air_mode or air_clickable else Control.CURSOR_ARROW
 		if split_side != "":
@@ -8993,7 +9015,7 @@ func _setup_candidate_overlay() -> Dictionary:
 	if ids.is_empty():
 		return out
 	for hx in state.setup_selected_candidates():
-		out[str(hx)] = Color(0.58, 0.90, 0.32, 0.20)
+		out[str(hx)] = Color(0.82, 0.96, 0.95, 0.2)
 	return out
 
 
@@ -9027,7 +9049,7 @@ func _side_order() -> Array:
 
 ## ZOC 叠层用作品侧别色提亮一档再压到低透明度：既区分两侧，又不盖住地形。
 func _zoc_color(side: String) -> Color:
-	var c := Color(0.55, 0.55, 0.55)
+	var c := Color(0.6, 0.7, 0.83)
 	if state != null and state.profile != null:
 		c = state.profile.side_color(side)
 	c = c.lightened(0.28)
@@ -9042,10 +9064,10 @@ func _supply_overlay() -> Dictionary:
 		return out
 	var traced := state.supply_map(state.active_side)
 	for hx in traced:
-		out[str(hx)] = Color(0.30, 0.62, 0.34, 0.15)
+		out[str(hx)] = Color(0.3, 0.9, 0.95, 0.15)
 	for hx in state.supply_sources(state.active_side):
 		if state.hexes.has(str(hx)):
-			out[str(hx)] = Color(0.26, 0.70, 0.34, 0.42)
+			out[str(hx)] = Color(0.55, 0.88, 0.9, 0.42)
 	for uid in state.unit_state:
 		if state.unit_side(str(uid)) != state.active_side or not state.is_alive(str(uid)):
 			continue
@@ -9053,7 +9075,7 @@ func _supply_overlay() -> Dictionary:
 			continue
 		var hx2 := str(state.unit_state[uid].get("hex", ""))
 		if hx2 != "":
-			out[hx2] = Color(0.85, 0.58, 0.16, 0.32)
+			out[hx2] = Color(0.52, 0.86, 1.0, 0.32)
 	return out
 
 
@@ -9183,7 +9205,7 @@ func _show_game_over() -> void:
 func _build_choice_card() -> void:
 	choice_card = PanelContainer.new()
 	choice_card.custom_minimum_size = Vector2(COMBAT_CARD_W, 0)
-	var cs := _style(Color(0.07, 0.08, 0.10, 0.97), Color(1.0, 0.82, 0.25, 0.55), 10)
+	var cs := _style(Color(0.048, 0.06, 0.125, 0.97), Color(0.63, 0.93, 1.0, 0.55), 10)
 	cs.content_margin_left = 7
 	cs.content_margin_right = 7
 	cs.content_margin_top = 4
@@ -9198,23 +9220,23 @@ func _build_choice_card() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 5)
 	box.add_child(head)
-	head.add_child(_label("★", 11, Color(0.95, 0.72, 0.36)))
-	choice_title = _label("", 13, Color(0.98, 0.95, 0.88))
+	head.add_child(_label("★", 11, Color(0.63, 0.93, 1.0)))
+	choice_title = _label("", 13, Color(0.93, 0.96, 1.0))
 	head.add_child(choice_title)
 	var head_gap := Control.new()
 	head_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(head_gap)
-	choice_count = _label("", 10, Color(0.95, 0.78, 0.40))
+	choice_count = _label("", 10, Color(0.63, 0.93, 1.0))
 	choice_count.custom_minimum_size = Vector2(28, 0)
 	choice_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(choice_count)
-	choice_sub = _label("", 8, Color(0.70, 0.74, 0.80))
+	choice_sub = _label("", 8, Color(0.55, 0.68, 0.84))
 	box.add_child(choice_sub)
 	choice_list = VBoxContainer.new()
 	choice_list.add_theme_constant_override("separation", 1)
 	box.add_child(choice_list)
-	choice_note = _label("", 8, Color(0.74, 0.68, 0.52))
+	choice_note = _label("", 8, Color(0.42, 0.73, 0.9))
 	choice_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	choice_note.custom_minimum_size = Vector2(COMBAT_CARD_W - 20.0, 0)
 	box.add_child(choice_note)
@@ -9248,18 +9270,18 @@ func _build_choice_card() -> void:
 
 ## 战果窗的两个按钮：左侧次级描边、右侧主确认金色。
 func _choice_button(b: Button, primary: bool) -> void:
-	var line := Color(0.95, 0.72, 0.36) if primary else Color(0.28, 0.37, 0.46)
-	var bg := Color(0.11, 0.09, 0.06) if primary else Color(0.09, 0.12, 0.16)
+	var line := Color(0.63, 0.93, 1.0) if primary else Color(0.255, 0.395, 0.545)
+	var bg := Color(0.062, 0.078, 0.155) if primary else Color(0.07, 0.088, 0.17)
 	b.add_theme_stylebox_override("normal", _style(bg, line, 5))
 	b.add_theme_stylebox_override("hover", _style(
-		Color(0.16, 0.13, 0.08) if primary else Color(0.13, 0.17, 0.22), line, 5))
+		Color(0.07, 0.088, 0.17) if primary else Color(0.16, 0.24, 0.38), line, 5))
 	b.add_theme_stylebox_override("pressed", _style(
-		Color(0.08, 0.07, 0.05) if primary else Color(0.07, 0.09, 0.12), line, 5))
+		Color(0.048, 0.06, 0.125) if primary else Color(0.062, 0.078, 0.155), line, 5))
 	b.add_theme_stylebox_override("disabled", _style(
-		Color(0.07, 0.08, 0.10), Color(0.18, 0.22, 0.27), 5))
+		Color(0.048, 0.06, 0.125), Color(0.16, 0.24, 0.38), 5))
 	b.add_theme_color_override("font_color",
-		Color(0.96, 0.80, 0.46) if primary else Color(0.78, 0.82, 0.88))
-	b.add_theme_color_override("font_disabled_color", Color(0.40, 0.42, 0.46))
+		Color(0.63, 0.93, 1.0) if primary else Color(0.8, 0.92, 1.0))
+	b.add_theme_color_override("font_disabled_color", Color(0.44, 0.53, 0.65))
 
 
 # ------------------------------------------------------------ 联机待选：复用单人 UI
@@ -9538,14 +9560,14 @@ func _fill_loss_groups() -> void:
 		var label := str(letters[i]) if i < letters.length() else str(i + 1)
 		_loss_group_row(label, by_hex[order[i]])
 	if order.is_empty():
-		var hint := _label("本单位没有可承担损失的算子。", 9, Color(0.62, 0.65, 0.70))
+		var hint := _label("本单位没有可承担损失的算子。", 9, Color(0.55, 0.68, 0.84))
 		choice_list.add_child(hint)
 	_place_choice_card()
 
 
 func _loss_group_row(letter: String, uids: Array) -> void:
 	var row_box := PanelContainer.new()
-	var rs := _style(Color(0.09, 0.11, 0.14, 0.95), Color(0.20, 0.26, 0.33, 1.0), 4)
+	var rs := _style(Color(0.062, 0.078, 0.155, 0.95), Color(0.16, 0.24, 0.38, 1.0), 4)
 	rs.content_margin_left = 3
 	rs.content_margin_right = 3
 	rs.content_margin_top = 1
@@ -9556,7 +9578,7 @@ func _loss_group_row(letter: String, uids: Array) -> void:
 	row.add_theme_constant_override("separation", 3)
 	row_box.add_child(row)
 	var bar := ColorRect.new()
-	bar.color = Color(0.878, 0.698, 0.353)
+	bar.color = Color(0.52, 0.86, 1.0)
 	bar.custom_minimum_size = Vector2(2, 0)
 	row.add_child(bar)
 	var col := VBoxContainer.new()
@@ -9566,7 +9588,7 @@ func _loss_group_row(letter: String, uids: Array) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 4)
 	col.add_child(head)
-	head.add_child(_label(letter, 9, Color(0.62, 0.66, 0.72)))
+	head.add_child(_label(letter, 9, Color(0.55, 0.68, 0.84)))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -9576,7 +9598,7 @@ func _loss_group_row(letter: String, uids: Array) -> void:
 	for uid in uids:
 		taken += int(_closs[_cprefix].get(uid, 0))
 		cap += maxi(1, _unit_hp(str(uid)))
-	head.add_child(_label("%d/%d" % [taken, cap], 8, Color(0.95, 0.78, 0.40)))
+	head.add_child(_label("%d/%d" % [taken, cap], 8, Color(0.63, 0.93, 1.0)))
 	var cells := HBoxContainer.new()
 	cells.add_theme_constant_override("separation", 2)
 	col.add_child(cells)
@@ -9599,8 +9621,8 @@ func _loss_cell_node(uid: String, taken: int, capacity: int,
 	var b := PanelContainer.new()
 	b.name = "loss_cell_" + uid
 	b.custom_minimum_size = CHOICE_CELL
-	var bs := _style(Color(0.04, 0.06, 0.08, 0.98),
-		Color(0.95, 0.72, 0.36) if taken > 0 else Color(0.145, 0.20, 0.26), 3)
+	var bs := _style(Color(0.048, 0.06, 0.125, 0.98),
+		Color(0.63, 0.93, 1.0) if taken > 0 else Color(0.16, 0.24, 0.38), 3)
 	bs.content_margin_left = 1
 	bs.content_margin_right = 1
 	bs.content_margin_top = 1
@@ -9636,7 +9658,7 @@ func _loss_cell_node(uid: String, taken: int, capacity: int,
 		var pip := ColorRect.new()
 		pip.name = "step_pip"
 		pip.custom_minimum_size = Vector2(4, 3)
-		pip.color = Color(0.78, 0.26, 0.18) if k < taken else Color(0.22, 0.27, 0.33)
+		pip.color = Color(0.95, 0.47, 0.66) if k < taken else Color(0.16, 0.24, 0.38)
 		pips.add_child(pip)
 	v.add_child(pips)
 	return v
@@ -9781,7 +9803,7 @@ func _retloss_fill_groups(ids: Array) -> void:
 
 func _retloss_group_row(letter: String, uids: Array) -> void:
 	var row_box := PanelContainer.new()
-	var rs := _style(Color(0.09, 0.11, 0.14, 0.95), Color(0.20, 0.26, 0.33, 1.0), 4)
+	var rs := _style(Color(0.062, 0.078, 0.155, 0.95), Color(0.16, 0.24, 0.38, 1.0), 4)
 	rs.content_margin_left = 3
 	rs.content_margin_right = 3
 	rs.content_margin_top = 1
@@ -9792,7 +9814,7 @@ func _retloss_group_row(letter: String, uids: Array) -> void:
 	row.add_theme_constant_override("separation", 3)
 	row_box.add_child(row)
 	var bar := ColorRect.new()
-	bar.color = Color(0.878, 0.698, 0.353)
+	bar.color = Color(0.52, 0.86, 1.0)
 	bar.custom_minimum_size = Vector2(2, 0)
 	row.add_child(bar)
 	# 与指派窗一致：字母和计数竖排在左侧，不再为每组多占一行。
@@ -9800,13 +9822,13 @@ func _retloss_group_row(letter: String, uids: Array) -> void:
 	tag.add_theme_constant_override("separation", 0)
 	tag.custom_minimum_size = Vector2(18, 0)
 	row.add_child(tag)
-	tag.add_child(_label(letter, 9, Color(0.62, 0.66, 0.72)))
+	tag.add_child(_label(letter, 9, Color(0.55, 0.68, 0.84)))
 	var taken := 0
 	var cap := 0
 	for uid in uids:
 		taken += int(_retloss_pick.get(uid, 0))
 		cap += maxi(1, _unit_hp(str(uid)))
-	tag.add_child(_label("%d/%d" % [taken, cap], 8, Color(0.95, 0.78, 0.40)))
+	tag.add_child(_label("%d/%d" % [taken, cap], 8, Color(0.63, 0.93, 1.0)))
 	var cells := HBoxContainer.new()
 	cells.add_theme_constant_override("separation", 2)
 	cells.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -9821,8 +9843,8 @@ func _retloss_cell(uid: String) -> VBoxContainer:
 	var b := PanelContainer.new()
 	b.custom_minimum_size = CHOICE_CELL
 	var taken := int(_retloss_pick.get(uid, 0))
-	var bs := _style(Color(0.04, 0.06, 0.08, 0.98),
-		Color(0.95, 0.72, 0.36) if taken > 0 else Color(0.145, 0.20, 0.26), 3)
+	var bs := _style(Color(0.048, 0.06, 0.125, 0.98),
+		Color(0.63, 0.93, 1.0) if taken > 0 else Color(0.16, 0.24, 0.38), 3)
 	bs.content_margin_left = 1
 	bs.content_margin_right = 1
 	bs.content_margin_top = 1
@@ -9856,7 +9878,7 @@ func _retloss_cell(uid: String) -> VBoxContainer:
 	for k in maxi(1, _unit_hp(uid)):
 		var pip := ColorRect.new()
 		pip.custom_minimum_size = Vector2(4, 3)
-		pip.color = Color(0.78, 0.26, 0.18) if k < taken else Color(0.22, 0.27, 0.33)
+		pip.color = Color(0.95, 0.47, 0.66) if k < taken else Color(0.16, 0.24, 0.38)
 		pips.add_child(pip)
 	v.add_child(pips)
 	return v
@@ -10173,8 +10195,8 @@ func _oss_cell(uid: String) -> VBoxContainer:
 	var on := _oss_pick.has(uid)
 	var b := PanelContainer.new()
 	b.custom_minimum_size = CHOICE_CELL
-	var bs := _style(Color(0.04, 0.06, 0.08, 0.98),
-		Color(0.82, 0.36, 0.30) if on else Color(0.145, 0.20, 0.26), 3)
+	var bs := _style(Color(0.048, 0.06, 0.125, 0.98),
+		Color(0.95, 0.47, 0.66) if on else Color(0.16, 0.24, 0.38), 3)
 	bs.content_margin_left = 1
 	bs.content_margin_right = 1
 	bs.content_margin_top = 1
@@ -10198,7 +10220,7 @@ func _oss_cell(uid: String) -> VBoxContainer:
 	var tag := Label.new()
 	tag.text = "×" if on else ""
 	tag.add_theme_font_size_override("font_size", 8)
-	tag.add_theme_color_override("font_color", Color(0.95, 0.62, 0.52))
+	tag.add_theme_color_override("font_color", Color(1.0, 0.6, 0.78))
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(tag)
@@ -10354,8 +10376,8 @@ func _sl_cell(uid: String) -> VBoxContainer:
 	var on := _sl_pick == uid
 	var b := PanelContainer.new()
 	b.custom_minimum_size = CHOICE_CELL
-	var bs := _style(Color(0.04, 0.06, 0.08, 0.98),
-		Color(0.82, 0.36, 0.30) if on else Color(0.145, 0.20, 0.26), 3)
+	var bs := _style(Color(0.048, 0.06, 0.125, 0.98),
+		Color(0.95, 0.47, 0.66) if on else Color(0.16, 0.24, 0.38), 3)
 	bs.content_margin_left = 1
 	bs.content_margin_right = 1
 	bs.content_margin_top = 1
@@ -10379,7 +10401,7 @@ func _sl_cell(uid: String) -> VBoxContainer:
 	var tag := Label.new()
 	tag.text = "▼" if on else ""
 	tag.add_theme_font_size_override("font_size", 8)
-	tag.add_theme_color_override("font_color", Color(0.95, 0.62, 0.52))
+	tag.add_theme_color_override("font_color", Color(1.0, 0.6, 0.78))
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(tag)
@@ -10553,7 +10575,7 @@ func _retreat_missing() -> Array:
 
 func _retreat_group_row(letter: String, uids: Array) -> void:
 	var row_box := PanelContainer.new()
-	var rs := _style(Color(0.09, 0.11, 0.14, 0.95), Color(0.20, 0.26, 0.33, 1.0), 4)
+	var rs := _style(Color(0.062, 0.078, 0.155, 0.95), Color(0.16, 0.24, 0.38, 1.0), 4)
 	rs.content_margin_left = 3
 	rs.content_margin_right = 3
 	rs.content_margin_top = 1
@@ -10564,7 +10586,7 @@ func _retreat_group_row(letter: String, uids: Array) -> void:
 	row.add_theme_constant_override("separation", 3)
 	row_box.add_child(row)
 	var bar := ColorRect.new()
-	bar.color = Color(0.35, 0.72, 0.80)
+	bar.color = Color(0.42, 0.68, 0.92)
 	bar.custom_minimum_size = Vector2(2, 0)
 	row.add_child(bar)
 	# 字母与完成数并进左侧窄列，不再为每组单占一行，六处堆叠才不顶出屏底。
@@ -10572,12 +10594,12 @@ func _retreat_group_row(letter: String, uids: Array) -> void:
 	tag.add_theme_constant_override("separation", 0)
 	tag.custom_minimum_size = Vector2(18, 0)
 	row.add_child(tag)
-	tag.add_child(_label(letter, 9, Color(0.62, 0.66, 0.72)))
+	tag.add_child(_label(letter, 9, Color(0.55, 0.68, 0.84)))
 	var picked := 0
 	for uid in uids:
 		if _retreat_options(str(uid)).is_empty():
 			picked += 1
-	tag.add_child(_label("%d/%d" % [picked, uids.size()], 8, Color(0.55, 0.82, 0.88)))
+	tag.add_child(_label("%d/%d" % [picked, uids.size()], 8, Color(0.62, 0.86, 1.0)))
 	var cells := HBoxContainer.new()
 	cells.add_theme_constant_override("separation", 2)
 	cells.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -10594,9 +10616,9 @@ func _retreat_cell(uid: String) -> VBoxContainer:
 	var dest := "" if path.is_empty() else str(path.back())
 	var b := PanelContainer.new()
 	b.custom_minimum_size = RETREAT_CELL
-	var line := Color(0.55, 0.82, 0.88) if on \
-		else (Color(0.42, 0.72, 0.52) if dest != "" else Color(0.145, 0.20, 0.26))
-	var bs := _style(Color(0.04, 0.06, 0.08, 0.98), line, 3)
+	var line := Color(0.62, 0.86, 1.0) if on \
+		else (Color(0.42, 0.86, 0.88) if dest != "" else Color(0.16, 0.24, 0.38))
+	var bs := _style(Color(0.048, 0.06, 0.125, 0.98), line, 3)
 	bs.content_margin_left = 1
 	bs.content_margin_right = 1
 	bs.content_margin_top = 1
@@ -10709,7 +10731,7 @@ func _fill_advance() -> void:
 		var letter := str(letters[i]) if i < letters.length() else str(i + 1)
 		_advance_group_row(letter, by_hex[order[i]])
 	if _cadv.is_empty() and near.is_empty():
-		var hint := _label("没有单位能进目标格。", 9, Color(0.62, 0.65, 0.70))
+		var hint := _label("没有单位能进目标格。", 9, Color(0.55, 0.68, 0.84))
 		choice_list.add_child(hint)
 	if choice_count != null:
 		choice_count.text = "%d/%d" % [_cadv.size(), near.size()]
@@ -10776,7 +10798,7 @@ func _refresh_advance_range() -> void:
 
 func _advance_group_row(letter: String, uids: Array) -> void:
 	var row_box := PanelContainer.new()
-	var rs := _style(Color(0.09, 0.11, 0.14, 0.95), Color(0.20, 0.26, 0.33, 1.0), 4)
+	var rs := _style(Color(0.062, 0.078, 0.155, 0.95), Color(0.16, 0.24, 0.38, 1.0), 4)
 	rs.content_margin_left = 3
 	rs.content_margin_right = 3
 	rs.content_margin_top = 1
@@ -10787,7 +10809,7 @@ func _advance_group_row(letter: String, uids: Array) -> void:
 	row.add_theme_constant_override("separation", 3)
 	row_box.add_child(row)
 	var bar := ColorRect.new()
-	bar.color = Color(0.42, 0.62, 0.92)
+	bar.color = Color(0.62, 0.86, 1.0)
 	bar.custom_minimum_size = Vector2(2, 0)
 	row.add_child(bar)
 	# 字母与已选数并进左侧窄列，不再为每组单占一行，六处堆叠才不顶出屏底。
@@ -10795,12 +10817,12 @@ func _advance_group_row(letter: String, uids: Array) -> void:
 	tag.add_theme_constant_override("separation", 0)
 	tag.custom_minimum_size = Vector2(18, 0)
 	row.add_child(tag)
-	tag.add_child(_label(letter, 9, Color(0.62, 0.66, 0.72)))
+	tag.add_child(_label(letter, 9, Color(0.55, 0.68, 0.84)))
 	var picked := 0
 	for uid in uids:
 		if _cadv.has(str(uid)):
 			picked += 1
-	tag.add_child(_label("%d/%d" % [picked, uids.size()], 8, Color(0.60, 0.76, 0.96)))
+	tag.add_child(_label("%d/%d" % [picked, uids.size()], 8, Color(0.62, 0.86, 1.0)))
 	var cells := HBoxContainer.new()
 	cells.add_theme_constant_override("separation", 2)
 	cells.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -10815,8 +10837,8 @@ func _advance_cell(uid: String) -> VBoxContainer:
 	var on := _cadv.has(uid)
 	var b := PanelContainer.new()
 	b.custom_minimum_size = ADVANCE_CELL
-	var bs := _style(Color(0.04, 0.06, 0.08, 0.98),
-		Color(0.42, 0.62, 0.92) if on else Color(0.145, 0.20, 0.26), 3)
+	var bs := _style(Color(0.048, 0.06, 0.125, 0.98),
+		Color(0.62, 0.86, 1.0) if on else Color(0.16, 0.24, 0.38), 3)
 	bs.content_margin_left = 1
 	bs.content_margin_right = 1
 	bs.content_margin_top = 1
@@ -10838,13 +10860,13 @@ func _advance_cell(uid: String) -> VBoxContainer:
 		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if not on:
 			# 通用：没被选中的单位贴图压暗，选中才亮起来。
-			pic.modulate = Color(0.36, 0.36, 0.36, 0.80)
+			pic.modulate = Color(0.295, 0.342, 0.414, 0.8)
 		b.add_child(pic)
 	if on:
 		var mark := Label.new()
 		mark.text = "✓"
 		mark.add_theme_font_size_override("font_size", 10)
-		mark.add_theme_color_override("font_color", Color(0.98, 0.84, 0.48))
+		mark.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		mark.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -10855,7 +10877,7 @@ func _advance_cell(uid: String) -> VBoxContainer:
 	if on:
 		var path := _advance_path_for(uid)
 		tag.text = "目标格" if path.is_empty() else "→" + str(path.back())
-		tag.add_theme_color_override("font_color", Color(0.62, 0.82, 0.98))
+		tag.add_theme_color_override("font_color", Color(0.62, 0.86, 1.0))
 	tag.add_theme_font_size_override("font_size", 7)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -11206,7 +11228,7 @@ func _net_client():
 
 func _net_build_overlay() -> void:
 	_net_status_last = ""
-	_net_status_label = _label("联机盘面", 10, Color(0.94, 0.78, 0.42))
+	_net_status_label = _label("联机盘面", 10, Color(0.63, 0.93, 1.0))
 	_net_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_net_status_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_net_status_label.offset_left = -560
@@ -11217,7 +11239,7 @@ func _net_build_overlay() -> void:
 	add_child(_net_status_label)
 
 	_net_decision_panel = PanelContainer.new()
-	var ps := _style(Color(0.055, 0.046, 0.034, 0.98), Color(0.80, 0.58, 0.24, 1.0), 6)
+	var ps := _style(Color(0.035, 0.045, 0.1, 0.98), Color(0.52, 0.86, 1.0, 1.0), 6)
 	ps.content_margin_left = 10
 	ps.content_margin_right = 10
 	ps.content_margin_top = 8
@@ -11233,7 +11255,7 @@ func _net_build_overlay() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	_net_decision_panel.add_child(box)
-	_net_decision_title = _label("等待选择", 12, Color(0.96, 0.84, 0.56))
+	_net_decision_title = _label("等待选择", 12, Color(0.63, 0.93, 1.0))
 	_net_decision_title.custom_minimum_size = Vector2(0, 24)
 	box.add_child(_net_decision_title)
 	var scroll := ScrollContainer.new()
@@ -11951,7 +11973,7 @@ func _net_close_choice_card() -> void:
 
 
 func _net_add_note(text_value: String) -> void:
-	_net_decision_body.add_child(_label(text_value, 9, Color(0.72, 0.68, 0.58)))
+	_net_decision_body.add_child(_label(text_value, 9, Color(0.8, 0.87, 0.96)))
 
 
 # ================================================================ 盒式空战 / 地面打击（7.3 / 7.4）
@@ -12112,7 +12134,7 @@ func _build_airbox_window() -> void:
 	airbox_window = PanelContainer.new()
 	airbox_window.position = Vector2(10, 52)
 	airbox_window.add_theme_stylebox_override("panel", _style(
-		Color(0.066, 0.072, 0.084, 0.97), Color(0.34, 0.38, 0.48, 1.0), 8))
+		Color(0.048, 0.06, 0.125, 0.97), Color(0.44, 0.53, 0.65, 1.0), 8))
 	airbox_window.visible = false
 	# 盖在堆叠面板之上（两者同在左上角），否则会留下看得见点不到的透明兄弟控件。
 	airbox_window.z_index = 30
@@ -12129,7 +12151,7 @@ func _build_airbox_window() -> void:
 	margin.add_child(box)
 	airbox_title = Label.new()
 	airbox_title.add_theme_font_size_override("font_size", 11)
-	airbox_title.add_theme_color_override("font_color", Color(0.95, 0.86, 0.62))
+	airbox_title.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 	box.add_child(airbox_title)
 	airbox_tabs = HBoxContainer.new()
 	airbox_tabs.add_theme_constant_override("separation", 4)
@@ -12139,7 +12161,7 @@ func _build_airbox_window() -> void:
 	airbox_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	airbox_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	airbox_info.add_theme_font_size_override("font_size", 9)
-	airbox_info.add_theme_color_override("font_color", Color(0.86, 0.84, 0.74))
+	airbox_info.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 	box.add_child(airbox_info)
 	airbox_actions = HBoxContainer.new()
 	airbox_actions.add_theme_constant_override("separation", 4)
@@ -12604,8 +12626,8 @@ func _fill_airbox_window(mod) -> void:
 	# 7.3b 保密：已确认的一方在对方确认前只显示「封存」，不揭晓盒内分布。
 	if _airbox_sealed(airbox_side, mod):
 		airbox_info.text = info + "　%s 的指派人已封存。" % state.side_name(airbox_side)
-		airbox_list.add_child(_airbox_cell("指派已封存（7.3b 双方同时、各自保密）", Color(0.80, 0.78, 0.60), 9))
-		airbox_list.add_child(_airbox_cell("等另一方确认后一并揭晓双方的盒内分布。", Color(0.66, 0.62, 0.56), 8))
+		airbox_list.add_child(_airbox_cell("指派已封存（7.3b 双方同时、各自保密）", Color(0.8, 0.87, 0.96), 9))
+		airbox_list.add_child(_airbox_cell("等另一方确认后一并揭晓双方的盒内分布。", Color(0.66, 0.75, 0.87), 8))
 		return
 	var assign_stage: bool = in_air_phase and stage == "assign"
 	var own_strike: bool = state.phase == GameState.Phase.GROUND_STRIKES and stage == "done" \
@@ -12613,7 +12635,7 @@ func _fill_airbox_window(mod) -> void:
 	for entry in AIRBOX_BOXES:
 		var box_id := str(entry[0])
 		var ids: Array = mod.units_in(airbox_side, box_id)
-		var head := _airbox_cell("%s · %d" % [str(entry[1]), ids.size()], Color(0.80, 0.78, 0.60), 9)
+		var head := _airbox_cell("%s · %d" % [str(entry[1]), ids.size()], Color(0.8, 0.87, 0.96), 9)
 		airbox_list.add_child(head)
 		if ids.is_empty():
 			continue
@@ -12623,7 +12645,7 @@ func _fill_airbox_window(mod) -> void:
 			row.add_theme_constant_override("separation", 3)
 			airbox_list.add_child(row)
 			if assign_stage and box_id == AIRBOX_AVAILABLE:
-				row.add_child(_airbox_cell("%s　%s" % [_airbox_unit_name(iid), _airbox_unit_tag(iid)], Color(0.90, 0.88, 0.80)))
+				row.add_child(_airbox_cell("%s　%s" % [_airbox_unit_name(iid), _airbox_unit_tag(iid)], Color(0.93, 0.96, 1.0)))
 				if not bool(mod.assigned.get(airbox_side, false)) and _ic_side_operable(airbox_side):
 					for b in [[AIRBOX_SUPERIORITY, "制空"], [AIRBOX_STRIKE, "打击"]]:
 						var ok: bool = mod.can_assign(state, iid, str(b[0]))
@@ -12636,7 +12658,7 @@ func _fill_airbox_window(mod) -> void:
 						row.add_child(ab)
 			elif assign_stage and (box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE):
 				row.add_child(_airbox_cell("%s　（%s 面）" % [_airbox_unit_name(iid),
-					_airbox_role_cn(str(mod.face_role(state, iid, str(mod.unit_face(iid)))))], Color(0.90, 0.88, 0.80)))
+					_airbox_role_cn(str(mod.face_role(state, iid, str(mod.unit_face(iid)))))], Color(0.93, 0.96, 1.0)))
 				if not bool(mod.assigned.get(airbox_side, false)) and _ic_side_operable(airbox_side):
 					var ub := _airbox_btn("←", false, 28.0)
 					ub.tooltip_text = "放回 Available"
@@ -12650,16 +12672,16 @@ func _fill_airbox_window(mod) -> void:
 				row.add_child(sb2)
 			elif box_id == AIRBOX_RECOVERY:
 				row.add_child(_airbox_cell("%s　（第 %d 战争回合归队）" % [_airbox_unit_name(iid),
-					int(mod._find(iid).get("return_turn", 0))], Color(0.86, 0.72, 0.62)))
+					int(mod._find(iid).get("return_turn", 0))], Color(0.8, 0.87, 0.96)))
 			else:
-				row.add_child(_airbox_cell(_airbox_unit_name(iid), Color(0.90, 0.88, 0.80)))
+				row.add_child(_airbox_cell(_airbox_unit_name(iid), Color(0.93, 0.96, 1.0)))
 	var dead: Array = mod.units_in(airbox_side, AIRBOX_DESTROYED)
 	if not dead.is_empty():
 		var names: Array = []
 		for raw in dead:
 			names.append(_airbox_unit_name(str(raw)))
 		airbox_list.add_child(_airbox_cell("Destroyed 已消灭 · %d：%s" % [dead.size(), "、".join(names)],
-			Color(0.80, 0.56, 0.50), 9))
+			Color(0.95, 0.47, 0.66), 9))
 
 
 # ================================================================ 特种弹药窗 (7.5)
@@ -12696,7 +12718,7 @@ func _build_spec_window() -> void:
 	spec_window = PanelContainer.new()
 	spec_window.position = Vector2(10, 52)
 	spec_window.add_theme_stylebox_override("panel", _style(
-		Color(0.066, 0.072, 0.084, 0.97), Color(0.52, 0.36, 0.30, 1.0), 8))
+		Color(0.048, 0.06, 0.125, 0.97), Color(0.255, 0.395, 0.545, 1.0), 8))
 	spec_window.visible = false
 	# 盖在 airbox / 堆叠面板之上（同在左上角 10,52）。
 	spec_window.z_index = 31
@@ -12713,14 +12735,14 @@ func _build_spec_window() -> void:
 	margin.add_child(box)
 	spec_title = Label.new()
 	spec_title.add_theme_font_size_override("font_size", 11)
-	spec_title.add_theme_color_override("font_color", Color(0.96, 0.78, 0.58))
+	spec_title.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 	box.add_child(spec_title)
 	spec_info = Label.new()
 	spec_info.custom_minimum_size.x = 240
 	spec_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spec_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	spec_info.add_theme_font_size_override("font_size", 9)
-	spec_info.add_theme_color_override("font_color", Color(0.86, 0.84, 0.74))
+	spec_info.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 	box.add_child(spec_info)
 	spec_actions = HBoxContainer.new()
 	spec_actions.add_theme_constant_override("separation", 4)
@@ -12958,20 +12980,20 @@ func _fill_spec_window(mod) -> void:
 		spec_list.add_child(_airbox_cell("%s：核标记 余 %d（%s）· 化学标记 余 %d（%s）" % [
 			state.side_name(s), int(l["nuclear"]), "已释放" if bool(rl["nuclear"]) else "未释放",
 			int(l["chemical"]), "已释放" if bool(rl["chemical"]) else "未释放"],
-			Color(0.86, 0.82, 0.66), 9))
+			Color(0.8, 0.87, 0.96), 9))
 	var nkeys: Array = mod.nuke.keys()
 	nkeys.sort()
 	for hx in nkeys:
 		var e: Dictionary = mod.nuke[hx]
 		spec_list.add_child(_airbox_cell("Nuke 标记 %s · 由 %s 投放%s" % [str(hx), state.side_name(str(e.get("by", ""))),
 			"（8.3：该格算 WP 占领）" if bool(e.get("nato", false)) else "（8.3a：须有 WP 单位幸存才算 WP 占领）"],
-			Color(0.92, 0.62, 0.46), 9))
+			Color(1.0, 0.6, 0.78), 9))
 	var ckeys: Array = mod.chem.keys()
 	ckeys.sort()
 	for hx in ckeys:
 		var ce: Dictionary = mod.chem[hx]
 		spec_list.add_child(_airbox_cell("Chem 标记 %s · 由 %s 投放（回合末移除）" % [str(hx),
-			state.side_name(str(ce.get("by", "")))], Color(0.78, 0.82, 0.52), 9))
+			state.side_name(str(ce.get("by", "")))], Color(0.52, 0.86, 1.0), 9))
 
 
 # ================================================================ 登陆窗 (7.6)
@@ -13007,7 +13029,7 @@ func _build_land_window() -> void:
 	land_window = PanelContainer.new()
 	land_window.position = Vector2(10, 52)
 	land_window.add_theme_stylebox_override("panel", _style(
-		Color(0.060, 0.078, 0.090, 0.97), Color(0.34, 0.56, 0.72, 1.0), 8))
+		Color(0.048, 0.06, 0.125, 0.97), Color(0.42, 0.68, 0.92, 1.0), 8))
 	land_window.visible = false
 	land_window.z_index = 31
 	add_child(land_window)
@@ -13023,14 +13045,14 @@ func _build_land_window() -> void:
 	margin.add_child(box)
 	land_title = Label.new()
 	land_title.add_theme_font_size_override("font_size", 11)
-	land_title.add_theme_color_override("font_color", Color(0.62, 0.86, 0.98))
+	land_title.add_theme_color_override("font_color", Color(0.62, 0.86, 1.0))
 	box.add_child(land_title)
 	land_info = Label.new()
 	land_info.custom_minimum_size.x = 240
 	land_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	land_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	land_info.add_theme_font_size_override("font_size", 9)
-	land_info.add_theme_color_override("font_color", Color(0.84, 0.86, 0.78))
+	land_info.add_theme_color_override("font_color", Color(0.82, 0.96, 0.95))
 	box.add_child(land_info)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -13133,7 +13155,7 @@ func _fill_land_window(mod) -> void:
 			"空降" if land_pick_kind == "air" else "两栖登陆"]
 	land_info.text = info
 	if pool.is_empty():
-		land_list.add_child(_airbox_cell("盒内已无登陆单位（都上地图了）", Color(0.72, 0.72, 0.66), 9))
+		land_list.add_child(_airbox_cell("盒内已无登陆单位（都上地图了）", Color(0.8, 0.87, 0.96), 9))
 		return
 	for e in pool:
 		var iid := str(e.get("iid", ""))
@@ -13143,7 +13165,7 @@ func _fill_land_window(mod) -> void:
 		land_list.add_child(row)
 		var lbl := _airbox_cell("%s（%s）" % [str(e.get("name", iid)),
 			"空降" if kinds == ["air"] else ("陆战" if kinds == ["amp"] else "空降/陆战")],
-			Color(0.88, 0.90, 0.80), 9)
+			Color(0.93, 0.96, 1.0), 9)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(lbl)
 		for kind in kinds:
@@ -13249,7 +13271,7 @@ func _ic_opt_fit() -> void:
 func _build_ic_opt_window() -> void:
 	ic_opt_window = PanelContainer.new()
 	ic_opt_window.add_theme_stylebox_override("panel", _style(
-		Color(0.060, 0.078, 0.090, 0.97), Color(0.34, 0.56, 0.72, 1.0), 8))
+		Color(0.048, 0.06, 0.125, 0.97), Color(0.42, 0.68, 0.92, 1.0), 8))
 	ic_opt_window.visible = false
 	ic_opt_window.z_index = 32
 	add_child(ic_opt_window)
@@ -13264,7 +13286,7 @@ func _build_ic_opt_window() -> void:
 	margin.add_child(box)
 	ic_opt_title = Label.new()
 	ic_opt_title.add_theme_font_size_override("font_size", 11)
-	ic_opt_title.add_theme_color_override("font_color", Color(0.62, 0.86, 0.98))
+	ic_opt_title.add_theme_color_override("font_color", Color(0.62, 0.86, 1.0))
 	box.add_child(ic_opt_title)
 	ic_opt_pomcus_btn = _airbox_btn("", false)
 	ic_opt_pomcus_btn.pressed.connect(_ic_opt_toggle_pomcus)
@@ -13278,7 +13300,7 @@ func _build_ic_opt_window() -> void:
 	ic_opt_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ic_opt_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ic_opt_info.add_theme_font_size_override("font_size", 9)
-	ic_opt_info.add_theme_color_override("font_color", Color(0.84, 0.86, 0.78))
+	ic_opt_info.add_theme_color_override("font_color", Color(0.82, 0.96, 0.95))
 	box.add_child(ic_opt_info)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -13445,7 +13467,7 @@ func _fill_ic_opt_window(prof) -> void:
 			str(side_names.get(str(it.get("side", "")), str(it.get("side", "")))),
 			int(it.get("periodTurn", 0)), str(it.get("name", it.get("unitId", ""))),
 			"" if str(it.get("period", "")) == "war" else "（Run-Up）"],
-			Color(0.72, 0.72, 0.66) if arrived else Color(0.88, 0.90, 0.80), 9)
+			Color(0.8, 0.87, 0.96) if arrived else Color(0.93, 0.96, 1.0), 9)
 		row.add_child(lbl)
 		var b := _airbox_btn("已到达" if arrived else ("进盒" if choice == "box" else "普通增援"),
 			(not arrived) and choice == "box", 74.0)
@@ -13457,7 +13479,7 @@ func _fill_ic_opt_window(prof) -> void:
 		row.add_child(b)
 	if ic_opt_list.get_child_count() == 0:
 		ic_opt_list.add_child(_airbox_cell("没有可设定的 2.3b 候选（OOA 未列 Special Assets，或候选属对手方）。",
-			Color(0.72, 0.72, 0.66), 9))
+			Color(0.8, 0.87, 0.96), 9))
 
 
 # ---------------------------------------------------------------- Run Up（6.0–6.2）
@@ -13505,7 +13527,7 @@ func _build_runup_window() -> void:
 	runup_window = PanelContainer.new()
 	runup_window.position = Vector2(10, 52)
 	runup_window.add_theme_stylebox_override("panel", _style(
-		Color(0.060, 0.078, 0.090, 0.97), Color(0.72, 0.56, 0.34, 1.0), 8))
+		Color(0.048, 0.06, 0.125, 0.97), Color(0.42, 0.73, 0.9, 1.0), 8))
 	runup_window.visible = false
 	runup_window.z_index = 31
 	add_child(runup_window)
@@ -13521,14 +13543,14 @@ func _build_runup_window() -> void:
 	margin.add_child(box)
 	runup_title = Label.new()
 	runup_title.add_theme_font_size_override("font_size", 11)
-	runup_title.add_theme_color_override("font_color", Color(0.98, 0.84, 0.62))
+	runup_title.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 	box.add_child(runup_title)
 	runup_info = Label.new()
 	runup_info.custom_minimum_size.x = 200
 	runup_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	runup_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	runup_info.add_theme_font_size_override("font_size", 9)
-	runup_info.add_theme_color_override("font_color", Color(0.84, 0.86, 0.78))
+	runup_info.add_theme_color_override("font_color", Color(0.82, 0.96, 0.95))
 	box.add_child(runup_info)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -13673,7 +13695,7 @@ func _fill_runup_window(mod) -> void:
 			continue
 		rows.append({"hex": hx, "n": 1})
 	if rows.is_empty():
-		runup_list.add_child(_airbox_cell("本方没有减损单位可整备（6.2a）", Color(0.72, 0.72, 0.66), 9))
+		runup_list.add_child(_airbox_cell("本方没有减损单位可整备（6.2a）", Color(0.8, 0.87, 0.96), 9))
 		return
 	rows.sort_custom(func(a, b): return str(a["hex"]) < str(b["hex"]))
 	for row in rows:
@@ -13681,7 +13703,7 @@ func _fill_runup_window(mod) -> void:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 3)
 		runup_list.add_child(line)
-		var lbl := _airbox_cell("%s · %d 个减损" % [hx, int(row["n"])], Color(0.88, 0.90, 0.80), 9)
+		var lbl := _airbox_cell("%s · %d 个减损" % [hx, int(row["n"])], Color(0.93, 0.96, 1.0), 9)
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(lbl)
 		var b := _spec_btn("整备…", operable and (str(mod.open_hex) == hx or str(mod.open_hex) == ""), 62.0)

@@ -9,11 +9,11 @@ const Manual = preload("res://scripts/core/operation_manual.gd")
 const Links = preload("res://scripts/ui/location_links.gd")
 const LocationText = preload("res://scripts/ui/location_text.gd")
 
-const C_TEXT := Color(0.93, 0.89, 0.82)
-const C_MUTED := Color(0.60, 0.55, 0.46)
-const C_DIM := Color(0.435, 0.392, 0.329)
-const C_AMBER := Color(0.85, 0.64, 0.29)
-const C_LINE := Color(0.267, 0.212, 0.133)
+const C_TEXT := Color(0.93, 0.96, 1.0)
+const C_MUTED := Color(0.66, 0.75, 0.87)
+const C_DIM := Color(0.12, 0.145, 0.26)
+const C_AMBER := Color(0.52, 0.86, 1.0)
+const C_LINE := Color(0.255, 0.395, 0.545)
 
 var _built := false
 var _title_label: Label
@@ -43,7 +43,7 @@ func _build() -> void:
 	_built = true
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.020, 0.016, 0.012, 0.74)
+	dim.color = Color(0.028, 0.036, 0.082, 0.74)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dim.gui_input.connect(_on_dim_input)
@@ -60,16 +60,18 @@ func _build() -> void:
 	card.offset_bottom = 176
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.082, 0.068, 0.052, 0.985)
+	card_style.bg_color = Color(0.048, 0.06, 0.125, 0.985)
 	card_style.border_width_left = 1
 	card_style.border_width_right = 1
 	card_style.border_width_top = 1
 	card_style.border_width_bottom = 1
-	card_style.border_color = Color(0.38, 0.30, 0.20)
+	card_style.border_color = Color(0.255, 0.395, 0.545)
 	card_style.corner_radius_top_left = 8
 	card_style.corner_radius_top_right = 8
 	card_style.corner_radius_bottom_left = 8
 	card_style.corner_radius_bottom_right = 8
+	card_style.shadow_color = Color(0.36, 0.93, 1.0, 0.35)
+	card_style.shadow_size = 10
 	card.add_theme_stylebox_override("panel", card_style)
 	_card = card
 	add_child(card)
@@ -111,7 +113,7 @@ func _build() -> void:
 	_close_button.custom_minimum_size = Vector2(44, 24)
 	_close_button.add_theme_font_size_override("font_size", 9)
 	_close_button.add_theme_color_override("font_color", C_TEXT)
-	_close_button.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.88))
+	_close_button.add_theme_color_override("font_hover_color", Color(0.93, 0.96, 1.0))
 	_close_button.pressed.connect(close)
 	head.add_child(_close_button)
 

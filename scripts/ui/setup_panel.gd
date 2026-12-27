@@ -9,14 +9,14 @@ signal group_selected(index: int)
 signal confirm_pressed
 signal auto_pressed
 
-const C_BG := Color(0.098, 0.082, 0.063, 0.98)
-const C_LINE := Color(0.267, 0.212, 0.133, 1.0)
-const C_ACCENT := Color(0.486, 0.212, 0.137, 0.98)
-const C_TEXT := Color(0.93, 0.89, 0.82, 1.0)
-const C_MUTED := Color(0.60, 0.55, 0.46, 1.0)
-const C_AMBER := Color(0.847, 0.639, 0.290, 1.0)
-const C_LIME := Color(0.62, 0.90, 0.36, 1.0)
-const C_PANEL := Color(0.129, 0.106, 0.082, 0.98)
+const C_BG := Color(0.045, 0.055, 0.135, 0.98)
+const C_LINE := Color(0.255, 0.395, 0.545, 1.0)
+const C_ACCENT := Color(0.4, 0.13, 0.31, 0.98)
+const C_TEXT := Color(0.93, 0.96, 1.0, 1.0)
+const C_MUTED := Color(0.66, 0.75, 0.87, 1.0)
+const C_AMBER := Color(0.52, 0.86, 1.0, 1.0)
+const C_LIME := Color(0.82, 0.96, 0.95, 1.0)
+const C_PANEL := Color(0.062, 0.078, 0.155, 0.98)
 
 var state
 var title_label: Label
@@ -52,8 +52,8 @@ func setup(game_state) -> void:
 	s.content_margin_right = 0
 	s.content_margin_top = 0
 	s.content_margin_bottom = 0
-	s.shadow_color = Color(0, 0, 0, 0.45)
-	s.shadow_size = 8
+	s.shadow_color = Color(0.36, 0.93, 1.0, 0.30)
+	s.shadow_size = 10
 	add_theme_stylebox_override("panel", s)
 
 	var root := VBoxContainer.new()
@@ -81,7 +81,7 @@ func setup(game_state) -> void:
 	head_row.add_child(star)
 	title_label = _label("初设", 10, C_TEXT)
 	head_row.add_child(title_label)
-	count_label = _label("", 8, Color(0.96, 0.91, 0.82))
+	count_label = _label("", 8, Color(0.93, 0.96, 1.0))
 	count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head_row.add_child(count_label)
 
@@ -122,9 +122,9 @@ func setup(game_state) -> void:
 	confirm_button = _button("确认初设  →", 24)
 	confirm_button.name = "确认初设按钮"
 	confirm_button.add_theme_stylebox_override("normal", _style(
-		Color(0.18, 0.42, 0.24), Color(0.275, 0.573, 0.353), 5))
+		Color(0.05, 0.26, 0.34), Color(0.3, 0.9, 0.95), 5))
 	confirm_button.add_theme_stylebox_override("hover", _style(
-		Color(0.22, 0.52, 0.29), Color(0.32, 0.64, 0.40), 5))
+		Color(0.07, 0.36, 0.46), Color(0.42, 0.95, 1.0), 5))
 	confirm_button.pressed.connect(func(): confirm_pressed.emit())
 	footer.add_child(confirm_button)
 	visible = false
@@ -176,7 +176,7 @@ func refresh() -> void:
 		b.pressed.connect(func(): group_selected.emit(idx))
 		if idx == int(state.setup_selected):
 			b.add_theme_stylebox_override("normal", _style(
-				Color(0.28, 0.24, 0.12, 1.0), C_AMBER, 4))
+				Color(0.075, 0.2, 0.34, 1.0), C_AMBER, 4))
 			b.add_theme_color_override("font_color", C_AMBER)
 			if first:
 				scroll.scroll_vertical = 0
@@ -219,7 +219,7 @@ func _label(text_value: String, size: int, color: Color) -> Label:
 	l.text = text_value
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
+	l.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.35))
 	l.add_theme_constant_override("shadow_offset_x", 1)
 	l.add_theme_constant_override("shadow_offset_y", 1)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -234,13 +234,13 @@ func _button(text_value: String, height: float) -> Button:
 	b.add_theme_font_size_override("font_size", 8)
 	b.add_theme_stylebox_override("normal", _style(C_PANEL, C_LINE, 5))
 	b.add_theme_stylebox_override("hover", _style(
-		Color(0.20, 0.16, 0.10, 1.0), C_AMBER, 5))
+		Color(0.255, 0.395, 0.545, 1.0), C_AMBER, 5))
 	b.add_theme_stylebox_override("pressed", _style(
-		Color(0.15, 0.12, 0.08, 1.0), C_AMBER, 5))
+		Color(0.07, 0.088, 0.17, 1.0), C_AMBER, 5))
 	b.add_theme_stylebox_override("disabled", _style(
-		Color(0.055, 0.047, 0.035, 0.72), Color(0.157, 0.129, 0.098, 1.0), 5))
+		Color(0.035, 0.045, 0.1, 0.72), Color(0.07, 0.088, 0.17, 1.0), 5))
 	b.add_theme_color_override("font_color", C_TEXT)
-	b.add_theme_color_override("font_disabled_color", Color(0.33, 0.30, 0.25))
+	b.add_theme_color_override("font_disabled_color", Color(0.12, 0.145, 0.26))
 	return b
 
 
@@ -256,6 +256,9 @@ func _style(bg: Color, border: Color, radius: int) -> StyleBoxFlat:
 	s.corner_radius_top_right = radius
 	s.corner_radius_bottom_left = radius
 	s.corner_radius_bottom_right = radius
+	if radius >= 5:
+		s.shadow_color = Color(border.r, border.g, border.b, border.a * 0.45)
+		s.shadow_size = 4
 	s.content_margin_left = 7
 	s.content_margin_right = 5
 	s.content_margin_top = 3

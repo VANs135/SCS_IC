@@ -173,7 +173,27 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   点击即关闭本窗并由 `_focus_staff_link("", hex)` 把盘面定位（`board.victory_focus`）到该格。
 - 回归：`tests/test_ic_scenario_brief.gd`（12 项）覆盖中文标题/背景数据、剧本页文本、背景块、链接入参与格号条目。
 
-## 8. 纪律
+## 8. 合成器皮肤（主菜单 → 对局内）
+
+主菜单（`scripts/ui/home.gd`）先换合成器（synthwave）皮肤：深靛玻璃卡 + 青/品红霓虹描边与外发光 + 冷白字；对局内
+（`app.gd` / `action_panel.gd` / `setup_panel.gd` / `guide_window.gd` / `hex_tip.gd` / `orientation_guard.gd`）沿用同一套色板：
+
+- 色板：底深靛 `(0.035,0.045,0.100)`；卡 `(0.048,0.060,0.125)` / `(0.062,0.078,0.155)` / `(0.070,0.088,0.170)`；
+  冷钢蓝描边 `(0.255,0.395,0.545)`；冰青主强调 `(0.52,0.86,1.0)`；品红霓虹 `(0.86,0.32,0.60)` / 深底 `(0.40,0.13,0.31)`；
+  青绿 `(0.30,0.90,0.95)` / 深底 `(0.05,0.26,0.34)`；冷白字 `(0.93,0.96,1.0)`。
+- 霓虹发光：`app._style(bg, border, radius)` 对 `radius >= 5` 的按钮/面板自动加同色外发光（`shadow_size=4`，`alpha=border.a*0.45`），
+  `radius < 5` 的小格子平涂不发光；手写 StyleBoxFlat 的芯片/横幅/工具栏/结算卡走 `_neon_glow(s, size, alpha)`。
+  `action_panel._style`、`setup_panel._style` 同阈值；堆叠窗/初设窗/说明窗体是 10px 青晕；`hex_tip` 4px 光晕；结算卡黑影改 10px 青晕；
+  选中的算子行加 3px 冰青晕。
+- `board.gd` 只换 `BOARD_BG`（深靛）与 `GRID_COLOR`（冷灰蓝）；地图语义高亮（移动绿/目标红/可选金等）、阵营色、战斗特效、
+  盒轨高亮橙与参谋纸质便签保持原样。`menu_icon.gd` 默认白换冷白 `(0.93,0.96,1.0)`。
+- 落地方式：`_工作文件/reskin_ui.py`（一次性旧色板→新色板 HSV 映射，`report` / `apply`）+ `reskin_patch.py` / `reskin_patch2.py`
+  （发光与收口）；重跑前须先从 HEAD 还原这 6 个文件，映射不可重复 apply。
+- 回归：`tests/test_ic_ui_skin.gd`（39 项）断言 `_style` 阈值发光、顶栏/天气卡/底栏/结束按钮/阶段与模式横幅/结算卡/对话框/堆叠窗/
+  说明窗/格号提示的发光与冷色、盘面底色与菜单图标。截图探针 `_工作文件/reskin_ui_probe.gd`、`reskin_ui_probe2.gd`
+  （顶栏/阶段芯片/底栏/堆叠窗/说明窗/结算卡/增援窗/天气卡/作品选项/胜利条件窗/对话框，输出 `_工作文件/reskin_*.png`）。
+
+## 9. 纪律
 
 - 一个值只有一个来源；作品印值住 `data/works/ic` 或 `scripts/works/ic`；数据层不再硬编码会过期的快照值。
 - L1 通规层（`scripts/core`、`ui`、`ai`、`net`、`app.gd`、`work_profile.gd`）不写作品名/剧本号/年份；

@@ -121,6 +121,7 @@ func _run() -> void:
 	check_true("main: series line names the installed work", main_text.contains("Standard Combat Series · 铁幕"))
 	check_true("main: version line uses runtime engine version 4.8", main_text.contains("Godot 4.8"))
 	check("main: no four-work copy", _has_banned(main_text), "")
+	check_true("main: genre tagline removed", not main_text.contains("营级战役兵棋"))
 	check_true("main: keep 896×414 layout hint", main_text.contains("896×414"))
 	var home_consts: Dictionary = home.get_script().get_script_constant_map()
 	check("main: background uses dual-flag cover",

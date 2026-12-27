@@ -881,7 +881,6 @@ func _render_main() -> void:
 	_add(chip, chip_label, Vector2.ZERO, chip.size)
 
 	_add(page_root, _label("SCS", 54, C_TEXT), Vector2(40, 86), Vector2(300, 72))
-	_add(page_root, _label("营级战役兵棋", 13, C_AMBER), Vector2(44, 164), Vector2(320, 22))
 	var names: Array = []
 	for w in _works:
 		names.append(str(w.get("nameZh", w.get("name", ""))))
@@ -889,7 +888,7 @@ func _render_main() -> void:
 	if not names.is_empty():
 		series_line += " · " + " / ".join(names)
 	_add(page_root, _label(series_line, 9, C_MUTED),
-		Vector2(44, 190), Vector2(340, 16))
+		Vector2(44, 168), Vector2(340, 16))
 
 	_menu_card(Vector2(24, 342), Vector2(203, 46), "单人游戏", "", "play",
 		func(): _enter_solo())

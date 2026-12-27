@@ -467,8 +467,21 @@ dump(OUT / "crt.json", {"meta": {"note": "IC 双年代 CRT；profile 按剧本 e
 # x3421..3572 / y105..253）；map_boxes 只列了 0..4 白格，这里把 Level 5 补成 TENSION 的
 # 第 6 个槽（derived 标记来源），供紧张度标记到 5 时落位。原始 live/快照文件不改。
 BOXES_SRC = CAL / "map_boxes.json"
+
+
+def _fix_term(obj):
+    """live 标定文件里的旧译名（张力）重导时统一为「紧张度」，live 原文件不改。"""
+    if isinstance(obj, str):
+        return obj.replace("张力", "紧张度")
+    if isinstance(obj, list):
+        return [_fix_term(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: _fix_term(v) for k, v in obj.items()}
+    return obj
+
+
 if BOXES_SRC.exists():
-    boxes = load(BOXES_SRC)
+    boxes = _fix_term(load(BOXES_SRC))
     for item in boxes.get("items", []):
         if str(item.get("box_id", "")) != "TENSION":
             continue

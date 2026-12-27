@@ -77,41 +77,99 @@ func _test_hexside_1962() -> void:
 	gs._place_unit("IC4962", "50.22", false)  # NATO armor
 	gs._place_unit("IC5069", "51.23", false)  # WP defender
 	check_true("3.1a major_river edge recognized", gs.edge_kind("50.22", "51.23").contains("major_river"))
-	check_true("3.1a attack across major_river allowed for regular unit",
-		p.attack_entry_allowed(gs, "IC4962", "50.22", "51.23"))
-	check_true("3.1a can_attack_from across major_river", gs.can_attack_from("IC4962", "51.23"))
-	check("3.1a single stack across major_river -> Major River",
-		p.hexside_combat_terrain(gs, "51.23", ["IC4962"]), "Major River")
-	check("7.2b hexside terrain shifts 1962 down once", p.combat_shift_for(gs, ["IC4962"], "51.23"), 1)
-	check_true("3.1c major_river hexside is No Retreat", p.combat_no_retreat(gs, "51.23", ["IC4962"]))
-	var d: Dictionary = gs.profile.rules.resolve_1962(gs, "51.23", ["IC4962"], false, 1962)
+	check_true("TEM P: regular cannot attack across pure major_river",
+		not p.attack_entry_allowed(gs, "IC4962", "50.22", "51.23"))
+	check_true("TEM P: can_attack_from false across pure major_river",
+		not gs.can_attack_from("IC4962", "51.23"))
+	check("3.1a Major River is hexside defender terrain",
+		IcTablesScript.hexside_combat_terrain("major_river"), "Major River")
+
+	# P legend: regular units may attack across Major River via a Road (39.34 SW -> 38.34,
+	# major_river+road_yellow, no Bridge token) and the hexside still provides Terrain + No Retreat.
+	var gsr = _fresh("10.3")
+	var dumps := _empty_playable(gsr, ["39.34", "38.34", "39.33", "39.35"])
+	_clear(gsr, ["39.34", "38.34", "39.33", "39.35"], dumps)
+	gsr._place_unit("IC4962", "38.34", false)  # NATO armor across major_river+road
+	gsr._place_unit("IC5069", "39.34", false)  # WP defender
+	check_true("3.1a major_river+road edge recognized",
+		gsr.edge_kind("38.34", "39.34").contains("major_river") \
+		and gsr.edge_kind("38.34", "39.34").contains("road_yellow"))
+	check_true("P legend: regular may attack across major_river via Road",
+		p.attack_entry_allowed(gsr, "IC4962", "38.34", "39.34"))
+	check_true("P legend: can_attack_from across major_river via Road",
+		gsr.can_attack_from("IC4962", "39.34"))
+	check("3.1a major_river+road -> Major River",
+		p.hexside_combat_terrain(gsr, "39.34", ["IC4962"]), "Major River")
+	check("7.2b major_river+road shifts 1962 down once", p.combat_shift_for(gsr, ["IC4962"], "39.34"), 1)
+	check_true("3.1c major_river+road is No Retreat", p.combat_no_retreat(gsr, "39.34", ["IC4962"]))
+	var d: Dictionary = p.rules.resolve_1962(gsr, "39.34", ["IC4962"], false, 1962)
 	check("7.2b resolve shift = 1", int(d.get("shift", -1)), 1)
 	check_true("7.2d resolve no retreat", bool(d.get("ic_no_retreat", false)))
 
-	# Mixed: one stack across major river + one from clear edge → hexside does not apply.
-	gs._place_unit("IC4959", "51.22", false)  # clear edge into 51.23
-	check_true("3.1a clear edge", gs.edge_kind("51.22", "51.23") == "")
-	check("3.1a mixed attackers -> no hexside terrain",
-		p.hexside_combat_terrain(gs, "51.23", ["IC4962", "IC4959"]), "")
-	check("7.2b mixed attackers no shift", p.combat_shift_for(gs, ["IC4962", "IC4959"], "51.23"), 0)
-	var mixed: Dictionary = p.rules.resolve_1962(gs, "51.23", ["IC4962", "IC4959"], false, 1962)
-	check("7.2b mixed resolve shift 0", int(mixed.get("shift", -1)), 0)
-	check_true("7.2b mixed resolve no no-retreat", not bool(mixed.get("ic_no_retreat", false)))
+	# Mixed: one stack across major_river+road (38.34) + one from a bare river edge (39.33) → hexside applies; types can differ.
+	gsr._place_unit("IC4959", "39.33", false)
+	check_true("3.1a bare river edge into 39.34",
+		gsr.edge_kind("39.33", "39.34").contains("river") \
+		and not gsr.edge_kind("39.33", "39.34").contains("major_river"))
+	check_true("3.1a bare river attack allowed", gsr.can_attack_from("IC4959", "39.34"))
+	check("3.1a mixed-type: hexside set",
+		p.hexside_combat_terrains(gsr, "39.34", ["IC4962", "IC4959"]), ["Major River", "River/Canal"])
+	check("3.1a mixed-type display string",
+		p.hexside_combat_terrain(gsr, "39.34", ["IC4962", "IC4959"]), "Major River + River/Canal")
+	check("7.2b mixed-type shifts 1962 down once",
+		p.combat_shift_for(gsr, ["IC4962", "IC4959"], "39.34"), 1)
+	check_true("3.1c mixed-type keeps Major River No Retreat",
+		p.combat_no_retreat(gsr, "39.34", ["IC4962", "IC4959"]))
+	var dmx: Dictionary = p.rules.resolve_1962(gsr, "39.34", ["IC4962", "IC4959"], false, 1962)
+	check("7.2b mixed-type resolve shift 1", int(dmx.get("shift", -1)), 1)
+	check_true("7.2d mixed-type resolve no retreat", bool(dmx.get("ic_no_retreat", false)))
 
-	# Sea line: attack allowed across with Sea Line terrain + No Retreat.
+	# Sea line (P): regular cannot attack across a pure Sea Line (62.17 -> 61.17); via Road is legal.
 	var gs2 = _fresh("10.3")
 	var dump2 := _empty_playable(gs2, ["62.17", "61.17"])
 	_clear(gs2, ["62.17", "61.17"], dump2)
 	gs2._place_unit("IC4962", "62.17", false)
 	gs2._place_unit("IC5069", "61.17", false)
 	check_true("3.1a sea_line edge", gs2.edge_kind("62.17", "61.17").contains("sea_line"))
-	check_true("3.1a attack across sea_line allowed", gs2.can_attack_from("IC4962", "61.17"))
-	check("3.1a sea_line terrain", p.hexside_combat_terrain(gs2, "61.17", ["IC4962"]), "Sea Line")
-	check("7.2b sea_line shift 1", p.combat_shift_for(gs2, ["IC4962"], "61.17"), 1)
-	check_true("3.1c sea_line No Retreat", p.combat_no_retreat(gs2, "61.17", ["IC4962"]))
-	var ds: Dictionary = p.rules.resolve_1962(gs2, "61.17", ["IC4962"], false, 1962)
-	check("7.2b sea_line resolve shift 1", int(ds.get("shift", -1)), 1)
-	check_true("7.2d sea_line resolve no retreat", bool(ds.get("ic_no_retreat", false)))
+	check_true("TEM P: regular cannot attack across pure sea_line",
+		not p.attack_entry_allowed(gs2, "IC4962", "62.17", "61.17"))
+	check_true("TEM P: can_attack_from false across pure sea_line",
+		not gs2.can_attack_from("IC4962", "61.17"))
+	# 38.11 S <-> 38.12 N: sea_line+road_yellow (no Bridge token), TEM footnote[3].
+	var gs8 = _fresh("10.3")
+	var dump8 := _empty_playable(gs8, ["38.11", "38.12"])
+	_clear(gs8, ["38.11", "38.12"], dump8)
+	gs8._place_unit("IC4962", "38.11", false)
+	gs8._place_unit("IC5069", "38.12", false)
+	check_true("3.1a sea_line+road edge recognized",
+		gs8.edge_kind("38.11", "38.12").contains("sea_line") \
+		and gs8.edge_kind("38.11", "38.12").contains("road_yellow"))
+	check_true("TEM footnote[3]: regular may attack across sea_line via Road",
+		p.attack_entry_allowed(gs8, "IC4962", "38.11", "38.12"))
+	check_true("TEM footnote[3]: can_attack_from across sea_line via Road",
+		gs8.can_attack_from("IC4962", "38.12"))
+	check("3.1a sea_line+road -> Sea Line",
+		p.hexside_combat_terrain(gs8, "38.12", ["IC4962"]), "Sea Line")
+	check_true("3.1c sea_line+road is No Retreat", p.combat_no_retreat(gs8, "38.12", ["IC4962"]))
+	var ds: Dictionary = p.rules.resolve_1962(gs8, "38.12", ["IC4962"], false, 1962)
+	check("7.2b sea_line+road resolve shift 1", int(ds.get("shift", -1)), 1)
+	check_true("7.2d sea_line+road resolve no retreat", bool(ds.get("ic_no_retreat", false)))
+
+	# Air Mobile may attack across pure Sea Line and negates its hexside terrain (3.1a / P legend).
+	var gs9 = _fresh("10.3")
+	var dump9 := _empty_playable(gs9, ["62.17", "61.17"])
+	_clear(gs9, ["62.17", "61.17"], dump9)
+	gs9._place_unit("IC5585", "62.17", false)  # air mobile
+	gs9._place_unit("IC5069", "61.17", false)
+	check_true("3.1a air mobile may attack across pure sea_line", gs9.can_attack_from("IC5585", "61.17"))
+	check("3.1a air mobile negates sea_line terrain", p.hexside_combat_terrain(gs9, "61.17", ["IC5585"]), "")
+	check("7.2b air mobile across sea_line shift 0", p.combat_shift_for(gs9, ["IC5585"], "61.17"), 0)
+	check_true("3.1c air mobile negates sea_line No Retreat",
+		not p.combat_no_retreat(gs9, "61.17", ["IC5585"]))
+	var ds9: Dictionary = p.rules.resolve_1962(gs9, "61.17", ["IC5585"], false, 1962)
+	check("7.2b air mobile across sea_line resolve shift 0", int(ds9.get("shift", -1)), 0)
+	check_true("7.2d air mobile across sea_line resolve no no-retreat",
+		not bool(ds9.get("ic_no_retreat", false)))
 
 	# In-hex terrain + hexside terrain both true: only ONE down shift (7.2b).
 	var gs3 = _fresh("10.3")
@@ -142,49 +200,29 @@ func _test_hexside_1962() -> void:
 	check("7.2b air mobile attack across major river shift 0", int(da.get("shift", -1)), 0)
 	check_true("7.2d air mobile negates hexside No Retreat", not bool(da.get("ic_no_retreat", false)))
 
-	# TEC 1945 p50 Key[1]（1962-1989 表沿用）：全部攻方各自跨到「某一种」格边地形即生效，
-	# 所跨类型可以不同（有人跨 Major River、有人跨 River/Canal）。
-	var gs6 = _fresh("10.3")
-	var dump6 := _empty_playable(gs6, ["47.8", "46.9", "47.9"])
-	_clear(gs6, ["47.8", "46.9", "47.9"], dump6)
-	gs6._place_unit("IC4962", "47.8", false)  # across Major River
-	gs6._place_unit("IC4959", "46.9", false)  # across River/Canal
-	gs6._place_unit("IC5069", "47.9", false)  # WP defender
-	check_true("3.1a mixed-type: N edge is major_river", gs6.edge_kind("47.8", "47.9").contains("major_river"))
-	check_true("3.1a mixed-type: SE edge is river",
-		gs6.edge_kind("46.9", "47.9").contains("river"))
-	check_true("3.1a mixed-type: both attacks allowed",
-		p.attack_entry_allowed(gs6, "IC4962", "47.8", "47.9") \
-		and p.attack_entry_allowed(gs6, "IC4959", "46.9", "47.9"))
-	check("3.1a mixed-type hexside set",
-		p.hexside_combat_terrains(gs6, "47.9", ["IC4962", "IC4959"]), ["Major River", "River/Canal"])
-	check("3.1a mixed-type display string",
-		p.hexside_combat_terrain(gs6, "47.9", ["IC4962", "IC4959"]), "Major River + River/Canal")
-	check("7.2b mixed-type shifts 1962 down once",
-		p.combat_shift_for(gs6, ["IC4962", "IC4959"], "47.9"), 1)
-	check_true("3.1c mixed-type keeps Major River No Retreat",
-		p.combat_no_retreat(gs6, "47.9", ["IC4962", "IC4959"]))
-	var dmx: Dictionary = p.rules.resolve_1962(gs6, "47.9", ["IC4962", "IC4959"], false, 1962)
-	check("7.2b mixed-type resolve shift 1", int(dmx.get("shift", -1)), 1)
-	check_true("7.2d mixed-type resolve no retreat", bool(dmx.get("ic_no_retreat", false)))
-	# Mixed-type with one attacker across a clear edge still cancels everything.
+	# Mixed-type + one attacker across a clear edge still cancels everything.
+	# 39.34 receives major_river+road_yellow from 38.34 and a clear S edge from 39.35.
 	var gs7 = _fresh("10.3")
-	var dump7 := _empty_playable(gs7, ["47.8", "47.10", "47.9"])
-	_clear(gs7, ["47.8", "47.10", "47.9"], dump7)
-	gs7._place_unit("IC4962", "47.8", false)   # across Major River
-	gs7._place_unit("IC4959", "47.10", false)  # S edge: no hexside terrain
-	gs7._place_unit("IC5069", "47.9", false)
-	check_true("3.1a clear S edge into 47.9", gs7.edge_kind("47.10", "47.9") == "")
+	var dump7 := _empty_playable(gs7, ["38.34", "39.35", "39.34"])
+	_clear(gs7, ["38.34", "39.35", "39.34"], dump7)
+	gs7._place_unit("IC4962", "38.34", false)  # across major_river+road
+	gs7._place_unit("IC4959", "39.35", false)  # S edge: no hexside terrain
+	gs7._place_unit("IC5069", "39.34", false)
+	check_true("3.1a clear S edge into 39.34", gs7.edge_kind("39.35", "39.34") == "")
 	check("3.1a hexside + clear edge -> no terrain",
-		p.hexside_combat_terrains(gs7, "47.9", ["IC4962", "IC4959"]), [])
+		p.hexside_combat_terrains(gs7, "39.34", ["IC4962", "IC4959"]), [])
 	check("7.2b hexside + clear edge no shift",
-		p.combat_shift_for(gs7, ["IC4962", "IC4959"], "47.9"), 0)
+		p.combat_shift_for(gs7, ["IC4962", "IC4959"], "39.34"), 0)
 
 	# Bridge cancels hexside terrain; ferry forbidden; Ocean target forbidden.
 	check("3.1a bridge cancels Major River", IcTablesScript.hexside_combat_terrain("major_river+bridge"), "")
 	check("3.1a bridge cancels sea_line", IcTablesScript.hexside_combat_terrain("sea_line+bridge"), "")
-	check("3.1h road+river automatic bridge cancels hexside terrain",
-		IcTablesScript.hexside_combat_terrain("major_river+road_yellow"), "")
+	check("3.1a major_river+road keeps Major River terrain (no Bridge token)",
+		IcTablesScript.hexside_combat_terrain("major_river+road_yellow"), "Major River")
+	check("3.1a sea_line+road keeps Sea Line terrain (no Bridge token)",
+		IcTablesScript.hexside_combat_terrain("sea_line+road_yellow"), "Sea Line")
+	check("3.1b road over river (no Bridge token) cancels River/Canal terrain",
+		IcTablesScript.hexside_combat_terrain("river+road_white"), "")
 	check("3.1h railroad is not a Road bridge",
 		IcTablesScript.hexside_combat_terrain("major_river+railroad"), "Major River")
 	check_true("3.1a ferry attack forbidden", not p.can_attack_across_edge("ferry", "Fair"))
@@ -202,22 +240,29 @@ func _test_hexside_1945() -> void:
 	var gs = _fresh("10.1")
 	var p = gs.profile
 	check_true("1945 scenario era is early", p.era() <= p.era_split())
-	var dump := _empty_playable(gs, ["50.22", "51.23"])
-	_clear(gs, ["50.22", "51.23"], dump)
-	gs._place_unit("IC4962", "50.22", false)
-	gs._place_unit("IC5069", "51.23", false)
-	check("4.3a early hexside shift left", p.combat_shift_for(gs, ["IC4962"], "51.23"), -1)
-	check_true("4.3a early hexside No Retreat", p.combat_no_retreat(gs, "51.23", ["IC4962"]))
-	var d: Dictionary = gs.roll_combat("51.23", ["IC4962"], false)
+	# Legal 1945 regular attack across major_river+road (38.34 -> 39.34, both Open;
+	# pure major_river is Prohibited for regular units under the TEM P legend).
+	var dump := _empty_playable(gs, ["38.34", "39.34"])
+	_clear(gs, ["38.34", "39.34"], dump)
+	gs._place_unit("IC4962", "38.34", false)
+	gs._place_unit("IC5069", "39.34", false)
+	check("4.3a early hexside shift left", p.combat_shift_for(gs, ["IC4962"], "39.34"), -1)
+	check_true("4.3a early hexside No Retreat", p.combat_no_retreat(gs, "39.34", ["IC4962"]))
+	var d: Dictionary = gs.roll_combat("39.34", ["IC4962"], false)
 	check("4.3a early roll_combat total shift -1", int(d.get("shift", 0)), -1)
-	# In-hex terrain + hexside only one left shift.
-	var dump2 := _empty_playable(gs, ["61.17", "61.18"])
-	_clear(gs, ["61.17", "61.18"], dump2)
-	gs._place_unit("IC4962", "61.17", false)
-	gs._place_unit("IC5069", "61.18", false)
-	check("4.3a in-hex shift -1", gs.defender_shift("61.18"), -1)
-	check("4.3a in-hex suppresses hexside extra", p.combat_shift_for(gs, ["IC4962"], "61.18"), 0)
-	var d2: Dictionary = gs.roll_combat("61.18", ["IC4962"], false)
+	# In-hex terrain + hexside only one left shift (37.34 -> 38.33 over bare river, City target).
+	var dump2 := _empty_playable(gs, ["37.34", "38.33"])
+	_clear(gs, ["37.34", "38.33"], dump2)
+	gs._place_unit("IC4962", "37.34", false)
+	gs._place_unit("IC5069", "38.33", false)
+	check_true("4.3a fixture: 37.34-38.33 is bare river",
+		gs.edge_kind("37.34", "38.33").contains("river") \
+		and not gs.edge_kind("37.34", "38.33").contains("bridge"))
+	check("4.3a hexside terrain present on City fixture",
+		p.hexside_combat_terrain(gs, "38.33", ["IC4962"]), "River/Canal")
+	check("4.3a in-hex shift -1", gs.defender_shift("38.33"), -1)
+	check("4.3a in-hex suppresses hexside extra", p.combat_shift_for(gs, ["IC4962"], "38.33"), 0)
+	var d2: Dictionary = gs.roll_combat("38.33", ["IC4962"], false)
 	check("4.3a in-hex + hexside total shift -1 only", int(d2.get("shift", 0)), -1)
 
 
@@ -312,7 +357,7 @@ func _test_air_mobile_overrun() -> void:
 		gs.overrun_targets_for("IC5585").has("51.23"))
 	check_true("5.2a overrun special entry cost 1", p.overrun_special_entry(gs, "IC5585", "51.23") == 1.0)
 
-	# Regular armor can attack across major_river but cannot overrun across it.
+	# TEM P: regular armor cannot attack across a pure major_river, hence cannot overrun it.
 	var gs2 = _fresh("10.3")
 	gs2.active_side = "nato"
 	gs2.phase = gs2.Phase.MOVEMENT
@@ -322,11 +367,51 @@ func _test_air_mobile_overrun() -> void:
 	gs2._place_unit("IC5069", "51.23", false)
 	gs2.unit_state["IC4962"]["start_in_ezoc"] = false
 	gs2.unit_state["IC4962"]["mp_spent"] = 0.0
-	check_true("5.2a regular can attack across major_river", gs2.can_attack_from("IC4962", "51.23"))
-	check_true("5.2a regular cannot overrun across major_river",
+	check_true("TEM P: regular cannot attack across pure major_river",
+		not gs2.can_attack_from("IC4962", "51.23"))
+	check_true("5.2a regular cannot overrun across pure major_river",
 		not gs2.profile.overrun_entry_allowed(gs2, "IC4962", "50.22", "51.23"))
 	check_true("5.2a regular overrun target excluded",
 		not gs2.overrun_targets_for("IC4962").has("51.23"))
+
+	# Regular armor may attack and Overrun across major_river+road (no Bridge token, 38.34 -> 39.34).
+	var gs2r = _fresh("10.3")
+	gs2r.active_side = "nato"
+	gs2r.phase = gs2r.Phase.MOVEMENT
+	var dump2r := _empty_playable(gs2r, ["38.34", "39.34"])
+	_clear(gs2r, ["38.34", "39.34"], dump2r)
+	gs2r._place_unit("IC4962", "38.34", false)
+	gs2r._place_unit("IC5069", "39.34", false)
+	gs2r.unit_state["IC4962"]["start_in_ezoc"] = false
+	gs2r.unit_state["IC4962"]["mp_spent"] = 0.0
+	check_true("P legend: regular can attack across major_river+road",
+		gs2r.can_attack_from("IC4962", "39.34"))
+	check_true("5.2a regular may overrun across major_river+road",
+		gs2r.profile.overrun_entry_allowed(gs2r, "IC4962", "38.34", "39.34"))
+
+	# Printed Bridge (TEC footnote[1], 39.34 SE -> 38.33 major_river+bridge):
+	# regular may attack across, but the feature does not allow Overrun; Air Mobile unaffected.
+	var gs2b = _fresh("10.3")
+	gs2b.active_side = "nato"
+	gs2b.phase = gs2b.Phase.MOVEMENT
+	var dump2b := _empty_playable(gs2b, ["39.34", "38.33"])
+	_clear(gs2b, ["39.34", "38.33"], dump2b)
+	gs2b._place_unit("IC4962", "39.34", false)
+	gs2b._place_unit("IC5585", "39.34", false)
+	gs2b._place_unit("IC5069", "38.33", false)
+	gs2b.unit_state["IC4962"]["start_in_ezoc"] = false
+	gs2b.unit_state["IC4962"]["mp_spent"] = 0.0
+	gs2b.unit_state["IC5585"]["start_in_ezoc"] = false
+	gs2b.unit_state["IC5585"]["mp_spent"] = 0.0
+	check_true("3.1a printed bridge edge recognized",
+		gs2b.edge_kind("39.34", "38.33").contains("major_river") \
+		and gs2b.edge_kind("39.34", "38.33").contains("bridge"))
+	check_true("footnote[1]: regular may attack across printed bridge",
+		gs2b.can_attack_from("IC4962", "38.33"))
+	check_true("footnote[1]: printed bridge does not allow regular Overrun",
+		not gs2b.profile.overrun_entry_allowed(gs2b, "IC4962", "39.34", "38.33"))
+	check_true("P legend: Air Mobile may overrun across printed bridge",
+		gs2b.profile.overrun_entry_allowed(gs2b, "IC5585", "39.34", "38.33"))
 
 	# Cannot launch from a Prohibited (Ocean) hex.
 	var gs3 = _fresh("10.3")

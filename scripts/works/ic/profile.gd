@@ -1103,11 +1103,10 @@ func reinforcement_window() -> bool:
 
 ## 6.0c：不得越过构成铁幕的格边（剧本 runUp.curtainEdges：早年代剧本按 3.1d-2 取
 ## "Line of Contact"（loc_1945 那组边），其余取 Iron Curtain —— 由导入照 live border_class 落数据）。
-## 3.1f：Run-Up 期间 NATO 不能越过任何国界（eraSplit 之后的年代；早年代剧本的西方盟军不必理会
-## 西欧友邦国界 —— 只此一档例外，华约从不受此限）。判据是格边 token border_national
-## （live border_class = national）；接触线（border_loc_1945）在晚年代剧本里一般
-## 不是国界，但若该边两侧是不同国家（如奥捷/两德边界上的 5 条跨周 loc_1945 边），
-## 也按国界拦北约。第一战争回合（mode 转 "war"）起两段限制一并解除。
+## 3.1f：Run-Up 期间 NATO 不能越过任何国界，只能留在当前国境内（eraSplit 之后的年代；
+## 早年代剧本的西方盟军不必理会西欧友邦国界 —— 只此一档例外，华约从不受此限）。
+## 判据直接比国别（country_assign 校准后的国境线 + 铁幕/封锁格边），不依赖某条格边
+## 是否画了 border token。第一战争回合（mode 转 "war"）起限制解除。
 func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bool:
 	if state != null:
 		# 3.1g：任何单位不得进入 Switzerland / Sweden。
@@ -1124,10 +1123,7 @@ func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bo
 		return true
 	if int(era()) <= era_split():
 		return true
-	if _edge_has_any_token(state, from_hx, to_hx, ["border_national", "border"]):
-		return false
-	if _country_of(state, from_hx) != _country_of(state, to_hx) \
-		and _edge_has_any_token(state, from_hx, to_hx, ["border_loc_1945"]):
+	if _country_of(state, from_hx) != _country_of(state, to_hx):
 		return false
 	return true
 
@@ -1350,22 +1346,8 @@ func road_mp(_tec: Dictionary, kind: String, _weather: String, _motorized: bool 
 	return IcTablesScript.road_mp(kind, era(), rules.roads)
 
 
-func edge_cost(kind: String, _weather: String, udef: Dictionary = {}) -> float:
-	var k := kind.to_lower()
-	# 3.1h：沿路桥梁始终存在（road_white/gray/yellow + river/major_river）。
-	if IcTablesScript.is_road_bridge_edge(k):
-		return 0.0
-	if k.contains("bridge"):
-		return 0.0
-	if k.contains("ferry"):
-		return 3.0
-	if k.contains("sea_line") or k.contains("sea"):
-		return IMPASSABLE
-	if k.contains("major_river"):
-		return IMPASSABLE
-	if k.contains("river"):
-		return 1.0
-	return 0.0
+func edge_cost(kind: String, _weather: String, _udef: Dictionary = {}) -> float:
+	return IcTablesScript.hexside_mp_cost(kind)
 
 
 func _edge_pair_key(a: String, b: String) -> String:
@@ -1515,8 +1497,11 @@ func move_block_reason(state, uid: String, hx: String) -> String:
 	return ""
 
 
-## 3.1a / 7.2b：可跨 major_river / sea_line 攻击（守方格边地形生效）；
-## 仅 ferry / Ocean（Prohibited 目标格）/ 3.1g 中立国禁止攻击。
+## 3.1a / 7.2b / TEM：P = Prohibited（Major River / Sea Line）：非 Air Mobile 只能经
+## Ferry / Road / RR（或印面 Bridge 特例）跨过或跨边攻击；经 Road / RR 攻击时格边仍提供
+## Terrain（Major River / Sea Line）与 No Retreat，只有印面 Bridge（Secondary Road
+## Bridge 行 Defender Terrain -）或 Air Mobile 抵消。Ferry 行 Attack Not Allowed Across
+## 即使 Air Mobile 也禁止跨边攻击；Ocean（Prohibited 目标格）/ 3.1g 中立国禁止攻击。
 func attack_entry_allowed(state, uid: String, from_hx: String, target_hx: String) -> bool:
 	if not state.hexes.has(target_hx):
 		return false
@@ -1527,14 +1512,16 @@ func attack_entry_allowed(state, uid: String, from_hx: String, target_hx: String
 	var ek := _effective_edge_kind(state, from_hx, target_hx).to_lower()
 	if ek.contains("ferry") and not ek.contains("bridge"):
 		return false
-	if ek.contains("major_river") or ek.contains("sea_line"):
-		return true
+	var air_mobile := bool(state.unit_def(uid).get("air_mobile", false))
+	if not air_mobile and (ek.contains("major_river") or ek.contains("sea_line")):
+		if not ek.contains("bridge") and not IcTablesScript.has_road_or_rail_token(ek):
+			return false
 	return state.can_enter_for_zoc(uid, from_hx, target_hx)
 
 
 func can_attack_across_edge(kind: String, _weather: String) -> bool:
 	var k := kind.to_lower()
-	if k.contains("ferry"):
+	if k.contains("ferry") and not k.contains("bridge"):
 		return false
 	return true
 
@@ -1558,8 +1545,14 @@ func overrun_entry_allowed(state, uid: String, from_hx: String, target_hx: Strin
 		return false
 	if _is_nato_west_berlin_exit(state, uid, from_hx, target_hx):
 		return false
+	var ek := _effective_edge_kind(state, from_hx, target_hx).to_lower()
+	if ek.contains("ferry") and not ek.contains("bridge"):
+		return false
 	if bool(state.unit_def(uid).get("air_mobile", false)):
 		return not _hex_is_prohibited(state, target_hx)
+	# TEM Secondary Road Bridge[1]：印面桥抵消格边花费，但不因此允许 Overrun。
+	if ek.contains("bridge"):
+		return false
 	return state.can_enter_for_zoc(uid, from_hx, target_hx)
 
 
@@ -1682,34 +1675,44 @@ func _supply_trace_allowed(state, side: String, hx: String) -> bool:
 	return not state.hex_units_side(hx, side).is_empty()
 
 
-## Abbreviated trace: a hex is OOS if it cannot reach a friendly map-edge supply
-## hex through non-EZOC hexes (a hex occupied by a friendly unit negates EZOC,
-## 4.3h). Simplified BFS over the neighbour table.
+## Abbreviated trace (4.3h): a hex is OOS if it cannot reach a friendly map-edge supply
+## hex as per the SCS series supply rules — enemy-occupied hexes block the trace, EZOCs
+## block unless a friendly unit negates the EZOC in that hex, and the trace still has to
+## be able to enter each hex (hexside/terrain passability; uid="" = no unit).
 func _trace_oos(state, hx: String, side: String) -> bool:
 	var sources := supply_sources(state.hexes, side)
 	if sources.is_empty():
 		return false
-	if hx in sources:
-		return false
-	var seen := {hx: true}
-	var frontier: Array = [hx]
-	var src_set := {}
-	for s in sources:
-		src_set[s] = true
-	while not frontier.is_empty():
-		var next: Array = []
-		for cur in frontier:
-			for nb in HexGridScript.neighbors(cur):
-				var nk := str(nb)
-				if nk == "" or seen.has(nk) or not state.hexes.has(nk):
-					continue
-				if src_set.has(nk):
-					return false
-				if not _supply_trace_allowed(state, side, nk):
-					continue
-				seen[nk] = true
-				next.append(nk)
-		frontier = next
+	var reachable := {}
+	var queue: Array = []
+	for raw in sources:
+		var s := str(raw)
+		if not state.hexes.has(s) or reachable.has(s):
+			continue
+		if not state.enemy_units_at(s, side).is_empty():
+			continue
+		if not _supply_trace_allowed(state, side, s):
+			continue
+		reachable[s] = true
+		queue.append(s)
+	var head := 0
+	while head < queue.size():
+		var cur := str(queue[head])
+		head += 1
+		if cur == hx:
+			return false
+		for nb in HexGridScript.neighbors(cur):
+			var nk := str(nb)
+			if nk == "" or reachable.has(nk) or not state.hexes.has(nk):
+				continue
+			if not state.enemy_units_at(nk, side).is_empty():
+				continue
+			if not _supply_trace_allowed(state, side, nk):
+				continue
+			if not state.can_enter_for_zoc("", cur, nk, side):
+				continue
+			reachable[nk] = true
+			queue.append(nk)
 	return true
 
 

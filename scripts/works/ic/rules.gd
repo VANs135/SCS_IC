@@ -526,9 +526,11 @@ func resolve_1962(state, target_hx: String, attacker_ids: Array, is_overrun: boo
 			def_failed[uid] = true
 		else:
 			def_protect[uid] = true
-	# retreat roll
+	# retreat roll（7.2d / 2.1e：No Retreat 地形或守军全是 0 MA 时不掷撤退骰；
+	# 0 MA 单位永远 No Retreat，混堆里只有可动单位按撤退结果退）
 	var def_retreat := 0
-	if not no_retreat:
+	var zero_ma_guard: bool = state.combat_retreat_units(def_ids).is_empty()
+	if not no_retreat and not zero_ma_guard:
 		var rr: int = state.roll_d6()
 		if _in_range(row.get("retreat_3hex"), rr):
 			def_retreat = 3
@@ -555,7 +557,7 @@ func resolve_1962(state, target_hx: String, attacker_ids: Array, is_overrun: boo
 		"attacker_ids": attacker_ids.duplicate(), "defender_ids": def_ids,
 		"atk_loss": atk_failed.size(), "atk_retreat": 0,
 		"def_loss": def_failed.size(), "def_retreat": def_retreat,
-		"ic_protect": protect, "ic_no_retreat": no_retreat,
+		"ic_protect": protect, "ic_no_retreat": no_retreat or zero_ma_guard,
 	}
 
 

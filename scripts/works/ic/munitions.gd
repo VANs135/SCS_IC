@@ -136,6 +136,15 @@ func strike(state, side: String, kind: String, hx: String) -> Dictionary:
 	left[side][kind] = int(left[side][kind]) - 1
 	var left_now := int(left[side][kind])
 	if (struck_turn[kind] as Dictionary).has(hx):
+		# 7.5a：同回合对同格重复打击无额外效果，但仍耗标记；8.3 只看「NATO 在该格
+		# 爆过核」这一事实，所以后手 NATO 重复核击也要补记 nato=true（不重掷、不新开 serial）。
+		if kind == "nuclear" and side == "nato":
+			var mk_rep: Dictionary = nuke.get(hx, {}) if nuke.get(hx, {}) is Dictionary else {}
+			if mk_rep.is_empty():
+				mk_rep = {"by": side, "serial": 0, "nato": true}
+				nuke[hx] = mk_rep
+			else:
+				mk_rep["nato"] = true
 		last_strike = {"side": side, "kind": kind, "hex": hx, "repeat": true, "results": []}
 		return {"ok": true, "repeat": true, "hex": hx, "kind": kind, "results": [], "left": left_now}
 	struck_turn[kind][hx] = true

@@ -171,6 +171,7 @@ func _init() -> void:
 	_test_inventory_and_order()
 	_test_release_rules()
 	_test_strike_and_repeat()
+	_test_nato_repeat_after_wp_nuke()
 	_test_forbidden_target()
 	_test_finish_and_snapshot()
 	_test_entry_rolls()
@@ -333,6 +334,38 @@ func _test_strike_and_repeat() -> void:
 	var r3: Dictionary = p.special_strike(gs, "wp", "chemical", hx)
 	_ok("next turn same hex strike", r3)
 	check("next turn not repeat", bool(r3.get("repeat", true)), false)
+
+
+## 8.3：WP 先核袭某格、同回合 NATO 对同格重复核击 → 7.5a 无额外效果，
+## 但 NATO 确实在该格爆过核，必须补记 nato=true（8.2 口径按 WP 占领算）。
+func _test_nato_repeat_after_wp_nuke() -> void:
+	var gs := _load("10_3")
+	var p = gs.profile
+	var mod = p.special_module()
+	var rules = p.rules
+	gs.eliminate_unit("IC5968")  # 清掉 10.3 开局 Bornholm 的 NATO 单位
+	check_true("8.3 baseline: 53.5 not WP held", not rules.wp_held_hex(gs, "53.5", mod))
+	_fair_turn(gs, 1)
+	_ok("wp release nuke for repeat test", p.special_release(gs, "wp", "nuclear"))
+	_dice(gs, [1])
+	_ok("wp nuke 53.5 first", p.special_strike(gs, "wp", "nuclear", "53.5"))
+	check("wp nuke marker serial 1", int(mod.nuke_at("53.5").get("serial", 0)), 1)
+	check("wp nuke not NATO flag", bool(mod.nuke_at("53.5").get("nato", false)), false)
+	check_true("8.3a: WP-nuked empty 53.5 not WP held", not rules.wp_held_hex(gs, "53.5", mod))
+	_ok("wp finish", p.special_finish_side(gs, "wp"))
+	_ok("nato release nuke for repeat test", p.special_release(gs, "nato", "nuclear"))
+	_dice(gs, [6, 6])
+	var nato_left_before := int(mod.left["nato"]["nuclear"])
+	var r: Dictionary = p.special_strike(gs, "nato", "nuclear", "53.5")
+	_ok("nato repeat nuclear strike same hex", r)
+	check("nato repeat flagged repeat", bool(r.get("repeat", false)), true)
+	check("nato repeat no results", (r.get("results", [1]) as Array).size(), 0)
+	check("nato repeat consumed one marker", int(mod.left["nato"]["nuclear"]), nato_left_before - 1)
+	check("nato repeat consumed no dice", gs.cursor, 0)
+	check("nato repeat kept serial", int(mod.nuke_at("53.5").get("serial", 0)), 1)
+	check_true("8.3: NATO repeat marks nato flag on same-turn marker",
+		bool(mod.nuke_at("53.5").get("nato", false)))
+	check_true("8.3: nuked 53.5 now counts as WP-held", rules.wp_held_hex(gs, "53.5", mod))
 
 
 func _test_forbidden_target() -> void:

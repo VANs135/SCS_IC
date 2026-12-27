@@ -61,8 +61,6 @@ static func any_terrain_prohibited(tem: Dictionary, terrain_names: Array) -> boo
 	return false
 
 
-## 3.1h：沿路桥梁始终存在（不依赖道路是否升级，也不要求边上另印 bridge token）。
-## 只认 Road（road* token）；有 river / major_river 即按桥取消该格边的水障碍。
 static func edge_tokens(kind: String) -> Array:
 	var out: Array = []
 	for raw in str(kind).to_lower().split("+"):
@@ -72,41 +70,80 @@ static func edge_tokens(kind: String) -> Array:
 	return out
 
 
+## Road token (road_white / road_gray / road_yellow ...); "railroad" does not start with "road".
+static func _has_road_token(toks: Array) -> bool:
+	for t in toks:
+		if str(t).begins_with("road"):
+			return true
+	return false
+
+
+static func has_road_token(kind: String) -> bool:
+	return _has_road_token(edge_tokens(kind))
+
+
+## P legend (TEM): Major River / Sea Line may be crossed by a Road or RR (footnote [3]:
+## Sea Line attack is only allowed when the hexside can be crossed by a Road or RR).
+static func has_road_or_rail_token(kind: String) -> bool:
+	var toks := edge_tokens(kind)
+	return _has_road_token(toks) or toks.has("railroad")
+
+
+## 3.1b Exception + 3.1h: units moving along a Road have whatever bridge they need, so a
+## Road over River/Canal cancels the +1; Road/RR/Ferry tokens also open the P hexsides
+## (crossing only). Bridge glyphs are the Secondary Road Bridge feature itself.
 static func is_road_bridge_edge(kind: String) -> bool:
 	var toks := edge_tokens(kind)
 	if toks.has("bridge"):
 		return true
-	var has_road := false
-	for t in toks:
-		if str(t).begins_with("road"):
-			has_road = true
-			break
-	if not has_road:
+	if not _has_road_token(toks):
 		return false
-	return toks.has("river") or toks.has("major_river")
+	return toks.has("river") or toks.has("major_river") or toks.has("sea_line")
+
+
+## TEC MP Costs column. Secondary Road Bridge negates hexside costs (footnote [1]);
+## Ferry is +3; P hexsides are passable only via a Road/RR (or a Bridge); River/Canal is
+## +1 unless a Road bridges it (railroad alone is not a Road bridge). None of the
+## road/railroad bridges count as a Secondary Road Bridge for Overrun (footnote [1]).
+static func hexside_mp_cost(kind: String) -> float:
+	var toks := edge_tokens(kind)
+	if toks.is_empty():
+		return 0.0
+	if toks.has("bridge"):
+		return 0.0
+	if toks.has("ferry"):
+		return 3.0
+	if toks.has("sea_line") or toks.has("major_river"):
+		if _has_road_token(toks) or toks.has("railroad"):
+			return 0.0
+		return IMPASSABLE
+	if toks.has("river"):
+		return 0.0 if _has_road_token(toks) else 1.0
+	return 0.0
 
 
 ## 3.1a / 7.2b / TEM: the combat Terrain row for a hexside token string.
-## A bridge (including 3.1h road+river automatic bridge) cancels river /
-## major-river / sea-line hexside terrain. Ferry is listed in the TEC as Attack
-## Not Allowed Across (not defender terrain); its row still answers the
-## No-Retreat check as false. Heavy hexside tokens win if combined.
+## - Secondary Road Bridge (printed bridge token): Defender Terrain "-", No Retreat "-".
+## - Ferry: Attack Not Allowed Across (no defender terrain).
+## - Major River / Sea Line: P hexsides STILL provide Terrain (Yes[2]/Yes[2,3]) and No
+##   Retreat Yes when attacked across via a Road/RR (P legend), so road/rail tokens do
+##   not cancel them; only the Bridge feature (row "-") or Air Mobile (3.1a) does.
+## - River/Canal: road crossing has its needed bridge (3.1b) and loses the hexside terrain;
+##   a bare river or railroad-only crossing keeps River/Canal Yes[2].
 static func hexside_combat_terrain(kind: String) -> String:
-	var k := str(kind).to_lower()
-	if k == "":
+	var toks := edge_tokens(kind)
+	if toks.is_empty():
 		return ""
-	if is_road_bridge_edge(k):
+	if toks.has("bridge"):
 		return ""
-	if k.contains("bridge"):
-		return ""
-	if k.contains("ferry"):
+	if toks.has("ferry"):
 		return "Ferry (hex 56.15)"
-	if k.contains("sea_line"):
+	if toks.has("sea_line"):
 		return "Sea Line"
-	if k.contains("major_river"):
+	if toks.has("major_river"):
 		return "Major River"
-	if k.contains("river"):
-		return "River/Canal"
+	if toks.has("river"):
+		return "" if _has_road_token(toks) else "River/Canal"
 	return ""
 
 

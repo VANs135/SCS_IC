@@ -180,6 +180,37 @@ func _test_zero_ma() -> void:
 		gs.move_path("IC5574", "39.10").size(), 0)
 	check("2.1e 0 MA never No-Retreat-shift? no, terrain is separate: normal unit still mobile",
 		p.can_retreat_unit(gs, "IC4962"), true)
+	# 2.1e / 7.2d：0 MA 守军永远 No Retreat —— 连撤退骰都不掷（1 攻方骰 + 1 守方骰 = 2 掷）。
+	var gs2 = _fresh("10.4")
+	var p2 = gs2.profile
+	p2.mode = "war"
+	_sandbox(gs2)
+	gs2._place_unit("IC5574", "39.34", false)  # 0 MA lone defender (Open, clear edges)
+	gs2._place_unit("IC5069", "39.35", false)  # WP attacker from clear S edge
+	var before_state: int = gs2.rng.state
+	var d2: Dictionary = p2.rules.resolve_1962(gs2, "39.34", ["IC5069"], false, 1962)
+	check_true("2.1e lone 0 MA defender is flagged No Retreat", bool(d2.get("ic_no_retreat", false)))
+	check("2.1e lone 0 MA defender does not retreat", int(d2.get("def_retreat", -1)), 0)
+	var probe := RandomNumberGenerator.new()
+	probe.state = before_state
+	probe.randi_range(1, 6)  # attacker stack roll
+	probe.randi_range(1, 6)  # defender unit roll
+	check("2.1e lone 0 MA defender consumes no retreat die", gs2.rng.state, probe.state)
+	# 混堆（0 MA + 普通装甲）仍按普通单位掷一次撤退骰（1 攻 + 2 守 + 1 撤退 = 4 掷）。
+	var gs3 = _fresh("10.4")
+	var p3 = gs3.profile
+	p3.mode = "war"
+	_sandbox(gs3)
+	gs3._place_unit("IC5574", "39.34", false)
+	gs3._place_unit("IC4962", "39.34", false)
+	gs3._place_unit("IC5069", "39.35", false)
+	var before3: int = gs3.rng.state
+	p3.rules.resolve_1962(gs3, "39.34", ["IC5069"], false, 1962)
+	var probe3 := RandomNumberGenerator.new()
+	probe3.state = before3
+	for i in 4:
+		probe3.randi_range(1, 6)
+	check("2.1e mixed 0 MA + mobile stack still rolls retreat die", gs3.rng.state, probe3.state)
 
 
 func _test_road_bridges() -> void:
@@ -194,8 +225,32 @@ func _test_road_bridges() -> void:
 	check_true("3.1h railroad+river is NOT automatic bridge",
 		not IcTablesScript.is_road_bridge_edge("river+railroad"))
 	check("3.1h river+road edge cost 0", p.edge_cost("river+road_white", "Fair"), 0.0)
-	check("3.1h sea_line+road is not bridged", p.edge_cost("sea_line+road_yellow", "Fair"), IcTablesScript.IMPASSABLE)
+	check("P legend footnote[3]: sea_line+road crossable, edge cost 0",
+		p.edge_cost("sea_line+road_yellow", "Fair"), 0.0)
+	check("P legend: major_river+road crossable, edge cost 0",
+		p.edge_cost("major_river+road_yellow", "Fair"), 0.0)
+	check("P legend: major_river+railroad crossable, edge cost 0",
+		p.edge_cost("major_river+railroad", "Fair"), 0.0)
+	check("TEC footnote[1]: bridge token negates hexside cost",
+		p.edge_cost("major_river+bridge", "Fair"), 0.0)
+	check("P legend: pure major_river prohibited", p.edge_cost("major_river", "Fair"), IcTablesScript.IMPASSABLE)
+	check("P legend: pure sea_line prohibited", p.edge_cost("sea_line", "Fair"), IcTablesScript.IMPASSABLE)
 	check("3.1h unbridged river still +1", p.edge_cost("river", "Fair"), 1.0)
+	check("3.1h river+railroad is not a Road bridge, still +1",
+		p.edge_cost("river+railroad", "Fair"), 1.0)
+	check("3.1a major_river+road keeps Major River combat terrain",
+		IcTablesScript.hexside_combat_terrain("major_river+road_yellow"), "Major River")
+	check("3.1a sea_line+road keeps Sea Line combat terrain",
+		IcTablesScript.hexside_combat_terrain("sea_line+road_yellow"), "Sea Line")
+	check("3.1a bridge token cancels Major River terrain",
+		IcTablesScript.hexside_combat_terrain("major_river+bridge"), "")
+	# 38.11 S <-> 38.12 N: sea_line+road_yellow; the Road makes it crossable at road cost.
+	gs._place_unit("IC4962", "38.11", false)
+	check_true("3.1a 38.11-38.12 is sea_line+road",
+		gs.edge_kind("38.11", "38.12").contains("sea_line") \
+		and gs.edge_kind("38.11", "38.12").contains("road_yellow"))
+	check("P legend footnote[3]: 38.11->38.12 step cost = road cost 0.5",
+		p.movement_step_cost(gs, "IC4962", "38.11", "38.12"), 0.5)
 	gs._place_unit("IC4962", "39.21", false)
 	check_true("3.1h 39.21-39.22 has road_white+river",
 		gs.edge_kind("39.21", "39.22").contains("road_white")

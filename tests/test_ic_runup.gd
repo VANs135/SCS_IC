@@ -562,10 +562,14 @@ func _test_curtain() -> void:
 	var old: Array = (c.scenario["runUp"]["curtainEdges"] as Array).duplicate()
 	c.scenario["runUp"]["curtainEdges"] = []
 	c.profile.runup_module().setup(c)
-	check("an old save without curtainEdges does not block", bool(c.profile.move_step_allowed(c, nato3, x3, y3)), true)
+	check("an old save without curtainEdges does not block WP",
+		bool(c.profile.move_step_allowed(c, wp3, x3, y3)), true)
+	check("without curtainEdges NATO is still bound by 3.1f (country border)",
+		bool(c.profile.move_step_allowed(c, nato3, x3, y3)), false)
 	c.scenario["runUp"]["curtainEdges"] = old
 	c.profile.runup_module().setup(c)
-	check("restoring curtainEdges blocks again", bool(c.profile.move_step_allowed(c, nato3, x3, y3)), false)
+	check("restoring curtainEdges blocks WP again",
+		bool(c.profile.move_step_allowed(c, wp3, x3, y3)), false)
 
 
 # ---------------------------------------------------------------- 3.1f Run-Up 国界
@@ -605,6 +609,23 @@ func _test_national_borders() -> void:
 		bool(c.profile.move_step_allowed(c, nato, "26.13", "27.13")), false)
 	check("3.1f 1962: WP may cross cross-country loc_1945 edge",
 		bool(c.profile.move_step_allowed(c, wp, "26.13", "27.13")), true)
+	# 3.1f 判据是国别（country_assign 校准后的国境线），不是格边有没有 border token：
+	# 55.24（Denmark）↔ 54.23/54.24（West Germany）live 格边没有 border token，仍是国界。
+	check("3.1f fixture: 55.24-54.23 carries no border token", c.edge_kind("55.24", "54.23"), "")
+	check("3.1f fixture: 55.24 is Denmark", c.profile._country_of(c, "55.24"), "Denmark")
+	check("3.1f fixture: 54.23 is West Germany", c.profile._country_of(c, "54.23"), "West Germany")
+	check("3.1f 1962: NATO cannot cross 55.24 -> 54.23 without a border token",
+		bool(c.profile.move_step_allowed(c, nato, "55.24", "54.23")), false)
+	check("3.1f 1962: NATO cannot cross 54.23 -> 55.24 (reverse)",
+		bool(c.profile.move_step_allowed(c, nato, "54.23", "55.24")), false)
+	check("3.1f 1962: NATO cannot cross 55.24 -> 54.24 either",
+		bool(c.profile.move_step_allowed(c, nato, "55.24", "54.24")), false)
+	check("3.1f 1962: WP is never bound by the national border",
+		bool(c.profile.move_step_allowed(c, wp, "55.24", "54.23")), true)
+	check("3.1f control: NATO may cross an internal West German clear edge",
+		bool(c.profile.move_step_allowed(c, nato, "17.16", "17.17")), true)
+	check("3.1f 1945: Western Allies ignore the Denmark-West Germany border",
+		bool(a.profile.move_step_allowed(a, nato1, "55.24", "54.23")), true)
 
 
 # ---------------------------------------------------------------- 4.3d 三对白路

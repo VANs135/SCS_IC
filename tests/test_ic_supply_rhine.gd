@@ -14,12 +14,23 @@ class FakeSupplyState:
 	var hexes: Dictionary = {}
 	var zoc: Dictionary = {}
 	var friendly: Dictionary = {}
+	var enemy: Dictionary = {}
+	var blocked_edges: Dictionary = {}
 
 	func is_enemy_zoc(hx: String, _side: String) -> bool:
 		return bool(zoc.get(hx, false))
 
 	func hex_units_side(hx: String, _side: String) -> Array:
 		return friendly.get(hx, [])
+
+	func enemy_units_at(hx: String, _side: String) -> Array:
+		return enemy.get(hx, [])
+
+	func can_enter_for_zoc(_uid: String, from_hx: String, to_hx: String,
+			_side_override: String = "", _respect: bool = true) -> bool:
+		if blocked_edges.has(from_hx + "|" + to_hx):
+			return false
+		return hexes.has(to_hx)
 
 
 func check(label: String, got, want) -> void:
@@ -131,6 +142,35 @@ func _test_trace_friendly_negates_ezoc() -> void:
 		f.zoc[mid] = false
 		f.friendly.erase(mid)
 		check_true("4.3h %s clear trace is supplied" % side, not p._trace_oos(f, start, side))
+		# 4.3h: enemy-occupied hexes block the trace even with no EZOC.
+		f.enemy[mid] = ["ENEMY"]
+		check_true("4.3h %s enemy-occupied mid hex blocks trace" % side,
+			p._trace_oos(f, start, side))
+		f.enemy.erase(mid)
+		check_true("4.3h %s clear again after enemy removed" % side,
+			not p._trace_oos(f, start, side))
+		# A supply-source hex occupied by the enemy cannot feed the trace.
+		var end := str(line["end"])
+		f.enemy[end] = ["ENEMY"]
+		check_true("4.3h %s enemy-occupied source hex is not a supply source" % side,
+			p._trace_oos(f, start, side))
+		f.enemy.erase(end)
+		# EZOC on the source hex itself also blocks (friendly unit there negates it).
+		f.zoc[end] = true
+		check_true("4.3h %s EZOC on source hex blocks trace" % side,
+			p._trace_oos(f, start, side))
+		f.friendly[end] = ["FRIENDLY"]
+		check_true("4.3h %s friendly unit negates EZOC on source hex" % side,
+			not p._trace_oos(f, start, side))
+		f.friendly.erase(end)
+		f.zoc[end] = false
+		# Hexside/terrain passability on the trace is checked too.
+		f.blocked_edges[end + "|" + mid] = true
+		check_true("4.3h %s impassable edge blocks trace" % side,
+			p._trace_oos(f, start, side))
+		f.blocked_edges.erase(end + "|" + mid)
+		check_true("4.3h %s trace restored when edge opens" % side,
+			not p._trace_oos(f, start, side))
 
 
 func _test_west_of_rhine_from_continuous_major_river() -> void:

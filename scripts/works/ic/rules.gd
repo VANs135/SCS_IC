@@ -285,6 +285,58 @@ func collapse_reason_count(state, berlin_hexes: Array, mun = null) -> int:
 	return n
 
 
+## 主胜利条件（8.0 / 8.1 / 8.2 / 8.2a / 8.3）：victoryReasons 剧本不单独印胜利条件文本，
+## 由这里按原文口径写成中文。剧本页简报（WorkCatalog.victoryText）与对局胜利窗
+## （VictoryDetails）同源取用，免得两处文案对不上。
+func main_victory_text(v: Dictionary) -> String:
+	var berlin_txt := _hex_list_text(v.get("berlinTriggerHexes", []), "柏林四格")
+	var war_turns := int(v.get("warTurns", 10))
+	var lines: Array = []
+	lines.append("华约胜：占满柏林四格（%s）并取得至少 1 条胜利理由，之后每回合结束掷 1 骰，骰点 ≤ 当前胜利理由数 → 北约崩溃（8.1 / 8.2）。" % berlin_txt)
+	lines.append("北约胜：战争第 %d 回合结束北约仍未崩溃（8.0）。" % war_turns)
+	lines.append("胜利理由（8.2）：① 北约释放核武器而华约未释放；② 北约释放化学武器而华约未释放；③ 北方海上航道受威胁（8.2a）；④ 华约占埃森、杜塞尔多夫、多特蒙德三格；⑤ 至少 3 个非空中机动、可进击的华约单位位于莱茵河以西。")
+	lines.append("8.3：北约核爆过的格视为华约占领；华约自己核爆的格须有华约单位幸存才算（8.3a）。")
+	return "\n".join(lines)
+
+
+## 对局胜利窗逐条列出的主胜利条件（比剧本页简报更细，8.2a 给出全部格号）。
+func main_victory_lines(v: Dictionary) -> Array:
+	var berlin_txt := _hex_list_text(v.get("berlinTriggerHexes", []), "柏林四格")
+	var war_turns := int(v.get("warTurns", 10))
+	var ruhr := _hex_list_array(RUHR_HEXES)
+	var born := _hex_list_text(BORNHOLM_HEXES, "博恩霍姆岛")
+	var ports := _hex_list_text(NORTH_SEA_PORTS, "")
+	var lines: Array = []
+	lines.append("主胜利条件（8.0；本剧本不另印胜利条件文本）。")
+	lines.append("华约胜：占据柏林全部四格（%s）并取得至少 1 条胜利理由后，每回合结束掷 1 骰，骰点 ≤ 当前胜利理由数 → 北约崩溃（8.1 柏林触发 / 8.2 崩溃检定）。" % berlin_txt)
+	lines.append("北约胜：撑到战争第 %d 回合结束北约仍未崩溃（8.0）。" % war_turns)
+	lines.append("胜利理由（8.2 / 8.2a，共 5 条）：")
+	lines.append("① 北约释放核武器而华约未释放。")
+	lines.append("② 北约释放化学武器而华约未释放。")
+	lines.append("③ 北方海上航道受威胁（8.2a）：华约占博恩霍姆岛（%s）、哥本哈根（%s），并占 43.xx 以北 8 港中的 %d 个（%s）。" % [
+		born, COPENHAGEN_HEX, NORTH_SEA_PORTS_NEEDED, ports])
+	lines.append("④ 华约占埃森（%s）、杜塞尔多夫（%s）、多特蒙德（%s）。" % [
+		str(ruhr[0]), str(ruhr[1]), str(ruhr[2])])
+	lines.append("⑤ 至少 3 个非空中机动、可进击的华约单位位于莱茵河以西。")
+	lines.append("8.3：北约核爆过的格视为华约占领；华约自己核爆的格须有华约单位幸存才算（8.3a）；化学打击不改变归属（8.3b）。")
+	return lines
+
+
+func _hex_list_array(raw) -> Array:
+	var out: Array = []
+	if raw is Array:
+		for hx in raw:
+			out.append(str(hx))
+	return out
+
+
+func _hex_list_text(raw, fallback: String) -> String:
+	var arr := _hex_list_array(raw)
+	if arr.is_empty():
+		return fallback
+	return " / ".join(PackedStringArray(arr))
+
+
 ## 8.2a Bornholm 岛（53.5）：岛上无 NATO 单位，且至少一格算 WP 占领（8.3 核袭占格）；
 ## WP 核袭格（8.3a）仍须有 WP 单位幸存，化学不改变归属（8.3b）。
 func bornholm_wp_controlled(state, mun = null) -> bool:

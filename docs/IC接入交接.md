@@ -166,8 +166,13 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - 8 本正式剧本的中文标题：10.1 柏林城里的热闹时光 / 10.2 别把我圈起来 / 10.3 假如我有一把锤子 /
   10.4 波西米亚狂想曲 / 10.5 虎之眼 / 10.6 这是个错误 / 10.7 人人都想统治世界 / 10.8 火不是我们点的。
   `background_zh` 是规则书 10.x 剧本引言的中文意译（只写背景，不搬规则条款）。
-- 简报面板左列改为紧凑两行（开局兵力 / 增援 + 空中），下方整块留给「战场背景」：
-  标题 8pt 琥珀、正文 6.5–7.4pt 按文本长度分档自动换行，超出高度截断、全文进 tooltip；VP 合计移到右列标题右端。
+- 简报面板左列改为紧凑三行（开局兵力 / 增援 / 空中），下方整块留给「战场背景」：
+  标题 10.5pt 琥珀、正文 10pt 自动换行放进 `ScrollContainer`（`vertical_scroll_mode = SHOW_NEVER`，不画滚动条、
+  仍可用滚轮上下翻读全文）；VP 合计移到右列标题右端。
+- 右列「胜利条件」：有 VP 地点表的剧本（10.1/10.2/10.6/10.8）仍走 VP 地点表；
+  没有 VP 地点表的 8.0 主胜利条件剧本（10.3/10.4/10.5/10.7，`victory.type = victoryReasons`）不再写
+  「按主胜利条件（4.0）」占位，改由 `profile.main_victory_text()` 给出 8.0/8.1/8.2/8.2a/8.3 中文条件，
+  10pt 标题 + 9.3pt 正文同样放进无滚动条滚动区（内容高约 167 > 143，滚轮翻读）。
 - 胜利条件窗（`VictoryDetails`）条目里带格号的（VP 地点、计分桥、目标格）渲染为可点链接：
   `app._open_victory_detail()` 把 `state` 与回调传给 `GuideWindow.open_sections(link_state, link_handler)`，
   点击即关闭本窗并由 `_focus_staff_link("", hex)` 把盘面定位（`board.victory_focus`）到该格。
@@ -202,3 +207,22 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - 未经授意不跑 `ai-selfplay`；用户明确说“推送”才 `git push`。
 - 历史台账：`docs/待办事项-IC-2026-12-25.md`；数据库侧两份说明：`docs/地图数据库侧说明与待修正-2026-12-26.md`、
   `docs/剧本与单位数据库侧说明与待修正-2026-12-26.md`。
+## 10. 剧本页字号/滚动与主胜利条件写清（批次 42）
+
+- 剧本页「战场背景」：标题 10.5pt、正文 10pt，正文包进 `ScrollContainer`（横向 DISABLED、纵向 SHOW_NEVER：
+  滚动条不显示也不占宽度，滚轮仍可翻读）；`home.gd::_scroll_text()` 为背景块与右列胜利条件共用的无条滚动正文。
+  8 本剧本背景 79–214 字，10.8 短（87px < 99px 不必滚），其余 7 本可滚。
+- 主胜利条件（IC 规则 8.0；原占位句错写成 4.0，4.0 实为 Scenario Rules）：
+  - `scripts/works/ic/rules.gd`：`main_victory_text(v)`（剧本页摘要，6 行以内）与 `main_victory_lines(v)`
+    （对局胜利窗逐条：华约胜 / 北约胜 / 8.2 五条理由含 8.2a 全部格号 / 8.3 核袭占格与 8.3a、8.3b）；
+    `profile.gd` 两个转发方法。格号取胜利数据 `berlinTriggerHexes` 与 `rules.gd` 常量（RUHR_HEXES、BORNHOLM_HEXES、
+    COPENHAGEN_HEX、NORTH_SEA_PORTS）。
+  - `WorkCatalog.scenario()`：仅当没有 targets / bands / objectives、且 `victoryText` 为空或写「use main victory conditions」
+    时用 `profile.main_victory_text()` 填充 `victoryText`（cityPoints 剧本保持 `victoryText` 为空，仍走 VP 地点表）。
+  - `VictoryDetails.sections()`：无自带 VP 地点/阈值表的剧本，「胜利条件」段改列 `profile.main_victory_lines()`；
+    `type = victoryReasons` 时「判定」段改述每回合末北约崩溃检定（8.2）与第 warTurns 回合末未崩溃即北约胜。
+    窗口里带格号的条目仍可点击定位（39.10 / 39.11 / 38.10 等）。
+- 验证：`tests/test_ic_scenario_brief.gd` 扩到 49 项（滚动容器 / SHOW_NEVER / 字号 ≥10 / 溢出可滚 / 无 4.0 占位 /
+  8.0 文本 / 胜利窗 10.3/10.5/10.7 列主胜利条件且 10.1 仍走 VP 表）；窗口探针 `_工作文件/scenbrief_probe2.gd`
+  （8 本全截 `_工作文件/scenbrief_new_*.png`，实测滚轮：背景 scroll_vertical 0→49/42/24 回 0，胜利条件 0→24 回 0，
+  vbar.visible 始终 false）与 `_工作文件/victory_window_probe.gd`（对局胜利窗 `_工作文件/vw_main_10_3.png`、`vw_main_10_1.png`）。

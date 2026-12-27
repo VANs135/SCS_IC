@@ -101,5 +101,108 @@ func _run() -> void:
 			break
 	check_true("VP location lines carry hex numbers (clickable)", hex_in_items)
 
+	# 4) 战场背景字号放大 + 无滚动条上下滚动（SHOW_NEVER 的 ScrollContainer 包住正文 Label）
+	var scrolls: Array = []
+	_collect_never_scrolls(home.page_root, scrolls)
+	check_true("background block wraps text in a scroll container", scrolls.size() >= 1)
+	var bg_scroll: ScrollContainer = null
+	for sc in scrolls:
+		var lb := _first_label(sc)
+		if lb != null and (lb.text.contains("柏林危机") or lb.text.contains("长矛")):
+			bg_scroll = sc
+			break
+	check_true("background scroll found", bg_scroll != null)
+	if bg_scroll != null:
+		var bg_label := _first_label(bg_scroll)
+		check_true("background font enlarged (>= 10pt)", bg_label.get_theme_font_size("font_size") >= 10)
+		check("background scrollbar hidden", bg_scroll.get_v_scroll_bar().visible, false)
+		check("background scroll mode SHOW_NEVER",
+			bg_scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_SHOW_NEVER)
+		check("background scrolls horizontally disabled",
+			bg_scroll.horizontal_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED)
+		check_true("background text overflows viewport (scrollable)",
+			bg_label.get_combined_minimum_size().y > bg_scroll.size.y)
+
+	# 5) 主胜利条件写清楚：10.3（victoryReasons）不再是「按主胜利条件（4.0）」占位
+	var by_id := {}
+	for s in scens:
+		by_id[str((s as Dictionary).get("id", ""))] = s
+	for sid in ["10.3", "10.4", "10.5", "10.7"]:
+		var vt := str((by_id[sid] as Dictionary).get("victoryText", ""))
+		check_true(sid + " victoryText names 8.0", vt.contains("8.0") or vt.contains("8.1"))
+		check_true(sid + " victoryText names WP/NATO wins",
+			vt.contains("华约胜") and vt.contains("北约胜"))
+		check_true(sid + " victoryText lists five reasons", vt.contains("胜利理由"))
+		check_true(sid + " victoryText has no 4.0 placeholder", not vt.contains("4.0"))
+	for sid in ["10.1", "10.6"]:
+		check(sid + " cityPoints keeps empty victoryText",
+			str((by_id[sid] as Dictionary).get("victoryText", "")).strip_edges(), "")
+	var home_src := FileAccess.get_file_as_string("res://scripts/ui/home.gd")
+	check_true("scenario page has no 4.0 placeholder", not home_src.contains("按主胜利条件（4.0）"))
+	var page_text2 := _all_text(home.page_root)
+	check_true("scenario page prints main victory conditions for 10.3",
+		page_text2.contains("华约胜") and page_text2.contains("北约胜")
+		and page_text2.contains("胜利理由") and not page_text2.contains("4.0"))
+	var vic_scroll: ScrollContainer = null
+	for sc in scrolls:
+		var lb := _first_label(sc)
+		if lb != null and lb.text.contains("华约胜"):
+			vic_scroll = sc
+			break
+	check_true("victory condition block is scrollable without bar", vic_scroll != null)
+	if vic_scroll != null:
+		check("victory block scrollbar hidden", vic_scroll.get_v_scroll_bar().visible, false)
+
+	# 6) 对局内胜利窗：10.3 的「胜利条件」段逐条写主胜利条件；10.1 仍走 VP 地点表说明
+	var gs3 = GameState.new()
+	check_true("load 10.3", gs3.load_work(WORK_ID, "10.3"))
+	var cond3 := _section_text(gs3, "胜利条件")
+	check_true("10.3 victory window lists main victory conditions",
+		cond3.contains("主胜利条件（8.0") and cond3.contains("华约胜")
+		and cond3.contains("北约胜") and cond3.contains("胜利理由（8.2")
+		and cond3.contains("8.3") and cond3.contains("8.2a"))
+	check_true("10.3 victory window no longer shows old placeholder",
+		not cond3.contains("没有单独印出的胜利条件文本"))
+	var timing3 := _section_text(gs3, "判定")
+	check_true("10.3 timing uses collapse check wording",
+		timing3.contains("北约崩溃检定") and not timing3.contains("4.0"))
+	var gs1 = GameState.new()
+	check_true("load 10.1", gs1.load_work(WORK_ID, "10.1"))
+	var cond1 := _section_text(gs1, "胜利条件")
+	check_true("10.1 victory window keeps VP table wording",
+		cond1.contains("按下方 VP 地点表") and not cond1.contains("主胜利条件（8.0"))
+	check_true("10.5 victory window lists main victory conditions",
+		_section_text(_load("10.5"), "胜利条件").contains("胜利理由（8.2"))
+	check_true("10.7 victory window lists main victory conditions",
+		_section_text(_load("10.7"), "胜利条件").contains("胜利理由（8.2"))
+
 	print("IC SCENARIO BRIEF  passes=", passes, "  fails=", fails)
 	quit(1 if fails > 0 else 0)
+
+
+func _load(sid: String) -> GameState:
+	var gs = GameState.new()
+	gs.load_work(WORK_ID, sid)
+	return gs
+
+
+func _section_text(gs, title: String) -> String:
+	for sec in VictoryDetails.sections(gs):
+		var sd: Dictionary = sec
+		if str(sd.get("title", "")) == title:
+			return "\n".join(sd.get("items", []))
+	return ""
+
+
+func _collect_never_scrolls(node: Node, out: Array) -> void:
+	if node is ScrollContainer and (node as ScrollContainer).vertical_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_NEVER:
+		out.append(node)
+	for c in node.get_children():
+		_collect_never_scrolls(c, out)
+
+
+func _first_label(sc: Node) -> Label:
+	for c in sc.get_children():
+		if c is Label:
+			return c as Label
+	return null

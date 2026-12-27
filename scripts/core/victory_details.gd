@@ -60,6 +60,17 @@ static func sections(state) -> Array:
 		var default_winner := str(victory.get("defaultWinner", ""))
 		if default_winner != "":
 			condition.append("未达成上述条件时：%s获胜。" % state.side_name(default_winner))
+		# victoryReasons 类剧本（IC 8.0 主胜利条件）原文不印胜利段：由作品层给出
+		# 主胜利条件逐条说明，别只留一句「请按主胜利条件判定」。
+		# 只限没有自带 VP 地点/胜负阈值表的剧本；cityPoints 类仍走下方地点表说明。
+		var has_vp_tables: bool = not victory.get("locations", []).is_empty() \
+			or not victory.get("thresholds", []).is_empty() or not victory.get("levels", []).is_empty()
+		if condition.is_empty() and not has_vp_tables and state.profile != null \
+				and state.profile.has_method("main_victory_lines"):
+			var main_lines = state.profile.main_victory_lines(victory)
+			if main_lines is Array:
+				for line in main_lines:
+					_append_text(condition, line)
 		if condition.is_empty():
 			if not victory.get("locations", []).is_empty():
 				condition.append("按下方 VP 地点表与胜负阈值计分；控制分与进入分按地点条目结算。")
@@ -72,11 +83,17 @@ static func sections(state) -> Array:
 	out.append({"title": "胜利条件", "items": condition})
 
 	var timing: Array = []
-	timing.append(str(live.get("timing", "判定时点：剧本最后一回合结束时结算；进行中的比分只表示当前进度，不提前宣布胜者。")))
-	if _mentions_40(victory):
-		timing.append("本剧本直接采用作品 4.0 主胜利条件，不另列 VP 地点；未达成主条件即由另一方获胜。")
+	var vtype := str(victory.get("type", "")) if victory is Dictionary else ""
+	if vtype == "victoryReasons":
+		# 8.0：崩没崩在每回合末就掷，不是等到最后一回合才算。
+		timing.append("判定时点：每个战争回合结束做一次北约崩溃检定（8.2）；撑到战争第 %d 回合结束仍未崩溃即北约胜。" % int(victory.get("warTurns", 10)))
+		timing.append("进行中的比分只表示当前进度（已取得的胜利理由数），不提前宣布胜者。")
 	else:
-		timing.append("胜负归属按上方阈值/目标逐条比对；没有阈值时按剧本原文判。")
+		timing.append(str(live.get("timing", "判定时点：剧本最后一回合结束时结算；进行中的比分只表示当前进度，不提前宣布胜者。")))
+		if _mentions_40(victory):
+			timing.append("本剧本直接采用作品主胜利条件（8.0），不另列 VP 地点；未达成主条件即由另一方获胜。")
+		else:
+			timing.append("胜负归属按上方阈值/目标逐条比对；没有阈值时按剧本原文判。")
 	out.append({"title": "判定", "items": timing})
 
 	var thresholds: Array = []

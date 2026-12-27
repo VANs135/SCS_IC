@@ -1588,7 +1588,7 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 	var side_b := str(sides_list[1]) if sides_list.size() > 1 else ""
 	_add(panel, _label("开局兵力 %s %d · %s %d" % [_side_name(side_a), int(by.get(side_a, 0)),
 		_side_name(side_b), int(by.get(side_b, 0))], 8.6, C_TEXT),
-		Vector2(18, 83), Vector2(165, 14))
+		Vector2(18, 82), Vector2(165, 14))
 	var reinf := int(s.get("reinforcements", 0))
 	var air: Dictionary = s.get("air", {})
 	var support := str(s.get("airSummary", ""))
@@ -1596,10 +1596,10 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 		support = "%s %d · %s %d" % [_side_name(side_a), int(air.get(side_a, 0)),
 			_side_name(side_b), int(air.get(side_b, 0))]
 	_add(panel, _label("增援 %d 批" % reinf if reinf > 0 else "无增援", 8, C_DIM),
-		Vector2(18, 100), Vector2(165, 13))
-	_add(panel, _label("空中 %s" % support, 8, C_MUTED), Vector2(18, 114), Vector2(165, 13))
-	# 战场背景（与四作剧本页同款块）：占左列下方整块，超长截断、全文进 tooltip。
-	_scenario_background(panel, Vector2(18, 134), Vector2(165, 102), str(s.get("background", "")))
+		Vector2(18, 97), Vector2(165, 13))
+	_add(panel, _label("空中 %s" % support, 8, C_MUTED), Vector2(18, 110), Vector2(165, 13))
+	# 战场背景：占左列下方整块（标题 + 可上下滚动的正文，无滚动条、滚轮翻读全文）。
+	_scenario_background(panel, Vector2(18, 126), Vector2(165, 116), str(s.get("background", "")))
 	var summary := str(s.get("victorySummary", ""))
 	if summary != "":
 		_add(panel, _label("胜利条件", 11, C_AMBER), Vector2(186, 81), Vector2(280, 16))
@@ -1616,9 +1616,9 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 
 	var targets: Array = s.get("targets", [])
 	if targets.is_empty():
-		# 没有单列 VP 地点的剧本（改用主胜利条件）：右侧写胜负条件，
-		# 不再留一块只有标题的空表。
-		_add(panel, _label("胜利条件", 9, C_AMBER), Vector2(186, 81), Vector2(280, 16))
+		# 没有单列 VP 地点的剧本（改用主胜利条件）：右侧把主胜利条件逐条写清楚
+		# （victoryText 由 WorkCatalog 按作品主胜利条件拼好），不再只写一句占位。
+		_add(panel, _label("胜利条件", 10.5, C_AMBER), Vector2(186, 81), Vector2(280, 16))
 		var objectives: Array = s.get("victoryObjectives", [])
 		if not objectives.is_empty():
 			var oy := 103.0
@@ -1636,13 +1636,11 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 			return
 		var win_text := str(s.get("victoryText", "")).strip_edges()
 		if win_text.to_lower().begins_with("use main victory conditions"):
-			win_text = "按主胜利条件（4.0）判定。"
+			win_text = "按作品主胜利条件判定（8.0）。"
 		if win_text == "":
-			win_text = "按主胜利条件（4.0）；本剧本不单列 VP 地点。"
-		var win_label := _label(win_text, 9, C_TEXT)
-		win_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		win_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		_add(panel, win_label, Vector2(186, 103), Vector2(293, 132))
+			win_text = "本剧本不单列 VP 地点；按作品主胜利条件判定（8.0）。"
+		# 主胜利条件十来行、比面板高：同样放进无滚动条的滚动区，滚轮翻读、不压到下方按钮。
+		_scroll_text(panel, Vector2(186, 101), Vector2(293, 143), win_text, 9.3, C_TEXT)
 		return
 
 	# VP 地点表：名称左、分值右。地点多的剧本行距压到 11，避免溢出简报面板。
@@ -1664,25 +1662,33 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 			break
 
 
-## 战场背景块：剧本简报左列下方，标题 + 自动换行正文；字号按文本长度分档，
-## 超出高度截断，全文仍可在悬停提示里读（与四作剧本页同一做法）。
+## 战场背景块：剧本简报左列下方，标题 + 自动换行正文；正文字号放大，放不下的部分
+## 用滚轮上下滚动查看全文（ScrollContainer 的 Never Show 模式：不画滚动条、仍可滚动）。
 func _scenario_background(panel: Control, pos: Vector2, sz: Vector2, text: String) -> void:
 	var body := text.strip_edges()
 	if body == "":
 		return
-	_add(panel, _label("战场背景", 8, C_AMBER), pos, Vector2(sz.x, 13))
-	var fs := 7.4
-	if body.length() > 110:
-		fs = 6.9
-	if body.length() > 150:
-		fs = 6.5
-	var body_label := _label(body, fs, Color(0.80, 0.76, 0.67))
+	_add(panel, _label("战场背景", 10.5, C_AMBER), pos, Vector2(sz.x, 15))
+	_scroll_text(panel, pos + Vector2(0, 17), Vector2(sz.x, maxf(0.0, sz.y - 17.0)), body, 10.0,
+		Color(0.86, 0.82, 0.74))
+
+
+## 无滚动条的滚动正文：放不下时用鼠标滚轮上下翻读（ScrollContainer SHOW_NEVER 模式）。
+func _scroll_text(panel: Control, pos: Vector2, sz: Vector2, text: String, font_size: float,
+		color: Color) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	scroll.focus_mode = Control.FOCUS_NONE
+	scroll.mouse_filter = Control.MOUSE_FILTER_STOP
+	_add(panel, scroll, pos, sz)
+	var body_label := _label(text, font_size, color)
 	body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	body_label.clip_text = true
-	body_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	body_label.tooltip_text = body
-	_add(panel, body_label, pos + Vector2(0, 15), Vector2(sz.x, maxf(0.0, sz.y - 15.0)))
+	body_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_label.custom_minimum_size = Vector2(sz.x, 0)
+	scroll.add_child(body_label)
+	return scroll
 
 
 func _bands_text(s: Dictionary) -> String:

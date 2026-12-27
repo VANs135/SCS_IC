@@ -1904,6 +1904,16 @@ func _victory_winner_side(v: Dictionary) -> String:
 	return "nato"
 
 
+## 主胜利条件（8.0）中文口径：WorkCatalog 拼 victoryText 用（剧本页简报），
+## 以及 VictoryDetails 拼「胜利条件」逐条用（对局胜利窗）。
+func main_victory_text(v: Dictionary) -> String:
+	return rules.main_victory_text(v) if rules != null else ""
+
+
+func main_victory_lines(v: Dictionary) -> Array:
+	return rules.main_victory_lines(v) if rules != null else []
+
+
 ## ---------------------------------------------------------------- AI 判胜 / 简报
 ## 战役计划层（AiCampaignPlanner）与评估器（AiEvaluator）共用：
 ## - 10.x cityPoints：胜利方需实际单位占据 need 个城市格（每格 1 分，不按 control）；

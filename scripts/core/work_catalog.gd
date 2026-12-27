@@ -139,6 +139,17 @@ static func scenario(profile: WorkProfile, sid: String) -> Dictionary:
 			reinf_batches += 1
 	var playable := bool(d.get("playable", profile.work_data.get("playable", true)))
 	var preview := not playable and bool(d.get("preview", profile.work_data.get("preview", false)))
+	# 有的作品把胜利条件写成原文：可能是字符串数组
+	# （如 Use main Victory Conditions），也可能是 victory.text。
+	# 没有 targets 时，剧本页用这段填右侧，不留空表。
+	# 剧本只写「按主胜利条件」或干脆不印胜利段（IC 的 victoryReasons：8.0 主胜利条件）时，
+	# 由作品层 main_victory_text 给中文条件说明，不能只留一句占位。
+	var vtext := _victory_text(d.get("victory"))
+	if victory is Dictionary and profile.has_method("main_victory_text") \
+			and targets.is_empty() and bands.is_empty() and victory_objectives.is_empty() \
+			and (vtext.strip_edges() == "" \
+				or vtext.to_lower().begins_with("use main victory conditions")):
+		vtext = str(profile.main_victory_text(victory))
 	return {
 		"id": str(d.get("scenarioId", sid)),
 		"name": str(d.get("name", "")),
@@ -160,10 +171,8 @@ static func scenario(profile: WorkProfile, sid: String) -> Dictionary:
 		# 5.1–5.4 只写「Use main Victory Conditions, 4.0.」；剧本页要看得到
 		# 4.0 的实际胜负条件，所以数据层用 victoryBriefing 落中文摘要。
 		"victorySummary": str(victory.get("briefing", d.get("victoryBriefing", ""))),
-		# 有的作品把胜利条件写成原文：可能是字符串数组
-		# （如 Use main Victory Conditions），也可能是 victory.text。
 		# 没有 targets 时，剧本页用这段填右侧，不留空表。
-		"victoryText": _victory_text(d.get("victory")),
+		"victoryText": vtext,
 		"victoryObjectives": victory_objectives,
 		# 战场背景（规则书 10.x 剧本引言的中文意译），剧本页左下的「战场背景」块用。
 		"background": str(d.get("background", "")),

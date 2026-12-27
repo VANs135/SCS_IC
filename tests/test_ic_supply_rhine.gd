@@ -158,15 +158,62 @@ func _test_west_of_rhine_from_continuous_major_river() -> void:
 	check_true("8.2 west-of-Rhine: Düsseldorf 34.31 is east bank",
 		not rules._west_of_rhine("34.31", gs))
 	# 干流连续：33.31–33.32 与 36.31–36.32–37.32 都是 major_river；
-	# 37.32–36.31 是对角 canal，不在干流链上。
+	# 37.32–36.31 只有 river 是对的（支流，不属干流链，不进割线）。
 	check_true("8.2 Rhine continuation 33.31-33.32 is major_river",
 		gs.edge_kind("33.31", "33.32").contains("major_river"))
 	check_true("8.2 Rhine continuation 36.31-36.32 is major_river",
 		gs.edge_kind("36.31", "36.32").contains("major_river"))
 	check_true("8.2 Rhine continuation 36.32-37.32 is major_river",
 		gs.edge_kind("36.32", "37.32").contains("major_river"))
-	check_true("8.2 37.32-36.31 diagonal is not part of the river chain",
-		not gs.edge_kind("37.32", "36.31").contains("major_river"))
+	check_true("8.2 37.32-36.31 is a river tributary, not part of the main stem",
+		not gs.edge_kind("37.32", "36.31").contains("major_river") \
+			and gs.edge_kind("37.32", "36.31").contains("river"))
+	check_true("8.2 tributary 37.32/36.31 both on the east bank (not west)",
+		not west.has("37.32") and not west.has("36.31"))
+	# 割线封闭自检：西岸到「同属允许五国的可玩非西岸格」的对外边界全是水体格边
+	# （major_river 系；这一带含北部三角洲，入海口不一定标 major_river）。
+	var allowed: Array = ["France", "Luxembourg", "Belgium", "Netherlands", "West Germany"]
+	var land_boundary: Array = []
+	for raw_hx in west:
+		var hx := str(raw_hx)
+		for raw_nb in gs.hexes[hx].get("nb", []):
+			var nb := str(raw_nb)
+			if nb == "" or west.has(nb) or not gs.hexes.has(nb):
+				continue
+			var hn: Dictionary = gs.hexes[nb]
+			if not bool(hn.get("playable", false)):
+				continue
+			if not allowed.has(str(hn.get("country", ""))):
+				continue
+			var kind := gs.edge_kind(hx, nb).to_lower()
+			if kind.contains("river") or kind.contains("canal") or kind.contains("sea_line"):
+				continue
+			land_boundary.append("%s-%s" % [hx, nb])
+	check("8.2 west-of-Rhine wall has no land boundary leak",
+		land_boundary.size(), 0)
+	# 收紧：割线（major_river）缺失时返回空集，不再退回 B>=30 宽带近似（259 格）。
+	var gs2 = _fresh("10.4")
+	for raw_hex in gs2.hexes.keys():
+		var sides: Dictionary = gs2.hexes[raw_hex].get("hexsides", {})
+		for side_key in sides.keys():
+			var v := str(sides[side_key])
+			if v.contains("major_river"):
+				sides[side_key] = v.replace("major_river", "")
+	check("8.2 no major_river cut -> empty west set (no B>=30 band)",
+		gs2.profile.rules.west_of_rhine_hex_set(gs2).size(), 0)
+	# 割线还在但封不住北端（把 38.35–39.35 这一段干流抹掉，两侧 hexsides 一起抹）→
+	# 西岸会一路灌进东岸（模拟实测 736 格且含锚点 33.31）→ 封闭自检拦下，返回空集。
+	var gs3 = _fresh("10.4")
+	for raw_hex in gs3.hexes.keys():
+		if str(raw_hex) != "38.35" and str(raw_hex) != "39.35":
+			continue
+		var sides3: Dictionary = gs3.hexes[raw_hex].get("hexsides", {})
+		for side_key in sides3.keys():
+			var v3 := str(sides3[side_key])
+			if v3.contains("major_river"):
+				sides3[side_key] = v3.replace("major_river", "")
+	check("8.2 broken wall (north end) -> empty west set",
+		gs3.profile.rules.west_of_rhine_hex_set(gs3).size(), 0)
 
 
 func _init() -> void:

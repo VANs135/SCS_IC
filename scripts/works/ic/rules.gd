@@ -222,8 +222,11 @@ const NORTH_SEA_PORTS_NEEDED := 6
 const WEST_RHINE_HEXES_NEEDED := 3
 # 8.2 第 5 条：莱茵河西岸按 live `major_river` 连续干流割线判定。
 # 干流连通分量锚点 33.31（Düsseldorf 西侧河格边），西岸种子取比利时/卢森堡；
-# 只走可玩且属于允许五国的格，不跨 major_river 格边。地图改动导致割线不可用时
-# 退回旧的 B>=30 近似（只作为兜底，不静默返回空集）。
+# 只走可玩且属于允许五国的格，不跨 major_river 格边。
+# 37.32–36.31 只有 `river` 是对的（那是支流，不属干流，不进割线）；北部入海口
+# 也可能是别的水网格边，干流割线到 38.35/39.35 已把西岸封住，不需要补到海边。
+# 割线/种子不可用，或西岸填充越过干流摸到东岸锚点格（割线没封住）时返回空集，
+# 不再退回 B>=30 宽带近似（那条近似会把鲁尔等东岸格也算成西岸）。
 const RHINE_ANCHOR_HEX := "33.31"
 const RHINE_WEST_SEEDS := ["28.35", "25.35", "26.35"]
 const RHINE_WEST_COUNTRIES := ["France", "Luxembourg", "Belgium", "Netherlands", "West Germany"]
@@ -396,21 +399,13 @@ func _rhine_major_cut_edges(state) -> Dictionary:
 	return cut
 
 
-func _west_of_rhine_b_band_fallback(state) -> Dictionary:
-	var out := {}
-	for raw in state.hexes:
-		var h: Dictionary = state.hexes[raw]
-		if bool(h.get("playable", false)) and int(h.get("B", 99)) >= 30:
-			out[str(raw)] = true
-	return out
-
-
 ## 按连续 `major_river` 干流割线从左岸种子洪水填充；只走可玩且属于
 ## France/Luxembourg/Belgium/Netherlands/West Germany 的格。
+## 割线/种子不可用，或西岸填到东岸锚点格（割线没封住）时返回空集。
 func _compute_west_of_rhine(state) -> Dictionary:
 	var cut := _rhine_major_cut_edges(state)
 	if cut.is_empty():
-		return _west_of_rhine_b_band_fallback(state)
+		return {}
 	var allowed := {}
 	for c in RHINE_WEST_COUNTRIES:
 		allowed[str(c)] = true
@@ -427,22 +422,7 @@ func _compute_west_of_rhine(state) -> Dictionary:
 			west[s] = true
 			queue.append(s)
 	if queue.is_empty():
-		var best := ""
-		var best_b := -1
-		for raw in state.hexes:
-			var k := str(raw)
-			var hk: Dictionary = state.hexes[raw]
-			if not bool(hk.get("playable", false)) or not allowed.has(str(hk.get("country", ""))):
-				continue
-			var b := int(hk.get("B", 0))
-			if b > best_b:
-				best_b = b
-				best = k
-		if best != "":
-			west[best] = true
-			queue.append(best)
-	if queue.is_empty():
-		return _west_of_rhine_b_band_fallback(state)
+		return {}
 	while not queue.is_empty():
 		var u := str(queue.pop_back())
 		var hu: Dictionary = state.hexes[u]
@@ -459,8 +439,9 @@ func _compute_west_of_rhine(state) -> Dictionary:
 				continue
 			west[v] = true
 			queue.append(v)
-	if west.size() < 2:
-		return _west_of_rhine_b_band_fallback(state)
+	# 割线封闭自检：西岸填充若摸到东岸锚点 33.31，说明干流 token 没封住西岸。
+	if west.size() < 2 or west.has(RHINE_ANCHOR_HEX):
+		return {}
 	return west
 
 

@@ -64,7 +64,7 @@ alternateSetupNote/errataApplied/errataAppliedViaInherit/victoryNote/firstSideNo
   work_state 快照、AI 判胜 `ai_victory` / 简报 `ai_brief`。
 - `rules.gd`：条款/图表加载、紧张度轨、空优轨、道路年份、8.2 崩溃五理由（含 8.2a 海道、8.3 核袭占格）、
   1945 OOS DRM、1962 三段骰 CRT 结算、`west_of_rhine_hex_set`（从 `33.31` 沿连续 `major_river`
-  干流做割线，西侧五种国别可玩格 BFS = 146 格；数据缺失时退回 `B>=30` 兜底）。
+  干流做割线，西侧五种国别可玩格 BFS = 146 格；割线/种子缺失或割线没封住（摸到东岸锚点 `33.31`）时返回空集，不再退回 `B>=30` 近似）。
 - `tables.gd`：TEM/TEC/CRT 双年代取表器（`eraSplit` 数据驱动）。
 - `airwar.gd`：7.3 空战四步 + 7.4 地面打击（五盒名册、热座保密指派、空优/潜在损失/损失结算/Recovery/增援）。
 - `munitions.gd`：7.5 核化/化学释放、打击、标记、7.5d 进场检定与回合末移除 Chem。

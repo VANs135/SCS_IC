@@ -155,7 +155,25 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 & 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.exe' --headless --path E:\Project_SCS\SCS_IC --script res://tools/bake_counter_pack.gd
 ```
 
-## 7. 纪律
+## 7. 剧本选择页与胜利条件窗
+
+剧本页按四作同款模式呈现：**中文标题主名 + 英文原名小字副名**（列表行与简报面板一致，英文过长按栏宽截断、悬停显示全称）。
+
+- 数据链：源库 `_工作文件/ic/src/works-ic/scenarios/scenario_10.<n>.json` 的 `title_zh` / `background_zh`
+  → `tools/import_ic_data.py`（`nameZh` / `background`）→ `data/works/ic/scenario_10_<n>.json`
+  → `WorkCatalog.scenario()` 透传 `background` → `home.gd` 简报左下「战场背景」块。
+  以后重跑「快照刷新 → import_ic_data.py → 重导」不会丢中文名与背景。
+- 8 本正式剧本的中文标题：10.1 柏林城里的热闹时光 / 10.2 别把我圈起来 / 10.3 假如我有一把锤子 /
+  10.4 波西米亚狂想曲 / 10.5 虎之眼 / 10.6 这是个错误 / 10.7 人人都想统治世界 / 10.8 火不是我们点的。
+  `background_zh` 是规则书 10.x 剧本引言的中文意译（只写背景，不搬规则条款）。
+- 简报面板左列改为紧凑两行（开局兵力 / 增援 + 空中），下方整块留给「战场背景」：
+  标题 8pt 琥珀、正文 6.5–7.4pt 按文本长度分档自动换行，超出高度截断、全文进 tooltip；VP 合计移到右列标题右端。
+- 胜利条件窗（`VictoryDetails`）条目里带格号的（VP 地点、计分桥、目标格）渲染为可点链接：
+  `app._open_victory_detail()` 把 `state` 与回调传给 `GuideWindow.open_sections(link_state, link_handler)`，
+  点击即关闭本窗并由 `_focus_staff_link("", hex)` 把盘面定位（`board.victory_focus`）到该格。
+- 回归：`tests/test_ic_scenario_brief.gd`（12 项）覆盖中文标题/背景数据、剧本页文本、背景块、链接入参与格号条目。
+
+## 8. 纪律
 
 - 一个值只有一个来源；作品印值住 `data/works/ic` 或 `scripts/works/ic`；数据层不再硬编码会过期的快照值。
 - L1 通规层（`scripts/core`、`ui`、`ai`、`net`、`app.gd`、`work_profile.gd`）不写作品名/剧本号/年份；

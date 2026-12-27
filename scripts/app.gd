@@ -1186,7 +1186,9 @@ func _open_victory_detail() -> void:
 	var subtitle := "第 %d / %d 回合 · %s" % [int(state.turn), last_turn, state.side_name(state.active_side)]
 	if sid != "":
 		subtitle = "剧本 " + sid + " · " + subtitle
-	w.open_sections("胜利条件", subtitle, VictoryDetailsScript.sections(state))
+	# 条件里带格号的条目（VP 地点、计分桥、目标格）渲染成可点链接：点一下关闭本窗并把盘面定位到该格。
+	w.open_sections("胜利条件", subtitle, VictoryDetailsScript.sections(state), "",
+		state, func(hx: String): _focus_staff_link("", hx))
 
 
 ## 参谋只在玩家有操作的阶段出现；补给、DG 清理、清理都是进入即自动结算的阶段。

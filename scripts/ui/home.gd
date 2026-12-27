@@ -1474,9 +1474,16 @@ func _scenario_row(parent: Control, s: Dictionary, scroll: ScrollContainer) -> v
 		var badge := _label(status, 7.5, C_MUTED)
 		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_add(card, badge, Vector2(145, 6), Vector2(85, 14))
-	_add(card, _label(str(s.get("name", "")), 9, C_TEXT), Vector2(12, 22), Vector2(218, 14))
-	if s.get("nameZh", "") != s.get("name", ""):
-		_add(card, _label(str(s.get("nameZh", "")), 8, C_MUTED), Vector2(12, 38), Vector2(150, 14))
+	# 中文为主名（与四作一致），英文原名降为小字副名并截断、悬停显示全称。
+	var row_zh := str(s.get("nameZh", ""))
+	var row_en := str(s.get("name", ""))
+	_add(card, _label(row_zh if row_zh != "" else row_en, 9.5, C_TEXT),
+		Vector2(12, 22), Vector2(218, 14))
+	if row_zh != "" and row_en != "":
+		var row_sub := _label(row_en, 7.2, C_MUTED)
+		row_sub.clip_text = true
+		row_sub.tooltip_text = row_en
+		_add(card, row_sub, Vector2(12, 38), Vector2(142, 13))
 	var turn_text := "%d–%d" % [int(s.get("firstTurn", 1)), int(s.get("lastTurn", 1))]
 	var turns := _label(turn_text, 7.5, C_DIM)
 	turns.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1553,10 +1560,15 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 		return
 
 	_add(panel, _label(str(s.get("id", "")), 17, C_AMBER), Vector2(18, 10), Vector2(56, 24))
-	_add(panel, _label(str(s.get("name", "")), 11.5, C_TEXT), Vector2(72, 12), Vector2(400, 18))
-	var name_zh := str(s.get("nameZh", ""))
-	if name_zh != "":
-		_add(panel, _label(name_zh, 8.5, C_MUTED), Vector2(72, 31), Vector2(300, 14))
+	var brief_zh := str(s.get("nameZh", ""))
+	var brief_en := str(s.get("name", ""))
+	_add(panel, _label(brief_zh if brief_zh != "" else brief_en, 11.5, C_TEXT),
+		Vector2(72, 12), Vector2(400, 18))
+	if brief_zh != "" and brief_en != "":
+		var brief_sub := _label(brief_en, 8.2, C_MUTED)
+		brief_sub.clip_text = true
+		brief_sub.tooltip_text = brief_en
+		_add(panel, brief_sub, Vector2(72, 31), Vector2(400, 13))
 	var meta := "第 %d–%d 回合 · %d 回合 · %s · %s先手" % [
 		int(s.get("firstTurn", 1)), int(s.get("lastTurn", 1)),
 		maxi(1, int(s.get("lastTurn", 1)) - int(s.get("firstTurn", 1)) + 1),
@@ -1574,21 +1586,20 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 	var sides_list: Array = _sides_of(work_id)
 	var side_a := str(sides_list[0]) if sides_list.size() > 0 else ""
 	var side_b := str(sides_list[1]) if sides_list.size() > 1 else ""
-	_add(panel, _label("开局在图兵力", 8, C_MUTED), Vector2(18, 82), Vector2(100, 12))
-	_add(panel, _label("%s %d" % [_side_name(side_a), int(by.get(side_a, 0))], 10, C_TEXT),
-		Vector2(18, 96), Vector2(120, 16))
-	_add(panel, _label("%s %d" % [_side_name(side_b), int(by.get(side_b, 0))], 10, C_TEXT),
-		Vector2(18, 114), Vector2(120, 16))
+	_add(panel, _label("开局兵力 %s %d · %s %d" % [_side_name(side_a), int(by.get(side_a, 0)),
+		_side_name(side_b), int(by.get(side_b, 0))], 8.6, C_TEXT),
+		Vector2(18, 83), Vector2(165, 14))
 	var reinf := int(s.get("reinforcements", 0))
-	_add(panel, _label("增援 %d 批" % reinf if reinf > 0 else "无增援", 8, C_DIM),
-		Vector2(18, 134), Vector2(140, 14))
 	var air: Dictionary = s.get("air", {})
-	_add(panel, _label("空中支援", 8, C_MUTED), Vector2(18, 156), Vector2(60, 12))
 	var support := str(s.get("airSummary", ""))
 	if support == "":
 		support = "%s %d · %s %d" % [_side_name(side_a), int(air.get(side_a, 0)),
 			_side_name(side_b), int(air.get(side_b, 0))]
-	_add(panel, _label(support, 9, C_TEXT), Vector2(18, 170), Vector2(165, 14))
+	_add(panel, _label("增援 %d 批" % reinf if reinf > 0 else "无增援", 8, C_DIM),
+		Vector2(18, 100), Vector2(165, 13))
+	_add(panel, _label("空中 %s" % support, 8, C_MUTED), Vector2(18, 114), Vector2(165, 13))
+	# 战场背景（与四作剧本页同款块）：占左列下方整块，超长截断、全文进 tooltip。
+	_scenario_background(panel, Vector2(18, 134), Vector2(165, 102), str(s.get("background", "")))
 	var summary := str(s.get("victorySummary", ""))
 	if summary != "":
 		_add(panel, _label("胜利条件", 11, C_AMBER), Vector2(186, 81), Vector2(280, 16))
@@ -1634,13 +1645,12 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 		_add(panel, win_label, Vector2(186, 103), Vector2(293, 132))
 		return
 
-	_add(panel, _label("VP 目标", 8, C_MUTED), Vector2(18, 192), Vector2(70, 12))
-	_add(panel, _label("%d 处 · 合计 %d VP" % [
-		targets.size(), int(s.get("vpTotal", 0))], 8.5, C_AMBER),
-		Vector2(18, 206), Vector2(160, 14))
-
 	# VP 地点表：名称左、分值右。地点多的剧本行距压到 11，避免溢出简报面板。
-	_add(panel, _label("VP 地点", 8, C_MUTED), Vector2(200, 82), Vector2(120, 12))
+	_add(panel, _label("VP 地点", 8, C_MUTED), Vector2(200, 82), Vector2(100, 12))
+	var vp_sum := _label("%d 处 · 合计 %d VP" % [targets.size(), int(s.get("vpTotal", 0))],
+		8, C_AMBER)
+	vp_sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_add(panel, vp_sum, Vector2(320, 82), Vector2(160, 12))
 	var row_h := 11.0 if targets.size() > 12 else 12.0
 	var y := 96.0
 	for t in targets:
@@ -1652,6 +1662,27 @@ func _scenario_brief(parent: Control, pos: Vector2, sz: Vector2, s: Dictionary) 
 		y += row_h
 		if y + row_h > 234.0:
 			break
+
+
+## 战场背景块：剧本简报左列下方，标题 + 自动换行正文；字号按文本长度分档，
+## 超出高度截断，全文仍可在悬停提示里读（与四作剧本页同一做法）。
+func _scenario_background(panel: Control, pos: Vector2, sz: Vector2, text: String) -> void:
+	var body := text.strip_edges()
+	if body == "":
+		return
+	_add(panel, _label("战场背景", 8, C_AMBER), pos, Vector2(sz.x, 13))
+	var fs := 7.4
+	if body.length() > 110:
+		fs = 6.9
+	if body.length() > 150:
+		fs = 6.5
+	var body_label := _label(body, fs, Color(0.80, 0.76, 0.67))
+	body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	body_label.clip_text = true
+	body_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	body_label.tooltip_text = body
+	_add(panel, body_label, pos + Vector2(0, 15), Vector2(sz.x, maxf(0.0, sz.y - 15.0)))
 
 
 func _bands_text(s: Dictionary) -> String:

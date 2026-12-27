@@ -1014,6 +1014,8 @@ for sid in scen_ids:
     out = {
         "schemaVersion": 1, "scenarioId": sid, "workId": "iron-curtain",
         "name": s.get("title", ""), "nameZh": s.get("title_zh", ""),
+        # 战场背景：规则书 10.x 剧本引言的中文意译，剧本页右侧「战场背景」块用。
+        "background": s.get("background_zh", ""),
         "era": era, "seriesVersion": "1.8",
         "firstTurn": first_turn, "lastTurn": last_turn,
         "weather": weather, "weatherAutomatic": False,

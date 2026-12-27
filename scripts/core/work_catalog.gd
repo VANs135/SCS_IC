@@ -165,6 +165,8 @@ static func scenario(profile: WorkProfile, sid: String) -> Dictionary:
 		# 没有 targets 时，剧本页用这段填右侧，不留空表。
 		"victoryText": _victory_text(d.get("victory")),
 		"victoryObjectives": victory_objectives,
+		# 战场背景（规则书 10.x 剧本引言的中文意译），剧本页左下的「战场背景」块用。
+		"background": str(d.get("background", "")),
 		"airSummary": str(d.get("airSupport", {}).get("briefing", "")),
 		"air": air,
 	}

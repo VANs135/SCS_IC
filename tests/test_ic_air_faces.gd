@@ -1,11 +1,12 @@
 extends SceneTree
 
-## Iron Curtain 批次 50：空军算子「单/双面任务面」验收（2.2a）。
+## Iron Curtain 批次 50/52：空军算子「单/双面任务面」验收（2.2a）。
 ##  - 规则：一枚空军算子每回合只干一件事（一个盒）；双面算子（正/背各印一个任务面）
 ##    指派时二选一；单面算子只能干它那一面代表的任务；各型数量以剧本 airUnits 为准。
 ##  - 数据层对账：units.json 67 条 air 全部自洽（双面 25 + 单面 42），8 本剧本架数一致。
 ##  - 逻辑层：assign / can_assign / 回 Available 复位正面 / confirm 锁定 / Soup 只收 W。
-##  - 界面层：Available 名册按钮数 = 该机印面角色数（单面只出 1 枚按钮，双面 2 枚二选一）。
+##  - 界面层（批次52）：名册按「多用途 / 制空 / 对地」三页签分类；行内只给勾选，
+##    窗底【制空】【打击】【放回】为共用按钮，多选后一次派一批；不可派原因走左下角原因框。
 ## 运行：godot --headless --path . --script res://tests/test_ic_air_faces.gd
 
 const WORK_ID := "iron-curtain"
@@ -377,6 +378,15 @@ func _boxes_of(aw, iid: String) -> Array:
 
 
 # ---------------------------------------------------------------- 界面层
+func _mission_btn(app, t: String) -> Button:
+	if app.airbox_mission == null:
+		return null
+	for c in app.airbox_mission.get_children():
+		if c is Button and (c as Button).text == t:
+			return c as Button
+	return null
+
+
 func _test_ui() -> void:
 	var app = load("res://main.tscn").instantiate()
 	app.work_id = WORK_ID
@@ -399,79 +409,155 @@ func _test_ui() -> void:
 	check_true("ui: air box module found", mod != null)
 	check("ui: roster shows 10 wp planes", app.airbox_list.get_child_count() > 0, true)
 
-	# 单面机制空：只有 1 枚【制空】按钮
-	var r_sup := _row_with(app, app._airbox_unit_name("IC5551#1"))
-	check_true("ui: single sup row found", r_sup != null)
-	check("ui: single sup row has 1 button", _btn_texts(r_sup), ["制空"])
-	check("ui: single sup button enabled", _btn_by_text(r_sup, "制空").disabled, false)
-	# 单面机打击：只有 1 枚【打击】按钮
-	var r_stk := _row_with(app, app._airbox_unit_name("IC5553#1"))
-	check_true("ui: single strike row found", r_stk != null)
-	check("ui: single strike row has 1 button", _btn_texts(r_stk), ["打击"])
-	check("ui: single strike button enabled", _btn_by_text(r_stk, "打击").disabled, false)
-	# 双面机：两枚按钮二选一
+	# ---------- 批次52：名册按任务面分类成三个页签（多用途 / 制空 / 对地）
+	check("ui: three role tabs", app.airbox_role_tabs.get_child_count(), 3)
+	check("ui: class of sup-only plane", app._airbox_class_of("IC5551#1"), "sup")
+	check("ui: class of strike-only plane", app._airbox_class_of("IC5553#1"), "strike")
+	check("ui: class of dual plane", app._airbox_class_of("IC5566#1"), "multi")
+	var counts: Dictionary = app._airbox_class_counts(mod, "wp")
+	var tab_texts: Array = []
+	for c in app.airbox_role_tabs.get_children():
+		tab_texts.append((c as Button).text)
+	check("ui: role tab labels carry counts", tab_texts,
+		["多用途 %d" % int(counts["multi"]), "制空 %d" % int(counts["sup"]), "对地 %d" % int(counts["strike"])])
+	check("ui: wp class counts sum to 10",
+		int(counts["multi"]) + int(counts["sup"]) + int(counts["strike"]), 10)
+
+	# 多用途页签只列双面机；单面机不进这一页
+	app._airbox_set_role_tab("multi")
+	await process_frame
+	await process_frame
+	check("ui/multi: dual row present", _row_with(app, app._airbox_unit_name("IC5566#1")) != null, true)
+	check("ui/multi: sup-only plane hidden", _rows_matching(app, app._airbox_unit_name("IC5551#1")).size(), 0)
+	check("ui/multi: strike-only plane hidden", _rows_matching(app, app._airbox_unit_name("IC5553#1")).size(), 0)
+
+	# 行内只给勾选（不再逐机出任务按钮/←），窗底三个共用按钮未选中时全灰
 	var r_dual := _row_with(app, app._airbox_unit_name("IC5566#1"))
 	check_true("ui: dual row found", r_dual != null)
-	check("ui: dual row has 2 buttons", _btn_texts(r_dual), ["制空", "打击"])
-	check("ui: dual 制空 enabled", _btn_by_text(r_dual, "制空").disabled, false)
-	check("ui: dual 打击 enabled", _btn_by_text(r_dual, "打击").disabled, false)
+	check("ui: row has only the select toggle", _btn_texts(r_dual), ["选"])
+	check("ui: mission row has 3 shared buttons", app.airbox_mission.get_child_count(), 3)
+	check("ui: 制空 disabled without selection", _mission_btn(app, "制空").disabled, true)
+	check("ui: 打击 disabled without selection", _mission_btn(app, "打击").disabled, true)
+	check("ui: 放回 disabled without selection", _mission_btn(app, "放回").disabled, true)
 
-	# 点双面机的【制空】：进空优盒显示制空面，名册只剩 9 架，总盒数守恒
-	_btn_by_text(r_dual, "制空").pressed.emit()
+	# 勾选 → 共用按钮解禁、信息行报已选数
+	_btn_by_text(r_dual, "选").pressed.emit()
 	await process_frame
 	await process_frame
-	check("ui: dual click 制空 -> box", mod.unit_box("IC5566#1"), "superiority")
-	check("ui: dual click 制空 -> face", mod.unit_face("IC5566#1"), "front")
-	var matches: Array = _rows_matching(app, app._airbox_unit_name("IC5566#1"))
-	check("ui: dual row appears exactly once in the roster", matches.size(), 1)
-	var r_sup_col = matches[0] if not matches.is_empty() else null
-	check_true("ui: dual row present in superiority box", r_sup_col != null)
-	check("ui: superiority row labels 制空面", _node_text(r_sup_col).contains("制空面"), true)
-	check("ui: superiority row only has ← button", _btn_texts(r_sup_col), ["←"])
-	check("ui: wp available header now 9", _list_text(app).contains("可用 · 9"), true)
+	check("ui: select marks plane", app.airbox_sel.has("IC5566#1"), true)
+	check("ui: selected row shows 已选", _btn_texts(_row_with(app, app._airbox_unit_name("IC5566#1"))), ["已选"])
+	check("ui: 制空 enabled after selection", _mission_btn(app, "制空").disabled, false)
+	check("ui: info shows selected count", app.airbox_info.text.contains("已选 1 架"), true)
+
+	# 共用【制空】→ 单架进制空盒、显示制空面、选中态清空
+	_mission_btn(app, "制空").pressed.emit()
+	await process_frame
+	await process_frame
+	check("ui: batch assign -> box", mod.unit_box("IC5566#1"), "superiority")
+	check("ui: batch assign -> face", mod.unit_face("IC5566#1"), "front")
+	check("ui: selection cleared after assign", app.airbox_sel.is_empty(), true)
+	var r_sup_col := _row_with(app, app._airbox_unit_name("IC5566#1"))
+	check_true("ui: assigned row rendered in its box", r_sup_col != null)
+	check("ui: assigned row labels 制空面", _node_text(r_sup_col).contains("制空面"), true)
 	check("ui: wp boxes total conserved", _box_total(mod, "wp", 10), true)
 
-	# 点【←】放回：回到 Available，两枚按钮重新出现，正面复位
-	_btn_by_text(r_sup_col, "←").pressed.emit()
+	# 多选：两架双面机（一架在制空盒、一架在可用盒）一起派进打击盒 —— 跨盒批量
+	var duals: Array = []
+	for box in ["available", "superiority", "strike"]:
+		for raw in mod.units_in("wp", str(box)):
+			if app._airbox_class_of(str(raw)) == "multi":
+				duals.append(str(raw))
+	check("ui: 10.3 wp has 2 dual planes", duals.size(), 2)
+	check("ui: dual planes start in two different boxes", [mod.unit_box(str(duals[0])), mod.unit_box(str(duals[1]))],
+		["available", "superiority"])
+	for idx in range(mini(2, duals.size())):
+		var rr := _row_with(app, app._airbox_unit_name(str(duals[idx])))
+		check_true("ui: dual row %s found" % str(duals[idx]), rr != null)
+		if rr != null:
+			_btn_by_text(rr, "选").pressed.emit()
+			await process_frame
+			await process_frame
+	check("ui: two planes selected", app.airbox_sel.size(), 2)
+	check("ui: info shows 2 selected", app.airbox_info.text.contains("已选 2 架"), true)
+	_mission_btn(app, "打击").pressed.emit()
 	await process_frame
 	await process_frame
-	check("ui: dual back box", mod.unit_box("IC5566#1"), "available")
-	check("ui: dual back face", mod.unit_face("IC5566#1"), "front")
-	var r_dual2 := _row_with(app, app._airbox_unit_name("IC5566#1"))
-	check("ui: dual row buttons back", _btn_texts(r_dual2), ["制空", "打击"])
+	check("ui: batch strike assigns both", mod.units_in("wp", "strike").size(), 2)
+	for idx in range(mini(2, duals.size())):
+		check("ui: %s took strike face" % str(duals[idx]), mod.unit_face(str(duals[idx])), "back")
+	check("ui: conserved after batch strike", _box_total(mod, "wp", 10), true)
 
-	# Soup（3.2）：WP 无一架 W 机 → 单面唯一按钮 / 双面两枚按钮全部置灰并给原因
+	# 不可派：对地页签里挑单面打击机 → 点【制空】被拒，原因写左下角信息框，盒位不变
+	app._airbox_set_role_tab("strike")
+	await process_frame
+	await process_frame
+	var r_stk := _row_with(app, app._airbox_unit_name("IC5553#1"))
+	check_true("ui/strike: single strike row found", r_stk != null)
+	check("ui/strike: sup-only plane hidden", _rows_matching(app, app._airbox_unit_name("IC5551#1")).size(), 0)
+	_btn_by_text(r_stk, "选").pressed.emit()
+	await process_frame
+	await process_frame
+	_mission_btn(app, "制空").pressed.emit()
+	await process_frame
+	await process_frame
+	check("ui: refused plane stays available", mod.unit_box("IC5553#1"), "available")
+	check("ui: refusal reason shown bottom-left", app.why_label.text.contains("只有制空面"), true)
+	check("ui: refusal clears selection", app.airbox_sel.is_empty(), true)
+
+	# 共用【放回】：打击盒里的双面机回可用盒、正面复位
+	app._airbox_set_role_tab("multi")
+	await process_frame
+	await process_frame
+	var back_id := str(duals[0])
+	var r_back := _row_with(app, app._airbox_unit_name(back_id))
+	check_true("ui/back: strike-box dual row found", r_back != null)
+	_btn_by_text(r_back, "选").pressed.emit()
+	await process_frame
+	await process_frame
+	_mission_btn(app, "放回").pressed.emit()
+	await process_frame
+	await process_frame
+	check("ui/back: plane back to available", mod.unit_box(back_id), "available")
+	check("ui/back: face reset to front", mod.unit_face(back_id), "front")
+	check("ui/back: conserved", _box_total(mod, "wp", 10), true)
+
+	# Soup（3.2）：WP 无一架 W 机 → 选中后点任务按钮被拒，原因「浓雾只收全天候机」
 	_set_weather(app.state, "Soup")
 	app.airbox_sig = ""
 	app._refresh()
 	await process_frame
 	await process_frame
-	var r_wp_dual := _row_with(app, app._airbox_unit_name("IC5566#1"))
-	check("ui/soup wp: dual row still has 2 buttons", _btn_texts(r_wp_dual), ["制空", "打击"])
-	check("ui/soup wp: dual 制空 disabled", _btn_by_text(r_wp_dual, "制空").disabled, true)
-	check("ui/soup wp: dual 打击 disabled", _btn_by_text(r_wp_dual, "打击").disabled, true)
-	check("ui/soup wp: disabled tooltip says soup", _btn_by_text(r_wp_dual, "打击").tooltip_text, "浓雾只收全天候机")
-	var r_wp_single := _row_with(app, app._airbox_unit_name("IC5551#1"))
-	check("ui/soup wp: single row has 1 button", _btn_texts(r_wp_single), ["制空"])
-	check("ui/soup wp: single 制空 disabled", _btn_by_text(r_wp_single, "制空").disabled, true)
+	app._airbox_set_role_tab("strike")
+	await process_frame
+	await process_frame
+	var r_wp_single := _row_with(app, app._airbox_unit_name("IC5553#1"))
+	check_true("ui/soup wp: single strike row found", r_wp_single != null)
+	_btn_by_text(r_wp_single, "选").pressed.emit()
+	await process_frame
+	await process_frame
+	_mission_btn(app, "打击").pressed.emit()
+	await process_frame
+	await process_frame
+	check("ui/soup wp: non-W plane not assigned", mod.unit_box("IC5553#1"), "available")
+	check("ui/soup wp: reason says soup", app.why_label.text.contains("浓雾"), true)
 
-	# WP 确认后视角交接给 NATO：Soup 下 NATO 的 W 机照常可派，非 W 机唯一按钮置灰
+	# WP 确认后视角交接给 NATO：Soup 下 NATO 的 W 机照常可派（多选批量），非 W 机被拒
 	app._airbox_confirm("wp")
 	app.airbox_sig = ""
 	app._refresh()
 	await process_frame
 	await process_frame
 	check("ui/soup: viewer hands over to nato", app.airbox_side, "nato")
-	var r_can := _row_with(app, app._airbox_unit_name("IC6001#1"))
-	check("ui/soup: non-W single strike row 1 button", _btn_texts(r_can), ["打击"])
-	check("ui/soup: non-W single strike disabled", _btn_by_text(r_can, "打击").disabled, true)
-	check("ui/soup: disabled tooltip says soup", _btn_by_text(r_can, "打击").tooltip_text, "浓雾只收全天候机")
 	var r_f100 := _row_with(app, app._airbox_unit_name("IC5729#1"))
-	check("ui/soup: W dual row 2 buttons", _btn_texts(r_f100), ["制空", "打击"])
-	check("ui/soup: W dual 制空 enabled", _btn_by_text(r_f100, "制空").disabled, false)
-	check("ui/soup: W dual 打击 enabled", _btn_by_text(r_f100, "打击").disabled, false)
-	var r_jav := _row_with(app, app._airbox_unit_name("IC6003#1"))
-	check("ui/soup: W single sup row 1 button", _btn_texts(r_jav), ["制空"])
-	check("ui/soup: W single sup enabled", _btn_by_text(r_jav, "制空").disabled, false)
+	check_true("ui/soup: W dual row found", r_f100 != null)
+	_btn_by_text(r_f100, "选").pressed.emit()
+	await process_frame
+	await process_frame
+	_mission_btn(app, "制空").pressed.emit()
+	await process_frame
+	await process_frame
+	check("ui/soup: W dual assigned in soup", mod.unit_box("IC5729#1"), "superiority")
+	check("ui/soup: W dual face front", mod.unit_face("IC5729#1"), "front")
+	check("ui/soup: nato boxes conserved", _box_total(mod, "nato", 10), true)
 	app.queue_free()
 	await process_frame

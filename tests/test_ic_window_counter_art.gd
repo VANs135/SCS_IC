@@ -110,10 +110,13 @@ func _run() -> void:
 				bad.append(iid + ":back")
 	check("air: all wp plane front/back counter textures resolved", bad, [])
 
-	# ---------- 空战指派阶段：Available 每行 = 正面算子缩略图 + 名字 + 按钮
+	# ---------- 空战指派阶段：名册按任务面分页，三页合计每机一张正面缩略图
 	var avail_tex: Array = []
-	_textures_in(a.airbox_list, avail_tex)
+	for cls in ["multi", "sup", "strike"]:
+		a._airbox_set_role_tab(str(cls))
+		_textures_in(a.airbox_list, avail_tex)
 	check("air/assign: one thumbnail per plane in the roster", avail_tex.size(), wp_av.size())
+	a._airbox_set_role_tab(a._airbox_class_of(str(wp_av[0])))
 	check("air/assign: first row shows the plane's front counter",
 		_row_thumb(_airbox_row_with(a, a._airbox_unit_name(str(wp_av[0])))), a._airbox_unit_tex(str(wp_av[0]), "front"))
 
@@ -136,6 +139,7 @@ func _run() -> void:
 		a._airbox_assign(dual_sup, "superiority")
 		await process_frame
 		await process_frame
+		a._airbox_set_role_tab("multi")
 		var r_strike := _airbox_row_with(a, a._airbox_unit_name(dual_strike))
 		var r_sup := _airbox_row_with(a, a._airbox_unit_name(dual_sup))
 		check_true("air/assign: strike-box row found", r_strike != null)
@@ -169,7 +173,9 @@ func _run() -> void:
 	a._airbox_show_side("wp")
 	await process_frame
 	var done_tex: Array = []
-	_textures_in(a.airbox_list, done_tex)
+	for cls in ["multi", "sup", "strike"]:
+		a._airbox_set_role_tab(str(cls))
+		_textures_in(a.airbox_list, done_tex)
 	check("air/done: every plane in the five boxes still has a thumbnail", done_tex.size(), wp_av.size())
 	var null_thumbs := 0
 	for t in done_tex:
@@ -274,6 +280,7 @@ func _run() -> void:
 		uu["box"] = "strike"
 		uu["face"] = "back"
 		a._airbox_show_side(str(gs.active_side))
+		a._airbox_set_role_tab(a._airbox_class_of(gs_iid))
 		a._refresh()
 		await process_frame
 		await process_frame

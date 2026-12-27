@@ -12125,18 +12125,25 @@ const AIRBOX_POTENTIAL := "potential"
 const AIRBOX_RECOVERY := "recovery"
 const AIRBOX_DESTROYED := "destroyed"
 const AIRBOX_BOXES := [[AIRBOX_AVAILABLE, "可用"],
-	[AIRBOX_SUPERIORITY, "空优"], [AIRBOX_STRIKE, "打击"],
+	[AIRBOX_SUPERIORITY, "制空"], [AIRBOX_STRIKE, "打击"],
 	[AIRBOX_POTENTIAL, "潜在损失"], [AIRBOX_RECOVERY, "恢复"]]
+## 2.2a 名册分类页签：多用途（两任务面，二选一）/ 制空（只有制空面）/ 对地（只有打击面）。
+const AIRBOX_CLASSES := [["multi", "多用途"], ["sup", "制空"], ["strike", "对地"]]
 
 var airbox_window: PanelContainer
 var airbox_title: Label
 var airbox_tabs: HBoxContainer
+var airbox_role_tabs: HBoxContainer
 var airbox_info: Label
 var airbox_actions: HBoxContainer
+var airbox_mission: HBoxContainer
 var airbox_list: VBoxContainer
 var airbox_side := ""
 var airbox_sig := ""
 var airbox_ctx := ""
+var airbox_role_tab := "multi"
+var airbox_role_side := ""
+var airbox_sel := {}
 
 
 func _airbox_mod():
@@ -12294,6 +12301,10 @@ func _build_airbox_window() -> void:
 	airbox_tabs = HBoxContainer.new()
 	airbox_tabs.add_theme_constant_override("separation", 4)
 	box.add_child(airbox_tabs)
+	# 第二行：任务面分类页签（多用途 / 制空 / 对地）。单开一行，不挤占按方页签。
+	airbox_role_tabs = HBoxContainer.new()
+	airbox_role_tabs.add_theme_constant_override("separation", 4)
+	box.add_child(airbox_role_tabs)
 	airbox_info = Label.new()
 	airbox_info.custom_minimum_size.x = 240
 	airbox_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -12312,6 +12323,11 @@ func _build_airbox_window() -> void:
 	airbox_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	airbox_list.add_theme_constant_override("separation", 2)
 	scroll.add_child(airbox_list)
+	# 窗底常驻任务行：多选飞机后点【制空】【打击】【放回】，一次派一批。
+	airbox_mission = HBoxContainer.new()
+	airbox_mission.add_theme_constant_override("separation", 4)
+	airbox_mission.visible = false
+	box.add_child(airbox_mission)
 
 
 func _airbox_role_cn(role: String) -> String:
@@ -12511,6 +12527,135 @@ func _airbox_btn(text_value: String, primary: bool = false, width: float = 0.0) 
 	return b
 
 
+## 该机在名册里的分类（2.2a）：两面→多用途；只有制空面→制空；只有打击面→对地。
+func _airbox_class_of(iid: String) -> String:
+	var faces: Array = _airbox_role_faces(iid)
+	if faces.size() > 1:
+		return "multi"
+	return "sup" if faces.has(AIRBOX_SUPERIORITY) else "strike"
+
+
+func _airbox_class_cn(cls: String) -> String:
+	match cls:
+		"multi": return "多用途"
+		"sup": return "制空"
+		"strike": return "对地"
+	return cls
+
+
+## 各分类在这一方的架数（只数还能派的三个盒：可用 / 制空 / 打击）。
+func _airbox_class_counts(mod, side: String) -> Dictionary:
+	var out := {"multi": 0, "sup": 0, "strike": 0}
+	if mod == null or side == "":
+		return out
+	for box in [AIRBOX_AVAILABLE, AIRBOX_SUPERIORITY, AIRBOX_STRIKE]:
+		for raw in mod.units_in(side, str(box)):
+			var cls := _airbox_class_of(str(raw))
+			out[cls] = int(out.get(cls, 0)) + 1
+	return out
+
+
+func _airbox_first_class(counts: Dictionary) -> String:
+	for e in AIRBOX_CLASSES:
+		if int(counts.get(str(e[0]), 0)) > 0:
+			return str(e[0])
+	return "multi"
+
+
+func _airbox_set_role_tab(cls: String) -> void:
+	var known := false
+	for e in AIRBOX_CLASSES:
+		if str(e[0]) == cls:
+			known = true
+	if not known or airbox_role_tab == cls:
+		return
+	airbox_role_tab = cls
+	airbox_sel.clear()
+	airbox_sig = ""
+	_refresh()
+
+
+func _airbox_toggle_sel(iid: String) -> void:
+	if airbox_sel.has(iid):
+		airbox_sel.erase(iid)
+	else:
+		airbox_sel[iid] = true
+	airbox_sig = ""
+	_refresh()
+
+
+func _airbox_sel_toggle(iid: String) -> Button:
+	var on: bool = airbox_sel.has(iid)
+	var b := _airbox_btn("已选" if on else "选", on, 24.0)
+	b.toggle_mode = true
+	b.button_pressed = on
+	b.tooltip_text = "选中/取消：多选后点窗底【制空】【打击】【放回】一次派一批"
+	b.pressed.connect(_airbox_toggle_sel.bind(iid))
+	return b
+
+
+## 批量指派：把选中的飞机一次派进同一个盒（2.2a：每架同一时刻只干一件事）。
+## 角色面不符/浓雾只收全天候机等不可派原因汇总到左下角原因框，不打断其余飞机的指派。
+func _airbox_assign_selected(box: String) -> void:
+	var mod = _airbox_mod()
+	if mod == null or airbox_sel.is_empty():
+		return
+	var moved := 0
+	var refused := {}
+	for raw in airbox_sel.keys():
+		var iid := str(raw)
+		var u: Dictionary = mod._find(iid)
+		if u.is_empty():
+			continue
+		if not _ic_side_operable(str(u.get("side", ""))):
+			continue
+		var cur := str(u.get("box", ""))
+		if box == AIRBOX_AVAILABLE:
+			if cur != AIRBOX_SUPERIORITY and cur != AIRBOX_STRIKE:
+				continue
+		else:
+			if cur == box:
+				continue
+			if not _airbox_role_faces(iid).has(box):
+				_airbox_refuse(refused, "只有%s面" % _airbox_role_cn(box), _airbox_unit_name(iid))
+				continue
+		if _ic_net_op("air_assign", {"iid": iid, "box": box}):
+			moved += 1
+			continue
+		var r: Dictionary = state.profile.air_assign(state, iid, box)
+		if bool(r.get("ok", false)):
+			moved += 1
+			continue
+		var err := str(r.get("error", ""))
+		var reason := "派不进这个盒"
+		if err == "role_or_weather":
+			reason = "浓雾只收全天候机" if str(mod.weather) == "Soup" else "角色面不符"
+		elif err == "side_locked":
+			reason = "本方已确认指派"
+		elif err == "not_assign_stage":
+			reason = "不是指派阶段"
+		_airbox_refuse(refused, reason, _airbox_unit_name(iid))
+	airbox_sel.clear()
+	airbox_sig = ""
+	if moved > 0:
+		_toast("%d 架 → %s" % [moved, "可用盒" if box == AIRBOX_AVAILABLE else "%s盒" % _airbox_role_cn(box)])
+	if not refused.is_empty():
+		var parts: Array = []
+		var first_reason := ""
+		for k in refused:
+			if first_reason == "":
+				first_reason = str(k)
+			parts.append("%s（%s）" % [str(k), "、".join(refused[k])])
+		_why("未派 %d 架：%s" % [int(refused[first_reason].size()), "；".join(parts)])
+	_refresh()
+
+
+func _airbox_refuse(store: Dictionary, reason: String, nm: String) -> void:
+	if not store.has(reason):
+		store[reason] = []
+	store[reason].append(nm)
+
+
 func _airbox_err(err: String) -> void:
 	var text := err
 	match err:
@@ -12547,6 +12692,8 @@ func _airbox_show_side(side: String) -> void:
 			and not _side_can_see(side):
 		return
 	airbox_side = side
+	airbox_sel.clear()
+	airbox_sig = ""
 	_refresh()
 
 
@@ -12819,6 +12966,8 @@ func _refresh_airbox_window() -> void:
 		int(mod.turn), str(mod.weather), str(mod.sup_idx), str(mod.assigned), str(mod.units),
 		str(mod.strike), airbox_side, str(mod.last_superiority), int(mod.last_check.size()),
 		int(mod.last_resolution.size()), str(state.active_side), str(local_side), viewer]
+	# 批次52：分类页签与多选态也进签名，否则勾选/切页签后名册不重建。
+	sig += "|%s|%s" % [airbox_role_tab, str(airbox_sel)]
 	if sig == airbox_sig:
 		return
 	airbox_sig = sig
@@ -12853,9 +13002,16 @@ func _fill_airbox_window(mod) -> void:
 	for c in airbox_tabs.get_children():
 		airbox_tabs.remove_child(c)
 		c.queue_free()
+	for c in airbox_role_tabs.get_children():
+		airbox_role_tabs.remove_child(c)
+		c.queue_free()
 	for c in airbox_actions.get_children():
 		airbox_actions.remove_child(c)
 		c.queue_free()
+	for c in airbox_mission.get_children():
+		airbox_mission.remove_child(c)
+		c.queue_free()
+	airbox_mission.visible = false
 	for c in airbox_list.get_children():
 		airbox_list.remove_child(c)
 		c.queue_free()
@@ -12871,6 +13027,23 @@ func _fill_airbox_window(mod) -> void:
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.pressed.connect(_airbox_show_side.bind(str(side)))
 		airbox_tabs.add_child(tb)
+	# 分类页签只在还能派机时有用（指派期 + 本方可操作 + 未确认）。
+	var counts: Dictionary = _airbox_class_counts(mod, airbox_side)
+	if airbox_role_side != airbox_side:
+		airbox_role_side = airbox_side
+		airbox_sel.clear()
+		airbox_role_tab = _airbox_first_class(counts)
+	elif int(counts.get(airbox_role_tab, 0)) == 0:
+		airbox_role_tab = _airbox_first_class(counts)
+	for e in AIRBOX_CLASSES:
+		var cls := str(e[0])
+		var n := int(counts.get(cls, 0))
+		var rtb := _airbox_btn("%s %d" % [str(e[1]), n], cls == airbox_role_tab)
+		rtb.custom_minimum_size = Vector2(0, 22)
+		rtb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rtb.tooltip_text = "按任务面分类名册：多用途机两面二选一，制空/对地机只有那一面"
+		rtb.pressed.connect(_airbox_set_role_tab.bind(cls))
+		airbox_role_tabs.add_child(rtb)
 	var stage := str(mod.stage)
 	var in_air_phase: bool = state.phase == GameState.Phase.AIR_WAR
 	var info := ""
@@ -12879,7 +13052,7 @@ func _fill_airbox_window(mod) -> void:
 	if in_air_phase:
 		match stage:
 			"assign":
-				info = "点「制空 / 打击」进盒 → 确认指派（双方保密）"
+				info = "选飞机 → 窗底【制空 / 打击】→ 确认指派（双方保密）"
 			"superiority":
 				info = "掷空优：2d6 %+d" % int(mod.superiority_drm())
 			"losses":
@@ -12960,11 +13133,25 @@ func _fill_airbox_window(mod) -> void:
 		airbox_list.add_child(_airbox_cell("指派已封存，等对方确认", Color(0.8, 0.87, 0.96), 9))
 		return
 	var assign_stage: bool = in_air_phase and stage == "assign"
+	var can_edit: bool = assign_stage and _ic_side_operable(airbox_side) \
+		and not bool(mod.assigned.get(airbox_side, false))
 	var own_strike: bool = state.phase == GameState.Phase.GROUND_STRIKES and stage == "done" \
 		and airbox_side == act_side and act_operable and not mod.strike_active()
+	# 选中的机必须还在本方的可派盒里（切方/派完/进盒后自动清空）。
+	var alive := {}
+	for box in [AIRBOX_AVAILABLE, AIRBOX_SUPERIORITY, AIRBOX_STRIKE]:
+		for raw in mod.units_in(airbox_side, str(box)):
+			alive[str(raw)] = true
+	for raw in airbox_sel.keys():
+		if not alive.has(str(raw)):
+			airbox_sel.erase(raw)
 	for entry in AIRBOX_BOXES:
 		var box_id := str(entry[0])
-		var ids: Array = mod.units_in(airbox_side, box_id)
+		var ids: Array = []
+		for raw in mod.units_in(airbox_side, box_id):
+			# 批次52：名册按「多用途 / 制空 / 对地」分类页过滤（盒头计数也随过滤后数量）。
+			if _airbox_class_of(str(raw)) == airbox_role_tab:
+				ids.append(str(raw))
 		var head := _airbox_cell("%s · %d" % [str(entry[1]), ids.size()], Color(0.8, 0.87, 0.96), 9)
 		airbox_list.add_child(head)
 		if ids.is_empty():
@@ -12974,37 +13161,17 @@ func _fill_airbox_window(mod) -> void:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 3)
 			airbox_list.add_child(row)
+			# 批次52：行内不再逐机出任务按钮，改成勾选 → 窗底共用【制空】【打击】【放回】。
+			var pickable: bool = can_edit and (box_id == AIRBOX_AVAILABLE
+				or box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE)
+			if pickable:
+				row.add_child(_airbox_sel_toggle(iid))
 			row.add_child(_airbox_row_thumb(mod, iid, box_id))
 			if assign_stage and box_id == AIRBOX_AVAILABLE:
 				row.add_child(_airbox_cell("%s　%s" % [_airbox_unit_name(iid), _airbox_unit_tag(iid)], Color(0.93, 0.96, 1.0)))
-				if not bool(mod.assigned.get(airbox_side, false)) and _ic_side_operable(airbox_side):
-					# 2.2a：一枚算子同一时刻只干一件事。双面机（背面印着另一个任务面）
-					# 在名册里给两枚按钮二选一；单面机只给它印面上的那一面，不再画另一面的无效按钮。
-					var role_faces: Array = _airbox_role_faces(iid)
-					for b in [[AIRBOX_SUPERIORITY, "制空"], [AIRBOX_STRIKE, "打击"]]:
-						if not role_faces.has(str(b[0])):
-							continue
-						var ok: bool = mod.can_assign(state, iid, str(b[0]))
-						var ab := _airbox_btn(str(b[1]), ok, 40.0)
-						ab.disabled = not ok
-						if not ok:
-							ab.tooltip_text = "浓雾只收全天候机" if str(mod.weather) == "Soup" \
-								else "该机当前不能派往此盒"
-							_why_on_disabled(ab, ab.tooltip_text)
-						elif role_faces.size() > 1:
-							ab.tooltip_text = "%s面 · 本回合二选一（选定后该机只执行这一个任务）" % str(b[1])
-						else:
-							ab.tooltip_text = "单面机：固定执行「%s」任务" % str(b[1])
-						ab.pressed.connect(_airbox_assign.bind(iid, str(b[0])))
-						row.add_child(ab)
 			elif assign_stage and (box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE):
 				row.add_child(_airbox_cell("%s　%s面" % [_airbox_unit_name(iid),
 					_airbox_role_cn(str(mod.face_role(state, iid, str(mod.unit_face(iid)))))], Color(0.93, 0.96, 1.0)))
-				if not bool(mod.assigned.get(airbox_side, false)) and _ic_side_operable(airbox_side):
-					var ub := _airbox_btn("←", false, 28.0)
-					ub.tooltip_text = "放回 Available"
-					ub.pressed.connect(_airbox_assign.bind(iid, AIRBOX_AVAILABLE))
-					row.add_child(ub)
 			elif box_id == AIRBOX_STRIKE and own_strike:
 				var sb2 := _airbox_btn("%s　出击" % _airbox_unit_name(iid), false)
 				sb2.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -13029,6 +13196,23 @@ func _fill_airbox_window(mod) -> void:
 				_airbox_unit_name(diid).substr(0, 4), Color(0.52, 0.30, 0.40, 1.0), true))
 		airbox_list.add_child(_airbox_cell("已消灭 %d：%s" % [dead.size(), "、".join(names)],
 			Color(0.95, 0.47, 0.66), 9))
+	# ---- 窗底常驻任务行（批次52）：多选后批量派进一个盒（2.2a 每架只干一件事）。
+	if can_edit:
+		airbox_mission.visible = true
+		var sel_n := airbox_sel.size()
+		if sel_n > 0:
+			airbox_info.text = "%s　· 已选 %d 架" % [airbox_info.text, sel_n]
+		for e in [[AIRBOX_SUPERIORITY, "制空"], [AIRBOX_STRIKE, "打击"], [AIRBOX_AVAILABLE, "放回"]]:
+			var mb := _airbox_btn(str(e[1]), false)
+			mb.custom_minimum_size = Vector2(0, 24)
+			mb.disabled = sel_n == 0
+			if sel_n == 0:
+				_why_on_disabled(mb, "先在名册里点「选」选中飞机（可多选）")
+				mb.tooltip_text = "先在名册里选中飞机"
+			else:
+				mb.tooltip_text = "把选中的 %d 架放进%s盒" % [sel_n, str(e[1])]
+			mb.pressed.connect(_airbox_assign_selected.bind(str(e[0])))
+			airbox_mission.add_child(mb)
 
 
 # ================================================================ 特种弹药窗 (7.5)

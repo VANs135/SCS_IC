@@ -83,7 +83,9 @@ func _run() -> void:
 	# ---- airWar 指派（名册长，被视口剩余高封顶）
 	_set_view(a, V_DESIGN)
 	await _check_fit("896 airWar/assign", a, a.airbox_window)
-	check_true("896 airWar/assign 封顶 = 视口剩余高", is_equal_approx(a.airbox_window.size.y, 330.0))
+	# 批次52：名册按任务面分类分页（一页只列同类机），内容不再溢出，窗口按内容收紧且不超封顶。
+	check_true("896 airWar/assign 不超视口剩余高 (h=%.0f)" % a.airbox_window.size.y,
+		a.airbox_window.size.y <= 331.0)
 	_set_view(a, V_BIG)
 	await _check_fit("1200 airWar/assign", a, a.airbox_window)
 	check_true("1200 airWar/assign 比旧固定高(536)矮 (h=%.0f)" % a.airbox_window.size.y,

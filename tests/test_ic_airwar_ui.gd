@@ -273,6 +273,8 @@ func _run_ui() -> void:
 	app._refresh()
 	check("reveal: both tabs back after both confirmed", app.airbox_tabs.get_child_count(), 2)
 	app._airbox_show_side("wp")
+	# 批次52：名册按任务面分类分页，揭晓时要翻到该机所在的那一页。
+	app._airbox_set_role_tab(app._airbox_class_of(sup_iid))
 	check_true("seal: names revealed after both confirm", _list_text(app).contains(app._airbox_unit_name(sup_iid)))
 	app._airbox_show_side("nato")
 	check("confirm: actions row shows roll button", app.airbox_actions.get_child_count(), 1)

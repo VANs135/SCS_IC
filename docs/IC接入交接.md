@@ -402,3 +402,19 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - **测试**：新建 `tests/test_ic_ground_residue.gd` 43 项（贴图/接线/交接/实机核击+化击/回合末 Chem 清理）。
 - **验证**：定向 `test_ic_battle_fx` 72/0、`test_ic_board_markers` 30/0、`test_ic_special_munitions` 308/0、`test_ic_window_counter_art` 34/0、`test_ic_air_faces` 111/0、`test_ic_ground_residue` 43/0；全量无 AI `TOTAL PASS=3368 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图 `_工作文件/shot51_*.png` 已目视。
 - **提交范围**：`scripts/ui/battle_fx.gd`、`scripts/ui/board.gd`、`assets/fx/nuke/scorch_ground.png`、`assets/fx/nuke/gas_haze.png`、`tests/test_ic_ground_residue.gd`、`docs/IC接入交接.md`、`docs/待办事项-IC-2026-12-25.md`（本台账）。未 push。
+
+
+## 19. 空战窗三分类页签 + 多选共用任务按钮（批次 52）
+
+- 来源：用户「把飞机按多用途、制空、对地分三个选项卡，然后制空打击两个按钮是共用的，多选飞机然后点按钮代表选中的飞机干对应的事」。
+- **窗口结构**（`_build_airbox_window`）：`airbox_window → margin → VBox` 现为 标题 / 按方页签 `airbox_tabs` / **分类页签 `airbox_role_tabs`（新增，独立一行，不挤占按方页签）** / 信息行 / 阶段按钮行 `airbox_actions` / 名册滚动区 `airbox_list` / **窗底任务行 `airbox_mission`（新增）**。
+- **分类判据**（`_airbox_class_of`，基于既有 `_airbox_role_faces`）：两面 → `multi`（多用途）；只有 `superiority` → `sup`（制空）；只有 `strike` → `strike`（对地）。页签标签带该方架数（`_airbox_class_counts` 只数可用/制空/打击三盒）。进场或切方时自动落到第一个非空分类（`_airbox_first_class`）。
+- **名册过滤**：五盒逐行按当前分类过滤，盒头计数同步为过滤后数量；名册页签 `_airbox_seal` 保密逻辑（7.3b 封存）不变，封存期整页仍只显示「指派已封存」。
+- **行内**：指派阶段（`assign` + 本方可操作 + 本方未确认）下，可用/制空/打击三盒的行前加 `选 / 已选` 勾选按钮（`_airbox_sel_toggle`，toggle_mode），**逐机 `制空`/`打击` 与 `←` 按钮已移除**；地面打击阶段的 Strike 盒「出击」按钮、恢复盒归队文本、已消灭暗色小图保持不变。
+- **窗底共用按钮**：`制空 / 打击 / 放回`——未选中时 disabled 并挂 `_why_on_disabled("先在名册里点「选」选中飞机（可多选）")`；选中后一次对整批 `_airbox_assign_selected(box)`：逐机判角色面 + `can_assign`（Soup 只收全天候机）→ `_ic_net_op("air_assign")` 联机逐架提交，否则 `profile.air_assign`；不可派原因按原因聚合后走左下角 `_why()`（例「未派 1 架：只有制空面（Sov MiG-17 Strike #1）」），成功给 `_toast("%d 架 → 打击盒")`。
+- **多选态**：`airbox_sel`（iid→true）并入 `_refresh_airbox_window` 的签名串（连同 `airbox_role_tab`），勾选/切页签立即重建；切方、指派成功、被拒后清空；刷新时顺手剔除已不在可派三盒的 iid。
+- **术语统一**：`AIRBOX_BOXES` 的 superiority 盒头由「空优」改为「制空」，与按钮/页签同一套叫法。
+- **测试**：`tests/test_ic_air_faces.gd` 界面层整段改写为批次52 交互（三页签 + 架数、分类过滤、行内只有勾选、未选中共用按钮全灰、单架指派、跨盒多选两架批量派打击、对地机点【制空】被拒并写原因框、共用【放回】复位正面、Soup 之下非 W 机被拒 / NATO W 双面机照常可派），127 项 0 败；`tests/test_ic_airwar_ui.gd` 揭晓断言按分类页翻页（159/0）；`tests/test_ic_window_counter_art.gd` 缩略图统计改为三页合计、双面机/出击行断言前先切到对应分类（34/0）；`tests/test_ic_window_fit.gd` 896 宽指派态由「必被封顶」改为「按内容收紧且不超封顶」（46/0）。
+- **验证**：全量无 AI `TOTAL PASS=…FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图 `_工作文件/shot52_1_multi_empty.png`（多用途页）、`shot52_2_selected2.png`（已选 2 架）、`shot52_3_batch_strike.png`（2 架一起进打击盒、打击面）、`shot52_4_refused.png`（左下角「未派 1 架：只有制空面」）、`shot52_5_sup_tab.png`（制空页）已目视。
+- **提交范围**：`scripts/app.gd`、`tests/test_ic_air_faces.gd`、`tests/test_ic_airwar_ui.gd`、`tests/test_ic_window_counter_art.gd`、`docs/IC接入交接.md`、`docs/待办事项-IC-2026-12-25.md`（本台账）。未 push。
+

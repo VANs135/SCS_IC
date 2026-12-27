@@ -118,14 +118,17 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   - 3.1a + TEC Key[1] 原文 “…across hexside this or other terrain features”：全部攻方各自跨到某一种格边战斗地形即生效，所跨类型可不同（`profile.gd::hexside_combat_terrains` 返回去重集合，7.2b 仍只下移一次，3.1c 任一为 No Retreat 即不退）；只要有一个攻方没跨格边地形则整体不生效；Air Mobile 参战一律抵消。
 - **发行**：`export_presets.cfg` 已收为纯 IC Windows 预设（输出 `_工作文件/发布/SCS-IC-PC.exe`）。
   批次 34 已装好 Godot 4.8 Windows 导出模板（`%APPDATA%\Godot\export_templates\4.8.stable\`，只取
-  `windows_{debug,release}_x86_64{,_console}.exe` + `version.txt`，脚本 `E:\godot\_install_tmp\fetch_tpl.py`），
-  并实际导出内嵌 pck 的单文件 `SCS-IC-PC.exe`（151.1 MB）。包内含 `data/works/ic/*.json` 与算子图，
-  不含 `tests/` / `docs/` / `tools/` / `_工作文件/`；导出钩子自动摘掉 `_mcp_game_helper` 自动加载
-  （导出后 `project.godot` 未被改动）。
-  验收（证据在 `_工作文件/`）：无头冒烟 `--headless --quit-after 60` exit 0 无 ERROR（`t34_exe_smoke*.log`，
-  verbose 日志见 home→main→app→profile→map 加载链）；真窗口用 `PrintWindow` 抓图 `t34_exe_win_*.png`
-  走通 主菜单 → 选择作品（铁幕 · 8 个剧本 · 2017 格）→ 选择剧本（10.3）→ 我执北约 → 盘面 / 第 1 回合
-  北约增援窗 / 参谋坞渲染正常。退出时的 `WARNING: 1 ObjectDB instance was leaked at exit`（`RefCounted`）
+  `windows_{debug,release}_x86_64{,_console}.exe` + `version.txt`，脚本 `E:\godot\_install_tmp\fetch_tpl.py`）；
+  批次 39 用最新代码、第三轮数据同步与核/化/机模/登陆特效重新导出内嵌 pck 的单文件
+  `SCS-IC-PC.exe`（158,487,376 字节 ≈ 151.15 MiB，2026-12-27 16:56）。包内含 `data/works/ic/*.json`、
+  算子图与 `assets/fx/{aircraft/ic,audio,landing,nuke}` 特效素材（导出日志 `_工作文件/t39_export.log`
+  可见对应 `.png.import` / `.ctex` 与 `ic_air_art.gd`），不含 `tests/` / `docs/` / `tools/` / `_工作文件/`；
+  导出钩子自动摘掉 `_mcp_game_helper` 自动加载（导出后 `project.godot` 未被改动）。
+  验收（证据在 `_工作文件/`）：隔离目录（拷贝到 `_工作文件/t39_isolated/`）无头冒烟
+  `--headless --quit-after 60` exit 0 无 ERROR（`t39_exe_smoke*.log`）；真窗口用 `PrintWindow` 抓图
+  `t39_exe_win_main.png` / `t39_exe_win_board.png` 走通 主菜单 → 单人游戏 → 铁幕作品（8 个剧本 · 2017 格）
+  → 选择剧本（10.1）→ 我执北约 → 盘面 / Run-Up 第 1/15 回合、天气晴朗、紧张度 0 / 第 1 回合北约增援窗
+  （36.35 两枚单位）/ 参谋立绘渲染正常。退出时的 `WARNING: 1 ObjectDB instance was leaked at exit`（`RefCounted`）
   在编辑器同参数对照（`--headless --quit-after 30`，`t34_edit30_err.txt`）同样出现，属 `--quit-after`
   提前退出路径的既有残留，非导出特有。
 - 参谋只走本地（军情/拟案/托管在本机计算，不联网）。

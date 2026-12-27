@@ -246,3 +246,18 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   `game_state.movement_block_reason` 把作品层 `extra_movement_block` 提到 `mp_spent` 之前（`runup_done` 优先于 MP 用完）。
 - 验证：全量无 AI `TOTAL PASS=3324 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图探针 `_工作文件/shot43_probe.gd`
   → `shot43_1..6.png`（增援段两窗不重叠 / 移动中两钮置灰 / 停下后可掷 / 10.3 SOLO 空战单页签 → 确认后移交对方页签）。
+
+## 12. 参谋室换皮 + 浮窗点击穿透修复 + Run-Up 可整备格高亮/格号定位（批次 44）
+
+- 参谋室皮肤：`scripts/ui/staff_dock.gd`（色板换深靛玻璃 + 霓虹青；`_box()` radius ≥ 5 同色外发光 `shadow_size = 4`；
+  `_button()` 四态 StyleBox + font_color；`_field()` / `_form_pick` 冷色）、`staff_bubble.gd`（底 `0.048,0.06,0.125,0.985`、
+  边青 `0.36,0.93,1.0,0.85`、青色光晕 10px）、`staff_portrait.gd`（名牌 `INK` 深靛 + `BRASS` 霓虹青）。
+- 浮窗点击穿透：Godot Control 命中按树序（后兄弟优先）不看 `z_index`。`app.gd` 里 `staff_dock` 创建后
+  `move_child(staff_dock, board.get_index() + 1)`，树序排在盘面正后、所有浮窗之前 —— 作品选项窗压住立绘时点击归选项窗按钮，
+  没被压住的立绘区域仍可点开参谋室（`tests/test_ic_staff_overlay.gd` 用 `push_input(ev, true)` 实测 hover/点击）。
+- Run-Up（6.2a）可整备格：`app._runup_assemble_hexes(mod)` 按 `state.active_side` 汇总 `is_step_lost` 在场单位的格
+  （窗清单与盘面高亮同一口径）；`_refresh()` 在 `_runup_visible()` 时铺薄荷青 `Color(0.30,0.95,0.78,0.30)`；
+  `_fill_runup_window` 每行格号改成 `_spec_btn(hx)` 按钮（tooltip「点击定位到 …」）→ `_runup_link_open(hx)`
+  → `_focus_staff_link("", hx)`（盘面聚焦 + 圈出该格，不动对局状态）。
+- 验证：全量无 AI `TOTAL PASS=3354 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图探针 `_工作文件/shot44_probe.gd`
+  → `shot44_1..4.png`；`test_ic_ui_skin.gd` 54 项、`test_ic_staff_overlay.gd` 15 项、`test_ic_runup_ui.gd` 60 项全绿。

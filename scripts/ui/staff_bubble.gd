@@ -3,8 +3,8 @@ extends PanelContainer
 ## 参谋窗气泡卡片：面板、阴影和右侧尖角在同一个 CanvasItem 中绘制，
 ## 避免尖角由父节点另画一层而被面板或阴影盖住。
 
-const INK := Color("#201c17")
-const EDGE := Color("#ac8750")
+const INK := Color(0.048, 0.06, 0.125, 0.985)
+const EDGE := Color(0.36, 0.93, 1.0, 0.85)
 const PAD := 10.0
 const TAIL_LEN := 10.0
 const TAIL_HALF := 7.0
@@ -26,9 +26,10 @@ func _init() -> void:
 	_body.border_color = EDGE
 	_body.set_border_width_all(1)
 	_body.set_corner_radius_all(9)
-	_body.shadow_color = Color("#00000066")
-	_body.shadow_size = 5
-	_body.shadow_offset = Vector2(0, 2)
+	# 合成器皮肤：深靛玻璃卡片 + 青色霓虹外发光（与各浮窗同款）。
+	_body.shadow_color = Color(0.36, 0.93, 1.0, 0.32)
+	_body.shadow_size = 10
+	_body.shadow_offset = Vector2.ZERO
 	resized.connect(queue_redraw)
 
 
@@ -52,7 +53,7 @@ func _draw() -> void:
 		Vector2(w - 2.0, cy - TAIL_HALF + TAIL_DROP),
 		Vector2(w + TAIL_LEN + 1.0, cy + TAIL_DROP + TAIL_DROP),
 		Vector2(w - 2.0, cy + TAIL_HALF + TAIL_DROP),
-	]), Color("#00000040"))
+	]), Color(0.36, 0.93, 1.0, 0.26))
 	draw_style_box(_body, Rect2(Vector2.ZERO, size))
 	var base_x := w - 2.0
 	var edge_x := w - 0.5

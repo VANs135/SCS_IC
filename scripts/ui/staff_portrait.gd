@@ -21,8 +21,9 @@ const LABELS := {
 ## IC 10.1 / 10.2 是 1945 年，其余剧本（10.3–10.8）都是 1962 及以后。
 const SCENARIO_1945 := ["10.1", "10.2"]
 const FAMILY_BY_SIDE := {"nato": "us", "wp": "soviet"}
-const INK := Color("#211d17")
-const BRASS := Color("#e7c781")
+# 批次44：立绘名牌同对局内合成器皮肤（深靛底 + 霓虹青描边），旧暖棕/黄铜色作废。
+const INK := Color(0.048, 0.06, 0.125, 0.96)
+const BRASS := Color(0.52, 0.86, 1.0)
 const TAG_HEIGHT := 15.0
 var actor_slot := Control.new()
 var portrait_id := ""
@@ -112,7 +113,7 @@ func set_speaking(value: bool) -> void:
 func _draw() -> void:
 	if actor_slot.get_child_count() > 0:
 		return
-	var edge := Color("#fff0b8") if is_hovered() or _speaking else BRASS
+	var edge := Color(0.8, 0.98, 1.0) if is_hovered() or _speaking else BRASS
 	var area := Rect2(0.0, 0.0, size.x, maxf(1.0, size.y - TAG_HEIGHT))
 	if portrait_texture != null:
 		var tex_size := portrait_texture.get_size()

@@ -4,8 +4,11 @@ extends SceneTree
 ## 青/品红霓虹描边与外发光，替换旧的暖米色/琥珀皮肤。
 ##  - _style()：圆角 >= 5 的按钮/面板带同色外发光；< 5 的小格子保持平涂；
 ##  - 顶栏/底栏/阶段芯片/天气卡/模式横幅/结算卡/堆叠窗/操作说明窗各自带霓虹光晕；
+##  - 批次44：参谋室（气泡卡/按钮/输入框/立绘名牌）也从旧纸质便签换成同一套合成器皮肤；
 ##  - 盘面底色与网格线换成冷靛色，菜单图标默认色为冷白。
 ## 运行：godot --headless --path . --script tests/test_ic_ui_skin.gd
+
+const Portrait = preload("res://scripts/ui/staff_portrait.gd")
 
 var fails := 0
 var passes := 0
@@ -117,6 +120,30 @@ func _run() -> void:
 	var mi := MenuIcon.new()
 	check_true("menu icon cool white", mi.color.b > mi.color.r and mi.color.b > 0.9)
 	mi.free()
+
+	# ---------- 参谋室（批次44：旧暖米色纸质便签 → 同款深靛玻璃 + 霓虹描边/外发光）
+	var sd = app.staff_dock
+	check_true("staff dock exists", sd != null and sd.card != null)
+	if sd != null and sd.card != null:
+		var sb: StyleBoxFlat = sd.card._body
+		check("staff bubble glow size", sb.shadow_size, 10)
+		check_true("staff bubble cyan glow", sb.shadow_color.b > sb.shadow_color.r)
+		check_true("staff bubble indigo bg", sb.bg_color.b > sb.bg_color.r * 2.0)
+		check_true("staff bubble cool edge", sb.border_color.b > sb.border_color.r)
+		var s_primary: StyleBoxFlat = sd._draft_button.get_theme_stylebox("normal")
+		check("staff primary button glow", s_primary.shadow_size, 4)
+		check_true("staff primary button cyan edge", s_primary.border_color.b > s_primary.border_color.r)
+		check_true("staff primary button indigo bg", s_primary.bg_color.b > s_primary.bg_color.r * 2.0)
+		var s_btn: StyleBoxFlat = sd._report.get_theme_stylebox("normal")
+		check("staff button glow", s_btn.shadow_size, 4)
+		check_true("staff button indigo bg", s_btn.bg_color.b > s_btn.bg_color.r * 2.0)
+		check_true("staff button cool edge", s_btn.border_color.b > s_btn.border_color.r)
+		var s_field: StyleBoxFlat = sd.input.get_theme_stylebox("normal")
+		check("staff input glow", s_field.shadow_size, 4)
+		check_true("staff input indigo bg", s_field.bg_color.b > s_field.bg_color.r * 2.0)
+		var s_head: StyleBoxFlat = sd._form_pick.get_theme_stylebox("normal")
+		check("staff pick glow", s_head.shadow_size, 4)
+		check_true("staff portrait tag cyan", Portrait.BRASS.b > Portrait.BRASS.r and Portrait.BRASS.b > 0.9)
 
 	app.queue_free()
 	await process_frame

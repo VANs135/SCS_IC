@@ -108,6 +108,50 @@ func _run() -> void:
 		return
 	check("ui: declare enabled with no open stack", app.runup_end_btn.disabled, false)
 	check("ui: roll disabled before any stack moved", app.runup_roll_btn.disabled, true)
+
+	# ---------- 批次44：6.2a 可整备格在盘面高亮（薄荷青），Run-Up 窗清单里的格号可点击定位
+	var step_uid := ""
+	var step_hex := ""
+	for raw in gs.unit_state:
+		var su := str(raw)
+		if gs.unit_side(su) == "nato" and gs.is_alive(su) \
+				and str(gs.unit_state[su].get("hex", "")) != "":
+			step_uid = su
+			step_hex = str(gs.unit_state[su]["hex"])
+			break
+	check_true("batch44: found a nato unit on map", step_uid != "" and step_hex != "")
+	if step_uid != "":
+		gs.unit_state[step_uid]["step_loss"] = true
+		app.runup_sig = ""
+		app._refresh()
+		await process_frame
+		await process_frame
+		check_true("batch44: 6.2a assemble hex highlighted on board (%s)" % step_hex,
+			app.board.highlights.has(step_hex))
+		var hit_row: Node = null
+		for row in app.runup_list.get_children():
+			for c in row.get_children():
+				if c is Button and str((c as Button).text) == step_hex \
+						and str((c as Button).tooltip_text).contains("定位"):
+					hit_row = c
+					break
+			if hit_row != null:
+				break
+		check_true("batch44: run-up list shows a clickable hex number", hit_row != null)
+		if hit_row != null:
+			(hit_row as Button).pressed.emit()
+			await process_frame
+			check("batch44: clicking the hex number focuses the board hex",
+				app.board.victory_focus, step_hex)
+			check("batch44: clicking the hex number keeps the phase", gs.phase_key(), "movement")
+		# 复原，免得影响后续流程
+		gs.unit_state[step_uid]["step_loss"] = false
+		app.board.victory_focus = ""
+		app.runup_sig = ""
+		app._refresh()
+		await process_frame
+		check_true("batch44: highlight clears once no reduced unit remains",
+			not app.board.highlights.has(step_hex))
 	# 联机 UI 同单机：非行动席保留 Run-Up 窗控件但置灰，点击 no-op
 	app.net_guest = {}
 	app.local_side = "wp"

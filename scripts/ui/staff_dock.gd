@@ -14,11 +14,21 @@ var _draft_button: Button
 var _first: Button
 const Staff = preload("res://scripts/ai/ai_staff.gd")
 const Orders = preload("res://scripts/ai/ai_staff_orders.gd")
-const INK := Color("#201c17")
-const GOLD := Color("#ebc983")
-const PAPER := Color("#fff1d5")
-const MUTED := Color("#c7b498")
-const MINT := Color("#b4e1c1")
+# 批次44：参谋室换对局内合成器皮肤（深靛玻璃 + 青系霓虹描边/外发光），
+# 与 ActionPanel / GuideWindow / 各浮窗同一色板；旧暖米色纸质便签皮肤作废。
+const INK := Color(0.048, 0.06, 0.125, 0.985)
+const GOLD := Color(0.52, 0.86, 1.0)
+const PAPER := Color(0.93, 0.96, 1.0)
+const MUTED := Color(0.62, 0.74, 0.88)
+const MINT := Color(0.55, 0.95, 0.85)
+const LINE := Color(0.255, 0.395, 0.545)
+const BG := Color(0.07, 0.088, 0.17)
+const BG_DEEP := Color(0.048, 0.06, 0.125)
+const BG_HOVER := Color(0.16, 0.24, 0.38)
+const BG_ACCENT := Color(0.075, 0.2, 0.34)
+const BG_ACCENT_HOVER := Color(0.1, 0.27, 0.42)
+const BG_DIM := Color(0.16, 0.24, 0.38)
+const DIM := Color(0.44, 0.53, 0.65)
 var portrait := Portrait.new()
 var card := Bubble.new()
 var input := LineEdit.new()
@@ -65,6 +75,10 @@ func _box(bg: Color, edge: Color, radius := 5) -> StyleBoxFlat:
 	style.border_color = edge
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(radius)
+	# 合成器皮肤：圆角按钮/输入框带同色霓虹外发光（与 app._style 同款）。
+	if radius >= 5:
+		style.shadow_color = Color(edge.r, edge.g, edge.b, edge.a * 0.45)
+		style.shadow_size = 4
 	style.content_margin_left = 7
 	style.content_margin_right = 7
 	style.content_margin_top = 3
@@ -110,11 +124,14 @@ func _button(parent: Control, caption: String, cb: Callable, accent := false) ->
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.custom_minimum_size.y = 23
 	b.add_theme_font_size_override("font_size", 10)
-	b.add_theme_color_override("font_color", PAPER if accent else GOLD)
-	b.add_theme_stylebox_override("normal", _box(Color("#316346") if accent else Color("#362d21"),
-			Color("#65986f") if accent else Color("#695239")))
-	b.add_theme_stylebox_override("hover", _box(Color("#407c55") if accent else Color("#51402a"), GOLD))
-	b.add_theme_stylebox_override("pressed", _box(Color("#191610"), GOLD))
+	b.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0) if accent else Color(0.8, 0.92, 1.0))
+	b.add_theme_color_override("font_hover_color", Color(0.93, 0.96, 1.0))
+	b.add_theme_color_override("font_pressed_color", Color(0.93, 0.96, 1.0))
+	b.add_theme_color_override("font_disabled_color", DIM)
+	b.add_theme_stylebox_override("normal", _box(BG_ACCENT if accent else BG, GOLD if accent else LINE))
+	b.add_theme_stylebox_override("hover", _box(BG_ACCENT_HOVER if accent else BG_HOVER, GOLD))
+	b.add_theme_stylebox_override("pressed", _box(BG_DEEP, GOLD))
+	b.add_theme_stylebox_override("disabled", _box(BG_DEEP, BG_DIM))
 	b.pressed.connect(cb)
 	parent.add_child(b)
 	return b
@@ -125,10 +142,10 @@ func _field(parent: Control, field: LineEdit, hint: String) -> void:
 	field.custom_minimum_size = Vector2(80, 26)
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.add_theme_font_size_override("font_size", 11)
-	field.add_theme_stylebox_override("normal", _box(Color("#14120f"), Color("#68553a")))
-	field.add_theme_stylebox_override("focus", _box(Color("#14120f"), GOLD))
+	field.add_theme_stylebox_override("normal", _box(BG_DEEP, LINE))
+	field.add_theme_stylebox_override("focus", _box(BG_DEEP, GOLD))
 	field.add_theme_color_override("font_color", PAPER)
-	field.add_theme_color_override("font_placeholder_color", Color("#b4a284"))
+	field.add_theme_color_override("font_placeholder_color", DIM)
 	field.clear_button_enabled = true
 	parent.add_child(field)
 
@@ -210,9 +227,12 @@ func setup(host) -> void:
 	_form_pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_form_pick.add_theme_font_size_override("font_size", 10)
 	_form_pick.add_theme_color_override("font_color", GOLD)
-	_form_pick.add_theme_stylebox_override("normal", _box(Color("#362d21"), Color("#695239")))
-	_form_pick.add_theme_stylebox_override("hover", _box(Color("#51402a"), GOLD))
-	_form_pick.add_theme_stylebox_override("pressed", _box(Color("#191610"), GOLD))
+	_form_pick.add_theme_color_override("font_hover_color", PAPER)
+	_form_pick.add_theme_color_override("font_pressed_color", PAPER)
+	_form_pick.add_theme_color_override("font_focus_color", GOLD)
+	_form_pick.add_theme_stylebox_override("normal", _box(BG, LINE))
+	_form_pick.add_theme_stylebox_override("hover", _box(BG_HOVER, GOLD))
+	_form_pick.add_theme_stylebox_override("pressed", _box(BG_DEEP, GOLD))
 	_form_pick.item_selected.connect(func(_i): _update_formation_buttons())
 	_formation_row.add_child(_form_pick)
 	_form_assign = _button(_formation_row, "指派 AI", _toggle_formation)

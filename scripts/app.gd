@@ -662,6 +662,10 @@ func _ready() -> void:
 	ai.setup(state, ai_side, ai_difficulty)
 	staff_dock = StaffDock.new()
 	add_child(staff_dock)
+	# 批次44：参谋在树序里排到盘面正后方、其余浮窗之前 —— Control 的点击命中按树序（后兄弟优先）
+	# 而不看 z_index；原先它最后加入，右下角立绘/气泡会把叠在上面的浮窗（作品选项/空战/Run-Up…）的
+	# 按钮点击先截走（点浮窗按钮反点到参谋）。
+	move_child(staff_dock, board.get_index() + 1)
 	staff_dock.setup(self)
 	_maybe_auto_setup_ai()
 	if state.setup_active:
@@ -8886,6 +8890,10 @@ func _refresh() -> void:
 			if sp is Array and sp.size() >= 2:
 				board.edge_image_markers.append({"a": str(sp[0]), "b": str(sp[1]),
 					"texture": bridge_tex})
+	# 6.2a：Run-Up 期间把「还有减损单位、可整备翻回满员」的格铺一层薄荷青（与 Run-Up 窗清单同一口径）。
+	if _runup_visible():
+		for row in _runup_assemble_hexes(_runup_mod()):
+			board.highlights[str(row["hex"])] = Color(0.30, 0.95, 0.78, 0.30)
 	# 增援窗：选中算子才铺它自己的可放格（地形不通、有敌军的格不亮）。
 	if _reinf_sel_group >= 0 and not _reinf_sel.is_empty():
 		_reinf_hexes = state.reinforcement_place_hexes(_reinf_sel_group, _reinf_sel)
@@ -13812,8 +13820,39 @@ func _fill_runup_window(mod) -> void:
 		# 6.0f：一堆动完还没掷续掷骰（或这堆还在动）时不能宣布结束。
 		runup_end_btn.disabled = not operable or not move_phase or bool(mod.done) \
 			or bool(mod.pending_roll) or str(mod.open_hex) != "" or not moving.is_empty() or _marching
-	# 6.2a：本方还有减损单位的格（可整备），一格一行。
+	# 6.2a：本方还有减损单位的格（可整备），一格一行；与盘面高亮同一口径（_runup_assemble_hexes）。
+	var rows: Array = _runup_assemble_hexes(mod)
+	if rows.is_empty():
+		runup_list.add_child(_airbox_cell("本方没有减损单位可整备（6.2a）", Color(0.8, 0.87, 0.96), 9))
+		return
+	for row in rows:
+		var hx := str(row["hex"])
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 3)
+		runup_list.add_child(line)
+		# 格号做成可点的紧凑按钮：点一下把盘面聚焦并圈出该格（只定位，不改对局状态）。
+		var hx_btn := _spec_btn(hx, false, 0.0)
+		hx_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		hx_btn.tooltip_text = "点击定位到 %s" % hx
+		hx_btn.pressed.connect(_runup_link_open.bind(hx))
+		line.add_child(hx_btn)
+		var lbl := _airbox_cell("· %d 个减损" % int(row["n"]), Color(0.93, 0.96, 1.0), 9)
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(lbl)
+		var b := _spec_btn("整备…", operable and move_phase and (str(mod.open_hex) == hx or str(mod.open_hex) == ""), 62.0)
+		b.disabled = not operable or not move_phase or bool(mod.done) or bool(mod.pending_roll) \
+			or (str(mod.open_hex) != "" and str(mod.open_hex) != hx) or _marching
+		b.pressed.connect(_runup_assemble.bind(hx))
+		line.add_child(b)
+
+
+## 6.2a：本方（行动方）还有减损单位的格与其数量（按格号排序）。
+## Run-Up 窗清单与盘面高亮共用这一份口径。
+func _runup_assemble_hexes(mod) -> Array:
 	var rows: Array = []
+	if mod == null or state == null:
+		return rows
+	var side := str(state.active_side)
 	for raw in state.unit_state:
 		var uid := str(raw)
 		if state.unit_side(uid) != side or not state.is_alive(uid) or not state.is_step_lost(uid):
@@ -13826,21 +13865,13 @@ func _fill_runup_window(mod) -> void:
 			rows[hit]["n"] = int(rows[hit]["n"]) + 1
 			continue
 		rows.append({"hex": hx, "n": 1})
-	if rows.is_empty():
-		runup_list.add_child(_airbox_cell("本方没有减损单位可整备（6.2a）", Color(0.8, 0.87, 0.96), 9))
-		return
 	rows.sort_custom(func(a, b): return str(a["hex"]) < str(b["hex"]))
-	for row in rows:
-		var hx := str(row["hex"])
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 3)
-		runup_list.add_child(line)
-		var lbl := _airbox_cell("%s · %d 个减损" % [hx, int(row["n"])], Color(0.93, 0.96, 1.0), 9)
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(lbl)
-		var b := _spec_btn("整备…", operable and move_phase and (str(mod.open_hex) == hx or str(mod.open_hex) == ""), 62.0)
-		b.disabled = not operable or not move_phase or bool(mod.done) or bool(mod.pending_roll) \
-			or (str(mod.open_hex) != "" and str(mod.open_hex) != hx) or _marching
-		b.pressed.connect(_runup_assemble.bind(hx))
-		line.add_child(b)
+	return rows
+
+
+## Run-Up 窗清单里的格号点击：盘面聚焦并圈出该格（与胜利条件窗/参谋文本同一套定位，不改对局状态）。
+func _runup_link_open(hx: String) -> void:
+	if state == null or board == null or not state.hexes.has(hx):
+		return
+	_focus_staff_link("", hx)
 

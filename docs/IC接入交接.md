@@ -386,3 +386,19 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - **测试**：新建 `tests/test_ic_air_faces.gd` 111 项（数据自洽 / 剧本架数与开局 `airwar.units` / 单面派错 `role_or_weather` / 双面一机一盒与守恒 / 回可用复位正面 / 确认锁定 / 整轮空战后正视 / Soup / UI 按钮数与点击指派）。
 - **验证**：定向 `test_ic_airwar` 0 败、`test_ic_airwar_ui` 159/0、`test_ic_window_counter_art` 34/0、`test_ic_why_box` 45/0、`test_ic_window_fit` 46/0、`test_ic_weather_ui` 33/0；全量无 AI `TOTAL PASS=3368 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图 `_工作文件/shot50_1_wp_fair.png` / `shot50_1b_wp_fair_bottom.png` / `shot50_3b_wp_soup_bottom.png` 已目视。
 - **提交范围**：`scripts/app.gd`、`scripts/works/ic/airwar.gd`、`tests/test_ic_air_faces.gd`、`docs/IC接入交接.md`、`docs/待办事项-IC-2026-12-25.md`（本台账）。未 push。
+
+
+## 18. 核/化打击「地面影响」动画与常驻残留（批次 51）
+
+- 来源：用户「核武和化武对地面影响的动画也做好了，应用进去」。把工作区已完成的核/化地面影响动画（写实贴图 + 落地生长 + 地形层常驻残留）审看、补回归、入库。
+- **新资产**：`assets/fx/nuke/scorch_ground.png`（核爆焦土：弹坑 + 放射冲刷痕 + 炭块灰烬，尖顶六角格裁形 RGBA 768²）、`assets/fx/nuke/gas_haze.png`（毒气气团颗粒雾体，六角格裁形 RGBA 768²）。
+- **`scripts/ui/battle_fx.gd`**：
+  - `_mark_cache` / `_mark_tex(key)`（`res://assets/fx/nuke/<key>.png`）、`_mark_seed(key)`（格号哈希 → 60° 整数倍对齐角 + 镜像）。
+  - `paint_ground_marks(canvas: RID)`：按 `profile.munitions.nuke / chem` 的标记格，用 `RenderingServer.canvas_item_add_*`（助手 `_rs_tex / _rs_hex / _rs_line / _rs_soft`）往 board 的 canvas item 直绘；正在播核/化动画的格（`t < DUR + 0.2`）跳过，动画播完常驻层接手。
+  - `_paint_nuke_scar`（焦土贴图 2.02r + 冲刷痕 + 六角压边 + 炭块灰烬 + 余烬微光 + 辐射脉动）、`_paint_chem_residue`（六角染色 + 主气团呼吸 + 内层气团漂移 + 边缘雾缕 + 格心浓区 + 呼吸光）。
+  - `_draw()` 不再自画残留（`_draw_munition_marks()` / `_nuke_scar()` 已删）。
+  - `_draw_nuke`：`hex_burn` 段焦土贴图 0.62→1.0 格生长（2.02r、60° 对齐角）；`_draw_chem`：`bed_a` 段气团贴图 0.70→1.00 倍铺开（2.10r）；两者收尾与常驻残留同图同尺寸。
+- **`scripts/ui/board.gd`**：`_draw()` 中在算子循环之前调 `battle_fx.paint_ground_marks(get_canvas_item())`（地形层，不压算子/叠数/格号）。
+- **测试**：新建 `tests/test_ic_ground_residue.gd` 43 项（贴图/接线/交接/实机核击+化击/回合末 Chem 清理）。
+- **验证**：定向 `test_ic_battle_fx` 72/0、`test_ic_board_markers` 30/0、`test_ic_special_munitions` 308/0、`test_ic_window_counter_art` 34/0、`test_ic_air_faces` 111/0、`test_ic_ground_residue` 43/0；全量无 AI `TOTAL PASS=3368 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图 `_工作文件/shot51_*.png` 已目视。
+- **提交范围**：`scripts/ui/battle_fx.gd`、`scripts/ui/board.gd`、`assets/fx/nuke/scorch_ground.png`、`assets/fx/nuke/gas_haze.png`、`tests/test_ic_ground_residue.gd`、`docs/IC接入交接.md`、`docs/待办事项-IC-2026-12-25.md`（本台账）。未 push。

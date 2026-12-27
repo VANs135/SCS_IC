@@ -1127,6 +1127,10 @@ func _draw() -> void:
 					HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(8, int(r2 * 0.26)), Color(1, 1, 1, 0.95))
 
 
+	# 核/化标记的地面残留：画在地图之上、算子之下——残留是地形，不能压住算子与格号。
+	if battle_fx != null:
+		battle_fx.paint_ground_marks(get_canvas_item())
+
 	# Units: 一次遍历单位生成 hex -> ids 桶，别再对 2044 格逐个 hex_units()。
 	var bucket := {}
 	for uid in state.unit_state:

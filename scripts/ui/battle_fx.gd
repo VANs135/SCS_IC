@@ -128,6 +128,21 @@ func _nuke_tex_raw(kind: String) -> Texture2D:
 	return t
 
 
+## 核/化盘面残留贴图（写实航拍顶视、透明底）：
+##   scorch_ground = 核爆焦土（弹坑 + 放射冲刷痕 + 炭块灰烬），gas_haze = 毒气气团（颗粒雾体）。
+## 残留层用贴图而非纯程序化圆形，才不会读成"地图上贴了块色板"。
+static var _mark_cache: Dictionary = {}
+
+
+func _mark_tex(key: String) -> Texture2D:
+	if _mark_cache.has(key):
+		return _mark_cache[key]
+	var path := "res://assets/fx/nuke/%s.png" % key
+	var t: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_mark_cache[key] = t
+	return t
+
+
 ## 登陆艇贴图（写实 3D 渲染、透明底、船头朝上）。
 static var _land_cache: Dictionary = {}
 
@@ -712,8 +727,7 @@ func _cues_for(kind: String, s: Dictionary) -> Array:
 func _draw() -> void:
 	if board == null:
 		return
-	# 核/化标记的盘面残留（画在战斗动画之下，不挡算子与爆炸）
-	_draw_munition_marks()
+	# 核/化标记的盘面残留不在这里画：那是地形，由 board 在算子之前调 paint_ground_marks()。
 	for s in _scenes:
 		if float(s.get("delay", 0.0)) > 0.0 or str(s.get("kind", "")) == "shatter":
 			continue
@@ -727,9 +741,11 @@ func _draw() -> void:
 
 
 # ---------------------------------------------------------------- 核/化标记的盘面残留
-## 核打击格永久留焦痕（IC 的核标记不撤），化学格在整个战争回合内保持淡毒雾。
-## 只作提示，alpha 压得很低，算子与格号仍能看清。
-func _draw_munition_marks() -> void:
+## 核打击格永久留焦痕（IC 的核标记不撤），化学格在整个战争回合内保持毒雾。
+## 这两层是"地形"，必须压在算子下面：由 board 在画完地图、画算子之前调用
+## paint_ground_marks()，直接往 board 自己的 canvas item 里追加绘制命令，
+## 所以不会盖住算子、堆叠数与格号。
+func paint_ground_marks(canvas: RID) -> void:
 	var st = board.state
 	if st == null or st.profile == null:
 		return
@@ -744,40 +760,132 @@ func _draw_munition_marks() -> void:
 			if s.has("t") and float(s["t"]) < DUR.get(kd, 1.0) + 0.2:
 				busy[str(s.get("hx", ""))] = true
 	var now := Time.get_ticks_msec() / 1000.0
+	var r: float = _r()
 	for hx in mun.nuke.keys():
 		var key := str(hx)
 		if not st.hexes.has(key) or busy.has(key):
 			continue
-		var C := _hc(key)
-		var r: float = _r()
-		_nuke_scar(C, r)
-		# 残余辐射的极淡脉动
-		var pulse := 0.5 + 0.5 * sin(now * 1.6 + float(key.hash() % 100) * 0.1)
-		draw_circle(C, r * 0.55, Color(0.42, 0.34, 0.12, 0.05 + 0.05 * pulse))
+		_paint_nuke_scar(canvas, _hc(key), r, now, key)
 	for hx2 in mun.chem.keys():
 		var key2 := str(hx2)
 		if not st.hexes.has(key2) or busy.has(key2):
 			continue
-		var C2 := _hc(key2)
-		var r2: float = _r()
-		var t2 := now * 0.6 + float(key2.hash() % 50) * 0.2
-		for i in 5:
-			var a := float(i) / 5.0 * TAU + t2 * 0.25
-			var off := Vector2(cos(a + sin(t2 + float(i)) * 0.3), sin(a * 1.2 + t2 * 0.4)) * r2 * 0.45
-			draw_circle(C2 + off, r2 * (0.38 + 0.06 * float(i % 2)), Color(0.68, 0.78, 0.28, 0.075))
-		draw_circle(C2, r2 * 0.94, Color(0.62, 0.72, 0.24, 0.05))
+		_paint_chem_residue(canvas, _hc(key2), r, now, key2)
 
 
-func _nuke_scar(C: Vector2, r: float) -> void:
-	# 永久性地表创伤：焦黑地皮 + 放射状冲刷痕 + 一圈冲击波压边
-	draw_circle(C, r * 0.94, Color(0.13, 0.11, 0.09, 0.34))
-	draw_circle(C, r * 0.74, Color(0.09, 0.08, 0.07, 0.42))
+## 格号哈希出的固定角度/相位：同一格每帧一致，相邻格又各不相同。
+func _mark_seed(key: String) -> float:
+	return float(absi(key.hash()) % 10000) / 10000.0
+
+
+# --- RenderingServer 直绘小工具（与 draw_* 等价，但可指定目标 canvas item） ---
+func _rs_tex(canvas: RID, tex: Texture2D, center: Vector2, size: float, rot: float, mir: float,
+		col: Color) -> void:
+	if tex == null or size <= 0.8:
+		return
+	RenderingServer.canvas_item_add_set_transform(canvas,
+		Transform2D(rot, Vector2(mir, 1.0), 0.0, center))
+	RenderingServer.canvas_item_add_texture_rect(canvas,
+		Rect2(Vector2(-size * 0.5, -size * 0.5), Vector2(size, size)), tex.get_rid(), false, col)
+	RenderingServer.canvas_item_add_set_transform(canvas, Transform2D.IDENTITY)
+
+
+func _rs_hex(canvas: RID, C: Vector2, r: float, col: Color) -> void:
+	var pts := HexGrid.hex_corners(C, r)
+	var cols := PackedColorArray()
+	for i in pts.size():
+		cols.append(col)
+	RenderingServer.canvas_item_add_polygon(canvas, pts, cols)
+
+
+func _rs_line(canvas: RID, a: Vector2, b: Vector2, col: Color, w: float) -> void:
+	RenderingServer.canvas_item_add_line(canvas, a, b, col, maxf(1.0, w), true)
+
+
+func _rs_soft(canvas: RID, tex: Texture2D, pos: Vector2, rad: float, col: Color) -> void:
+	if tex == null or rad <= 0.6:
+		return
+	RenderingServer.canvas_item_add_texture_rect(canvas,
+		Rect2(pos - Vector2(rad, rad), Vector2(rad, rad) * 2.0), tex.get_rid(), false, col)
+
+
+## 核爆地表创伤（常驻）：写实焦土贴图（已按六角格裁形）+ 格内焦底 + 冲刷痕 + 炭块灰烬 + 余烬微光。
+func _paint_nuke_scar(canvas: RID, C: Vector2, r: float, now: float, key: String) -> void:
+	var sd := _mark_seed(key)
+	# 贴图已按尖顶六角格裁形：旋转只能取 60° 的整数倍，否则会和盘面格边错开；
+	# 再配合左右镜像，让相邻格不至于长成一模一样。
+	var ang := float(roundi(sd * 6.0)) / 6.0 * TAU
+	var mir := 1.0 if sd < 0.5 else -1.0
+	var puff: Texture2D = _puff_tex()
+	# 1) 写实焦土贴图：与格子 1:1 铺满（六角形贴图直接对齐格边）
+	_rs_tex(canvas, _mark_tex("scorch_ground"), C, r * 2.02, ang, mir, Color(1.04, 0.99, 0.94, 0.96))
+	# 2) 不再铺六边形压底色：贴图已按格裁形，多一层多边形会在格边留下可见的六角描边
+	# 3) 放射状冲刷痕：只作肌理补充，别盖过贴图
 	for i in 9:
-		var a := float(i) / 9.0 * TAU + float(i % 3) * 0.21
-		var p0: Vector2 = C + Vector2.from_angle(a) * r * 0.28
-		var p1: Vector2 = C + Vector2.from_angle(a) * r * (0.72 + 0.10 * float(i % 2))
-		draw_line(p0, p1, Color(0.07, 0.06, 0.05, 0.26), maxf(2.0, r * 0.10), true)
-	draw_arc(C, r * 0.96, 0.0, TAU, 40, Color(0.24, 0.20, 0.14, 0.30), maxf(1.6, r * 0.05), true)
+		var a := float(i) / 9.0 * TAU + sd * TAU + float(i % 4) * 0.17
+		var p0: Vector2 = C + Vector2.from_angle(a) * r * (0.22 + 0.06 * float(i % 3))
+		var p1: Vector2 = C + Vector2.from_angle(a) * r * (0.66 + 0.14 * float(i % 2))
+		_rs_line(canvas, p0, p1, Color(0.05, 0.045, 0.035, 0.20), maxf(1.8, r * 0.07))
+	# 4) 冲击波压边：沿六角格边压一圈暗痕（不是圆环），格与格之间才接得上
+	var rim := HexGrid.hex_corners(C, r * 0.968)
+	for i in 6:
+		_rs_line(canvas, rim[i], rim[(i + 1) % 6], Color(0.16, 0.135, 0.10, 0.30), maxf(1.6, r * 0.05))
+	# 5) 炭块与浮灰：外圈碎块、内圈灰烬，位置由格号决定，不会每帧跳动
+	for i in 22:
+		var a2 := float(i) * 2.39996 + sd * TAU
+		var rr := r * (0.34 + 0.58 * absf(sin(float(i) * 1.7 + sd * 6.0)))
+		var p: Vector2 = C + Vector2(cos(a2) * rr, sin(a2) * rr * 0.92)
+		if i % 3 == 0:
+			_rs_soft(canvas, puff, p, r * (0.055 + 0.03 * float(i % 4)), Color(0.05, 0.045, 0.035, 0.34))
+		elif i % 3 == 1:
+			_rs_soft(canvas, puff, p, r * (0.055 + 0.022 * float(i % 3)), Color(0.42, 0.38, 0.31, 0.14))
+		else:
+			_rs_soft(canvas, puff, p, r * 0.04, Color(0.11, 0.09, 0.07, 0.22))
+	# 6) 余烬微光：爆心附近两三处暗红余烬缓慢明灭（每格相位不同）
+	for i in 3:
+		var a3 := float(i) * 2.39996 + sd * 7.0
+		var pr: Vector2 = C + Vector2.from_angle(a3) * r * (0.10 + 0.26 * float(i) / 3.0)
+		var fl := 0.5 + 0.5 * sin(now * (1.1 + 0.35 * float(i)) + sd * 9.0 + float(i) * 2.1)
+		_rs_soft(canvas, puff, pr, r * (0.09 + 0.05 * float(i)), Color(0.62, 0.24, 0.07, 0.10 + 0.14 * fl))
+	# 7) 残余辐射的极淡脉动（把"核"和普通焦土区分开）
+	var pulse := 0.5 + 0.5 * sin(now * 1.4 + sd * TAU)
+	_rs_soft(canvas, puff, C, r * 0.95, Color(0.52, 0.40, 0.14, 0.05 + 0.05 * pulse))
+
+
+## 化学残留（常驻）：写实毒气气团贴图（六角格裁形）两层叠厚 + 边缘雾缕 + 格内淡黄绿染色。
+func _paint_chem_residue(canvas: RID, C: Vector2, r: float, now: float, key: String) -> void:
+	var sd := _mark_seed(key)
+	var ph := sd * TAU
+	# 气团贴图已按六角格裁形：只做轻微呼吸，漂移交给雾缕与内层，免得格边错位。
+	var breath := 1.0 + 0.03 * sin(now * 0.55 + ph)
+	# 1) 格内染色：淡黄绿底，先把这一格标出来
+	_rs_hex(canvas, C, r * 0.985, Color(0.34, 0.38, 0.14, 0.10))
+	_rs_hex(canvas, C, r * 0.80, Color(0.30, 0.34, 0.12, 0.08))
+	var t := _mark_tex("gas_haze")
+	if t != null:
+		var ang := float(roundi(sd * 6.0)) / 6.0 * TAU
+		var mir := 1.0 if sd < 0.5 else -1.0
+		# 2) 主气团：贴图自带一点外溢，浓在格心、淡在格边
+		_rs_tex(canvas, t, C, r * 2.10 * breath, ang, mir, Color(1.00, 1.04, 0.82, 0.80))
+		# 3) 内层气团：略小、慢速起伏偏移，叠出翻滚的厚度（不是单层透明）
+		var sz2 := r * 1.36 * (1.0 + 0.05 * sin(now * 0.42 + ph * 1.3))
+		var wob := Vector2(cos(now * 0.19 + ph), sin(now * 0.23 + ph * 1.7)) * r * 0.05
+		_rs_tex(canvas, t, C + wob, sz2, ang + TAU / 6.0, mir, Color(0.92, 1.00, 0.66, 0.46))
+	# 4) 边缘雾缕：写实烟团贴图向外挂几缕，气团才有"泄出去"的边缘
+	for i in 7:
+		var a := float(i) / 7.0 * TAU + ph + now * 0.06
+		var rr := r * (0.78 + 0.26 * absf(sin(float(i) * 2.3 + ph * 3.0)))
+		var pe: Vector2 = C + Vector2(cos(a) * rr, sin(a) * rr * 0.86)
+		var puff := 0.5 + 0.5 * sin(now * 0.6 + float(i) * 1.7 + ph)
+		_rs_soft(canvas, _billow_tex(i % 3), pe, r * (0.30 + 0.10 * float(i % 3)) * breath,
+			Color(0.86, 0.94, 0.56, 0.18 + 0.12 * puff))
+	# 5) 中心浓区：气团最厚的一块压在格心，远看也能看出这格有毒
+	var puff_t: Texture2D = _puff_tex()
+	_rs_soft(canvas, puff_t, C, r * 0.72, Color(0.55, 0.64, 0.24, 0.22))
+	_rs_soft(canvas, puff_t, C - Vector2(0.14, 0.18) * r, r * 0.42, Color(0.78, 0.88, 0.42, 0.18))
+	# 6) 极淡的黄绿呼吸光，区分于普通地面
+	var pulse2 := 0.5 + 0.5 * sin(now * 0.9 + ph)
+	_rs_soft(canvas, puff_t, C, r * 0.95, Color(0.66, 0.78, 0.26, 0.05 + 0.04 * pulse2))
 
 
 func _draw_scene(s: Dictionary, t: float) -> void:
@@ -2368,8 +2476,20 @@ func _draw_nuke(s: Dictionary, t: float) -> void:
 	var hex_burn := _cl((ta - 0.22) / 1.10) * (1.0 - _cl((ta - 9.40) / 2.60))
 	if hex_burn > 0.01:
 		var hp := HexGrid.hex_corners(C, r * 0.97)
-		draw_colored_polygon(hp, Color(0.16, 0.13, 0.09, 0.32 * hex_burn))
-		draw_colored_polygon(HexGrid.hex_corners(C, r * 0.76), Color(0.10, 0.08, 0.06, 0.34 * hex_burn))
+		# 写实焦土贴图：火球刚亮起就开始从爆心往外长，到常驻焦痕时正好长满一格，
+		# 动画收尾与 _paint_nuke_scar 的常驻版是同一张图、同一个尺寸，切换无缝。
+		var st_tex := _mark_tex("scorch_ground")
+		if st_tex != null:
+			# 与常驻焦痕同一张图、同一个尺寸(2.02r)、同一个 60° 对齐角度：收尾时无缝接上
+			var grow: float = 0.62 + 0.38 * _ease_out(_cl((ta - 0.22) / 2.40))
+			var ssz: float = r * 2.02 * grow
+			var qang := float(roundi(ang / (TAU / 6.0))) * TAU / 6.0
+			draw_set_transform(C, qang, Vector2.ONE)
+			draw_texture_rect(st_tex, Rect2(Vector2(-ssz * 0.5, -ssz * 0.5), Vector2(ssz, ssz)), false,
+				Color(1.04, 0.99, 0.94, 0.92 * hex_burn))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_colored_polygon(hp, Color(0.16, 0.13, 0.09, 0.42 * hex_burn))
+		draw_colored_polygon(HexGrid.hex_corners(C, r * 0.76), Color(0.10, 0.08, 0.06, 0.44 * hex_burn))
 		# 沿六角边内侧密排烧斑：把格内那块色块的直边打碎，读成烧进地皮的伤，不是贴了个六边形
 		for i in 24:
 			var e0: Vector2 = hp[i / 4]
@@ -2554,6 +2674,19 @@ func _draw_chem(s: Dictionary, t: float) -> void:
 	var driftc := Vector2(sin(ta * 0.7) * 0.05, ta * 2.2 * k)
 	var bank_r := r * (0.30 + 1.00 * spread)
 	_soft_shadow(C + Vector2(0.16, 0.20) * r, bank_r * 1.04, bank_r * 0.56, 0.34 * fadec)
+	# ---- 落在地上的药剂浸染：写实气团贴图从爆心铺开并在格内定住。
+	#      动画收尾时这张床的尺寸/透明度与常驻 _paint_chem_residue 一致，交接时地面不会"变样"。
+	var bed_a := _cl((ta - 0.25) / 1.30)
+	if bed_a > 0.01:
+		var btex := _mark_tex("gas_haze")
+		if btex != null:
+			# 与常驻毒气残留同一张图、同一尺寸(2.10r)、同一 60° 对齐角度
+			var bsz: float = r * 2.10 * (0.70 + 0.30 * _ease_out(bed_a))
+			var bq := float(roundi(ang / (TAU / 6.0))) * TAU / 6.0
+			draw_set_transform(C, bq, Vector2.ONE)
+			draw_texture_rect(btex, Rect2(Vector2(-bsz * 0.5, -bsz * 0.5), Vector2(bsz, bsz)), false,
+				Color(1.00, 1.04, 0.82, 0.74 * bed_a))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# 气团剪影：扁圆 + 谐波起伏，填两层让气团有厚度而不是一层薄雾
 	if spread > 0.02:
 		var gn := 56

@@ -273,7 +273,7 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
   `order` 先 A,B,C,D 再补其他字母；`anchors` 取各区首格）。手动刷新链路：`tools/sync_ic_map_snapshot.py`（35 文件，
   `syncedAt 2026-12-27T22:20:52`）→ `tools/import_ic_data.py`（`ENTRY areas={'A': 8, 'B': 12, 'C': 11, 'D': 9}`）。
 - 连带：`tests/test_ic_reinf_window.gd` 的 D 区池子改动态比对 `entry_area_hexes("D")`；`tests/test_ic_supply_rhine.gd`
-  按 4.3h 原文把「WP 补给缘 == WP 入场区」改成「每个 WP 入场区格都是 WP 补给源（东缘 B=1 50 格的子集）」。
+  不再断言「WP 补给缘 == WP 入场区」，改为按 4.3h 原文断言东缘补给源集合（最终口径见下方批次 46 段）。
 - 验证：全量无 AI `TOTAL PASS=3356 FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0。
 - 4.3h 补给源（批次 46，用户「可以改」）：WP 东缘改按「最东边缘格」——`scripts/works/ic/profile.gd::supply_sources`
   对 WP 走 `_is_east_map_edge()`（可玩格 + `B<=1` + `nb[0]` 东邻不在图上），共 50 格：`B=0` 23 格（live 的 00 半格列，

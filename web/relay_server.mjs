@@ -611,10 +611,6 @@ export const server = http.createServer(async (request, response) => {
     }
 
     // 静态文件：与平台静态托管口径一致
-    if (!['GET', 'HEAD'].includes(request.method)) {
-      response.writeHead(405, { Allow: 'GET, HEAD' }).end();
-      return;
-    }
     let path = '';
     try {
       path = decodeURIComponent(pathname);
@@ -629,6 +625,10 @@ export const server = http.createServer(async (request, response) => {
     const target = routes.get(path);
     if (!target) {
       response.writeHead(404).end();
+      return;
+    }
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      response.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
     if (target.html) {

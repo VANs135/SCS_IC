@@ -106,6 +106,9 @@ func _init() -> void:
 			check_true("1945 2d6 roll in 2..12 (%d)" % roll45, roll45 >= 2 and roll45 <= 12)
 			var drm45 := int(d45.get("roll_modifier", 0))
 			check_true("1945 DRM in -2..+2 (%d)" % drm45, drm45 >= -2 and drm45 <= 2)
+			# 7.2a 的“骰子点名”只属于 1962 程序：1945 仍走通规 8.0，由拥有者指派。
+			check("1945 no forced loss list", g45.profile.forced_combat_loss_units(g45, d45, "atk"), [])
+			check("1945 no forced loss list (def)", g45.profile.forced_combat_loss_units(g45, d45, "def"), [])
 
 	# ------------------------------------------------------------ 1962+（三段骰表）
 	var g62 = GameState.new()
@@ -142,6 +145,30 @@ func _init() -> void:
 			check("1962 preview row == roll row", int(d62.get("column", -9)), pv_row)
 			check("1962 odds label == row", str(d62.get("odds", "")), g62.column_name(int(d62.get("column", 0))))
 			check_true("1962 has protect plan", d62.has("ic_protect"))
+			# 7.2a：点名名单 = 该侧“未受保护”的算子，且条数与损失点一致 → 战损不需要玩家指派。
+			var protect62: Dictionary = d62.get("ic_protect", {})
+			var nameless_atk := 0
+			for uid in d62.get("attacker_ids", []):
+				if not protect62.has(str(uid)):
+					nameless_atk += 1
+			var nameless_def := 0
+			for uid in d62.get("defender_ids", []):
+				if not protect62.has(str(uid)):
+					nameless_def += 1
+			var forced_atk: Array = g62.profile.forced_combat_loss_units(g62, d62, "atk")
+			var forced_def: Array = g62.profile.forced_combat_loss_units(g62, d62, "def")
+			check("1962 forced atk == atk_loss", forced_atk.size(), int(d62.get("atk_loss", 0)))
+			check("1962 forced atk == unprotected attackers", forced_atk.size(), nameless_atk)
+			check("1962 forced def == def_loss", forced_def.size(), int(d62.get("def_loss", 0)))
+			check("1962 forced def == unprotected defenders", forced_def.size(), nameless_def)
+			var forced_clean := true
+			for uid in forced_atk:
+				if protect62.has(str(uid)):
+					forced_clean = false
+			for uid in forced_def:
+				if protect62.has(str(uid)):
+					forced_clean = false
+			check_true("1962 forced list never contains a protected unit", forced_clean)
 			check_true("1962 result text %s" % str(d62.get("result", "")), str(d62.get("result", "")).contains("D"))
 		# 突袭（5.2a 只要求 SCS 常规条件，7.2 三段骰程序不排除突袭）
 		var d62o: Dictionary = g62.roll_combat(pair62["hx"], [pair62["atk"]], true)

@@ -5674,6 +5674,18 @@ func apply_loss(ids: Array, count: int, kind: String) -> void:
 	_loss_on(ids, count, kind, [])
 
 
+## 点名减损（7.2a 那类“骰子已指定单位”的程序）：名单里的单位各吃一点，
+## 不套 8.0a/8.0b 的最强优先顺序，也不允许改成别的单位。
+func apply_named_loss(units: Array) -> void:
+	for raw in units:
+		var uid := str(raw)
+		if not is_alive(uid):
+			continue
+		if loss_capacity(uid) <= 0:
+			continue
+		_step_loss_unit(uid)
+
+
 func loss_capacity(uid: String) -> int:
 	if not is_alive(uid):
 		return 0

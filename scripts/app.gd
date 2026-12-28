@@ -9559,6 +9559,8 @@ func _prepare_net_choice(d: Dictionary) -> void:
 				"attacker_ids": ids if stage == "atk" else []}
 			_cd["%s_loss" % stage] = int(o.get("loss", 0))
 			_cd["%s_retreat" % stage] = int(o.get("retreat", 0))
+			var forced_raw: Variant = o.get("forced", [])
+			_cd["forced_loss_units"] = (forced_raw as Array).duplicate() if forced_raw is Array else []
 		"retreat_loss":
 			_cprefix = "def"
 		"retreat_hop":
@@ -9654,6 +9656,12 @@ func _open_loss() -> void:
 				_next_after_side()
 			return
 	var need := base + conv
+	# 作品声明“骰子已点名、无需指派”时（IC 7.2a 的 1962 三骰程序）直接落账，
+	# 不再开减损窗；9.2 把撤退改判成损失的场合（conv>0）仍按指派走。
+	var forced := _forced_loss_units()
+	if not forced.is_empty() and int(_cconv.get(_cprefix, 0)) == 0:
+		_commit_forced_loss(forced, retreat)
+		return
 	_set_cstage("loss")
 	_choice_focus("")
 	choice_card.visible = true
@@ -9665,6 +9673,15 @@ func _open_loss() -> void:
 	choice_note.text = ""
 	_clear_list()
 	_fill_loss_groups()
+	# 8.0a：攻方多堆时，把当前能承担这一步损失的攻击堆在盘面上圈出来。
+	if _cprefix == "atk":
+		var hl: Array = []
+		for uid in state.loss_candidates(_side_ids(), "attack", _closs[_cprefix]):
+			var hx := _choice_unit_hex(str(uid))
+			if hx != "" and not hl.has(hx):
+				hl.append(hx)
+		board.choice_hexes = hl
+		board.queue_redraw()
 	choice_alt.visible = true
 	choice_alt.visible = retreat - conv > 0
 	choice_alt.text = "不撤退"
@@ -9673,6 +9690,42 @@ func _open_loss() -> void:
 	choice_ok.text = "确认"
 	choice_ok.disabled = false
 	_update_loss_count(need)
+
+
+## 这一侧的减损是否已由骰子点名（作品声明时返回必吃名单，否则空数组）。
+## 联机走裁判下发的 `forced`（两端同口径），单人直接问 profile。
+func _forced_loss_units() -> Array:
+	var raw: Variant = _cd.get("forced_loss_units", null)
+	if raw is Array:
+		return (raw as Array).duplicate()
+	if state == null or state.profile == null \
+			or not state.profile.has_method("forced_combat_loss_units"):
+		return []
+	return state.profile.forced_combat_loss_units(state, _cd, _cprefix)
+
+
+## 点名减损直接落账：损失先落、再按撤退格数进撤退窗（或结束这一侧），与手动指派同一出口。
+func _commit_forced_loss(units: Array, retreat: int) -> void:
+	var steps := retreat - int(_cconv.get(_cprefix, 0))
+	if _is_net():
+		_net_answer({"units": units, "steps": steps})
+		return
+	board.choice_hexes.clear()
+	board.queue_redraw()
+	if choice_card != null:
+		choice_card.visible = false
+	_cplan["%s_loss_units" % _cprefix] = units
+	_cplan["%s_steps" % _cprefix] = steps
+	# 点名减损不套 8.0a/8.0b 的顺序（7.2a 已指定），直接按名单各吃一点再落“已结算”记号。
+	state.apply_named_loss(units)
+	_cd["%s_losses_applied" % _cprefix] = true
+	# 与手动指派一致：损失落定后该侧若还有人，才进撤退；全灭就直接收尾。
+	if steps > 0 and not _alive_ids(_side_ids()).is_empty():
+		_open_retreat(steps)
+	else:
+		if steps > 0:
+			_cplan["%s_steps" % _cprefix] = 0
+		_next_after_side()
 
 
 ## 指派损失按堆叠分组：同格的单位归一组（A/B/C…），组头写组内已承担的点数。

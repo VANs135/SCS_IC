@@ -1961,6 +1961,26 @@ func protected_from_combat_loss(_state, uid: String) -> bool:
 	return _loss_plan.has(uid)
 
 
+## 7.2a：三骰程序里战损由骰子点名（攻方每堆的参战堆顶、守方逐个单位），
+## 拥有者没有“换个人吃”的余地，所以这一侧的减损不需要玩家指派。
+## 返回本次战斗该侧必须承担的算子（每枚一点）；不适用时返回空数组（走通规 8.0 的年代仍要选）。
+func forced_combat_loss_units(_state, d: Dictionary, prefix: String) -> Array:
+	if not d.has("ic_protect"):
+		return []
+	var protect: Dictionary = d.get("ic_protect", {}) if d.get("ic_protect") is Dictionary else {}
+	if protect.is_empty():
+		return []
+	var key := "defender_ids" if prefix == "def" else "attacker_ids"
+	var out: Array = []
+	for uid in d.get(key, []):
+		var id := str(uid)
+		if not protect.has(id) and not out.has(id):
+			out.append(id)
+	if out.size() != int(d.get("%s_loss" % prefix, 0)):
+		return []
+	return out
+
+
 # ---------------------------------------------------------------- overrun
 func overrun_requires_exploit() -> bool:
 	return true

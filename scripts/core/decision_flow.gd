@@ -172,6 +172,11 @@ static func _loss_decision(state, d: Dictionary, prefix: String) -> Dictionary:
 	var owner := _side_of_ids(state, ids, str(d.get("attack_side", "")))
 	if prefix == "atk":
 		owner = _side_of_ids(state, d.get("attacker_ids", []), owner)
+	# 作品声明“骰子已点名、无需指派”时，把必须承担的算子一并下发（联机两端同口径），
+	# 客户端据此自动落账，不再开减损窗。作品不声明则为空数组。
+	var forced: Array = []
+	if state.profile != null and state.profile.has_method("forced_combat_loss_units"):
+		forced = state.profile.forced_combat_loss_units(state, d, prefix)
 	return {
 		"kind": K_COMBAT_LOSS,
 		"owner": owner,
@@ -184,6 +189,7 @@ static func _loss_decision(state, d: Dictionary, prefix: String) -> Dictionary:
 			"maxUnits": loss + retreat,
 			"capacity": capacity,
 			"target": str(d.get("target", "")),
+			"forced": forced,
 		},
 	}
 

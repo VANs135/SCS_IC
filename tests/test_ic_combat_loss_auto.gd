@@ -1,0 +1,158 @@
+extends SceneTree
+
+## IC 7.2a：1962 三骰程序的战损由骰子点名，不摆“指派损失”窗；1945（通规 8.0）仍要选，
+## 且攻方多堆时要圈出当前能承担这一步损失的攻击堆。
+##   A. 1962：被点名单位直接吃损，未点名单位不动，指派窗不开。
+##   B. 1945：开指派窗，盘面高亮只落在印刷攻击力最高的那几枚所在格。
+##   C. 联机口径：裁判下发的 forced 名单走同一条自动落账出口。
+## 运行：godot --headless --path . --script tests/test_ic_combat_loss_auto.gd
+
+var fails := 0
+var passes := 0
+var app = null
+
+
+func check(label: String, got, want) -> void:
+	if str(got) == str(want):
+		passes += 1
+		print("PASS  ", label)
+	else:
+		fails += 1
+		print("FAIL  ", label, "  got=", str(got), " want=", str(want))
+
+
+func check_true(label: String, cond: bool) -> void:
+	check(label, cond, true)
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _side_units(side: String) -> Array:
+	var out: Array = []
+	for uid in app.state.unit_state.keys():
+		var id := str(uid)
+		if app.state.is_alive(id) and app.state.unit_side(id) == side:
+			out.append(id)
+	return out
+
+
+func _any_hex() -> String:
+	for hx in app.state.hexes.keys():
+		return str(hx)
+	return ""
+
+
+func _run() -> void:
+	app = load("res://main.tscn").instantiate()
+	root.add_child(app)
+	await process_frame
+	await process_frame
+	check("shell loaded", app.state != null, true)
+	if app.state == null:
+		print("IC COMBAT LOSS AUTO fails=%d" % fails)
+		quit(1)
+		return
+	# 战损保护名单是战斗作用域的；测试里先清空，避免继承上一场。
+	app.state.profile._loss_plan.clear()
+
+	var nato: Array = _side_units("nato")
+	var wp: Array = _side_units("wp")
+	check_true("nato units exist", nato.size() >= 2)
+	check_true("wp units exist", wp.size() >= 2)
+	if nato.size() < 2 or wp.size() < 2:
+		print("IC COMBAT LOSS AUTO fails=%d" % fails)
+		quit(1)
+		return
+
+	# ---------------------------------------------------------------- A. 1962 自动落账
+	var d_hx := str(app.state.unit_state[nato[0]]["hex"])
+	app.state.unit_state[nato[0]]["hex"] = d_hx
+	app.state.unit_state[nato[1]]["hex"] = d_hx
+	var kept := str(nato[0])
+	var hit := str(nato[1])
+	var d1962 := {
+		"ok": true, "target": d_hx, "overrun": false,
+		"attacker_ids": [], "defender_ids": [kept, hit],
+		"atk_loss": 0, "atk_retreat": 0, "def_loss": 1, "def_retreat": 0,
+		"result": "A0D1",
+		"ic_protect": {kept: true},
+	}
+	app._reset_choice_context()
+	app._cd = d1962
+	app._cside = "nato"
+	app._cprefix = "def"
+	app._csides = ["nato"]
+	app._csidx = 0
+	app._open_loss()
+	check_true("1962 点名减损已落账", bool(d1962.get("def_losses_applied", false)))
+	check("1962 未点名单位未被吃", app.state.is_alive(kept) \
+		and not bool(app.state.unit_state[kept].get("step_loss", false)), true)
+	check("1962 点名单位已吃损", (not app.state.is_alive(hit)) \
+		or bool(app.state.unit_state[hit].get("step_loss", false)), true)
+	check("1962 不开指派窗", app.choice_card.visible, false)
+	check_true("1962 窗阶段不是收损", str(app._cstage) != "loss")
+
+	# ---------------------------------------------------------------- B. 1945 指派 + 攻击堆高亮
+	app.state.profile._loss_plan.clear()
+	var a1 := str(wp[0])
+	var a2 := str(wp[1])
+	var hx1 := str(app.state.unit_state[a1]["hex"])
+	var hx2 := _any_hex()
+	if hx2 == hx1:
+		hx2 = str(app.state.hexes.keys()[-1])
+	app.state.unit_state[a1]["hex"] = hx1
+	app.state.unit_state[a2]["hex"] = hx2
+	var best_atk := maxi(int(app.state.printed_attack(a1)), int(app.state.printed_attack(a2)))
+	var want_hl: Array = []
+	for uid in [a1, a2]:
+		if int(app.state.printed_attack(uid)) == best_atk:
+			var h := str(app.state.unit_state[uid]["hex"])
+			if not want_hl.has(h):
+				want_hl.append(h)
+	var d1945 := {
+		"ok": true, "target": d_hx, "overrun": false,
+		"attacker_ids": [a1, a2], "defender_ids": [],
+		"atk_loss": 1, "atk_retreat": 0, "def_loss": 0, "def_retreat": 0,
+		"result": "A1",
+	}
+	app._reset_choice_context()
+	app._cd = d1945
+	app._cside = "wp"
+	app._cprefix = "atk"
+	app._csides = ["wp"]
+	app._csidx = 1
+	app._open_loss()
+	check("1945 仍开指派窗", app.choice_card.visible, true)
+	check_true("1945 窗标题是攻方损失", str(app.choice_title.text).contains("攻方"))
+	check("1945 高亮受损攻击堆", app.board.choice_hexes, want_hl)
+	check_true("1945 未落账（等玩家点）", not bool(d1945.get("atk_losses_applied", false)))
+
+	# ---------------------------------------------------------------- C. 联机 forced 名单同口径
+	app.state.profile._loss_plan.clear()
+	var c_kept := str(nato[0])
+	var c_hit := str(nato[1])
+	app.state.unit_state[c_kept]["hex"] = d_hx
+	app.state.unit_state[c_hit]["hex"] = d_hx
+	if not app.state.is_alive(c_hit):
+		c_hit = str(nato[2]) if nato.size() > 2 else c_hit
+	app.state.unit_state[c_hit]["hex"] = d_hx
+	var d_net := {
+		"kind": "combat_loss", "owner": "nato", "stage": "def",
+		"options": {
+			"units": [{"uid": c_kept}, {"uid": c_hit}],
+			"loss": 1, "retreat": 0, "target": d_hx,
+			"forced": [c_hit],
+		},
+	}
+	app._prepare_net_choice(d_net)
+	app._open_loss()
+	check_true("联机 forced 已落账", bool(app._cd.get("def_losses_applied", false)))
+	check("联机 forced 只吃点名单位", (not app.state.is_alive(c_hit)) \
+		or bool(app.state.unit_state[c_hit].get("step_loss", false)), true)
+	check("联机 forced 保护另一枚", app.state.is_alive(c_kept) \
+		and not bool(app.state.unit_state[c_kept].get("step_loss", false)), true)
+
+	print("IC COMBAT LOSS AUTO  passes=%d  fails=%d" % [passes, fails])
+	quit(0 if fails == 0 else 1)

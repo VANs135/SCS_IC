@@ -245,9 +245,92 @@ func _test_stack_order_and_1962_top() -> void:
 	check_true("7.2a found seed with attacker loss", hit)
 
 
+## SCS 4.0a 的结算时点（IC 专规只在 5.1b 上覆盖通规）：
+##  - 每个阶段末都查（IC 没有把时点收到移动/进击）；
+##  - 突袭瞬间不消灭（以「发起格不超堆叠才可突袭」拦掉）；
+##  - 撤退造成的超堆叠延到本方下一个移动阶段末；
+##  - 增援在入场格完全不参与堆叠（5.1b），所以增援阶段末不结算它们，同格普通单位照结算。
+func _test_overstack_timing() -> void:
+	var gs = _fresh("10.3")
+	check("4.0a IC 每个阶段末都查（阶段清单空=全部）",
+		gs.profile.overstack_check_phases("nato").size(), 0)
+	check("4.0a 阶段末效果=消灭超额", gs.profile.overstack_effect("phase"), "destroy")
+	check("4.0a 撤退超堆叠=延后", gs.profile.overstack_effect("retreat"), "defer")
+	check("4.0a 回合末不另查", gs.profile.overstack_effect("end"), "none")
+	check_true("4.0a 没有回合末额外检查", not gs.profile.overstack_check_turn_end())
+	check_true("4.0a 战斗/突袭瞬间不消灭", not gs.profile.checks_overstack_at_combat())
+
+	# 增援阶段末：入场格增援免堆叠，同格 3 枚普通单位仍超 1 并等拥有者选。
+	var gs2 = _fresh("10.3")
+	gs2.active_side = "nato"
+	gs2.phase = GameState.Phase.REINFORCEMENT
+	var hx := _empty_hex(gs2)
+	var reins := _unplaced(gs2, "nato", 4)
+	var batch := {"units": [], "hexes": [hx], "formation": "TEST-5.1b-timing"}
+	for uid in reins:
+		batch["units"].append({"unitId": uid, "stepLoss": false})
+	var r: Dictionary = gs2._place_batch(batch, "nato")
+	check("5.1b 增援到场 4 枚", int(r.get("placed", 0)), 4)
+	# 再往同一格塞 3 枚本来就在图上的普通单位（不占 5.1b 增援豁免）。
+	var normals: Array = []
+	for uid2 in gs2.unit_state:
+		if normals.size() >= 3:
+			break
+		var st2: Dictionary = gs2.unit_state[uid2]
+		if str(gs2.unit_side(str(uid2))) != "nato" or str(st2.get("hex", "")) == "":
+			continue
+		if bool(st2.get("reinforced", false)) or reins.has(str(uid2)):
+			continue
+		normals.append(str(uid2))
+	check("5.1b 找到 3 枚图上普通单位", normals.size(), 3)
+	for uid2 in normals:
+		gs2.unit_state[uid2]["hex"] = hx
+	check("5.1b 入场格增援不计位，3 枚普通超 1",
+		gs2._stack_excess(gs2.hex_units_side(hx, "nato"), "nato", hx), 1)
+	var applied: Dictionary = gs2.apply_overstack("nato", "phase")
+	var pend: Array = applied.get("pending_hexes", [])
+	check_true("5.1b 增援阶段末只排队这一格", pend.has(hx))
+	var entry := {}
+	for e in gs2.overstack_entries("nato"):
+		if str(e.get("hex", "")) == hx:
+			entry = e
+	check_true("5.1b 该格进了拥有者待选队列", not entry.is_empty())
+	check("5.1b 待选超额=1", int(entry.get("excess", -1)), 1)
+	var pick := ""
+	for uid3 in entry.get("ids", []):
+		if not bool(gs2.unit_state.get(str(uid3), {}).get("reinforced", false)):
+			pick = str(uid3)
+			break
+	check_true("5.1b 待选集合里有普通单位可选", pick != "")
+	if pick != "":
+		check_true("5.1b 拥有者的选择被接受",
+			bool(gs2.resolve_overstack_choice(hx, "nato", [pick]).get("ok", false)))
+	var still := 0
+	for uid4 in reins:
+		if gs2.is_alive(uid4) and str(gs2.unit_state.get(str(uid4), {}).get("hex", "")) == hx:
+			still += 1
+	check("5.1b 4 枚入场增援一枚不少", still, 4)
+	check("5.1b 结算后普通单位剩 2", gs2.stack_count(hx, "nato"), 2)
+
+	# 4.0a：撤退造成的超堆叠，本回合剩下的阶段都不提前结算，
+	# 到自己下一个移动阶段末才放行。
+	var gs3 = _fresh("10.3")
+	var hx3 := _empty_hex(gs3)
+	gs3.turn = 3
+	gs3._mark_overstack_deferred("nato", hx3)
+	gs3.phase = GameState.Phase.COMBAT
+	check_true("4.0a 撤退超堆叠本回合不结算", gs3._is_overstack_deferred("nato", hx3, "phase"))
+	gs3.turn = 4
+	gs3.phase = GameState.Phase.COMBAT
+	check_true("4.0a 下一回合战斗阶段仍延后", gs3._is_overstack_deferred("nato", hx3, "phase"))
+	gs3.phase = GameState.Phase.MOVEMENT
+	check_true("4.0a 下一友军移动阶段末放行", not gs3._is_overstack_deferred("nato", hx3, "phase"))
+
+
 func _init() -> void:
 	_test_stacking_rules()
 	_test_entry_reinforcements()
 	_test_stack_order_and_1962_top()
+	_test_overstack_timing()
 	print("IC STACKING  fails=%d" % fails)
 	quit(0 if fails == 0 else 1)

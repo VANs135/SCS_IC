@@ -566,6 +566,7 @@ func _ready() -> void:
 	_build_track_window()
 	_build_bridge_window()
 	_build_airbox_window()
+	_build_airres_window()
 	_build_spec_window()
 	_build_land_window()
 	_build_runup_window()
@@ -12867,16 +12868,10 @@ func _airbox_resolve_losses() -> void:
 	if not state.profile.has_method("air_resolve_losses"):
 		return
 	var out: Array = state.profile.air_resolve_losses(state)
-	var lines: Array = []
-	for d in out:
-		var iid := str(d.get("iid", ""))
-		match str(d.get("result", "")):
-			"destroyed": lines.append("%s：骰 %d → 消灭" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
-			"recovery_past_end": lines.append("%s：骰 %d → 恢复超出末回合 → 消灭" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
-			"recovery": lines.append("%s：骰 %d → 恢复（第 %d 回合归队）" % [_airbox_unit_name(iid), int(d.get("roll", 0)), int(d.get("return_turn", 0))])
-			_: lines.append("%s：骰 %d → 无事，回可用" % [_airbox_unit_name(iid), int(d.get("roll", 0))])
-	if not lines.is_empty():
-		_show_result_card("空损结算", lines, [], 3.6)
+	if out == null:
+		return
+	# 7.3d/e 三段（制空 → 潜损检定 → 空损结算）跑完，用一扇窗把整段空战结果摊开。
+	_airbox_show_air_result()
 	_refresh()
 
 
@@ -12999,6 +12994,8 @@ func _refresh_airbox_window() -> void:
 	if airbox_window == null or mod == null or not _airbox_visible(mod):
 		if airbox_window != null:
 			airbox_window.visible = false
+		# 空战窗收起时结果窗一并收起，不留在下一阶段挡盘面。
+		_airres_hide()
 		airbox_sig = ""
 		airbox_ctx = ""
 		return
@@ -13260,6 +13257,223 @@ func _fill_airbox_window(mod) -> void:
 				mb.tooltip_text = "把选中的 %d 架放进%s盒" % [sel_n, str(e[1])]
 			mb.pressed.connect(_airbox_assign_selected.bind(str(e[0])))
 			airbox_mission.add_child(mb)
+
+
+# ================================================================ 空战结果窗 (7.3d / 7.3e)
+var airres_window: PanelContainer
+var airres_title: Label
+var airres_list: VBoxContainer
+
+
+func _build_airres_window() -> void:
+	airres_window = PanelContainer.new()
+	airres_window.position = Vector2(10, 52)
+	airres_window.add_theme_stylebox_override("panel", _style(
+		Color(0.048, 0.06, 0.125, 0.98), Color(0.44, 0.53, 0.65, 1.0), 8))
+	airres_window.visible = false
+	airres_window.z_index = 45
+	add_child(airres_window)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	airres_window.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	margin.add_child(box)
+	airres_title = Label.new()
+	airres_title.add_theme_font_size_override("font_size", 11)
+	airres_title.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
+	box.add_child(airres_title)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	airres_list = VBoxContainer.new()
+	airres_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	airres_list.add_theme_constant_override("separation", 2)
+	scroll.add_child(airres_list)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 4)
+	box.add_child(foot)
+	var close := _airbox_btn("关闭", false)
+	close.custom_minimum_size = Vector2(0, 22)
+	close.pressed.connect(_airres_hide)
+	foot.add_child(close)
+
+
+func _airres_fit() -> void:
+	if airres_window == null:
+		return
+	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
+	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
+	var w := minf(430.0, maxf(280.0, vw - 20.0))
+	airres_window.position = Vector2(maxf(10.0, (vw - w) * 0.5), 52.0)
+	_fit_floating_window(airres_window, w, vh - airres_window.position.y - 32.0)
+
+
+func _airres_hide() -> void:
+	if airres_window != null:
+		airres_window.visible = false
+
+
+func _airres_clear() -> void:
+	for c in airres_list.get_children():
+		airres_list.remove_child(c)
+		c.queue_free()
+
+
+## 一行 = 算子小图（有图才画）+ 文字；缺图时用短签，不画空格子。
+func _airres_row(iid: String, text_value: String, color: Color,
+		dim: bool = false) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	if iid != "":
+		row.add_child(_list_counter_thumb(_airbox_unit_tex(iid), 26.0,
+			_airbox_unit_name(iid).substr(0, 4), Color(0.255, 0.395, 0.545, 1.0), dim))
+	var l := _airbox_cell(text_value, color, 9)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(l)
+	return row
+
+
+func _airres_head(text_value: String) -> Label:
+	var l := _airbox_cell(text_value, Color(0.66, 0.95, 1.0), 10)
+	l.custom_minimum_size.y = 18
+	return l
+
+
+## 空优轨的档位名（tracks.json 印的是英文），界面用中文并把原词放括号里。
+func _airres_sup_level_cn(level: String) -> String:
+	match level:
+		"NATO Superiority":
+			return "北约优势"
+		"NATO Control":
+			return "北约制空"
+		"Entirely Contested":
+			return "全面争夺"
+		"WP Control":
+			return "华约制空"
+		"WP Superiority":
+			return "华约优势"
+	return level
+
+
+## 一组同结果的算子：先一行标签（带架数），下面平铺算子图；每行 8 枚，多了折行。
+## 名字不上屏，挂 tooltip；只看算子图就能认出是哪架。空组不画（返回 false）。
+func _airres_group(label: String, iids: Array, color: Color) -> bool:
+	if iids.is_empty():
+		return false
+	airres_list.add_child(_airbox_cell("%s · %d 架" % [label, iids.size()], color))
+	var grid := GridContainer.new()
+	grid.columns = 8
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 3)
+	for raw in iids:
+		var iid := str(raw)
+		var th := _list_counter_thumb(_airbox_unit_tex(iid), 28.0,
+			_airbox_unit_name(iid).substr(0, 4), Color(0.255, 0.395, 0.545, 1.0))
+		th.tooltip_text = _airbox_unit_name(iid)
+		grid.add_child(th)
+	airres_list.add_child(grid)
+	return true
+
+
+## 7.3d/7.3e 一整段空战摊开：制空骰 + DRM + 空优等级、潜损检定与损失结算按结果分排算子图、
+## 战后各盒架数。数据全部取自动作层已记下的 last_*。
+func _airbox_show_air_result() -> void:
+	var mod = _airbox_mod()
+	if mod == null or airres_window == null:
+		return
+	_airres_clear()
+	airres_title.text = "空战结果 · 第 %d 回合" % int(mod.turn)
+	# ---- 制空战
+	airres_list.add_child(_airres_head("制空战（7.3d）"))
+	var sup: Dictionary = mod.last_superiority
+	if sup.is_empty():
+		airres_list.add_child(_airbox_cell("本回合还没掷制空。", Color(0.72, 0.78, 0.88)))
+	else:
+		airres_list.add_child(_airres_row("",
+			"制空架数：北约 %d · 华约 %d → DRM %+d" % [
+				int(sup.get("nato_superiority", 0)), int(sup.get("wp_superiority", 0)),
+				int(sup.get("drm", 0))],
+			Color(0.8, 0.87, 0.96)))
+		var dice: Array = sup.get("dice", [])
+		var dice_txt := "%d+%d" % [int(dice[0]) if dice.size() > 0 else 0,
+			int(dice[1]) if dice.size() > 1 else 0]
+		airres_list.add_child(_airres_row("",
+			"2d6 = %s = %d　修正 %+d　→ %d" % [dice_txt, int(sup.get("roll", 0)),
+				int(sup.get("drm", 0)), int(sup.get("modified", 0))],
+			Color(0.93, 0.96, 1.0)))
+		airres_list.add_child(_airres_row("",
+			"空优等级：%s（%s）" % [_airres_sup_level_cn(str(sup.get("level", "?"))),
+				str(sup.get("level", "?"))],
+			Color(0.63, 0.93, 1.0)))
+	# ---- 潜损检定
+	var checks: Array = mod.last_check
+	airres_list.add_child(_airres_head("潜损检定（7.3e）"))
+	if checks.is_empty():
+		airres_list.add_child(_airbox_cell("没有受检的飞机。", Color(0.72, 0.78, 0.88)))
+	else:
+		var passed: Array = []
+		var lost: Array = []
+		var values := {}
+		for c in checks:
+			values[str(c.get("side", ""))] = int(c.get("value", 0))
+			if bool(c.get("failed", false)):
+				lost.append(str(c.get("iid", "")))
+			else:
+				passed.append(str(c.get("iid", "")))
+		var thr: Array = []
+		for side in ["nato", "wp"]:
+			if values.has(side):
+				thr.append("%s < %d 进盒" % [state.side_name(side), int(values[side])])
+		if not thr.is_empty():
+			airres_list.add_child(_airbox_cell("受检 %d 架　%s" % [checks.size(), " · ".join(thr)],
+				Color(0.8, 0.87, 0.96)))
+		_airres_group("通过 · 留在原盒", passed, Color(0.86, 0.92, 1.0))
+		_airres_group("进潜在损失盒", lost, Color(1.0, 0.79, 0.42))
+	# ---- 损失结算
+	var res: Array = mod.last_resolution
+	airres_list.add_child(_airres_head("损失结算（7.3e）"))
+	if res.is_empty():
+		airres_list.add_child(_airbox_cell("潜在损失盒里没有飞机。", Color(0.72, 0.78, 0.88)))
+	else:
+		var dead: Array = []
+		var dead_end: Array = []
+		var no_eff: Array = []
+		var rec := {}
+		for d in res:
+			var iid := str(d.get("iid", ""))
+			match str(d.get("result", "")):
+				"destroyed":
+					dead.append(iid)
+				"recovery_past_end":
+					dead_end.append(iid)
+				"recovery":
+					var back := int(d.get("return_turn", 0))
+					rec.get_or_add(back, []).append(iid)
+				_:
+					no_eff.append(iid)
+		_airres_group("消灭", dead, Color(1.0, 0.55, 0.55))
+		_airres_group("恢复超出末回合 · 消灭", dead_end, Color(1.0, 0.55, 0.55))
+		var turns: Array = rec.keys()
+		turns.sort()
+		for t in turns:
+			_airres_group("恢复 · 第 %d 回合归队" % int(t), rec[t], Color(1.0, 0.85, 0.55))
+		_airres_group("无事 · 回可用盒", no_eff, Color(0.86, 0.92, 1.0))
+	# ---- 战后盒计数
+	airres_list.add_child(_airres_head("战后各盒"))
+	for side in ["nato", "wp"]:
+		var parts: Array = []
+		for e in AIRBOX_BOXES:
+			parts.append("%s %d" % [str(e[1]), (mod.units_in(side, str(e[0])) as Array).size()])
+		parts.append("已消灭 %d" % (mod.units_in(side, AIRBOX_DESTROYED) as Array).size())
+		airres_list.add_child(_airbox_cell("%s：%s" % [state.side_name(side), " · ".join(parts)],
+			Color(0.8, 0.87, 0.96)))
+	airres_window.visible = true
+	_airres_fit()
 
 
 # ================================================================ 特种弹药窗 (7.5)

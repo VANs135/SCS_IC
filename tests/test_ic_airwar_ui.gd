@@ -606,5 +606,69 @@ func _run_ui() -> void:
 	app2.queue_free()
 	await process_frame
 
+	# ---------- 空战结果窗（7.3d/e）：制空 → 潜损检定 → 空损结算跑完要摊开整段结果
+	var app3 = packed.instantiate()
+	app3.work_id = "iron-curtain"
+	app3.scenario_id = "10.3"
+	app3.game_mode = "SOLO"
+	app3.game_seed = 20261225
+	root.add_child(app3)
+	await process_frame
+	await process_frame
+	var gs3 = app3.state
+	_war_start(gs3)
+	app3._refresh()
+	await process_frame
+	var mod3 = app3._airbox_mod()
+	check_true("airres: module found", mod3 != null)
+	# 直接把两方的机摆进盒，跳过分派环节，只验结果窗。
+	var put := {"nato": 3, "wp": 2}
+	for raw in mod3.units:
+		var u: Dictionary = raw
+		var side := str(u.get("side", ""))
+		if int(put.get(side, 0)) <= 0:
+			continue
+		if not mod3.can_assign(gs3, str(u.get("iid", "")), "superiority"):
+			continue
+		mod3.assign(gs3, str(u.get("iid", "")), "superiority")
+		put[side] = int(put.get(side, 0)) - 1
+	mod3.stage = mod3.STAGE_SUPERIORITY
+	app3._airbox_resolve_superiority()
+	check_true("airres: superiority recorded", not (mod3.last_superiority as Dictionary).is_empty())
+	app3._airbox_potential_check()
+	var checks3: Array = mod3.last_check
+	check_true("airres: loss checks recorded", checks3.size() > 0)
+	check_true("airres: every check carries a threshold",
+		checks3.all(func(c): return int(c.get("value", 0)) > 0))
+	app3._airbox_resolve_losses()
+	await process_frame
+	check("airres: window visible after the chain", app3.airres_window.visible, true)
+	check_true("airres: title names the turn",
+		app3.airres_title.text.contains("空战结果") and app3.airres_title.text.contains("回合"))
+	var text := ""
+	for c in app3.airres_list.get_children():
+		text += _node_text(c)
+	check_true("airres: shows the superiority roll", text.contains("制空战") and text.contains("2d6"))
+	check_true("airres: shows the level in Chinese", text.contains("空优等级"))
+	check_true("airres: shows the loss sections", text.contains("潜损检定") and text.contains("损失结算"))
+	check_true("airres: groups the checks by result",
+		text.contains("通过 · 留在原盒") or text.contains("进潜在损失盒"))
+	var thumbs := 0
+	for c in app3.airres_list.get_children():
+		if c is GridContainer:
+			thumbs += c.get_child_count()
+	check_true("airres: lists counters instead of per-unit text", thumbs > 0)
+	check_true("airres: no per-unit dice lines", not text.contains("2d6 7"))
+	check_true("airres: shows post-battle boxes", text.contains("战后各盒"))
+	check_true("airres: names the level not the raw English only",
+		not text.contains("空优等级：NATO Control"))
+	# 离开空战阶段：结果窗跟着收起
+	gs3.phase = GameState.Phase.MOVEMENT
+	app3._refresh()
+	await process_frame
+	check("airres: window hides outside the air phase", app3.airres_window.visible, false)
+	app3.queue_free()
+	await process_frame
+
 	app.queue_free()
 	await process_frame

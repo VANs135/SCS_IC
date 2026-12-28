@@ -298,6 +298,28 @@ func _runup_move_stack(mod, hx: String) -> bool:
 
 
 ## 一个 Run-Up 堆的成员：已经开过堆的单位按原格归堆（6.0g），其余的按现格。
+## Run-Up 的「这枚能不能动」判定缓存。`movement_block_reason` 单次约 2 ms，
+## 1989 剧本 158 枚逐枚扫一遍就是 0.3 s，而 Run-Up 每走一堆都要重建候选，
+## 一个半回合几十步全花在这上面。指纹含脚程/所在格/状态/回合/阶段/天气，
+## 自己走一步只让这一枚失配，其余仍是命中。
+var _rb_cache: Dictionary = {}
+
+
+func _rb(uid: String) -> String:
+	var st: Dictionary = state.unit_state.get(uid, {})
+	var key := "%s|%.2f|%s|%d|%d|%s|%s|%s|%s" % [uid,
+		float(st.get("mp_spent", 0.0)), str(st.get("hex", "")), int(state.turn), int(state.phase),
+		str(st.get("dg", false)), str(st.get("oos", false)), str(st.get("step_loss", false)),
+		str(state.weather)]
+	if _rb_cache.has(key):
+		return str(_rb_cache[key])
+	if _rb_cache.size() > 4000:
+		_rb_cache.clear()
+	var r := str(state.movement_block_reason(uid))
+	_rb_cache[key] = r
+	return r
+
+
 func _runup_stack_ids(mod, hx: String) -> Array:
 	var out: Array = []
 	if state == null or hx == "":
@@ -322,7 +344,7 @@ func _runup_assembly_hex(mod) -> String:
 		var hx := str(state.unit_state[uid].get("hex", ""))
 		if hx == "" or hexes.has(hx):
 			continue
-		if str(state.movement_block_reason(uid)) != "":
+		if _rb(uid) != "":
 			continue
 		if str(mod.open_hex) != "" and str(mod.open_hex) != hx:
 			continue
@@ -347,7 +369,7 @@ func _runup_candidate_stacks() -> Array:
 		var hx := str(state.unit_state[uid].get("hex", ""))
 		if hx == "" or done.has(hx):
 			continue
-		if str(state.movement_block_reason(uid)) != "":
+		if _rb(uid) != "":
 			continue
 		done[hx] = true
 		var d := 0.0
@@ -616,7 +638,8 @@ func _step_reinforcement() -> Dictionary:
 	else:
 		# 没有可平移方向（例如 5.12 只打 E 幅，邻区都在图外）时，仍然让 AI
 		# 按战场态势挑入场格，而不是交给 core 按印刷顺序塞进第一格。
-		for g in state.reinforcement_groups_for(side):
+		var grps: Array = state.reinforcement_groups_for(side)
+		for g in grps:
 			var gi := int(g.get("index", -1))
 			if gi < 0:
 				continue

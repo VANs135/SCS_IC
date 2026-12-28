@@ -100,8 +100,16 @@ var _net_disconnect_shown := false
 var ai
 ## PVE 对手的决策档位。主菜单在开局前写入；直接打开场景时回落到老兵。
 var ai_difficulty := "veteran"
-var ai_delay := 0.08
-var ai_march_step := 0.075
+## PVE 对手的节拍：一格行军 0.03 s、步间只留 0.01 s（真正让引擎跑帧的是这个
+## 计时器，不是 process_frame）。1989 剧本先手方一侧上百枚可动，原来 0.075 s/格 +
+## 0.08 s/步 会把整个半回合拖到 40 s 以上、观感等同卡死；快进后同一个半回合在
+## 十几秒内走完，进度写在结束按钮上。
+var ai_delay := 0.01
+var ai_march_step := 0.03
+## AI 半回合里的步数进度（只用于结束按钮上的「AI 行动中 · N」提示）。
+var _ai_progress := 0
+## AI 决策核是否已 `setup()`（批次71：从 `_ready` 挪到用前懒加载，别挡第一帧）。
+var _ai_setup_done := false
 var _ai_running := false
 ## 参谋托管：本地决策核代管当前行动方的一个阶段或整个回合，随时可停；
 ## 与联机无关，不发起任何联网请求。
@@ -192,6 +200,9 @@ var _reinf_was_on := false
 var _reinf_sel: Array = []
 var _reinf_sel_group := -1
 var _reinf_hexes: Array = []
+## 当前页待入场算子的格子（uid -> {cell, index}），只改选中态时就地重刷，
+## 不重建整页（重建 12 格贴图约 35 ms，连点几枚就成串卡顿）。
+var _reinf_cells: Dictionary = {}
 ## 回合记录轨：点格子展开该回合的援军算子（不写字，直接看图面）。
 var track_window: PanelContainer
 var track_body: VBoxContainer
@@ -668,7 +679,10 @@ func _ready() -> void:
 		var pref := str(state.profile.default_player_side()) if state.profile != null else ""
 		player_side = pref if sides.has(pref) else str(sides[0])
 	ai_side = str(state.profile.opponent(player_side))
-	ai.setup(state, ai_side, ai_difficulty)
+	# 批次71：`ai.setup()` 要 0.7–1.0 s（预建算子视图与走法环境）。留在这里会挡住
+	# 第一帧，玩家点「开始」后先盯 1 秒空屏；改到 AI 真要用之前（`_ensure_ai_setup`），
+	# 那时盘面已经画出来了。
+	_ai_setup_done = false
 	staff_dock = StaffDock.new()
 	add_child(staff_dock)
 	# 批次44：参谋在树序里排到盘面正后方、其余浮窗之前 —— Control 的点击命中按树序（后兄弟优先）
@@ -3364,7 +3378,8 @@ func _refresh_reinf_window() -> void:
 	if not pages.any(func(p): return p.id == _reinf_tab):
 		_reinf_tab = pages[0].id
 		(reinf_list.get_parent() as ScrollContainer).scroll_vertical = 0
-	var sig := "%d|%s|%s" % [state.turn, _reinf_tab, str(_reinf_sel)]
+	# 选中态不进签名：选中只影响那几格的边框/勾，就地刷（`_reinf_apply_sel`）。
+	var sig := "%d|%s" % [state.turn, _reinf_tab]
 	for p in pages:
 		sig += "|%s#%d" % [str(p.get("key", "")), (p.get("items", []) as Array).size()]
 		for c in p.get("items", []):
@@ -3409,6 +3424,8 @@ func _refresh_reinf_window() -> void:
 	for c in reinf_list.get_children():
 		reinf_list.remove_child(c)
 		c.queue_free()
+	# 增援窗：选中算子才铺它自己的可放格（地形不通、有敌军的格不亮）。
+	_reinf_cells.clear()
 	var items: Array = []
 	for p in pages:
 		if p.id == _reinf_tab:
@@ -3434,7 +3451,10 @@ func _refresh_reinf_window() -> void:
 			var uid := str(u.get("unitId", ""))
 			if uid != "" and state.unit_state.has(uid):
 				continue  # 已在图上（如备选初设先落）：不再作为待入场算子列出
-			grid.add_child(_reinf_counter(uid, idx, _reinf_sel_group == idx and _reinf_sel.has(uid)))
+			var cell := _reinf_counter(uid, idx,
+				_reinf_sel_group == idx and _reinf_sel.has(uid))
+			grid.add_child(cell)
+			_reinf_cells[uid] = {"cell": cell, "index": idx}
 		if bool(c.get("optional", false)) and int(c.get("entered", 0)) == 0:
 			# 可选增援是逐组规则决策：接受（带 VP 代价）或放弃；不叫自动入场。
 			var optional_row := HBoxContainer.new()
@@ -3606,6 +3626,35 @@ func _counter_cell(uid: String, px: float, dim: bool = false) -> PanelContainer:
 func _reinf_counter(uid: String, index: int, selected: bool, spent: bool = false) -> Control:
 	var cell := _counter_cell(uid, 42.0, spent)
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP
+	_reinf_cell_style(cell, selected, spent)
+	var d: Dictionary = state.unit_defs.get(uid, {})
+	cell.tooltip_text = str(d.get("nameZh", d.get("name", uid))) \
+		+ ("（点一下回手）" if spent else "")
+	# 边框之外再打一枚金勾，和堆叠窗/指派窗的选中记号保持一致；不选中时只是藏着，
+	# 选中/取消用同一枚节点显隐，别重建格子。
+	var tick := Label.new()
+	tick.name = "Tick"
+	tick.text = "✓"
+	tick.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tick.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	tick.add_theme_font_size_override("font_size", 9)
+	tick.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
+	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tick.visible = selected
+	cell.add_child(tick)
+	cell.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			if spent:
+				_reinf_unplace(index, uid)
+			else:
+				_reinf_toggle_unit(index, uid))
+	return cell
+
+
+## 选中态：底色/边框 + 金勾。`spent`（已落位）优先，永远是灰的。
+func _reinf_cell_style(cell: Control, selected: bool, spent: bool = false) -> void:
+	if cell == null:
+		return
 	var sb := _style(
 		Color(0.035, 0.045, 0.1, 1.0) if spent else (
 			Color(0.075, 0.2, 0.34, 1.0) if selected else Color(0.062, 0.078, 0.155, 1.0)),
@@ -3615,26 +3664,27 @@ func _reinf_counter(uid: String, index: int, selected: bool, spent: bool = false
 		for side in ["left", "right", "top", "bottom"]:
 			sb.set("border_width_" + side, 3)
 	cell.add_theme_stylebox_override("panel", sb)
-	var d: Dictionary = state.unit_defs.get(uid, {})
-	cell.tooltip_text = str(d.get("nameZh", d.get("name", uid))) \
-		+ ("（点一下回手）" if spent else "")
-	if selected:
-		# 边框之外再打一枚金勾，和堆叠窗/指派窗的选中记号保持一致。
-		var tick := Label.new()
-		tick.text = "✓"
-		tick.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		tick.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		tick.add_theme_font_size_override("font_size", 9)
-		tick.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
-		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(tick)
-	cell.gui_input.connect(func(ev: InputEvent):
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			if spent:
-				_reinf_unplace(index, uid)
-			else:
-				_reinf_toggle_unit(index, uid))
-	return cell
+	var tick := cell.get_node_or_null("Tick")
+	if tick != null:
+		(tick as CanvasItem).visible = selected
+
+
+## 只刷选中态（不重建整页）：选中/取消与换组都走这里。
+func _reinf_apply_sel() -> void:
+	for uid in _reinf_cells:
+		var rec: Dictionary = _reinf_cells[uid]
+		var idx := int(rec.get("index", -1))
+		_reinf_cell_style(rec.get("cell") as Control,
+			_reinf_sel_group == idx and _reinf_sel.has(str(uid)))
+	if reinf_hint == null:
+		return
+	var items: Array = []
+	for p in _reinf_pages():
+		if str(p.id) == _reinf_tab:
+			items = p.get("items", [])
+			break
+	reinf_hint.text = "已选 %d / %d · 点高亮入场格放置" % [_reinf_sel.size(), _reinf_page_total(items)] \
+		if not _reinf_sel.is_empty() else "多选算子后点高亮入场格；自动入场按当前区铺开"
 
 
 func _reinf_confirm() -> void:
@@ -3692,7 +3742,8 @@ func _reinf_toggle_unit(index: int, uid: String) -> void:
 	if not _reinf_sel.is_empty() and _reinf_hexes.is_empty():
 		# 多选时取交集：地形不同就可能一个共同落格都没有，直接说清楚。
 		_toast("这几枚没有共同的落格" if _reinf_sel.size() > 1 else "这一枚在入场区没有落格")
-	_reinf_sig = ""
+	# 选中态就地刷，不重建整页（批次71：原来每次点算子都重建 12 格贴图，连点成串卡）。
+	_reinf_apply_sel()
 	_refresh()
 
 
@@ -6959,6 +7010,14 @@ func _undo() -> void:
 	_toast("已撤回一步")
 
 
+## 第一次真的要动棋时再建 AI 的视图（`ai.setup()` 0.7–1.0 s，别挡进盘那一帧）。
+func _ensure_ai_setup() -> void:
+	if ai == null or _ai_setup_done:
+		return
+	_ai_setup_done = true
+	ai.setup(state, ai_side, ai_difficulty)
+
+
 ## PVE: play the responder's whole half-turn. It makes one decision per beat,
 ## ends each phase when it runs out of things to do, and hands the board back
 ## with a one-line report. The player's own UI stays untouched meanwhile.
@@ -6966,14 +7025,20 @@ func _ai_turn() -> void:
 	if _ai_running or ai == null or state == null or state.game_over:
 		return
 	_ai_running = true
+	_ai_progress = 0
 	state.set_undo_enabled(false)
 	_ai_last_report = ""
+	_end_mode()
+	_select_hex("", false)
+	# 批次71：先把「AI 行动中 · 0」和盘面画出来，再开始算。1989 剧本里 AI 是先手方时，
+	# 原来第一帧要等 `ai.setup()` + 完整一步才画得出，玩家点完「开始」就是长时间空屏，
+	# 观感等同卡死。
+	_refresh()
+	await get_tree().process_frame
+	_ensure_ai_setup()
 	ai.begin_half_turn()
 	# 算子逐格走过去，而不是一步跳过去：玩家能看清德军这一手在动什么。
 	ai.defer_moves = true
-	_end_mode()
-	_select_hex("", false)
-	_refresh()
 	var guard := 0
 	var wait_refreshed := false
 	var stop_why := ""
@@ -6993,6 +7058,7 @@ func _ai_turn() -> void:
 			continue
 		wait_refreshed = false
 		guard += 1
+		_ai_progress += 1
 		if not ai.pending_combat.is_empty():
 			var combat: Dictionary = ai.pending_combat
 			ai.pending_combat = {}
@@ -8797,9 +8863,11 @@ func _sync_end_button_state() -> void:
 			and str(state.active_side) == ai_side \
 			and (_net_interrupt.is_empty() or str(_net_interrupt.get("side", "")) != local_side)
 		var ai_acting := _ai_running or net_ai_turn
+		# 单机 PVE：把本次半回合的步数也写上，长半回合里能看出程序在推进而不是卡住。
+		var ai_text := "AI 行动中 · %d" % _ai_progress if _ai_running else "AI 行动中"
 		end_button.text = "游戏结束" if state.game_over else (
 			"参谋托管中" if _staff_auto_running else (
-				"AI 行动中" if ai_acting else "结束%s  →" % state.phase_name()))
+				ai_text if ai_acting else "结束%s  →" % state.phase_name()))
 		end_button.disabled = state.game_over or ai_acting or resolving
 		if undo_button != null:
 			undo_button.disabled = not state.can_undo() or state.setup_active \
@@ -10583,6 +10651,7 @@ func _step_loss_side(pending: Dictionary) -> String:
 ## AI 选损口径放在 AI 层；这里只做一次空值兜底，避免无 ai 的测试拿不到候选。
 func _ai_step_loss_pick(cands: Array) -> String:
 	if ai != null and ai.has_method("choose_step_loss"):
+		_ensure_ai_setup()
 		var picked := str(ai.choose_step_loss(cands))
 		if picked != "":
 			return picked
@@ -11192,6 +11261,7 @@ func _commit_choice() -> void:
 	var adv_units: Array = _cd.get("attacker_ids", []).duplicate()
 	if not overrun and ai != null and not _is_human_side(state.active_side) \
 			and ai.has_method("choose_advance_units"):
+		_ensure_ai_setup()
 		adv_units = ai.choose_advance_units(target, _cd.get("attacker_ids", []))
 	state.finish_combat_advance(_cd, adv_units)
 	_close_choice()

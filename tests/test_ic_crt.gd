@@ -145,9 +145,10 @@ func _init() -> void:
 			check("1962 preview row == roll row", int(d62.get("column", -9)), pv_row)
 			check("1962 odds label == row", str(d62.get("odds", "")), g62.column_name(int(d62.get("column", 0))))
 			check_true("1962 has protect plan", d62.has("ic_protect"))
-			# 7.2a：有保护规划时，点名名单 = 该侧“未受保护”的算子，且条数与损失点一致
-			# → 战损不需要玩家指派。没有保护规划（`ic_protect` 缺席）时程序不下发名单，
-			# 这一步先按现状断言，口径见待办「7.2a 点名 vs 无保护规划」待用户裁定。
+			check_true("1962 has named loss plan", d62.has("ic_named_atk") and d62.has("ic_named_def"))
+			# 7.2a：三骰程序由骰子点名（攻方每攻击堆的参战堆顶、守方逐个单位），
+			# 拥有者没有换人余地 → 战损自动落账。名单条数 = 损失点，点名单位都在对应
+			# 「未受保护」集合里；攻方点名的是堆顶，故用 ⊆ 而不是 =（同堆其他单位不算）。
 			var protect62: Dictionary = d62.get("ic_protect", {})
 			var nameless_atk := 0
 			for uid in d62.get("attacker_ids", []):
@@ -161,9 +162,19 @@ func _init() -> void:
 			var forced_def: Array = g62.profile.forced_combat_loss_units(g62, d62, "def")
 			if d62.has("ic_protect"):
 				check("1962 forced atk == atk_loss", forced_atk.size(), int(d62.get("atk_loss", 0)))
-				check("1962 forced atk == unprotected attackers", forced_atk.size(), nameless_atk)
 				check("1962 forced def == def_loss", forced_def.size(), int(d62.get("def_loss", 0)))
-				check("1962 forced def == unprotected defenders", forced_def.size(), nameless_def)
+				var atk_named_ok := true
+				for uid in forced_atk:
+					if not (d62.get("attacker_ids", []) as Array).has(str(uid)) or protect62.has(str(uid)):
+						atk_named_ok = false
+				var def_named_ok := true
+				for uid in forced_def:
+					if not (d62.get("defender_ids", []) as Array).has(str(uid)) or protect62.has(str(uid)):
+						def_named_ok = false
+				check_true("1962 forced atk ⊂ unprotected attackers", atk_named_ok)
+				check_true("1962 forced def ⊂ unprotected defenders", def_named_ok)
+				check_true("1962 forced atk ≤ 未受保护攻方条数", forced_atk.size() <= nameless_atk)
+				check_true("1962 forced def ≤ 未受保护守方条数", forced_def.size() <= nameless_def)
 			else:
 				check("1962 无保护规划时不下发点名名单（攻方）", forced_atk.size(), 0)
 				check("1962 无保护规划时不下发点名名单（守方）", forced_def.size(), 0)
@@ -176,6 +187,40 @@ func _init() -> void:
 					forced_clean = false
 			check_true("1962 forced list never contains a protected unit", forced_clean)
 			check_true("1962 result text %s" % str(d62.get("result", "")), str(d62.get("result", "")).contains("D"))
+			# 7.2a：攻方点名只能是「该攻击堆实际参战的最强攻击力堆顶」，同堆其他单位
+			# 不吃这一骰。这一条要看有攻方损失的战斗，故换几个种子去找一场。
+			var named_probe: Dictionary = {}
+			for s in range(1, 41):
+				g62.set_seed(s * 7919)
+				# roll_combat 会把守军记为「本阶段已防过」；这里只是取样本，
+				# 每轮先撤掉这个记号，否则第二轮以后一律被挡。
+				g62.defended_hexes.clear()
+				for du in g62.hex_units(pair62["hx"]):
+					g62.unit_state[str(du)]["defended"] = false
+				var ds: Dictionary = g62.roll_combat(pair62["hx"], [pair62["atk"]], false)
+				if bool(ds.get("ok", false)) and int(ds.get("atk_loss", 0)) > 0:
+					named_probe = ds
+					break
+			if not named_probe.is_empty():
+				var probe_named: Array = g62.profile.forced_combat_loss_units(g62, named_probe, "atk")
+				check("1962 有攻方损失时点名条数 == atk_loss", probe_named.size(),
+					int(named_probe.get("atk_loss", 0)))
+				var top_ok := true
+				for uid in probe_named:
+					var uhx := str(g62.unit_state[str(uid)]["hex"])
+					var grp: Array = []
+					for a in named_probe.get("attacker_ids", []):
+						if str(g62.unit_state[str(a)]["hex"]) == uhx:
+							grp.append(str(a))
+					if g62.stack_top(grp) != str(uid):
+						top_ok = false
+				check_true("1962 攻方点名必为该堆参战堆顶", top_ok)
+				check_true("1962 守方有损失时也自动落账",
+					int(named_probe.get("def_loss", 0)) == 0
+					or g62.profile.forced_combat_loss_units(g62, named_probe, "def").size()
+						== int(named_probe.get("def_loss", 0)))
+			else:
+				print("SKIP  1962 攻方点名单测：这 40 个种子都没掷出攻方损失")
 		# 突袭（5.2a 只要求 SCS 常规条件，7.2 三段骰程序不排除突袭）
 		var d62o: Dictionary = g62.roll_combat(pair62["hx"], [pair62["atk"]], true)
 		check_true("1962 overrun ok: %s" % str(d62o.get("reason", "")), bool(d62o.get("ok", false)))

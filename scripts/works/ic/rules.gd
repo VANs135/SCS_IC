@@ -610,6 +610,9 @@ func resolve_1962(state, target_hx: String, attacker_ids: Array, is_overrun: boo
 		"atk_loss": atk_failed.size(), "atk_retreat": 0,
 		"def_loss": def_failed.size(), "def_retreat": def_retreat,
 		"ic_protect": protect, "ic_no_retreat": no_retreat or zero_ma_guard,
+		# 7.2a：骰子点名的名单（攻方=中签堆的参战堆顶，守方=中签单位）。
+		# 拥有者在这几条上没有换人余地，落账时按这份名单直接算，不再让玩家指派。
+		"ic_named_atk": atk_failed.keys(), "ic_named_def": def_failed.keys(),
 	}
 
 

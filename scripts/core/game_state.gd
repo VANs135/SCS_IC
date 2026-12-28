@@ -2597,20 +2597,38 @@ func _batch_at(index: int) -> Dictionary:
 	return due_reinforcements[index]
 
 
+## 入场格 / 逐枚池缓存。`can_place_reinforcement` 会被 AI 与界面按「格 × 单位」
+## 反复调用（1989 剧本一组 65 个入场格 × 12 枚 = 780 次），每次都重跑 5.3b 的
+## 逐枚入场池要 100 ms 以上，整窗会被拖到几分钟。指纹含回合、落子序号、本批
+## 待入单位数与在场单位数，任一处变化即失配重算。
+var _entry_ctx: Dictionary = {}
+
+
+func _entry_ctx_of(index: int) -> Dictionary:
+	var b := _batch_at(index)
+	if b.is_empty():
+		return {"hexes": [], "pools": {}, "base": []}
+	var sig := "%d|%d|%d|%d|%d" % [index, turn, reinforcement_seq,
+		(b.get("units", []) as Array).size(), unit_state.size()]
+	var hit: Dictionary = _entry_ctx.get(index, {})
+	if str(hit.get("sig", "")) == sig:
+		return hit
+	var base := _batch_base_pool(b)
+	var pools := batch_unit_pools(str(b.get("side", "")), b, base.duplicate())
+	var out: Array = base.duplicate()
+	for uid in pools:
+		for hx in (pools[uid] as Array):
+			if hexes.has(hx) and not out.has(hx):
+				out.append(hx)
+	var ctx := {"sig": sig, "hexes": out, "pools": pools, "base": base}
+	_entry_ctx[index] = ctx
+	return ctx
+
+
 ## 本组可入场的格：入场区的全部格（一区多格时都算），加印表点名格，
 ## 再加作品层逐枚入场池（IC 5.3b）并进来的格——选中哪一枚就按它的池判。
 func reinforcement_entry_hexes(index: int) -> Array:
-	var b := _batch_at(index)
-	var out: Array = []
-	if b.is_empty():
-		return out
-	out = _batch_base_pool(b)
-	var ups := batch_unit_pools(str(b.get("side", "")), b, out.duplicate())
-	for uid in ups:
-		for hx in (ups[uid] as Array):
-			if hexes.has(hx) and not out.has(hx):
-				out.append(hx)
-	return out
+	return (_entry_ctx_of(index)["hexes"] as Array).duplicate()
 
 
 func can_place_reinforcement(index: int, hx: String, uid: String) -> Dictionary:
@@ -2626,9 +2644,10 @@ func can_place_reinforcement(index: int, hx: String, uid: String) -> Dictionary:
 		return {"ok": false, "reason": "该单位不在这组"}
 	if unit_state.has(uid):
 		return {"ok": false, "reason": "该单位已在图上"}
-	if not reinforcement_entry_hexes(index).has(hx):
+	var ctx := _entry_ctx_of(index)
+	if not (ctx["hexes"] as Array).has(hx):
 		return {"ok": false, "reason": "不在本组入场格"}
-	var ups := batch_unit_pools(str(b.get("side", "")), b, _batch_base_pool(b))
+	var ups: Dictionary = ctx["pools"]
 	if ups.has(uid) and not (ups[uid] as Array).has(hx):
 		return {"ok": false, "reason": "不在该单位的入场格"}
 	if not hexes.has(hx):
@@ -2653,8 +2672,9 @@ func place_reinforcement_units(index: int, hx: String, uids: Array) -> Dictionar
 			return {"ok": false, "reason": str(chk.get("reason", "")), "placed": 0}
 	var side := str(b.get("side", ""))
 	# 5.1b：手动入场也要打上入场格豁免，否则这批算子会被当普通单位算堆叠。
-	var pool := _batch_base_pool(b)
-	var unit_pools := batch_unit_pools(side, b, pool.duplicate())
+	var ctx := _entry_ctx_of(index)
+	var pool: Array = ctx["base"]
+	var unit_pools: Dictionary = ctx["pools"]
 	for uid in uids:
 		var step := false
 		for u in b.get("units", []):
@@ -2740,18 +2760,46 @@ func unplace_reinforcement_unit(index: int, uid: String) -> Dictionary:
 
 ## 选中这几枚算子后能落的格：本组入场格里，每一枚都放得下的那些
 ## （地形可通行、格内无敌军）。多选就是取交集，点一下整批落下。
+##
+## 批次71：一选中就逐格逐枚调 `can_place_reinforcement`（每枚每格 ~0.3 ms 的组内
+## 查名、入场池与地形重算）在 1989 剧本一组 65 格 × 11 枚时要 250 ms，玩家每点
+## 一枚算子窗口就顿一下、多点几枚像卡死。这里把三件事各做一次：组内名单、入场池、
+## 敌军格集合（`enemy_hex_set` 全表扫一遍），再按格 × 枚做廉价判断。
 func reinforcement_place_hexes(index: int, uids: Array) -> Array:
 	var out: Array = []
 	if uids.is_empty():
 		return out
-	for hx in reinforcement_entry_hexes(index):
+	var b := _batch_at(index)
+	if b.is_empty():
+		return out
+	var in_group := {}
+	for u in b.get("units", []):
+		if u is Dictionary:
+			in_group[str(u.get("unitId", ""))] = true
+	var ids: Array = []
+	for uid in uids:
+		var id := str(uid)
+		# 不在本组 / 已经在图上（备选初设先落过）→ 与 can_place 一样整体不成立。
+		if not in_group.has(id) or unit_state.has(id):
+			return out
+		ids.append(id)
+	var ctx := _entry_ctx_of(index)
+	var ups: Dictionary = ctx["pools"]
+	var enemy := enemy_hex_set(str(b.get("side", "")))
+	for hx in (ctx["hexes"] as Array):
+		var h := str(hx)
+		if not hexes.has(h) or enemy.has(h):
+			continue
 		var ok := true
-		for uid in uids:
-			if not bool(can_place_reinforcement(index, hx, str(uid)).get("ok", false)):
+		for id in ids:
+			if ups.has(id) and not (ups[id] as Array).has(h):
+				ok = false
+				break
+			if terrain_mp_for(id, h) >= INF:
 				ok = false
 				break
 		if ok:
-			out.append(hx)
+			out.append(h)
 	return out
 
 

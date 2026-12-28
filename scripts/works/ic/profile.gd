@@ -781,7 +781,14 @@ func reinforcement_unit_pool(state, side: String, unit: Dictionary, batch: Dicti
 	var group := str(unit.get("group", ""))
 	if side == "wp" and nation != "eg" and group.ends_with("MD Group"):
 		return _ic_md_group_pool(state, side, group, memo)
-	return _entry_category_hexes(state, side, nation)
+	# 5.3b 按国别的入场池要扫全图（国别/禁入/最后进入方），同一批里同国别的算子
+	# 共用一份结果，避免 10+ 枚增援各扫一遍全图（选中/落子时明显卡顿）。
+	var ck := "cat|%s|%s" % [side, nation]
+	if memo.has(ck):
+		return memo[ck]
+	var cat_pool := _entry_category_hexes(state, side, nation)
+	memo[ck] = cat_pool
+	return cat_pool
 
 
 ## 9.1：开关（默认关；开 = 用印面 9.1 的历史 POMCUS 分配）。
@@ -1972,6 +1979,18 @@ func protected_from_combat_loss(_state, uid: String) -> bool:
 func forced_combat_loss_units(_state, d: Dictionary, prefix: String) -> Array:
 	if not d.has("ic_protect"):
 		return []
+	# 7.2a 精确点名：rules.resolve_1962 直接给出中签名单（攻方堆顶 / 守方单位），
+	# 优先用它；「全体中签 → 无保护单位」的空保护集不再被误判成不需要自动落账。
+	var named_key := "ic_named_def" if prefix == "def" else "ic_named_atk"
+	if d.has(named_key):
+		var named: Array = []
+		for uid in d.get(named_key, []):
+			var nid := str(uid)
+			if nid != "" and not named.has(nid):
+				named.append(nid)
+		if named.size() != int(d.get("%s_loss" % prefix, 0)):
+			return []
+		return named
 	var protect: Dictionary = d.get("ic_protect", {}) if d.get("ic_protect") is Dictionary else {}
 	if protect.is_empty():
 		return []

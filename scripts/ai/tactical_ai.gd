@@ -132,6 +132,10 @@ func step() -> Dictionary:
 		if _moved_this_step and _last_moved != "":
 			_field_cache.erase(_last_moved)
 			_field_stamp.erase(_last_moved)
+		elif bool(r.get("runup_roll", false)):
+			# 6.0f 的续掷骰只是把这一堆记满脚程再换下一堆，盘面走法场没变化；
+			# 整表作废会让 1989 剧本 Run-Up 每掷一次骰就重算 80 枚的走法（300 ms+）。
+			pass
 		else:
 			# 炮击/空袭/战斗/突袭/增援等会改敌军或在盘面新增单位：整表作废最稳。
 			_field_cache.clear()

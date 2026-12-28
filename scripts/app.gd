@@ -7,6 +7,9 @@ extends Control
 var state: GameState
 var board: BoardView
 var panel: ActionPanel
+## 算子图贴图按包内名字进程内缓存：一局进场要解上千张，换剧本/重开不必重解。
+## 用 static 才能跨 App 实例存活（回菜单再开一局是新实例）。
+static var _counter_tex_cache: Dictionary = {}
 
 ## Launch context handed over by the front menu (home.tscn) before this scene
 ## enters the tree. Empty values fall back to the default work/scenario so the
@@ -529,7 +532,6 @@ class DieFace:
 					Vector2(d, 0.0), Vector2(-d, d), Vector2(d, d)]
 		for p in pts:
 			draw_circle(c + p, dot, Color(0.07, 0.088, 0.17))
-
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -5395,10 +5397,16 @@ func _load_counter_pack(rest: Dictionary, out: Dictionary) -> void:
 		var name := str(raw).get_basename()
 		if not items.has(name):
 			continue
-		var img := Image.new()
-		if img.load_png_from_buffer(items[name]) != OK:
-			continue
-		out[name] = ImageTexture.create_from_image(img)
+		var tex: Texture2D = _counter_tex_cache.get(name)
+		if tex == null:
+			var img := Image.new()
+			if img.load_png_from_buffer(items[name]) != OK:
+				continue
+			tex = ImageTexture.create_from_image(img)
+			# 一次进场要解上千张算子图（本机 ~170 ms，慢机更久）：同一进程里换剧本、
+			# 联机重开都还是这批图，按包内名字缓存贴图，免得每局重解一遍。
+			_counter_tex_cache[name] = tex
+		out[name] = tex
 		done.append(raw)
 	for raw in done:
 		rest.erase(raw)

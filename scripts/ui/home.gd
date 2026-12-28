@@ -88,6 +88,8 @@ var selected_scenario := ""   # 剧本页里高亮的那一个，开局才写进
 var scenario_rows: Dictionary = {}
 var scenario_brief_host: Control
 var scenario_footer_host: Control
+## 开局装配期间的全屏提示（装配完立刻销毁）。
+var _boot_hint: Control
 ## 剧本页列表的滚动位置。进入本页或换作品时整页重建，重建后要回到原来的位置；
 ## 点选剧本不再重建列表（见 _on_scenario_pick）。
 var scenario_scroll := 0.0
@@ -5034,6 +5036,11 @@ func _start_game(work: String, sid: String) -> void:
 				return
 	work_id = work
 	scenario_id = sid
+	# 开局装配（读 json、解 1596 张算子图、铺盘面）是一整段同步阻塞，几百毫秒到数秒。
+	# 先把「正在装配」画面上屏并让出两帧，玩家点完开始不会看到窗口冻结不动。
+	_show_boot_hint("正在装配剧本…")
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var app: Variant = GAME_SCENE.instantiate()
 	app.name = "Main"
 	app.work_id = work
@@ -5052,6 +5059,33 @@ func _start_game(work: String, sid: String) -> void:
 	page_root.visible = false
 	_dim.visible = false
 	_bg.visible = false
+	_clear_boot_hint()
+
+
+## 开局装配提示：满屏深色底 + 一行字，只在装配期间存在，装配完立刻撤掉。
+func _show_boot_hint(text: String) -> void:
+	_clear_boot_hint()
+	var holder := Control.new()
+	holder.name = "BootHint"
+	holder.mouse_filter = Control.MOUSE_FILTER_STOP
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var back := ColorRect.new()
+	back.color = Color(0.024, 0.031, 0.075)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(back)
+	var lab := _label(text, 13, C_AMBER)
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lab.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(lab)
+	add_child(holder)
+	_boot_hint = holder
+
+
+func _clear_boot_hint() -> void:
+	if is_instance_valid(_boot_hint):
+		_boot_hint.queue_free()
+	_boot_hint = null
 
 
 func _on_back_to_menu() -> void:

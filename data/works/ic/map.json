@@ -25,11 +25,11 @@
   "hex_id_scheme": "A.B（A行/B列，去前导零；printed_id 印面 A.BB）",
   "terrain_db": {
    "source": "Iron_Curtain/图片素材/map/_数据库/_terr → 快照 _工作文件/ic/src/map/_terr（tools/sync_ic_map_snapshot.py）",
-   "syncedAt": "2026-12-27T22:20:52",
+   "syncedAt": "2026-12-28T10:29:11",
    "version": "ic-grid-1.8-20261226",
    "edge_version": "ic-edges-2.9-20261226+patch",
-   "hex_sha12": "afce30d2fde9",
-   "edges_sha12": "17c345e3c60f",
+   "hex_sha12": "4b28120806d2",
+   "edges_sha12": "96584389e22d",
    "terrain_model": "3.1b 多地形：terrains = live terrains_present 集合 + 聚落；地形 MP 取集合最高，natural 为有效地形",
    "terrain_set_sizes": {
     "1": 1249,
@@ -49998,7 +49998,7 @@
     "17.13"
    ],
    "hexsides": {
-    "SE": "major_river",
+    "SE": "major_river+bridge",
     "S": "major_river",
     "SW": "major_river"
    }
@@ -51164,7 +51164,7 @@
     "N": "major_river+border_national",
     "NE": "major_river",
     "SE": "river+border_national",
-    "NW": "major_river"
+    "NW": "major_river+bridge"
    }
   },
   "15.13": {
@@ -52037,7 +52037,7 @@
    ],
    "hexsides": {
     "N": "border_iron_curtain",
-    "SW": "major_river"
+    "SW": "major_river+bridge"
    }
   },
   "14.3": {
@@ -52107,7 +52107,7 @@
    ],
    "hexsides": {
     "SE": "major_river",
-    "SW": "major_river"
+    "SW": "major_river+bridge"
    }
   },
   "14.5": {
@@ -53272,7 +53272,7 @@
    ],
    "hexsides": {
     "N": "major_river",
-    "NE": "major_river",
+    "NE": "major_river+bridge",
     "S": "road_yellow",
     "SW": "road_yellow",
     "NW": "major_river"
@@ -53346,7 +53346,7 @@
    ],
    "hexsides": {
     "N": "road_yellow",
-    "NE": "major_river",
+    "NE": "major_river+bridge",
     "S": "major_river",
     "SW": "road_yellow",
     "NW": "major_river"
@@ -53455,7 +53455,7 @@
    ],
    "hexsides": {
     "SE": "major_river",
-    "S": "major_river+border_loc_1945",
+    "S": "major_river+bridge+border_loc_1945",
     "SW": "major_river+border_loc_1945",
     "NW": "border_loc_1945"
    }
@@ -53491,7 +53491,7 @@
     "14.9"
    ],
    "hexsides": {
-    "N": "major_river+border_loc_1945",
+    "N": "major_river+bridge+border_loc_1945",
     "NE": "major_river",
     "SE": "road_yellow",
     "S": "road_yellow",

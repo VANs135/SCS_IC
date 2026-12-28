@@ -89,6 +89,18 @@ func _list_text(app) -> String:
 	return "\n".join(out)
 
 
+## 批次53：名册是算子图平铺格，机名在格的 meta / tooltip 里（不再有文字行）。
+func _tile_named(app, needle: String) -> Button:
+	for c in app.airbox_list.get_children():
+		if c is Button and str((c as Button).get_meta("unit_name", "")) == needle:
+			return c as Button
+		if c is Container:
+			for k in (c as Container).get_children():
+				if k is Button and str((k as Button).get_meta("unit_name", "")) == needle:
+					return k as Button
+	return null
+
+
 func _run() -> void:
 	await _run_logic()
 	await _run_ui()
@@ -275,7 +287,7 @@ func _run_ui() -> void:
 	app._airbox_show_side("wp")
 	# 批次52：名册按任务面分类分页，揭晓时要翻到该机所在的那一页。
 	app._airbox_set_role_tab(app._airbox_class_of(sup_iid))
-	check_true("seal: names revealed after both confirm", _list_text(app).contains(app._airbox_unit_name(sup_iid)))
+	check_true("seal: names revealed after both confirm", _tile_named(app, app._airbox_unit_name(sup_iid)) != null)
 	app._airbox_show_side("nato")
 	check("confirm: actions row shows roll button", app.airbox_actions.get_child_count(), 1)
 

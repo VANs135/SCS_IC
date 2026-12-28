@@ -1738,19 +1738,115 @@ func _supply_trace_allowed(state, side: String, hx: String) -> bool:
 ## hex as per the SCS series supply rules — enemy-occupied hexes block the trace, EZOCs
 ## block unless a friendly unit negates the EZOC in that hex, and the trace still has to
 ## be able to enter each hex (hexside/terrain passability; uid="" = no unit).
-func _trace_oos(state, hx: String, side: String) -> bool:
+##
+## 补给迹线按「先算好、战斗时结算」处理（4.3g/4.3h 的 DRM 只在战斗掷骰那一步用）：
+## 逐边可通行口径（uid="" 只看地貌/格边/天气，与单位位置无关）按天气缓存整回合，
+## 可达集合按「边版本 + 状态版本」缓存，走子/结算后只重跑轻量 BFS。
+## 不缓存会把每次进攻预览拖成 2–3 次全图 BFS（2017 格 / 12102 条边，约 130ms/次）。
+var _trace_edge_cache: Dictionary = {}
+var _trace_edge_epoch := ""
+var _trace_reach_cache: Dictionary = {}
+var _trace_unit_cache: Dictionary = {}
+
+
+## 只有真正的对局状态（带 `state_revision` 版本号）才走缓存：测试桩对象每次改动不一定
+## 会推进版本号，缓存会让它读到旧结果，所以那边一律现算。
+func _trace_cacheable(state) -> bool:
+	return state != null and state.get("state_revision") != null
+
+
+## 本方/敌方单位所在格集合，按状态版本缓存一次（`hex_units()` 每次都要扫全部单位，
+## 在 1.2 万条边的 BFS 里逐边调用是补给迹线的主要开销）。
+func _trace_unit_maps(state, side: String) -> Dictionary:
+	var key := "%s|%d" % [side, int(state.state_revision)]
+	if _trace_unit_cache.has(key):
+		return _trace_unit_cache[key]
+	var enemy := {}
+	var friend := {}
+	for uid in state.unit_state:
+		if not state.is_alive(uid):
+			continue
+		var hx := str(state.unit_state[uid].get("hex", ""))
+		if hx == "" or not state.hexes.has(hx):
+			continue
+		if state.unit_side(str(uid)) == side:
+			friend[hx] = true
+		else:
+			enemy[hx] = true
+	var out := {
+		"enemy": enemy,
+		"friend": friend,
+		# 4.3h：EZOC 阻挡迹线，格内有友军单位时该格 EZOC 被抵消。
+		"ezoc": state.zoc_hexes(state.other_side(side)),
+	}
+	if _trace_unit_cache.size() > 6:
+		_trace_unit_cache.clear()
+	_trace_unit_cache[key] = out
+	return out
+
+
+## 逐边口径的缓存版本：只由会改变「格边能不能进」的全局量决定（天气/架桥/工兵作业）。
+func _trace_edge_epoch_now(state) -> String:
+	var eng = state.get("engineer_works")
+	return "%s|%s|%d" % [str(state.get("weather")), str(state.get("pontoon_ready")),
+		0 if not (eng is Array) else int(eng.size())]
+
+
+func _trace_edge_ok(state, side: String, from_hx: String, to_hx: String) -> bool:
+	# 有炸桥/浮桥模块的作品，格边可通行会随桥的状态变化（远不止天气），这里不缓存。
+	if not _trace_cacheable(state) or state.get("bridges_mod") != null:
+		return state.can_enter_for_zoc("", from_hx, to_hx, side)
+	var epoch := _trace_edge_epoch_now(state)
+	if epoch != _trace_edge_epoch:
+		_trace_edge_epoch = epoch
+		_trace_edge_cache.clear()
+		_trace_reach_cache.clear()
+	var key := side + "|" + from_hx + ">" + to_hx
+	if _trace_edge_cache.has(key):
+		return bool(_trace_edge_cache[key])
+	var ok: bool = state.can_enter_for_zoc("", from_hx, to_hx, side)
+	_trace_edge_cache[key] = ok
+	return ok
+
+
+## 从本方补给源沿迹线能走到的格集合（含源格）。本方在地图上没有任何补给源时返回
+## `{"__none__": true}`（旧口径里这时所有格都算通补）；有源但全被敌方占格/EZOC 掐掉时
+## 返回空字典，表示处处断补。
+const TRACE_NO_SOURCE := "__none__"
+
+
+func _trace_reach(state, side: String) -> Dictionary:
+	var cacheable := _trace_cacheable(state)
+	var key := "%s|%s|%d" % [side, _trace_edge_epoch_now(state),
+		0 if not cacheable else int(state.state_revision)]
+	if cacheable and _trace_reach_cache.has(key):
+		return _trace_reach_cache[key]
 	var sources := supply_sources(state.hexes, side)
 	if sources.is_empty():
-		return false
+		var none := {TRACE_NO_SOURCE: true}
+		if cacheable:
+			_trace_reach_cache[key] = none
+		return none
+	# 敌方占格阻挡 + EZOC（有友军单位则抵消）：真实状态走预处理集合，桩对象走现算。
+	var blocked: Callable
+	var allowed: Callable
+	if cacheable:
+		var maps := _trace_unit_maps(state, side)
+		var enemy_at: Dictionary = maps["enemy"]
+		var friend_at: Dictionary = maps["friend"]
+		var ezoc: Dictionary = maps["ezoc"]
+		blocked = func(hx: String) -> bool: return enemy_at.has(hx)
+		allowed = func(hx: String) -> bool: return not (ezoc.has(hx) and not friend_at.has(hx))
+	else:
+		blocked = func(hx: String) -> bool: return not state.enemy_units_at(hx, side).is_empty()
+		allowed = func(hx: String) -> bool: return _supply_trace_allowed(state, side, hx)
 	var reachable := {}
 	var queue: Array = []
 	for raw in sources:
 		var s := str(raw)
 		if not state.hexes.has(s) or reachable.has(s):
 			continue
-		if not state.enemy_units_at(s, side).is_empty():
-			continue
-		if not _supply_trace_allowed(state, side, s):
+		if blocked.call(s) or not allowed.call(s):
 			continue
 		reachable[s] = true
 		queue.append(s)
@@ -1758,21 +1854,30 @@ func _trace_oos(state, hx: String, side: String) -> bool:
 	while head < queue.size():
 		var cur := str(queue[head])
 		head += 1
-		if cur == hx:
-			return false
 		for nb in HexGridScript.neighbors(cur):
 			var nk := str(nb)
 			if nk == "" or reachable.has(nk) or not state.hexes.has(nk):
 				continue
-			if not state.enemy_units_at(nk, side).is_empty():
+			if blocked.call(nk) or not allowed.call(nk):
 				continue
-			if not _supply_trace_allowed(state, side, nk):
-				continue
-			if not state.can_enter_for_zoc("", cur, nk, side):
+			if not _trace_edge_ok(state, side, cur, nk):
 				continue
 			reachable[nk] = true
 			queue.append(nk)
-	return true
+	if not cacheable:
+		return reachable
+	# 只留最近两个版本（当前 + 上一版），免得反复走子把缓存撑大。
+	if _trace_reach_cache.size() > 2:
+		_trace_reach_cache.clear()
+	_trace_reach_cache[key] = reachable
+	return reachable
+
+
+func _trace_oos(state, hx: String, side: String) -> bool:
+	var reachable := _trace_reach(state, side)
+	if reachable.has(TRACE_NO_SOURCE):
+		return false
+	return not reachable.has(hx)
 
 
 ## 当前剧本年代该查的那张 CRT（crt.json 容器 → 单表）：早期年代 → 2d6 表（4.3g），

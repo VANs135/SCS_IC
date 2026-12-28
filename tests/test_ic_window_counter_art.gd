@@ -53,25 +53,29 @@ func _node_text(n) -> String:
 func _textures_in(n: Node, out: Array) -> void:
 	if n is TextureRect and (n as TextureRect).texture != null:
 		out.append((n as TextureRect).texture)
+	# 批次53：空战名册改成「算子图平铺格」，算子图挂在 Button.icon 上。
+	if n is Button and (n as Button).icon != null:
+		out.append((n as Button).icon)
 	for c in n.get_children():
 		_textures_in(c, out)
 
 
-## 一行（HBox）里的第一枚算子缩略图贴图；没有则 null。
-func _row_thumb(row: Node) -> Texture2D:
-	for c in row.get_children():
-		if c is PanelContainer:
-			for k in c.get_children():
-				if k is TextureRect:
-					return (k as TextureRect).texture
+## 批次53：名册平铺格（Button，meta 带 iid/box/unit_name），按机名找那一格。
+func _airbox_tile_with(a, needle: String) -> Button:
+	for c in a.airbox_list.get_children():
+		if c is Button and str((c as Button).get_meta("unit_name", "")) == needle:
+			return c as Button
+		if c is Container:
+			for k in (c as Container).get_children():
+				if k is Button and str((k as Button).get_meta("unit_name", "")) == needle:
+					return k as Button
 	return null
 
 
-## 在 airbox_list 里找文本含 needle 的行（HBox）。
-func _airbox_row_with(a, needle: String) -> HBoxContainer:
-	for c in a.airbox_list.get_children():
-		if c is HBoxContainer and _node_text(c).contains(needle):
-			return c as HBoxContainer
+## 名册格上画的那张算子图。
+func _tile_thumb(t: Node) -> Texture2D:
+	if t is Button:
+		return (t as Button).icon
 	return null
 
 
@@ -117,8 +121,8 @@ func _run() -> void:
 		_textures_in(a.airbox_list, avail_tex)
 	check("air/assign: one thumbnail per plane in the roster", avail_tex.size(), wp_av.size())
 	a._airbox_set_role_tab(a._airbox_class_of(str(wp_av[0])))
-	check("air/assign: first row shows the plane's front counter",
-		_row_thumb(_airbox_row_with(a, a._airbox_unit_name(str(wp_av[0])))), a._airbox_unit_tex(str(wp_av[0]), "front"))
+	check("air/assign: first tile shows the plane's front counter",
+		_tile_thumb(_airbox_tile_with(a, a._airbox_unit_name(str(wp_av[0])))), a._airbox_unit_tex(str(wp_av[0]), "front"))
 
 	# ---------- 双面机（EG MiG-17 / Czech MiG-17）：派进 Strike 盒显示打击面（背面），派进空优盒显示制空面（正面）
 	var dual_strike := ""
@@ -140,27 +144,27 @@ func _run() -> void:
 		await process_frame
 		await process_frame
 		a._airbox_set_role_tab("multi")
-		var r_strike := _airbox_row_with(a, a._airbox_unit_name(dual_strike))
-		var r_sup := _airbox_row_with(a, a._airbox_unit_name(dual_sup))
+		var r_strike := _airbox_tile_with(a, a._airbox_unit_name(dual_strike))
+		var r_sup := _airbox_tile_with(a, a._airbox_unit_name(dual_sup))
 		check_true("air/assign: strike-box row found", r_strike != null)
 		check_true("air/assign: superiority-box row found", r_sup != null)
 		if r_strike != null:
 			check("air/assign: strike box shows the strike (back) face",
-				_row_thumb(r_strike), a._airbox_unit_tex(dual_strike, "back"))
+				_tile_thumb(r_strike), a._airbox_unit_tex(dual_strike, "back"))
 			check_true("air/assign: back face differs from front face",
-				_row_thumb(r_strike) != a._airbox_unit_tex(dual_strike, "front"))
+				_tile_thumb(r_strike) != a._airbox_unit_tex(dual_strike, "front"))
 		if r_sup != null:
 			check("air/assign: superiority box shows the superiority (front) face",
-				_row_thumb(r_sup), a._airbox_unit_tex(dual_sup, "front"))
+				_tile_thumb(r_sup), a._airbox_unit_tex(dual_sup, "front"))
 		# 放回 Available 的行头仍回到正面图
 		a._airbox_assign(dual_strike, "available")
 		await process_frame
 		await process_frame
-		var r_back_av := _airbox_row_with(a, a._airbox_unit_name(dual_strike))
-		check_true("air/assign: returned plane row found in Available", r_back_av != null)
+		var r_back_av := _airbox_tile_with(a, a._airbox_unit_name(dual_strike))
+		check_true("air/assign: returned plane tile found in Available", r_back_av != null)
 		if r_back_av != null:
-			check("air/assign: Available row shows the front face again",
-				_row_thumb(r_back_av), a._airbox_unit_tex(dual_strike, "front"))
+			check("air/assign: Available tile shows the front face again",
+				_tile_thumb(r_back_av), a._airbox_unit_tex(dual_strike, "front"))
 
 	# ---------- 空战走完：五盒名册每机一张图（含 Destroyed 盒的暗色小图）
 	a._airbox_confirm("wp")
@@ -284,10 +288,12 @@ func _run() -> void:
 		a._refresh()
 		await process_frame
 		await process_frame
-		var r_go := _airbox_row_with(a, a._airbox_unit_name(gs_iid) + "　出击")
-		check_true("ground: strike-box row has the 出击 button", r_go != null)
+		# 批次53：Strike 盒的格自己就是「出击」按钮（点图出击），不再额外出一枚文字按钮。
+		var r_go := _airbox_tile_with(a, a._airbox_unit_name(gs_iid))
+		check_true("ground: strike-box tile found", r_go != null)
 		if r_go != null:
-			check("ground: 出击 row shows the strike (back) face image", _row_thumb(r_go), a._airbox_unit_tex(gs_iid, "back"))
+			check("ground: strike tile is clickable for 出击", r_go.disabled, false)
+			check("ground: 出击 tile shows the strike (back) face image", _tile_thumb(r_go), a._airbox_unit_tex(gs_iid, "back"))
 	else:
 		check_true("ground: a two-faced strike plane exists in 10.3", false)
 

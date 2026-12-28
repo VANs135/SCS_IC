@@ -61,18 +61,32 @@ func _node_text(n) -> String:
 	return s
 
 
-func _row_with(a, needle: String) -> HBoxContainer:
-	for c in a.airbox_list.get_children():
-		if c is HBoxContainer and _node_text(c).contains(needle):
-			return c as HBoxContainer
-	return null
+## 批次53：名册改成「算子图平铺格」，一格一枚 Button（meta 里带 unit_name），点图即选中。
+func _tile_with(a, needle: String) -> Button:
+	var t: Button = null
+	for c in _tiles(a):
+		if str(c.get_meta("unit_name", "")) == needle:
+			t = c
+	return t
 
 
-func _rows_matching(a, needle: String) -> Array:
+func _tiles_matching(a, needle: String) -> Array:
+	var out: Array = []
+	for c in _tiles(a):
+		if str(c.get_meta("unit_name", "")) == needle:
+			out.append(c)
+	return out
+
+
+func _tiles(a) -> Array:
 	var out: Array = []
 	for c in a.airbox_list.get_children():
-		if c is HBoxContainer and _node_text(c).contains(needle):
+		if c is Button:
 			out.append(c)
+		elif c is Container:
+			for k in (c as Container).get_children():
+				if k is Button:
+					out.append(k)
 	return out
 
 
@@ -427,25 +441,28 @@ func _test_ui() -> void:
 	app._airbox_set_role_tab("multi")
 	await process_frame
 	await process_frame
-	check("ui/multi: dual row present", _row_with(app, app._airbox_unit_name("IC5566#1")) != null, true)
-	check("ui/multi: sup-only plane hidden", _rows_matching(app, app._airbox_unit_name("IC5551#1")).size(), 0)
-	check("ui/multi: strike-only plane hidden", _rows_matching(app, app._airbox_unit_name("IC5553#1")).size(), 0)
+	check("ui/multi: dual tile present", _tile_with(app, app._airbox_unit_name("IC5566#1")) != null, true)
+	check("ui/multi: sup-only plane hidden", _tiles_matching(app, app._airbox_unit_name("IC5551#1")).size(), 0)
+	check("ui/multi: strike-only plane hidden", _tiles_matching(app, app._airbox_unit_name("IC5553#1")).size(), 0)
 
 	# 行内只给勾选（不再逐机出任务按钮/←），窗底三个共用按钮未选中时全灰
-	var r_dual := _row_with(app, app._airbox_unit_name("IC5566#1"))
-	check_true("ui: dual row found", r_dual != null)
-	check("ui: row has only the select toggle", _btn_texts(r_dual), ["选"])
+	var r_dual := _tile_with(app, app._airbox_unit_name("IC5566#1"))
+	check_true("ui: dual tile found", r_dual != null)
+	# 批次53：格子里没有「选」按钮也没有机型文字，点图本身即选中（toggle）。
+	check("ui: tile has no text", "" if r_dual == null else r_dual.text, "")
+	check("ui: tile is a click-to-pick toggle", false if r_dual == null else r_dual.toggle_mode, true)
 	check("ui: mission row has 3 shared buttons", app.airbox_mission.get_child_count(), 3)
 	check("ui: 制空 disabled without selection", _mission_btn(app, "制空").disabled, true)
 	check("ui: 打击 disabled without selection", _mission_btn(app, "打击").disabled, true)
 	check("ui: 放回 disabled without selection", _mission_btn(app, "放回").disabled, true)
 
 	# 勾选 → 共用按钮解禁、信息行报已选数
-	_btn_by_text(r_dual, "选").pressed.emit()
+	r_dual.pressed.emit()
 	await process_frame
 	await process_frame
 	check("ui: select marks plane", app.airbox_sel.has("IC5566#1"), true)
-	check("ui: selected row shows 已选", _btn_texts(_row_with(app, app._airbox_unit_name("IC5566#1"))), ["已选"])
+	check("ui: selected tile stays pressed",
+		_tile_with(app, app._airbox_unit_name("IC5566#1")).button_pressed, true)
 	check("ui: 制空 enabled after selection", _mission_btn(app, "制空").disabled, false)
 	check("ui: info shows selected count", app.airbox_info.text.contains("已选 1 架"), true)
 
@@ -456,9 +473,10 @@ func _test_ui() -> void:
 	check("ui: batch assign -> box", mod.unit_box("IC5566#1"), "superiority")
 	check("ui: batch assign -> face", mod.unit_face("IC5566#1"), "front")
 	check("ui: selection cleared after assign", app.airbox_sel.is_empty(), true)
-	var r_sup_col := _row_with(app, app._airbox_unit_name("IC5566#1"))
-	check_true("ui: assigned row rendered in its box", r_sup_col != null)
-	check("ui: assigned row labels 制空面", _node_text(r_sup_col).contains("制空面"), true)
+	var r_sup_col := _tile_with(app, app._airbox_unit_name("IC5566#1"))
+	check_true("ui: assigned tile rendered in its box", r_sup_col != null)
+	check("ui: assigned tile tooltip labels 制空面",
+		false if r_sup_col == null else r_sup_col.tooltip_text.contains("制空面"), true)
 	check("ui: wp boxes total conserved", _box_total(mod, "wp", 10), true)
 
 	# 多选：两架双面机（一架在制空盒、一架在可用盒）一起派进打击盒 —— 跨盒批量
@@ -471,10 +489,10 @@ func _test_ui() -> void:
 	check("ui: dual planes start in two different boxes", [mod.unit_box(str(duals[0])), mod.unit_box(str(duals[1]))],
 		["available", "superiority"])
 	for idx in range(mini(2, duals.size())):
-		var rr := _row_with(app, app._airbox_unit_name(str(duals[idx])))
-		check_true("ui: dual row %s found" % str(duals[idx]), rr != null)
+		var rr := _tile_with(app, app._airbox_unit_name(str(duals[idx])))
+		check_true("ui: dual tile %s found" % str(duals[idx]), rr != null)
 		if rr != null:
-			_btn_by_text(rr, "选").pressed.emit()
+			rr.pressed.emit()
 			await process_frame
 			await process_frame
 	check("ui: two planes selected", app.airbox_sel.size(), 2)
@@ -491,10 +509,10 @@ func _test_ui() -> void:
 	app._airbox_set_role_tab("strike")
 	await process_frame
 	await process_frame
-	var r_stk := _row_with(app, app._airbox_unit_name("IC5553#1"))
-	check_true("ui/strike: single strike row found", r_stk != null)
-	check("ui/strike: sup-only plane hidden", _rows_matching(app, app._airbox_unit_name("IC5551#1")).size(), 0)
-	_btn_by_text(r_stk, "选").pressed.emit()
+	var r_stk := _tile_with(app, app._airbox_unit_name("IC5553#1"))
+	check_true("ui/strike: single strike tile found", r_stk != null)
+	check("ui/strike: sup-only plane hidden", _tiles_matching(app, app._airbox_unit_name("IC5551#1")).size(), 0)
+	r_stk.pressed.emit()
 	await process_frame
 	await process_frame
 	_mission_btn(app, "制空").pressed.emit()
@@ -509,9 +527,9 @@ func _test_ui() -> void:
 	await process_frame
 	await process_frame
 	var back_id := str(duals[0])
-	var r_back := _row_with(app, app._airbox_unit_name(back_id))
-	check_true("ui/back: strike-box dual row found", r_back != null)
-	_btn_by_text(r_back, "选").pressed.emit()
+	var r_back := _tile_with(app, app._airbox_unit_name(back_id))
+	check_true("ui/back: strike-box dual tile found", r_back != null)
+	r_back.pressed.emit()
 	await process_frame
 	await process_frame
 	_mission_btn(app, "放回").pressed.emit()
@@ -530,9 +548,9 @@ func _test_ui() -> void:
 	app._airbox_set_role_tab("strike")
 	await process_frame
 	await process_frame
-	var r_wp_single := _row_with(app, app._airbox_unit_name("IC5553#1"))
-	check_true("ui/soup wp: single strike row found", r_wp_single != null)
-	_btn_by_text(r_wp_single, "选").pressed.emit()
+	var r_wp_single := _tile_with(app, app._airbox_unit_name("IC5553#1"))
+	check_true("ui/soup wp: single strike tile found", r_wp_single != null)
+	r_wp_single.pressed.emit()
 	await process_frame
 	await process_frame
 	_mission_btn(app, "打击").pressed.emit()
@@ -548,9 +566,9 @@ func _test_ui() -> void:
 	await process_frame
 	await process_frame
 	check("ui/soup: viewer hands over to nato", app.airbox_side, "nato")
-	var r_f100 := _row_with(app, app._airbox_unit_name("IC5729#1"))
-	check_true("ui/soup: W dual row found", r_f100 != null)
-	_btn_by_text(r_f100, "选").pressed.emit()
+	var r_f100 := _tile_with(app, app._airbox_unit_name("IC5729#1"))
+	check_true("ui/soup: W dual tile found", r_f100 != null)
+	r_f100.pressed.emit()
 	await process_frame
 	await process_frame
 	_mission_btn(app, "制空").pressed.emit()

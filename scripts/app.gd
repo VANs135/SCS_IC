@@ -12450,15 +12450,6 @@ func _airbox_unit_tex(iid: String, face: String = "front") -> Texture2D:
 	return _counter_tex_by_image("" if img == null else str(img))
 
 
-## 空战窗一行的小算子图：Superiority / Strike 盒显示该机当前面（制空=正、打击=背），
-## 其余盒（Available / Potential Loss / Recovery）显示正面。
-func _airbox_row_thumb(mod, iid: String, box_id: String) -> PanelContainer:
-	var face := "front"
-	if box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE:
-		face = str(mod.unit_face(iid))
-	return _list_counter_thumb(_airbox_unit_tex(iid, face), 26.0, _airbox_unit_name(iid).substr(0, 4))
-
-
 ## 7.5 特种弹药标记算子图：markers.json pieces 里 marker_type = nuke / chem 的那枚
 ## （Nuclear Strike → IC-4-F_347 蘑菇云、Chemical Strike → IC-4-F_289 化学符号）。
 var spec_marker_tex_cache: Dictionary = {}
@@ -12584,13 +12575,80 @@ func _airbox_toggle_sel(iid: String) -> void:
 	_refresh()
 
 
-func _airbox_sel_toggle(iid: String) -> Button:
-	var on: bool = airbox_sel.has(iid)
-	var b := _airbox_btn("已选" if on else "选", on, 24.0)
-	b.toggle_mode = true
-	b.button_pressed = on
-	b.tooltip_text = "选中/取消：多选后点窗底【制空】【打击】【放回】一次派一批"
-	b.pressed.connect(_airbox_toggle_sel.bind(iid))
+## 名册一格的底板：选中 = 亮边 + 偏青底；悬停略提亮；不可用压暗。
+func _airbox_tile_style(on: bool, hover: bool, dim: bool) -> StyleBoxFlat:
+	var fill := Color(0.035, 0.045, 0.1, 0.96)
+	var edge := Color(0.255, 0.395, 0.545, 1.0)
+	if hover:
+		fill = Color(0.07, 0.09, 0.163, 0.98)
+		edge = Color(0.36, 0.52, 0.68, 1.0)
+	if on:
+		fill = Color(0.075, 0.17, 0.235, 0.98)
+		edge = Color(0.4, 0.86, 1.0, 1.0)
+	if dim:
+		fill = Color(0.028, 0.036, 0.075, 0.9)
+		edge = Color(0.17, 0.23, 0.31, 1.0)
+	var s := _style(fill, edge, 4)
+	s.content_margin_left = 2
+	s.content_margin_right = 2
+	s.content_margin_top = 2
+	s.content_margin_bottom = 2
+	return s
+
+
+## 名册平铺一列几格：按窗口可用宽度算（一格 52px + 3px 间隔）。
+func _airbox_columns() -> int:
+	var w := airbox_list.size.x if airbox_list != null else 0.0
+	if w < 80.0:
+		var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
+		w = minf(398.0, maxf(260.0, vw - 20.0)) - 24.0
+	return maxi(2, int(w / 55.0))
+
+
+## 名册一格算子图（批次53）：平铺算子，点图即选中（再点取消），不再逐机出「选」按钮和机型
+## 文字（机名/任务面放 tooltip）。Strike 盒在自己出击回合点图 = 出击；其余盒点图走左下角
+## 原因框说明为何不可派。
+func _airbox_tile(mod, iid: String, box_id: String, pickable: bool, start_run: bool = false) -> Button:
+	var face := "front"
+	if box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE:
+		face = str(mod.unit_face(iid))
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(52, 52)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.icon = _airbox_unit_tex(iid, face)
+	b.expand_icon = true
+	b.toggle_mode = pickable
+	b.button_pressed = pickable and airbox_sel.has(iid)
+	b.set_meta("iid", iid)
+	b.set_meta("box", box_id)
+	b.set_meta("unit_name", _airbox_unit_name(iid))
+	var tip := "%s　%s" % [_airbox_unit_name(iid), _airbox_unit_tag(iid)]
+	if box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE:
+		tip += "　%s面" % _airbox_role_cn(str(mod.face_role(state, iid, face)))
+	if pickable:
+		tip += "\n点图选中/取消，可多选后点窗底【制空】【打击】【放回】"
+	elif start_run:
+		tip += "\n点图出击"
+	b.tooltip_text = tip
+	var on: bool = b.button_pressed
+	b.add_theme_stylebox_override("normal", _airbox_tile_style(on, false, false))
+	b.add_theme_stylebox_override("hover", _airbox_tile_style(on, true, false))
+	b.add_theme_stylebox_override("pressed", _airbox_tile_style(true, false, false))
+	b.add_theme_stylebox_override("disabled", _airbox_tile_style(false, false, true))
+	if pickable:
+		b.pressed.connect(_airbox_toggle_sel.bind(iid))
+	elif start_run:
+		b.pressed.connect(_airbox_strike_start.bind(iid))
+	else:
+		b.disabled = true
+		var why := ""
+		if box_id == AIRBOX_RECOVERY:
+			why = "第 %d 回合归队" % int(mod._find(iid).get("return_turn", 0))
+		elif box_id == AIRBOX_AVAILABLE or box_id == AIRBOX_STRIKE \
+				or box_id == AIRBOX_SUPERIORITY:
+			why = "本方已确认指派" if not _ic_side_operable(airbox_side) else "当前不可派"
+		_why_on_disabled(b, why)
 	return b
 
 
@@ -13052,7 +13110,7 @@ func _fill_airbox_window(mod) -> void:
 	if in_air_phase:
 		match stage:
 			"assign":
-				info = "选飞机 → 窗底【制空 / 打击】→ 确认指派（双方保密）"
+				info = "点算子选机 → 窗底【制空 / 打击】→ 确认指派（双方保密）"
 			"superiority":
 				info = "掷空优：2d6 %+d" % int(mod.superiority_drm())
 			"losses":
@@ -13145,6 +13203,8 @@ func _fill_airbox_window(mod) -> void:
 	for raw in airbox_sel.keys():
 		if not alive.has(str(raw)):
 			airbox_sel.erase(raw)
+	# 批次53：每个盒头下面平铺算子图，点图即选中；不再出「选」按钮与机型文字。
+	var cols := _airbox_columns()
 	for entry in AIRBOX_BOXES:
 		var box_id := str(entry[0])
 		var ids: Array = []
@@ -13156,33 +13216,20 @@ func _fill_airbox_window(mod) -> void:
 		airbox_list.add_child(head)
 		if ids.is_empty():
 			continue
+		var grid := GridContainer.new()
+		grid.columns = cols
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 3)
+		grid.add_theme_constant_override("v_separation", 3)
+		airbox_list.add_child(grid)
 		for raw in ids:
 			var iid := str(raw)
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 3)
-			airbox_list.add_child(row)
-			# 批次52：行内不再逐机出任务按钮，改成勾选 → 窗底共用【制空】【打击】【放回】。
+			# 可派机的三个盒在指派期（本方可操作、未确认）才可点选；
+			# Strike 盒轮到自己出击时，点图即出击。
 			var pickable: bool = can_edit and (box_id == AIRBOX_AVAILABLE
 				or box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE)
-			if pickable:
-				row.add_child(_airbox_sel_toggle(iid))
-			row.add_child(_airbox_row_thumb(mod, iid, box_id))
-			if assign_stage and box_id == AIRBOX_AVAILABLE:
-				row.add_child(_airbox_cell("%s　%s" % [_airbox_unit_name(iid), _airbox_unit_tag(iid)], Color(0.93, 0.96, 1.0)))
-			elif assign_stage and (box_id == AIRBOX_SUPERIORITY or box_id == AIRBOX_STRIKE):
-				row.add_child(_airbox_cell("%s　%s面" % [_airbox_unit_name(iid),
-					_airbox_role_cn(str(mod.face_role(state, iid, str(mod.unit_face(iid)))))], Color(0.93, 0.96, 1.0)))
-			elif box_id == AIRBOX_STRIKE and own_strike:
-				var sb2 := _airbox_btn("%s　出击" % _airbox_unit_name(iid), false)
-				sb2.alignment = HORIZONTAL_ALIGNMENT_LEFT
-				sb2.custom_minimum_size = Vector2(0, 24)
-				sb2.pressed.connect(_airbox_strike_start.bind(iid))
-				row.add_child(sb2)
-			elif box_id == AIRBOX_RECOVERY:
-				row.add_child(_airbox_cell("%s　（第 %d 回合归队）" % [_airbox_unit_name(iid),
-					int(mod._find(iid).get("return_turn", 0))], Color(0.8, 0.87, 0.96)))
-			else:
-				row.add_child(_airbox_cell(_airbox_unit_name(iid), Color(0.93, 0.96, 1.0)))
+			var start_run: bool = box_id == AIRBOX_STRIKE and own_strike
+			grid.add_child(_airbox_tile(mod, iid, box_id, pickable, start_run))
 	var dead: Array = mod.units_in(airbox_side, AIRBOX_DESTROYED)
 	if not dead.is_empty():
 		var names: Array = []
@@ -13207,7 +13254,7 @@ func _fill_airbox_window(mod) -> void:
 			mb.custom_minimum_size = Vector2(0, 24)
 			mb.disabled = sel_n == 0
 			if sel_n == 0:
-				_why_on_disabled(mb, "先在名册里点「选」选中飞机（可多选）")
+				_why_on_disabled(mb, "先在名册里点算子选中飞机（可多选）")
 				mb.tooltip_text = "先在名册里选中飞机"
 			else:
 				mb.tooltip_text = "把选中的 %d 架放进%s盒" % [sel_n, str(e[1])]

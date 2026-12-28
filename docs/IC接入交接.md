@@ -418,3 +418,18 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - **验证**：全量无 AI `TOTAL PASS=…FAIL=0 ERR=0`；三门禁 exit 0；无头冒烟 exit 0；截图 `_工作文件/shot52_1_multi_empty.png`（多用途页）、`shot52_2_selected2.png`（已选 2 架）、`shot52_3_batch_strike.png`（2 架一起进打击盒、打击面）、`shot52_4_refused.png`（左下角「未派 1 架：只有制空面」）、`shot52_5_sup_tab.png`（制空页）已目视。
 - **提交范围**：`scripts/app.gd`、`tests/test_ic_air_faces.gd`、`tests/test_ic_airwar_ui.gd`、`tests/test_ic_window_counter_art.gd`、`docs/IC接入交接.md`、`docs/待办事项-IC-2026-12-25.md`（本台账）。未 push。
 
+
+## 20. 补给迹线缓存 + 地形库重导 + 空战窗算子平铺（批次 53）
+
+- 来源：用户「1.现在1945年剧本进攻时有卡顿，原因是不是因为计算补给线？总之补给线可以按照其它作品一样先算好，只是按规则在合适的时候结算。2.我修正了地形库，应用新的修正。3.我说的空军窗口是在每个选项卡里平铺算子，点击算子就是选中，不需要额外的选中按钮和飞机型号文字」。
+- **一、补给迹线缓存（`scripts/works/ic/profile.gd`，消卡顿）**
+  - 探针实测 10.1：地图 `hexes=2017` / `edges=12102` / `units=184`、补给源 nato 40 / wp 50；`_trace_oos` 单次 132.7ms、连查 30 格 11673ms；`combat_roll_modifier_at` 485.2ms；20 次「状态变化后重算」4694ms。瓶颈是 BFS 内 `hex_units()` 每次扫全部 184 单位（`can_enter_for_zoc` 扫 12102 边只占 97ms）。
+  - 三级缓存：`_trace_edge_cache` + `_trace_edge_epoch`（逐边可通行口径，按 `weather|pontoon_ready|engineer_works.size()` 整回合）、`_trace_reach_cache`（可达集合，按 `side|epoch|state_revision`，留两版）、`_trace_unit_cache` + `_trace_unit_maps`（按 `side|state_revision` 预扫 enemy/friend 格集合与 `zoc_hexes(other_side)`，BFS 内改字典命中）。
+  - 口径：新增哨兵 `TRACE_NO_SOURCE = "__none__"`——本方无补给源 = 全格通补（与旧口径一致），有源但全被掐掉 = 处处断补。
+  - 兜底：`state.get("state_revision") == null`（测试桩 `FakeSupplyState`）一律现算；`state.get("bridges_mod") != null`（炸桥/浮桥模块）逐边不缓存。
+  - 复测：冷启动 38.9ms、缓存命中 30 次 0.3ms、`combat_roll_modifier_at` 0.2ms、20 次重算 4694ms → 287ms。
+- **二、地形库重导**：`tools/sync_ic_map_snapshot.py --check` 报 live 变化（`_terr/map_hexes.json`、`_terr/map_edges_v2.json`）→ 刷新快照（`syncedAt = 2026-12-28T10:29:11`）→ `tools/import_ic_data.py` 重导（旧 `map.json` 备份 `_工作文件/bak/map_prev.json`）。实际差异只有 8 条定向边新增 `+bridge`，即 4 座跨大河桥：`16.12 SE ↔ 15.12 NW`、`14.2 SW ↔ 13.3 NE`、`14.4 SE ↔ 13.5 NW`、`13.8 S ↔ 13.9 N`（末者带 `border_loc_1945`）。格 2017 / 边 12102 / `country_assign.json` 均未变；8 本剧本 setup/reinf/air 计数不变，`HEX_NOT_IN_MAP` 全空、`MAP_GAPS []`。引擎侧无需改：`major_river and not bridge` 已有，IC 无爆桥条款（`bridges_mod` 为 null 属正常）。
+- **三、空战窗算子平铺（`scripts/app.gd`）**：删 `_airbox_sel_toggle`（「选/已选」勾选）与 `_airbox_row_thumb`（行内 26px 缩略图）；每盒名册改为 `GridContainer(columns = _airbox_columns())` 平铺 `_airbox_tile`（Button 52×52，`icon = _airbox_unit_tex`、`expand_icon = true`、`toggle_mode = pickable`、选中=亮青边+偏青底，不可用压暗 + `_why_on_disabled`，tooltip 带机名/国籍/任务面）；点图即选中，`start_run` 的 Strike 盒点图即出击；窗底【制空 / 打击 / 放回】仍共用；两处文案改为「点算子选机 → 窗底【制空 / 打击】→ 确认指派（双方保密）」「先在名册里点算子选中飞机（可多选）」。元数据 `set_meta("iid"/"box"/"unit_name")` 供测试定位。
+- 测试：新建 `tests/test_ic_supply_trace_cache.gd` 22 项（独立暴力 BFS 对 10.1 全部 2017 格逐格比对、天气切换与复原、`eliminate_unit` 后重算、性能门）；改 `tests/test_ic_air_faces.gd`（行→格 helpers，128/0）、`tests/test_ic_airwar_ui.gd`（159/0）、`tests/test_ic_window_counter_art.gd`（`_textures_in` 收 `Button.icon`，35/0）；`tests/test_ic_window_fit.gd` 未改动仍 46/0。
+- 验证：全量无 AI `TOTAL PASS=3368 FAIL=0 ERR=0`（新测自报 `TOTAL 22 PASS 22 FAIL 0`）；三门禁 exit 0；无头冒烟 exit 0；截图 `_工作文件/airbox_01_multi_tab.png` / `airbox_02_selected.png` / `airbox_03_nato.png`（1792×828）已目视。
+- 提交范围：`scripts/works/ic/profile.gd`、`scripts/app.gd`、`tests/test_ic_supply_trace_cache.gd`、`tests/test_ic_air_faces.gd`、`tests/test_ic_airwar_ui.gd`、`tests/test_ic_window_counter_art.gd`、`data/works/ic/*`（本次真实变化仅 `map.json` 8 个 `hexsides`）、`docs/IC接入交接.md`、`docs/待办事项-IC-2026-12-25.md`、`docs/地图数据库侧说明与待修正-2026-12-26.md`。未 push。

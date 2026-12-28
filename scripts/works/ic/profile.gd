@@ -300,6 +300,11 @@ func phase_label(id: String) -> String:
 ## 7.3：空战四步（指派 → 空优 → 潜在损失检定 → 损失结算）走完才能进下一段；
 ## 7.4：一次空袭出击（含 x2 第二击的确认）没有收尾前，Ground Strikes 阶段不能结束。
 func phase_end_block(state) -> String:
+	# 2.3b：本回合到货的特殊资产还没定去向（入盒 / 地面增援）就不许过准备阶段，
+	# 免得单位被悄悄漏掉；对手方的待选不拦本方。
+	for e in special_pending:
+		if str((e as Dictionary).get("side", "")) == str(state.active_side):
+			return "2.3b：先决定特殊资产到货去向（入盒 / 地面增援）"
 	if state.phase == state.Phase.AIR_WAR and airwar.stage != airwar.STAGE_DONE:
 		return "空战未完成"
 	if mode == "runup" and state.phase == state.Phase.MOVEMENT \
@@ -368,6 +373,7 @@ func on_scenario_start(state) -> void:
 	# 批次 5 的运行态（2.3b 二选一 / 到达账 / 9.1 开关）不跨局残留：同一 profile 重开新局时清零。
 	special_choice.clear()
 	special_arrived.clear()
+	special_pending.clear()
 	arrival_done.clear()
 	pomcus_enabled = false
 	alternate_setup_enabled = false
@@ -646,6 +652,10 @@ const HOME_COUNTRY := {
 }
 ## 2.3b：Special Assets 候选的二选一预设（uid → "box" / "regular"）；没预设按印面进盒。
 var special_choice: Dictionary = {}
+## 2.3b：已到货但还没决定去向的批次（准备阶段问玩家「入盒 / 地面增援」用）。
+## 每项 {side, period, periodTurn, units:[{unitId, name, class, nation, group}]}；
+## 选完一枚就从 units 里扣掉，扣空的批次整条删掉。进快照，续局/撤回都跟着走。
+var special_pending: Array = []
 ## 已到期的 Special Assets 增援账（日志/测试用）。
 var special_arrived: Array = []
 ## 已经处理过增援到达的（period|turn|side）键——同一时点重复进钩子不会重复发。
@@ -802,6 +812,94 @@ func pomcus_available() -> bool:
 	var eras: Dictionary = pomcus.get("eras", {}) if pomcus is Dictionary else {}
 	var rec = eras.get(str(era()), {})
 	return rec is Dictionary and not (rec.get("entries", []) as Array).is_empty()
+
+
+## 批次73：本剧本在**开局前**可以勾选的可选规则清单（剧本页「可选规则」条用）。
+## 每项 {id, label, detail, default}；default 一律 false —— 不勾＝不启用，勾＝启用。
+## 现在只有两处真可选：9.1 历史 POMCUS（按年代清单，该年代无站点不出项）、
+## 勘误 S3 备选初设（剧本带 alternateSetup 才出项）。
+## 传 scn = 剧本 JSON 时可在 load_work 之前用（剧本页/目录层）；不传用当前剧本。
+func scenario_optionals(scn: Dictionary = {}) -> Array:
+	var d: Dictionary = scn if not scn.is_empty() else scenario
+	var out: Array = []
+	if not (d is Dictionary) or d.is_empty():
+		return out
+	var er := int(d.get("era", 0))
+	if er > 0:
+		var eras: Dictionary = pomcus.get("eras", {}) if pomcus is Dictionary else {}
+		var rec = eras.get(str(er), {})
+		if rec is Dictionary and not (rec.get("entries", []) as Array).is_empty():
+			out.append({
+				"id": "pomcus",
+				"label": "9.1 历史 POMCUS（%d）" % er,
+				"detail": "勾选：US/CA 点名增援改在清单所列 POMCUS 格入场；未列单位仍按 5.3b。不勾：全部按 5.3b 入场。",
+				"default": false,
+			})
+	var alts: Array = d.get("alternateSetup", []) if d.get("alternateSetup", []) is Array else []
+	if not alts.is_empty():
+		var note := str(d.get("alternateSetupNote", "")).strip_edges()
+		out.append({
+			"id": "alt_setup",
+			"label": "勘误 S3 备选初设",
+			"detail": ("%s\n" % note if note != "" else "") + "勾选：把备选初设的单位再加到指定格（正式初设保留，不替换）。",
+			"default": false,
+		})
+	# IC-6.0 末段：全面奇袭是本作品所有剧本通用的可选项（跳过整段 Run-Up 直接开战）。
+	out.append({
+		"id": "total_surprise",
+		"label": "6.0 全面奇袭",
+		"detail": "勾选：跳过整段 Run-Up，初设完直接从战争回合 1 开始（6.2b 的剩余 Run-Up 增援先落地）。不勾：照 6.0–6.3 打 Run-Up。",
+		"default": false,
+	})
+	return out
+
+
+## 批次73：把剧本页勾定的可选规则一次性落到本局（单机开局、联机房主建局都走这里，
+## 保证开局快照里就是勾定后的值，续局/复位不会退回默认）。
+## options: {规则 id: true/false}；清单外的 id 一律忽略，未出现的规则按不启用。
+func apply_start_options(state, options: Dictionary) -> void:
+	for it in scenario_optionals():
+		if not (it is Dictionary):
+			continue
+		var id := str((it as Dictionary).get("id", ""))
+		var on := bool(options.get(id, false)) if options is Dictionary else false
+		if id == "pomcus":
+			set_pomcus_enabled(on and pomcus_available())
+		elif id == "alt_setup" and on and state != null:
+			set_alternate_setup(state, true)
+		elif id == "total_surprise" and on and state != null:
+			begin_total_surprise(state)
+
+
+## IC-6.0：全面奇袭 —— 不打 Run-Up，初设完直接进入战争回合 1。
+## 6.2b 的口径照旧：剩余的 Run-Up 增援（含空军/特种资产）在首个战争回合前落地；
+## 它们的入场区就是特殊资产盒，所以本回合到货直接进盒，不让第一回合停在二选一上。
+func begin_total_surprise(state) -> void:
+	if state == null or mode != "runup":
+		return
+	state.push_undo("6.0 全面奇袭")
+	var arrivals := _flush_remaining_runup_arrivals(state)
+	var r: Dictionary = runup.begin_war_now(state, false)
+	mode = "war"
+	war_turn = 1
+	runup_turn = 0
+	# 1.4 战争回合序列：天气（3.2）、空军归队/增援（5.3c）、特种资产（2.3b）、7.5/7.6。
+	on_turn_begin(state)
+	for sd in side_ids():
+		var ids: Array = []
+		for u in special_pending_units(str(sd)):
+			ids.append(str((u as Dictionary).get("unitId", "")))
+		if not ids.is_empty():
+			resolve_special_pending(state, str(sd), ids, "box")
+	# Run-Up 的相位表是「增援→移动」，战争的相位表从先手方空战开始：把当前阶段换过来。
+	if state.has_method("first_phase"):
+		state.phase = state.first_phase(state.active_side)
+		state.begin_phase()
+	state.log_event("6.0 全面奇袭：跳过 Run-Up，直接进入战争回合 1 — "
+		+ "剩余 Run-Up 增援落地 %d 个（%d 批）、空军/特种资产补发 %d 组、"
+		% [int(r.get("placed", 0)), int(r.get("groups", 0)), arrivals]
+		+ "战争增援重排 %d 批、末回合 %d" % [int(r.get("retimed", 0)), int(r.get("lastTurn", 0))])
+	state.push_notice("6.0 全面奇袭：跳过 Run-Up，战争回合 1 开始", "6.0 全面奇袭")
 
 
 ## 9.1：当前剧本年代里被点名的单位 → 指定 POMCUS 格。
@@ -963,23 +1061,116 @@ func set_alternate_setup(state, on: bool) -> Dictionary:
 	return {"ok": true, "changed": changed}
 
 
-## 2.3b：一个到期的 Special Assets 批 —— 进盒（当回合可用）或转普通增援（回合末按 5.3b 进场）。
-func _apply_special_batch(state, b: Dictionary) -> void:
+## 2.3b：一个到期的 Special Assets 批 —— 先挂成「待选」，由玩家在准备阶段决定每枚进盒还是
+## 转普通增援（进盒 = 本回合即可登陆；转普通增援 = 回合末按 5.3b 进场，此后永久失去登陆能力）。
+## 不在到达时替玩家拍板，也不再用对局内的预设表自动分流。
+func _queue_special_batch(state, b: Dictionary) -> void:
 	var side := str(b.get("side", ""))
-	var to_box: Array = []
-	var regular: Array = []
+	var units: Array = []
 	for u in b.get("units", []):
+		if not (u is Dictionary):
+			continue
 		var uid := str(u.get("unitId", ""))
 		if uid == "" or state.unit_state.has(uid):
 			continue
+		units.append({"unitId": uid, "name": str(u.get("name", uid)),
+			"class": str(u.get("class", "")), "nation": str(u.get("nation", "")),
+			"group": str(u.get("group", ""))})
+	if units.is_empty():
+		return
+	special_pending.append({"side": side, "period": str(b.get("period", "war")),
+		"periodTurn": int(b.get("periodTurn", 0)), "units": units})
+	state.log_event("2.3b：%s 到货 %d 枚，准备阶段选「入盒 / 地面增援」" % [
+		side_name(side), units.size()])
+	state.push_notice("2.3b：%s %d 枚特殊资产到货，去「特殊资产盒」选去向" % [
+		side_name(side), units.size()], "2.3b 特殊资产盒")
+
+
+## 2.3b：某一方还没决定去向的批次（窗口按本方列）。
+func special_pending_for(side: String) -> Array:
+	var out: Array = []
+	for e in special_pending:
+		if str((e as Dictionary).get("side", "")) == side:
+			out.append(e)
+	return out
+
+
+func special_pending_units(side: String) -> Array:
+	var out: Array = []
+	for e in special_pending_for(side):
+		for u in (e as Dictionary).get("units", []):
+			out.append(u)
+	return out
+
+
+## 2.3b：把选中的那几枚按 choice 落地（"box" 进盒 / "regular" 转回合末普通增援）。
+## 只处理 pending 里的单位；选完的从 pending 扣掉，扣空的批次删掉。
+func resolve_special_pending(state, side: String, uids: Array, choice: String) -> Dictionary:
+	if state == null:
+		return {"ok": false, "error": "no_state"}
+	if choice != "box" and choice != "regular":
+		return {"ok": false, "error": "bad_choice"}
+	var picked: Dictionary = {}
+	for raw in uids:
+		picked[str(raw)] = true
+	if picked.is_empty():
+		return {"ok": false, "error": "none_picked"}
+	var done: Array = []
+	var left: int = 0
+	var keep: Array = []
+	for e in special_pending:
+		var pe: Dictionary = e
+		if str(pe.get("side", "")) != side:
+			keep.append(pe)
+			continue
+		var take: Array = []
+		var rest: Array = []
+		for u in pe.get("units", []):
+			var uid := str((u as Dictionary).get("unitId", ""))
+			if picked.has(uid):
+				take.append(u)
+				picked.erase(uid)
+			else:
+				rest.append(u)
+		if take.is_empty():
+			keep.append(pe)
+			continue
+		_apply_special_units(state, side, pe, take, choice)
+		for u in take:
+			done.append(str((u as Dictionary).get("unitId", "")))
+			set_special_choice(str((u as Dictionary).get("unitId", "")), choice)
+		if not rest.is_empty():
+			var ne: Dictionary = pe.duplicate(true)
+			ne["units"] = rest
+			keep.append(ne)
+	special_pending = keep
+	for e in special_pending:
+		if str((e as Dictionary).get("side", "")) == side:
+			left += (e as Dictionary).get("units", []).size()
+	if done.is_empty():
+		return {"ok": false, "error": "none_picked"}
+	state.log_event("2.3b：%s %d 枚选「%s」%s" % [side_name(side), done.size(),
+		"Special Assets Box" if choice == "box" else "地面增援",
+		"（当回合即可登陆）" if choice == "box" else "（回合末按 5.3b 进场）"])
+	return {"ok": true, "count": done.size(), "choice": choice, "units": done, "left": left}
+
+
+## 2.3b：一批里选定的几枚按 choice 落地（进盒 / 挂回合末普通增援）。
+func _apply_special_units(state, side: String, batch: Dictionary, units: Array,
+		choice: String) -> void:
+	var to_box: Array = []
+	var regular: Array = []
+	for u in units:
+		var uid := str((u as Dictionary).get("unitId", ""))
 		var entry := {"unitId": uid, "stepLoss": false,
-			"nation": str(u.get("nation", "")), "class": str(u.get("class", "")),
-			"group": str(u.get("group", ""))}
-		var choice := str(special_choice.get(uid, "box"))
+			"nation": str((u as Dictionary).get("nation", "")),
+			"class": str((u as Dictionary).get("class", "")),
+			"group": str((u as Dictionary).get("group", ""))}
 		if choice == "regular":
 			regular.append(entry)
 			continue
-		var e: Dictionary = landings.add_to_box(state, side, uid, str(u.get("name", "")))
+		var e: Dictionary = landings.add_to_box(state, side, uid,
+			str((u as Dictionary).get("name", "")))
 		if e.is_empty():
 			regular.append(entry)  # 兜底：领不进盒的单位走普通增援
 		else:
@@ -991,7 +1182,8 @@ func _apply_special_batch(state, b: Dictionary) -> void:
 	if not regular.is_empty():
 		state.due_reinforcements.append({
 			"turn": int(state.turn), "side": side,
-			"period": str(b.get("period", "war")), "periodTurn": int(b.get("periodTurn", 0)),
+			"period": str(batch.get("period", "war")),
+			"periodTurn": int(batch.get("periodTurn", 0)),
 			"formation": "2.3b 普通增援", "units": regular, "source": "2.3b"})
 		special_arrived.append({"side": side, "turn": int(state.turn), "regular": regular.size()})
 		state.log_event("2.3b：%s 选普通增援 — %d 个单位回合末按 5.3b 进场（永久失去登陆能力）" % [
@@ -1035,7 +1227,7 @@ func _run_arrivals(state, side: String, period: String, turn_no: int) -> void:
 	_arrive_air(state, side, period, turn_no)
 	var before: int = state.due_reinforcements.size()
 	for b in _due_special_batches(side, period, turn_no):
-		_apply_special_batch(state, b)
+		_queue_special_batch(state, b)
 	# Run-Up：普通增援（含 2.3b 选了普通增援的）在 R3 勘误后的增援相位进场。
 	# 有增援窗（5.3b 逐格选格）→ 交回窗口重对组表，不再当场自动落子。
 	if period == "runup" and state.due_reinforcements.size() > before:
@@ -1353,6 +1545,7 @@ func capture_work_state() -> Dictionary:
 			"weather_state": weather_state, "runup_turn": runup_turn, "war_turn": war_turn,
 			"last_turn": int(scenario.get("lastTurn", 0)) if scenario is Dictionary else 0,
 			"special_choice": special_choice.duplicate(), "special_arrived": special_arrived.duplicate(true),
+			"special_pending": special_pending.duplicate(true),
 			"arrival_done": arrival_done.duplicate(), "pomcus_enabled": pomcus_enabled,
 			"alternate_setup_enabled": alternate_setup_enabled,
 			"collapsed": collapsed, "collapse_turn": collapse_turn,
@@ -1372,6 +1565,8 @@ func restore_work_state(s: Dictionary) -> void:
 		if s.get("special_choice") is Dictionary else {}
 	special_arrived = (s.get("special_arrived", []) as Array).duplicate(true) \
 		if s.get("special_arrived") is Array else []
+	special_pending = (s.get("special_pending", []) as Array).duplicate(true) \
+		if s.get("special_pending") is Array else []
 	arrival_done = (s.get("arrival_done", {}) as Dictionary).duplicate() \
 		if s.get("arrival_done") is Dictionary else {}
 	pomcus_enabled = bool(s.get("pomcus_enabled", false))

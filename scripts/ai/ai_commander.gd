@@ -80,6 +80,13 @@ func report() -> String:
 	return str(brain.report())
 
 
+## 7.3b：本侧空战名册的封存（指派 + 确认）交给决策核，留一个直通口给联机裁判。
+func assign_air_side() -> int:
+	if brain == null or not brain.has_method("assign_air_side"):
+		return -1
+	return int(brain.assign_air_side())
+
+
 func choose_advance_units(target_hx: String, attacker_ids: Array) -> Array:
 	if brain != null and brain.has_method("choose_advance_units"):
 		return brain.choose_advance_units(target_hx, attacker_ids)

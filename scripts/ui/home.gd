@@ -86,8 +86,16 @@ var selected_scenario := ""   # 剧本页里高亮的那一个，开局才写进
 ## 剧本页的行视图：sid -> {card, accent, id}。点选只改这些控件和右/下两块，
 ## 不重建整页，避免列表先跳回顶端再恢复。
 var scenario_rows: Dictionary = {}
+## 批次73：剧本页「可选规则」的勾选状态：work|sid -> {规则id: true/false}。
+## 只记在菜单这一层（不写盘）；开局时随 app.scenario_options 交给盘面落地。
+## 没动过的剧本按默认全不勾 —— 可选规则默认不启用。
+var scenario_options: Dictionary = {}
 var scenario_brief_host: Control
 var scenario_footer_host: Control
+## 批次75：剧本页标题栏右侧的可选规则勾选条宿主（原在简报下方的 y=378 条搬到这里）。
+var scenario_option_host: Control
+const SCENARIO_OPT_POS := Vector2(360, 8)
+const SCENARIO_OPT_SIZE := Vector2(526, 26)
 ## 开局装配期间的全屏提示（装配完立刻销毁）。
 var _boot_hint: Control
 ## 剧本页列表的滚动位置。进入本页或换作品时整页重建，重建后要回到原来的位置；
@@ -1326,10 +1334,17 @@ func _select_work(id: String) -> void:
 func _render_scenarios() -> void:
 	var w := _work_by_id(work_id)
 	var work_name := str(w.get("nameZh", w.get("name", "")))
-	_header("选择剧本", "works", work_name)
 	var scens: Array = w.get("scenarios", [])
 	if selected_scenario == "" and not scens.is_empty():
 		selected_scenario = str((scens[0] as Dictionary).get("id", ""))
+	var pick := _scenario_by_id(scens, selected_scenario)
+	# 有可选规则的剧本，标题栏右侧让给可选规则勾选条（作品名在下方提示行里已经有了）。
+	var any_opt := false
+	for s in scens:
+		if not ((s as Dictionary).get("optionals", []) as Array).is_empty():
+			any_opt = true
+			break
+	_header("选择剧本", "works", "" if any_opt else work_name)
 	_hint("%s · %d 个剧本" % [work_name, scens.size()], Vector2(56, 44), 500.0)
 
 	scenario_rows.clear()
@@ -1356,13 +1371,17 @@ func _render_scenarios() -> void:
 	scenario_footer_host = Control.new()
 	scenario_footer_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_add(page_root, scenario_footer_host, Vector2.ZERO, page_root.size)
+	# 可选规则勾选条挂在标题栏右侧（批次75）：只重绘这一小块，不碰简报与底部按钮。
+	scenario_option_host = Control.new()
+	scenario_option_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_add(page_root, scenario_option_host, SCENARIO_OPT_POS, SCENARIO_OPT_SIZE)
 
-	var pick := _scenario_by_id(scens, selected_scenario)
 	_scenario_brief(scenario_brief_host, Vector2(340, 66), Vector2(500, 250), pick)
 	_scenario_footer(scenario_footer_host, pick)
+	_scenario_optionals_bar(scenario_option_host, pick)
 
 
-## 底部：VP 阈值、预览/本地双边提示与三个开局按钮。
+## 底部：VP 阈值、预览/本地双边提示与三个开局按钮（可选规则条在标题栏右侧）。
 func _scenario_footer(host: Control, pick: Dictionary) -> void:
 	var bands_text := _bands_text(pick)
 	if bands_text != "" and pick.get("victorySummary", "") == "":
@@ -1408,6 +1427,86 @@ func _scenario_footer(host: Control, pick: Dictionary) -> void:
 
 func _work_sides() -> Array:
 	return _sides_of(work_id)
+
+
+# ------------------------------------------------------------------ 可选规则（批次73/75）
+## 可选规则（如 IC 的 6.0 全面奇袭 / 9.1 POMCUS / 勘误 S3 备选初设）在**剧本开始前**定：
+## 剧本页标题栏右侧一条横排勾选条，每类一格。不勾＝不启用、勾＝启用；开局后不再改。
+## 只有作品层给了清单（scenario.optionals 非空）才画，没有可选规则的剧本不占位。
+## 格子宽度按本剧本的可选项数压缩，最右一格贴到 886。
+func _scenario_optionals_bar(host: Control, pick: Dictionary) -> void:
+	if not is_instance_valid(host):
+		return
+	_clear_host(host)
+	var items: Array = pick.get("optionals", [])
+	if items.is_empty():
+		return
+	var on_map := _scenario_options(pick)
+	_add(host, _label("可选规则", 8.5, C_AMBER), Vector2(0, 6), Vector2(46, 14))
+	var left := 48.0
+	var avail := SCENARIO_OPT_SIZE.x - left
+	var gap := 6.0
+	var n := float(items.size())
+	var chip_w := minf(236.0, floorf((avail - gap * (n - 1.0)) / n))
+	var x := left
+	for it in items:
+		var od: Dictionary = it
+		var id := str(od.get("id", ""))
+		var on := bool(on_map.get(id, false))
+		var chip := _panel(host, Vector2(x, 2), Vector2(chip_w, 22),
+			_style(C_INSET, C_GREEN_LINE if on else C_LINE, 4))
+		var box := _panel(chip, Vector2(6, 4), Vector2(14, 14),
+			_style(C_GREEN_LINE if on else C_CARD2, C_GREEN_LINE if on else C_MUTED, 2))
+		if on:
+			# 勾：两条小斜杠拼的勾号（不依赖字体里有没有 ✓，缩到 14px 也不糊）。
+			var ink := Color(0.02, 0.06, 0.08)
+			var bar_a := ColorRect.new()
+			bar_a.color = ink
+			_add(box, bar_a, Vector2(3, 7), Vector2(5, 2))
+			bar_a.pivot_offset = Vector2(0, 1)
+			bar_a.rotation = deg_to_rad(45)
+			var bar_b := ColorRect.new()
+			bar_b.color = ink
+			_add(box, bar_b, Vector2(6, 9), Vector2(8, 2))
+			bar_b.pivot_offset = Vector2(0, 1)
+			bar_b.rotation = deg_to_rad(-50)
+		_add(chip, _label(str(od.get("label", id)), 8.5, C_TEXT if on else C_MUTED),
+			Vector2(24, 4), Vector2(chip_w - 30, 15))
+		chip.tooltip_text = "%s\n%s" % [str(od.get("label", id)), str(od.get("detail", ""))]
+		_hit(chip, func(): _toggle_scenario_option(pick, id))
+		x += chip_w + gap
+
+
+## 某个剧本的勾选状态（按 work|sid 记在菜单层）；第一次进来按清单的 default 建表。
+func _scenario_options(pick: Dictionary) -> Dictionary:
+	var key := "%s|%s" % [work_id, str(pick.get("id", ""))]
+	if not scenario_options.has(key):
+		var init := {}
+		for it in pick.get("optionals", []):
+			var od: Dictionary = it
+			init[str(od.get("id", ""))] = bool(od.get("default", false))
+		scenario_options[key] = init
+	return scenario_options[key]
+
+
+## 开局交给盘面的勾选：id -> 是否启用。没在本页动过的规则一律按不启用。
+func _scenario_options_for(work: String, sid: String) -> Dictionary:
+	var out := {}
+	var pick := _scenario_by_id(_work_by_id(work).get("scenarios", []), sid)
+	for it in pick.get("optionals", []):
+		out[str((it as Dictionary).get("id", ""))] = false
+	var key := "%s|%s" % [work, sid]
+	if scenario_options.has(key):
+		var saved: Dictionary = scenario_options[key]
+		for id in saved:
+			out[str(id)] = bool(saved[id])
+	return out
+
+
+func _toggle_scenario_option(pick: Dictionary, id: String) -> void:
+	var m := _scenario_options(pick)
+	m[id] = not bool(m.get(id, false))
+	_scenario_optionals_bar(scenario_option_host, pick)
 
 
 func _launch_button(pos: Vector2, w: float, text_value: String, ready: bool, cb: Callable,
@@ -1525,6 +1624,7 @@ func _refresh_scenario_selection() -> void:
 	var pick := _scenario_by_id(_work_by_id(work_id).get("scenarios", []), selected_scenario)
 	_scenario_brief(scenario_brief_host, Vector2(340, 66), Vector2(500, 250), pick)
 	_scenario_footer(scenario_footer_host, pick)
+	_scenario_optionals_bar(scenario_option_host, pick)
 
 
 func _clear_host(host: Control) -> void:
@@ -2183,7 +2283,8 @@ func _create_direct_host() -> void:
 			_render()
 			return
 		var rres: Dictionary = DirectMatchScript.create_relay_host(work_id, selected_scenario, 0,
-			{"a": host_side, "b": guest_side}, "a", "user://net_matches_ui", "", self, origin)
+			{"a": host_side, "b": guest_side}, "a", "user://net_matches_ui", "", self, origin,
+			{}, true, _scenario_options_for(work_id, selected_scenario))
 		if not bool(rres.get("ok", false)):
 			net_status = str(rres.get("error", "创建中继房失败"))
 			_render()
@@ -2204,13 +2305,15 @@ func _create_direct_host() -> void:
 		_render()
 		return
 	var res: Dictionary = DirectMatchScript.create_host(work_id, selected_scenario, 0,
-		{"a": host_side, "b": guest_side}, net_direct_port, "a", "user://net_matches_ui", "")
+		{"a": host_side, "b": guest_side}, net_direct_port, "a", "user://net_matches_ui", "",
+		_scenario_options_for(work_id, selected_scenario))
 	if not bool(res.get("ok", false)) and str(res.get("code", "")) == "PORT_BUSY" \
 			and net_direct_port != 0:
 		# 上一次直连的端口还没释放（进程残留或被别的程序占着）时不要直接失败：
 		# 玩家看到“端口无法监听”只会以为直连连不上，改成自动挑一个空闲端口重试。
 		res = DirectMatchScript.create_host(work_id, selected_scenario, 0,
-			{"a": host_side, "b": guest_side}, 0, "a", "user://net_matches_ui", "")
+			{"a": host_side, "b": guest_side}, 0, "a", "user://net_matches_ui", "",
+			_scenario_options_for(work_id, selected_scenario))
 		if bool(res.get("ok", false)):
 			net_status = "端口 %d 被占用，已改用空闲端口" % net_direct_port
 			net_direct_port = int(res.get("port", 0))
@@ -4569,7 +4672,8 @@ func _web_lobby_start_match() -> void:
 			net_invite = ""
 	if net_host == null:
 		var rres: Dictionary = DirectMatchScript.create_relay_host(w, s, 0,
-			human_seats, "a", "user://net_matches_ui", "", self, origin, ai_map)
+			human_seats, "a", "user://net_matches_ui", "", self, origin, ai_map, true,
+			_scenario_options_for(w, s))
 		if not bool(rres.get("ok", false)):
 			lobby_server_status = "开局失败：" + str(rres.get("error", "中继开房失败"))
 			_render()
@@ -5047,6 +5151,9 @@ func _start_game(work: String, sid: String) -> void:
 	app.scenario_id = sid
 	app.game_mode = mode_name
 	app.local_side = fixed_local_side
+	# 批次73：可选规则（9.1 POMCUS / 勘误 S3 备选初设）在剧本页勾定，开局即落地；
+	# 对局中不再切换。
+	app.scenario_options = _scenario_options_for(work, sid)
 	if mode_name.contains("PVE"):
 		# 侧别只认作品 profile：玩家一方按作品 sides 归一，AI 方由外壳按 profile 取对手方。
 		app.player_side = _resolve_player_side(work, player_side)

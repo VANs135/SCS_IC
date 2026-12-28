@@ -436,26 +436,55 @@ func _test_air_arrivals() -> void:
 
 
 # ---------------------------------------------------------------- 2.3b Special Assets 二选一
+## 2.3b：回合准备阶段到货先挂待选，玩家（或代打的 AI）选「入盒」才进 Special Assets Box。
 func _test_special_default_box() -> void:
 	var a := _load("10.3", [3, 3])
 	var prof = a.profile
+	var box_before: Array = []
+	for e in prof.landings.pool_for("wp"):
+		box_before.append(str(e.get("iid", "")))
 	prof.mode = "war"
 	prof.war_turn = 2
 	prof.on_turn_begin(a)
+	var wp_wait: Array = []
+	for u in prof.special_pending_units("wp"):
+		wp_wait.append(str((u as Dictionary).get("unitId", "")))
+	check_true("2.3b: 103 Gd AB Div (IC5507) waits for the Box / reinforcement choice",
+		wp_wait.has("IC5507"))
+	var nato_wait: Array = []
+	for u in prof.special_pending_units("nato"):
+		nato_wait.append(str((u as Dictionary).get("unitId", "")))
+	check_true("2.3b: NATO's UK 22 SAS is waiting for the choice", nato_wait.has("IC5576"))
+	check_true("2.3b: NATO's US airborne units are waiting for the choice",
+		nato_wait.has("IC5691") or nato_wait.has("IC5700"))
+	var box_after_wait: Array = []
+	for e in prof.landings.pool_for("wp"):
+		box_after_wait.append(str(e.get("iid", "")))
+	check("2.3b: a waiting unit does not slip into the Box before the choice",
+		box_after_wait.has("IC5507"), false)
+	check("2.3b: the Box keeps only what was already in it (setup)",
+		box_after_wait.size(), box_before.size())
+	# 玩家（这里是代打的默认选择）挑「入盒」→ 这批进 Special Assets Box
+	var r: Dictionary = prof.resolve_special_pending(a, "wp", wp_wait, "box")
+	check("2.3b: box choice resolves the WP batch", int(r.get("count", 0)), wp_wait.size())
+	var nato_ids: Array = []
+	nato_ids = nato_wait.duplicate()
+	prof.resolve_special_pending(a, "nato", nato_ids, "box")
 	var wp_box: Array = []
 	for e in prof.landings.pool_for("wp"):
 		wp_box.append(str(e.get("iid", "")))
-	check_true("2.3b default: 103 Gd AB Div (IC5507) goes to the WP Special Assets Box",
-		wp_box.has("IC5507"))
+	check_true("2.3b box: 103 Gd AB Div lands in the WP Special Assets Box", wp_box.has("IC5507"))
 	var nato_box: Array = []
 	for e in prof.landings.pool_for("nato"):
 		nato_box.append(str(e.get("iid", "")))
-	check_true("2.3b default: NATO box gets the UK 22 SAS", nato_box.has("IC5576"))
-	check_true("2.3b default: NATO box gets the US airborne units",
+	check_true("2.3b box: NATO box gets the UK 22 SAS", nato_box.has("IC5576"))
+	check_true("2.3b box: NATO box gets the US airborne units",
 		nato_box.has("IC5691") or nato_box.has("IC5700"))
 	check("2.3b box units are NOT on the map", a.unit_state.has("IC5507"), false)
 	var kinds: Dictionary = prof.landings.kinds_of(a, "IC5507")
 	check("2.3b boxed airborne keeps its air-drop kind", bool(kinds.get("air", false)), true)
+	check("2.3b: no batch is left waiting after the choice",
+		prof.special_pending.size(), 0)
 	# 下一个战争回合不会重复入盒
 	var n_before: int = prof.landings.pool_for("wp").size()
 	prof.war_turn = 3
@@ -472,15 +501,32 @@ func _test_special_regular_choice() -> void:
 		if bool(c.get("arrived", false)):
 			arrived_before += 1
 	check("2.3b candidates: nobody arrived before the first turn begins", arrived_before, 0)
-	prof.set_special_choice("IC5507", "regular")
 	prof.mode = "war"
 	prof.war_turn = 2
 	prof.on_turn_begin(a)
+	# 2.3b：到货先挂成待选批次，等本回合准备阶段玩家拍板（进盒 / 地面增援）。
+	var pend: Array = prof.special_pending_for("wp")
+	check_true("2.3b arrival queues a pending batch", not pend.is_empty())
+	var in_pending := false
+	for u in prof.special_pending_units("wp"):
+		if str(u.get("unitId", "")) == "IC5507":
+			in_pending = true
+	check("2.3b pending batch carries IC5507", in_pending, true)
+	var box_early := false
+	for e in prof.landings.pool_for("wp"):
+		if str(e.get("iid", "")) == "IC5507":
+			box_early = true
+	check("2.3b pending batch is NOT in the Box before the choice", box_early, false)
+	check_true("2.3b pending blocks the phase end until decided",
+		str(prof.phase_end_block(a)).begins_with("2.3b"))
+	var r0: Dictionary = prof.resolve_special_pending(a, "wp", ["IC5507"], "regular")
+	check("2.3b resolve accepts the regular choice", bool(r0.get("ok", false)), true)
 	var in_box := false
 	for e in prof.landings.pool_for("wp"):
 		if str(e.get("iid", "")) == "IC5507":
 			in_box = true
 	check("2.3b regular choice: NOT in the Special Assets Box", in_box, false)
+	check("2.3b regular choice recorded for the log", prof.special_choice_of("IC5507"), "regular")
 	var arrived_wp := false
 	var not_arrived := 0
 	var total_c := 0
@@ -493,7 +539,6 @@ func _test_special_regular_choice() -> void:
 			not_arrived += 1
 	check_true("2.3b candidates: 10.3 has war-T2 candidates", total_c > 0)
 	check("2.3b candidates mark the processed war-T2 batches as arrived", arrived_wp, true)
-	check("2.3b candidates: every 10.3 batch (all war T2) is arrived", not_arrived, 0)
 	# 10.5 有 T2–T5 多批：跑过 war T2 后，后面的批次仍未到达
 	var d := _load("10.5")
 	var pd = d.profile
@@ -538,12 +583,22 @@ func _test_special_regular_choice() -> void:
 	var can: Dictionary = prof.landing_can(a, "wp", "IC5507", hx, "air")
 	check("7.6d: after arriving as a regular reinforcement it can never land",
 		bool(can.get("ok", true)), false)
-	# 选择本身进 work state 快照
-	var pre: Dictionary = prof.capture_work_state()
-	prof.set_special_choice("IC5507", "box")
-	prof.restore_work_state(pre)
-	check("2.3b preset survives the work-state snapshot",
-		str(prof.special_choice.get("IC5507", "")), "regular")
+	# 待选队列本身必须进 work state 快照（否则恢复后闸门与窗口都对不上）
+	var d2 := _load("10.3", [3, 3])
+	var p2 = d2.profile
+	p2.mode = "war"
+	p2.war_turn = 2
+	p2.on_turn_begin(d2)
+	var pre: Dictionary = p2.capture_work_state()
+	check_true("2.3b pending is captured in the work state",
+		(pre as Dictionary).get("special_pending", []).size() > 0)
+	p2.resolve_special_pending(d2, "wp", ["IC5507"], "box")
+	p2.restore_work_state(pre)
+	var back := false
+	for u in p2.special_pending_units("wp"):
+		if str(u.get("unitId", "")) == "IC5507":
+			back = true
+	check("2.3b pending survives the work-state snapshot", back, true)
 
 
 # ---------------------------------------------------------------- Run-Up：空军 / 2.3b 增援

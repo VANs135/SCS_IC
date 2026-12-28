@@ -46,6 +46,8 @@ var pending_barrage := {}       # 1.6b/1.6e 已宣布未结算的炮击：{side,
 var receipts := {}              # commandId -> {seq, digest, kind}
 var last_engineer := {}         # 最近一次工兵作业结果，供本席弹提示/掷骰卡
 var last_ic := {}               # 最近一次 IC 专规动作结果（随视图下发，客机弹提示/结果卡）
+## 本笔命令/答复/AI 拍子期间权威局面发出的 fx_event，随 committed 下发给客机回放。
+var _fx_buf: Array = []
 var store = null                # NetMatchStore 或 null（纯内存测试）
 var last_error := ""
 ## 已随 committed 发给客席的累计公共战报条数（对齐 state.log_total，不受 200 行窗口裁剪影响）。
@@ -57,6 +59,9 @@ var _log_sent := 0
 func setup_new(game_state, seat_map: Dictionary, store_ref = null,
 		work: String = "", scenario: String = "", ai_map: Dictionary = {}) -> Dictionary:
 	state = game_state
+	if not state.fx_event.is_connected(_on_state_fx):
+		state.fx_event.connect(_on_state_fx)
+	_fx_buf.clear()
 	seats = seat_map.duplicate()
 	ai_sides = ai_map.duplicate()
 	work_id = work if work != "" else str(state.work.get("workId", ""))
@@ -199,6 +204,7 @@ func submit(msg) -> Dictionary:
 
 
 func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
+	_fx_buf.clear()
 	var side := seat_side(seat)
 	var command_id := str(msg.get("commandId", ""))
 	var kind := str(msg.get("kind", ""))
@@ -212,9 +218,9 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 		if str(old.get("digest", "")) != content:
 			return _fail(Proto.ERR_DUP_CONFLICT)
 		# 同一条命令重发：返回当前已提交的结果，不重复结算。
+		var dup_events: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
 		return {"ok": true, "seq": seq, "duplicate": true,
-			"messages": _attach_logs(_broadcast(Proto.make_committed(match_id, seq,
-				{}, state.log_lines.slice(maxi(0, state.log_lines.size() - 2)), _public_decision(seat))))}
+			"messages": _attach_logs(_committed_for_seats(dup_events))}
 	if expected != seq:
 		return _fail(Proto.ERR_STALE_SEQ if expected < seq else Proto.ERR_FUTURE_SEQ)
 	if bool(state.game_over):
@@ -283,13 +289,9 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 		last_ic["seq"] = seq
 	var events: Array = apply.get("events", state.log_lines.slice(
 		maxi(0, state.log_lines.size() - 3)))
-	var messages := _broadcast(Proto.make_committed(match_id, seq, {},
-		events, _public_decision(seat)))
-	# 每个席位拿到的是自己的视图，不是对手的。
-	for s in seats:
-		messages[s] = Proto.make_committed(match_id, seq, view_for(s),
-			events, _public_decision(s))
-	return {"ok": true, "seq": seq, "messages": _attach_logs(messages)}
+	# 每个席位只构造一次本席视图与摘要，不再先 _broadcast 再整表覆盖重算。
+	return {"ok": true, "seq": seq,
+		"messages": _attach_logs(_committed_for_seats(events))}
 
 
 ## 给本笔提交的每个席位消息附上新增公共战报行（只发增量，不重复发历史）。
@@ -324,6 +326,7 @@ func welcome_logs() -> Array:
 
 
 func _handle_answer(msg: Dictionary, seat: String) -> Dictionary:
+	_fx_buf.clear()
 	var side := seat_side(seat)
 	var decision_id := str(msg.get("decisionId", ""))
 	var expected := int(msg.get("expectedSeq", -1))
@@ -359,11 +362,8 @@ func _handle_answer(msg: Dictionary, seat: String) -> Dictionary:
 		return _fail(Proto.ERR_STORE_FAILED, str(persisted.get("error", "")))
 	last_engineer = {}
 	var events: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 3))
-	var messages := {}
-	for s in seats:
-		messages[s] = Proto.make_committed(match_id, seq, view_for(s),
-			events, _public_decision(s))
-	return {"ok": true, "seq": seq, "messages": _attach_logs(messages)}
+	return {"ok": true, "seq": seq,
+		"messages": _attach_logs(_committed_for_seats(events))}
 
 
 # ---------------------------------------------------------------- 命令执行
@@ -458,10 +458,16 @@ func _do_move(side: String, payload: Dictionary) -> Dictionary:
 			return {"ok": false, "error": Proto.ERR_ILLEGAL,
 				"detail": "%s 走不到 %s" % [uid, target]}
 	# 裁判自己算路径与代价，客户端不提供 dist/field 缓存。
+	var lead := str(ids[0]) if not ids.is_empty() else ""
+	var move_path: Array = state.move_path(lead, target) if lead != "" else []
 	for raw in ids:
 		if not state.move_unit(str(raw), target):
 			return {"ok": false, "error": Proto.ERR_ILLEGAL,
 				"detail": str(state.notice)}
+	if move_path.size() >= 2:
+		# 行进动画事件：主机由 state.fx_event 当场播，客机随 committed.fx 回放。
+		state.fx_event.emit("move", {"uid": lead, "path": move_path,
+			"group": ids.duplicate(), "step": 0.05})
 	return {"ok": true}
 
 
@@ -723,6 +729,25 @@ func _queue_step_pending(entry: Dictionary) -> void:
 		step_queue.append(entry)
 
 
+## 2.3b：裁判侧代 AI 坐席把到货落账（AI 没有窗口可以点「入盒 / 地面增援」，按默认进盒）；
+## 人类坐席的待选留在快照里，等本席提交 special_batch。
+func _flush_special_pending_ai() -> void:
+	var prof = state.profile
+	if prof == null or not prof.has_method("special_pending_for"):
+		return
+	if ai_sides.is_empty():
+		return
+	for raw in ai_sides.keys():
+		var sd := str(raw)
+		if (prof.special_pending_for(sd) as Array).is_empty():
+			continue
+		var uids: Array = []
+		for u in prof.special_pending_units(sd):
+			uids.append(str((u as Dictionary).get("unitId", "")))
+		if not uids.is_empty():
+			prof.resolve_special_pending(state, sd, uids, "box")
+
+
 func _advance_step_pending() -> void:
 	step_pending = {}
 	if not step_queue.is_empty():
@@ -929,6 +954,18 @@ func _do_ic_action(side: String, payload: Dictionary) -> Dictionary:
 			if not bool((result as Dictionary).get("ok", false)):
 				return {"ok": false, "error": Proto.ERR_ILLEGAL,
 					"detail": str((result as Dictionary).get("error", "备选初设不可切换"))}
+		"special_batch":
+			# 2.3b：本方到货的「入盒 / 地面增援」二选一（只处理本席那一方的待选批次）。
+			var uids_raw = payload.get("uids", [])
+			if not (uids_raw is Array) or (uids_raw as Array).is_empty():
+				return {"ok": false, "error": Proto.ERR_BAD_PAYLOAD}
+			if prof.has_method("special_pending_for") \
+					and (prof.special_pending_for(side) as Array).is_empty():
+				return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "本方没有待定的到货批次"}
+			result = prof.resolve_special_pending(state, side, uids_raw, str(payload.get("choice", "")))
+			if not bool((result as Dictionary).get("ok", false)):
+				return {"ok": false, "error": Proto.ERR_ILLEGAL,
+					"detail": str((result as Dictionary).get("error", "这一批已经处理过了"))}
 		"opt_special":
 			var uid2 := str(payload.get("uid", ""))
 			var cand := {}
@@ -1122,6 +1159,7 @@ func _do_end_phase(side: String) -> Dictionary:
 # ---------------------------------------------------------------- 待选刷新
 
 func _refresh_decision() -> void:
+	_flush_special_pending_ai()
 	var prev := decision
 	decision = {}
 	if not combat.is_empty():
@@ -1398,14 +1436,23 @@ func _public_pending_barrage() -> Dictionary:
 	}
 
 
-func _broadcast(base: Dictionary) -> Dictionary:
-	var out := {}
+## 每个席位拿到的是自己的视图，不是对手的；视图与摘要每席只算一次。
+## 把本笔权威局面产生的 fx_event 一并下发，客机按 seq 去重后回放动画。
+func _committed_for_seats(events: Array) -> Dictionary:
+	var fx: Array = _fx_buf.duplicate(true)
+	_fx_buf.clear()
+	var messages := {}
 	for s in seats:
-		out[s] = base.duplicate(true)
-		out[s]["view"] = view_for(s)
-		out[s]["viewDigest"] = Proto.digest(out[s]["view"])
-		out[s]["decision"] = _public_decision(s)
-	return out
+		var msg: Dictionary = Proto.make_committed(match_id, seq, view_for(s),
+			events, _public_decision(s), false)
+		if not fx.is_empty():
+			msg["fx"] = fx.duplicate(true)
+		messages[s] = msg
+	return messages
+
+
+func _on_state_fx(kind: String, payload: Dictionary) -> void:
+	_fx_buf.append({"kind": kind, "payload": payload.duplicate(true)})
 
 
 # ---------------------------------------------------------------- 联机 PVE：AI 方驱动
@@ -1466,12 +1513,8 @@ func _ai_commit(before: Dictionary, events: Array, boundary: bool = false) -> Di
 					break
 	if boundary and store != null:
 		store.write_checkpoint(seq, snapshot())
-	var messages := {}
-	for s in seats:
-		messages[s] = Proto.make_committed(match_id, seq, view_for(s),
-			events, _public_decision(s))
 	return {"ok": true, "acted": true, "seq": seq, "events": events,
-		"messages": _attach_logs(messages)}
+		"messages": _attach_logs(_committed_for_seats(events))}
 
 
 ## 推进一步 AI 方动作（一次提交）。acted=false 表示轮到人类、在等人类作答，
@@ -1480,6 +1523,7 @@ func pump_ai_beat() -> Dictionary:
 	if state == null or ai_sides.is_empty() or bool(state.game_over):
 		return {"ok": true, "acted": false}
 		return {"ok": true, "acted": false}
+	_fx_buf.clear()
 	# 1) AI 方初设：自动铺开 + 确认（与单机 PVE _maybe_auto_setup_ai 同口径）。
 	if bool(state.setup_active) and _is_ai_side(str(state.setup_side)):
 		return _ai_setup_beat(str(state.setup_side))
@@ -1522,11 +1566,15 @@ func pump_ai_beat() -> Dictionary:
 		cmd.pending_move = {}
 		var uid := str(pm.get("uid", ""))
 		var to := str(pm.get("to", ""))
+		var ai_path: Array = state.move_path(uid, to) if uid != "" else []
 		if not state.move_unit(uid, to):
 			var why := str(state.notice)
 			_restore(before)
 			_ai_stalled = true
 			return {"ok": false, "acted": false, "detail": why}
+		if ai_path.size() >= 2:
+			state.fx_event.emit("move", {"uid": uid, "path": ai_path,
+				"group": [uid], "step": 0.045})
 		events.append("%s 移动到 %s" % [state.unit_name(uid), to])
 		return _ai_commit(before, events)
 	if not cmd.pending_combat.is_empty():
@@ -1600,15 +1648,20 @@ func _ai_ic_air_war() -> Dictionary:
 			if bool(mod.assigned.get(s, false)):
 				continue
 			var before := snapshot()
-			for iid in mod.units_in(s, "available"):
-				var box := ""
-				if bool(mod.can_assign(state, str(iid), "strike")):
-					box = "strike"
-				elif bool(mod.can_assign(state, str(iid), "superiority")):
-					box = "superiority"
-				if box != "":
-					prof.air_assign(state, str(iid), box)
-			prof.air_confirm(s)
+			# 7.3b：指派口径与单机 PVE 同一份（决策核的 assign_air_side），
+			# 别让联机里的 AI 和单机的 AI 给出不同的盒内分布。
+			var cmd = _ai.get(s)
+			var placed := -1
+			if cmd != null and cmd.has_method("assign_air_side"):
+				cmd.begin_half_turn()
+				placed = int(cmd.assign_air_side())
+			if placed < 0:
+				for iid in mod.units_in(s, "available"):
+					if bool(mod.can_assign(state, str(iid), "superiority")):
+						prof.air_assign(state, str(iid), "superiority")
+					elif bool(mod.can_assign(state, str(iid), "strike")):
+						prof.air_assign(state, str(iid), "strike")
+				prof.air_confirm(s)
 			var events: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
 			return _ai_commit(before, events)
 		return {"ok": true, "acted": false}
@@ -2094,6 +2147,9 @@ static func resume(store_ref, match_id_text: String) -> Dictionary:
 	session.store = store_ref
 	session.state = game
 	session._restore(snap)
+	if not session.state.fx_event.is_connected(session._on_state_fx):
+		session.state.fx_event.connect(session._on_state_fx)
+	session._fx_buf.clear()
 	# 进程崩溃/重启后插入方已不在原会话里，不能把行动方永久锁在旧插入态。
 	session.interrupt = {}
 	session.seats = (snap.get("seats", {}) as Dictionary).duplicate()

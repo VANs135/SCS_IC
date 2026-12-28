@@ -369,6 +369,70 @@ func outbreak(state, push_undo: bool = true) -> Dictionary:
 		"lastTurn": last, "epoch": epoch}
 
 
+## IC-6.0「全面奇袭（Total Surprise）」：不打 Run Up，初设完就从战争回合 1 开始。
+## 与 6.3 的区别只在“开战时刻”：6.3 是紧张度满 5 之后的下一回合才进战争回合 1，
+## 这里是当前回合（初设所在回合）本身就是战争回合 1。6.2b 的其余口径照常：
+## 剩余 Run-Up 增援先落到它的入场区，战争增援按 periodTurn 排到 1..war_cap 上。
+func begin_war_now(state, push_undo: bool = true) -> Dictionary:
+	if state == null:
+		return {"placed": 0, "groups": 0, "retimed": 0, "lastTurn": 0}
+	if push_undo:
+		state.push_undo("6.0 全面奇袭")
+	var placed := 0
+	var placed_groups := 0
+	var held: Array = []
+	var runup_batches: Array = []
+	var rest: Array = []
+	for batch in state.due_reinforcements:
+		if not batch is Dictionary:
+			continue
+		if str(batch.get("period", "war")) == "runup":
+			runup_batches.append(batch)
+		else:
+			rest.append(batch)
+	for batch in runup_batches:
+		var r: Dictionary = state._place_batch(batch, str(batch.get("side", "")))
+		var n := int(r.get("placed", 0))
+		if n > 0:
+			placed += n
+			placed_groups += 1
+		if not (r.get("left", []) as Array).is_empty():
+			var leftover: Dictionary = batch.duplicate(true)
+			leftover["units"] = r["left"]
+			leftover["turn"] = int(state.turn)
+			held.append(leftover)
+	# 战争回合 1 就是当前回合：epoch 取"上一回合"，让 periodTurn 1 落在当前回合上。
+	var epoch := maxi(1, int(state.turn)) - 1
+	var retimed := 0
+	var war_batches: Array = []
+	for batch in rest:
+		if not batch is Dictionary:
+			continue
+		var copy: Dictionary = (batch as Dictionary).duplicate(true)
+		if str(copy.get("period", "")) == "war":
+			var pt := int(copy.get("periodTurn", 0))
+			if pt > 0:
+				var want := epoch + pt
+				if int(copy.get("turn", want)) != want:
+					copy["turn"] = want
+					retimed += 1
+		war_batches.append(copy)
+	var all: Array = war_batches + held
+	all.sort_custom(func(a, b): return int(a.get("turn", 1)) < int(b.get("turn", 1)))
+	state.due_reinforcements = all
+	state.pending_reinforcements = []
+	var war_cap := 10
+	if state.profile != null and state.profile.has_method("war_turn_cap"):
+		var cap := int(state.profile.war_turn_cap())
+		if cap > 0:
+			war_cap = cap
+	var last := epoch + war_cap
+	state.scenario["lastTurn"] = last
+	state.invalidate_zoc()
+	return {"placed": placed, "groups": placed_groups, "retimed": retimed,
+		"lastTurn": last, "epoch": epoch}
+
+
 # ---------------------------------------------------------------- snapshot
 func snapshot() -> Dictionary:
 	return {"open_hex": open_hex, "pending_roll": pending_roll, "done": done,

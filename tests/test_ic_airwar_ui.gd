@@ -606,6 +606,50 @@ func _run_ui() -> void:
 	app2.queue_free()
 	await process_frame
 
+	# ---------- 批次72：PVE 里 AI 是空战后手方（10.3 玩家 wp 先手、AI nato 后手）。
+	# 玩家确认后 AI 必须自己把 nato 那一半名册封存，不然 assigned 缺一半、空战推不动。
+	var app4 = packed.instantiate()
+	app4.work_id = "iron-curtain"
+	app4.scenario_id = "10.3"
+	app4.game_mode = "PVE"
+	app4.player_side = "wp"
+	app4.game_seed = 20261225
+	root.add_child(app4)
+	await process_frame
+	await process_frame
+	var gs4 = app4.state
+	_war_start(gs4)
+	app4._refresh()
+	await process_frame
+	var mod4 = app4._airbox_mod()
+	check("airesp: phase is airWar", gs4.phase_key(), "airWar")
+	check("airesp: active side is the human", gs4.active_side, "wp")
+	check("airesp: ai_side nato", app4.ai_side, "nato")
+	check("airesp: nothing pending before the human confirms", app4._ai_air_responder_pending(), false)
+	var nato_assignable := 0
+	for raw in mod4.units_in("nato", "available"):
+		var iid := str(raw)
+		if mod4.can_assign(gs4, iid, "superiority") or mod4.can_assign(gs4, iid, "strike"):
+			nato_assignable += 1
+	# 玩家把自己的机全派进盒并确认
+	for raw in mod4.units_in("wp", "available"):
+		var iid := str(raw)
+		for box in ["superiority", "strike"]:
+			if mod4.can_assign(gs4, iid, box):
+				mod4.assign(gs4, iid, box)
+				break
+	app4._airbox_confirm("wp")
+	check("airesp: ai sealed its half", bool(mod4.assigned.get("nato", false)), true)
+	check("airesp: ai flew every nato plane into a box",
+		mod4.units_in("nato", "superiority").size() + mod4.units_in("nato", "strike").size(), nato_assignable)
+	check("airesp: both confirmed → superiority", str(mod4.stage), "superiority")
+	check("airesp: nothing left pending", app4._ai_air_responder_pending(), false)
+	app4._refresh()
+	await process_frame
+	check("airesp: human gets the roll button", app4.airbox_actions.get_child_count(), 1)
+	app4.queue_free()
+	await process_frame
+
 	# ---------- 空战结果窗（7.3d/e）：制空 → 潜损检定 → 空损结算跑完要摊开整段结果
 	var app3 = packed.instantiate()
 	app3.work_id = "iron-curtain"

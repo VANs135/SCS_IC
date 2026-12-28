@@ -30,6 +30,15 @@ func check_true(label: String, cond: bool) -> void:
 
 ## 完成当前相位里作品层自己的必办事项，让 end_phase() 能往前推进。
 func _clear_phase(state: GameState, mode: String) -> String:
+	# 2.3b：准备阶段的到货由玩家（AI 由 simple_ai、联机由裁判）定去向；本测试没有窗口，
+	# 按默认「入盒」落账，只为把整局骨架推下去（去向本身由 test_ic_entry / options_ui 覆盖）。
+	if state.profile != null and state.profile.has_method("special_pending_for"):
+		for sd in ["nato", "wp"]:
+			var uids: Array = []
+			for u in state.profile.special_pending_units(sd):
+				uids.append(str((u as Dictionary).get("unitId", "")))
+			if not uids.is_empty():
+				state.profile.resolve_special_pending(state, sd, uids, "box")
 	if state.phase == GameState.Phase.AIR_WAR:
 		var aw = state.profile.airwar
 		if aw.stage == aw.STAGE_ASSIGN:

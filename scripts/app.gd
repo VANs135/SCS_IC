@@ -20,6 +20,9 @@ var game_mode := ""
 ## 0 = this game rolls a fresh dice seed; other values replay that sequence
 ## (used by tests, replays and later by the headless training env).
 var game_seed := 0
+## 批次73：剧本页勾定的可选规则（id -> 是否启用），由 home.gd 在开局前写入。
+## 只认开局这一份：装配完剧本后一次性落到 profile，对局中不再改（窗口里只显示状态）。
+var scenario_options: Dictionary = {}
 
 ## PVE: the human runs player_side, the responder runs ai_side. The AI plays its
 ## half-turns by itself once the player's half-turn is over.
@@ -111,6 +114,8 @@ var _ai_progress := 0
 ## AI 决策核是否已 `setup()`（批次71：从 `_ready` 挪到用前懒加载，别挡第一帧）。
 var _ai_setup_done := false
 var _ai_running := false
+## 7.3b 空战后手方补指派（批次72）：AI 当后手方时，它那一半名册也要自己封存。
+var _ai_air_assign_running := false
 ## 参谋托管：本地决策核代管当前行动方的一个阶段或整个回合，随时可停；
 ## 与联机无关，不发起任何联网请求。
 var _staff_auto_running := false
@@ -617,6 +622,7 @@ func _ready() -> void:
 	var map_path := ""
 	if state.profile != null:
 		map_path = state.profile.map_image
+	_apply_scenario_options()
 	# 网页/安卓端不能先加载原图再运行时缩：超过 GPU 纹理上限（常见 4096）时
 	# Texture2D 创建就会失败，回读只会得到花屏。这里直接换用预生成的 4096 宽副本；
 	# 桌面原生保持原图分辨率，不牺牲 PC 端的贴图质量。
@@ -4170,8 +4176,8 @@ func _build_tools() -> void:
 	toggle_supply.pressed.connect(func(): _toggle_overlay("supply"))
 	h.add_child(toggle_supply)
 
-	# 作品选项（IC 9.1 / 2.3b）：只有带选项钩子的作品才显出来。
-	ic_opt_btn = _tool_button("作品选项", 62)
+	# 2.3b 特殊资产盒：只有带特殊资产钩子的作品才显出来。
+	ic_opt_btn = _tool_button("特殊资产盒", 76)
 	ic_opt_btn.visible = false
 	ic_opt_btn.pressed.connect(_ic_opt_toggle)
 	h.add_child(ic_opt_btn)
@@ -5960,6 +5966,13 @@ func _on_fx_event(kind: String, payload: Dictionary) -> void:
 			board.battle_fx.trigger_chem(payload)
 		"landing":
 			board.battle_fx.trigger_landing(payload)
+		"move":
+			var path = payload.get("path", [])
+			if path is Array and (path as Array).size() >= 2:
+				var group = payload.get("group", [])
+				board.start_march(str(payload.get("uid", "")), path,
+					float(payload.get("step", 0.05)),
+					group if group is Array else [])
 
 
 func _try_standing_pick(hx: String) -> void:
@@ -7016,6 +7029,39 @@ func _ensure_ai_setup() -> void:
 		return
 	_ai_setup_done = true
 	ai.setup(state, ai_side, ai_difficulty)
+
+
+## PVE：玩家当先手方时，AI 是空战的后手方。7.3b 要双方各自封存名册，
+## 而空战段挂在先手方的半回合里、`active_side` 一直停在玩家那侧，`_ai_turn()`
+## 的入口条件（active_side == ai_side）永远不会成立 —— 这一条专门补上：
+## 玩家确认指派后，AI 立刻把自己那一半指派并确认，做完就停手，不越界做别的。
+func _ai_air_responder_pending() -> bool:
+	if state == null or state.game_over or not _is_pve() or _is_net() or ai_side == "":
+		return false
+	if state.phase != GameState.Phase.AIR_WAR:
+		return false
+	var mod = _airbox_mod()
+	if mod == null or str(mod.stage) != "assign":
+		return false
+	if bool(mod.assigned.get(ai_side, false)):
+		return false
+	return bool(mod.assigned.get(str(state.active_side), false))
+
+
+func _ai_air_assign_now() -> void:
+	if ai == null or _ai_air_assign_running or not _ai_air_responder_pending():
+		return
+	_ai_air_assign_running = true
+	_ensure_ai_setup()
+	ai.begin_half_turn()
+	var guard := 0
+	while guard < 8 and _ai_air_responder_pending():
+		guard += 1
+		if not bool(ai.step().get("acted", false)):
+			break
+	_ai_air_assign_running = false
+	# 指派期是 7.3b 的保密段：只重画界面，不把 AI 的盒内分布播报给玩家。
+	_refresh()
 
 
 ## PVE: play the responder's whole half-turn. It makes one decision per beat,
@@ -8805,6 +8851,10 @@ func _refresh_ai_chip() -> void:
 func _ensure_phase_view() -> void:
 	if state == null:
 		return
+	# PVE：空战段里若 AI（后手方）还没封存名册，延一帧补上（批次72）。
+	# 玩家点「确认指派」是主路径，这里兜住恢复存档/重开窗口之类漏掉的入口。
+	if _ai_air_responder_pending():
+		_ai_air_assign_now.call_deferred()
 	# 一换阶段就把上一条移动范围作废：范围只属于能走的阶段。
 	if state.phase != _last_ctx_phase:
 		_last_ctx_phase = state.phase
@@ -11422,12 +11472,7 @@ func _ic_side_operable(side: String) -> bool:
 	return side != "" and side == _viewer_side()
 
 
-## 作品选项（2.3b 候选 / 9.1 POMCUS）：设置项不是行动 —— 单机（SOLO/PVE，含同机）
-## 本机玩家都能设；联机只有本机席位可设。候选/备选初设的可见性另按 _ic_opt_* 过滤。
-func _ic_opt_settable(side: String) -> bool:
-	if not _is_net():
-		return true
-	return local_side != "" and side == local_side
+## 2.3b 待选是行动（不是设置项）：只有本视角方的到货能定去向，联机裁判仍再校验。
 
 
 ## 本机可扮演的方：PVE 只玩家侧；联机只本机固定席位；SOLO/同机 PVP 两边都算。
@@ -11698,6 +11743,10 @@ func _net_poll() -> void:
 		_net_consume_ic(c.view)
 		_refresh()
 		_net_refresh_status()
+		if net_guest != null:
+			var guest_fx = c.get("fx")
+			if guest_fx is Array:
+				_net_replay_fx(guest_fx)
 		_net_show_combat(c.view)
 		_net_resolve_pending_move()
 	var d: Dictionary = c.decision
@@ -12144,18 +12193,35 @@ func _net_after_refresh() -> void:
 	_net_refresh_status()
 
 
+## 客机回放本笔 committed 携带的权威特效事件；主机已在本机 state.fx_event 当场播过。
+func _net_replay_fx(events: Array) -> void:
+	for raw in events:
+		if not raw is Dictionary:
+			continue
+		var kind := str((raw as Dictionary).get("kind", ""))
+		var payload = (raw as Dictionary).get("payload", {})
+		if kind != "" and payload is Dictionary:
+			_on_fx_event(kind, payload)
+
+
 func _net_show_combat(view: Dictionary) -> void:
 	var combat: Dictionary = view.get("combat", {})
 	if combat.is_empty():
 		_net_last_combat_sig = ""
 		return
-	var sig := JSON.stringify(combat)
-	if sig == _net_last_combat_sig:
-		return
-	_net_last_combat_sig = sig
 	var d: Dictionary = combat.get("d", {})
 	if d.is_empty():
 		return
+	# 只按骰点/战果/目标判重；combat.stage 会随守方/攻方答复变化，不能拿整块
+	# combat JSON 当签名，否则战斗每个子阶段都会把结算卡和骰子重播一遍。
+	var sig := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [
+		str(combat.get("target", "")), 1 if bool(combat.get("overrun", false)) else 0,
+		str(d.get("attack", "")), str(d.get("defense", "")), str(d.get("odds", "")),
+		str(d.get("shift", "")), str(d.get("column", "")), str(d.get("roll", "")),
+		str(d.get("roll_modifier", "")), str(d.get("result", ""))]
+	if sig == _net_last_combat_sig:
+		return
+	_net_last_combat_sig = sig
 	_show_combat_card("突袭" if bool(combat.get("overrun", false)) else "战斗", d)
 
 
@@ -12992,7 +13058,12 @@ func _airbox_confirm(side: String) -> void:
 	if not bool(r.get("ok", false)):
 		_airbox_err(str(r.get("error", "")))
 		return
-	_toast("%s 已确认指派%s" % [state.side_name(side), "" if bool(r.get("all_done", false)) else "（等待对方）"])
+	# PVE：玩家先手时对手是 AI，它那一半名册要由 AI 自己封存（批次72）。
+	# 先补上 AI 那侧再看是不是两边都齐，别弹一句过期的「等待对方」。
+	_ai_air_assign_now()
+	var mod = _airbox_mod()
+	var waiting: bool = mod != null and str(mod.stage) == "assign"
+	_toast("%s 已确认指派%s" % [state.side_name(side), "（等待对方）" if waiting else ""])
 	_refresh()
 
 
@@ -14173,77 +14244,59 @@ func _land_kinds_of(e) -> Array:
 	return out
 
 
-# ================================================================ 作品选项窗（IC 9.1 / 2.3b）
+# ================================================================ 特殊资产盒窗（IC 2.3b）
+## 批次74：原来的「作品选项」窗改成 2.3b 的 Special Assets Box：顶部一行是本方盒内的
+## 核/化标记数，下面平铺盒内可空降/登陆的算子图（不写能力说明）；准备阶段有到货批次时，
+## 窗自动展开该批算子图，玩家点图多选后点「入盒」或「地面增援」二选一（2.3b 原文：
+## 进盒＝准备阶段直入盒、当回合可用；地面增援＝回合末按 5.3b 进场、永久失去登陆能力）。
+## 9.1 与备选初设属开局前可选规则，已挪到剧本页，这里不再出开关。
+## 联机只由房主（裁判）落地：客机拿的是房主下发的视图，不吃本机菜单的勾选。
+func _apply_scenario_options() -> void:
+	if state == null or state.profile == null or net_guest != null:
+		return
+	var prof = state.profile
+	if not prof.has_method("apply_start_options"):
+		return
+	prof.apply_start_options(state, scenario_options)
+	# 联机房主：开局快照（检查点 0）是建局时写的，那时还没落地勾选；这里补写一次，
+	# 客机/续局取到的 work_state 才和盘面一致。
+	if net_host != null:
+		var session = net_host.session
+		if session != null and session.store != null:
+			session.store.write_checkpoint(0, session.snapshot())
+
+
 var ic_opt_btn: Button
 var ic_opt_window: PanelContainer
 var ic_opt_title: Label
+var ic_opt_count: HBoxContainer
 var ic_opt_info: Label
 var ic_opt_list: VBoxContainer
-var ic_opt_pomcus_btn: Button
-var ic_opt_alt_btn: Button
+var ic_opt_actions: HBoxContainer
+var ic_opt_box_btn: Button
+var ic_opt_reg_btn: Button
+## 准备阶段这批到货里已经点选（准备入盒 / 准备转地面增援）的算子：uid → true。
+var ic_opt_sel: Dictionary = {}
 var ic_opt_sig := ""
+## PVE 代 AI 落 2.3b 到货的节流键（同一次待选只落一次）。
+var ic_opt_ai_key := ""
 
 
-## 带选项钩子的作品（IC profile：special_candidates / set_pomcus_enabled）才出这块面板。
-## 联机下选项由裁判校验并按席位投影：各席只看到/操作本方的选项。
+## 带 2.3b 特殊资产钩子的作品（IC profile：special_pending_for / special_module）才出这块面板。
 func _ic_opt_mod():
 	if state == null or state.profile == null:
 		return null
-	if not state.profile.has_method("special_candidates") \
-			or not state.profile.has_method("set_pomcus_enabled"):
+	if not state.profile.has_method("special_pending_for") \
+			or not state.profile.has_method("special_module"):
 		return null
 	return state.profile
 
 
-## 2.3b 候选里本机玩家能决定的那些：PVE 下对手方（AI）的候选不给人类改；
-## 同机（SOLO）与联机房主（裁判）看全表。
-func _ic_opt_candidates(prof) -> Array:
-	var out: Array = []
-	for it in prof.special_candidates():
-		if _is_pve() and ai_side != "" and str(it.get("side", "")) == ai_side:
-			continue
-		if _is_net() and local_side != "" and str(it.get("side", "")) != local_side:
-			continue
-		out.append(it)
-	return out
-
-
-## 备选初设（勘误 S3）涉及阵营：只让本机玩家决定己方初设，PVE 对手方（AI）的隐藏。
-func _ic_opt_alt_side(prof) -> String:
-	if prof == null or not prof.has_method("alternate_setup_entries") or state == null:
-		return ""
-	for e in prof.alternate_setup_entries():
-		if not (e is Dictionary):
-			continue
-		var uid := str(e.get("unit", e.get("unitId", "")))
-		if uid != "" and state.unit_defs.has(uid):
-			return str(state.unit_def(uid).get("side", ""))
-	return ""
-
-
-func _ic_opt_alt_visible(prof) -> bool:
-	if prof == null or not prof.has_method("alternate_setup_available"):
-		return false
-	if not bool(prof.alternate_setup_available()):
-		return false
-	if _is_pve() and ai_side != "" and _ic_opt_alt_side(prof) == ai_side:
-		return false
-	if _is_net() and local_side != "" and _ic_opt_alt_side(prof) != local_side:
-		return false
-	return true
-
-
-## 选项是「设置项」不是行动：改完把撤回栈里各快照的 work_state 同步成新值，
-## 否则玩家切完选项再按「撤回」，选项会跟着旧快照一起回滚。
-func _ic_opt_sync_undo(prof) -> void:
-	if _is_net():
-		return
-	if state == null or prof == null or not state.has_method("patch_undo_work_state"):
-		return
-	state.patch_undo_work_state(func(ws: Dictionary):
-		ws["pomcus_enabled"] = bool(prof.pomcus_enabled)
-		ws["special_choice"] = prof.special_choice.duplicate()
-		ws["alternate_setup_enabled"] = bool(prof.alternate_setup_enabled))
+## 2.3b：本方还没定去向的到货批次（窗口只列本视角方，对手的批次不进本方窗口）。
+func _ic_opt_pending(prof, side: String) -> Array:
+	if prof == null or side == "" or not prof.has_method("special_pending_for"):
+		return []
+	return prof.special_pending_for(side)
 
 
 func _ic_opt_fit() -> void:
@@ -14279,13 +14332,10 @@ func _build_ic_opt_window() -> void:
 	ic_opt_title.add_theme_font_size_override("font_size", 11)
 	ic_opt_title.add_theme_color_override("font_color", Color(0.62, 0.86, 1.0))
 	box.add_child(ic_opt_title)
-	ic_opt_pomcus_btn = _airbox_btn("", false)
-	ic_opt_pomcus_btn.pressed.connect(_ic_opt_toggle_pomcus)
-	box.add_child(ic_opt_pomcus_btn)
-	ic_opt_alt_btn = _airbox_btn("", false)
-	ic_opt_alt_btn.visible = false
-	ic_opt_alt_btn.pressed.connect(_ic_opt_toggle_alt_setup)
-	box.add_child(ic_opt_alt_btn)
+	# 顶部行：盒内可用的核 / 化标记数（7.5：只用盒里还剩的标记，每枚一次打击）。
+	ic_opt_count = HBoxContainer.new()
+	ic_opt_count.add_theme_constant_override("separation", 6)
+	box.add_child(ic_opt_count)
 	ic_opt_info = Label.new()
 	ic_opt_info.custom_minimum_size.x = 240
 	ic_opt_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -14301,6 +14351,17 @@ func _build_ic_opt_window() -> void:
 	ic_opt_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ic_opt_list.add_theme_constant_override("separation", 2)
 	scroll.add_child(ic_opt_list)
+	# 底部：只有到货待选时才出「入盒 / 地面增援」二选一（2.3b 原文两种去向）。
+	ic_opt_actions = HBoxContainer.new()
+	ic_opt_actions.add_theme_constant_override("separation", 4)
+	ic_opt_actions.visible = false
+	box.add_child(ic_opt_actions)
+	ic_opt_box_btn = _spec_btn("入盒", false)
+	ic_opt_box_btn.pressed.connect(_ic_opt_apply.bind("box"))
+	ic_opt_actions.add_child(ic_opt_box_btn)
+	ic_opt_reg_btn = _spec_btn("地面增援", false)
+	ic_opt_reg_btn.pressed.connect(_ic_opt_apply.bind("regular"))
+	ic_opt_actions.add_child(ic_opt_reg_btn)
 
 
 func _ic_opt_toggle() -> void:
@@ -14314,63 +14375,35 @@ func _ic_opt_toggle() -> void:
 	_refresh()
 
 
-## 9.1 可选开关：开 = US/CA 增援按印面 9.1 历史 POMCUS 点名格入场。
-func _ic_opt_toggle_pomcus() -> void:
+## 2.3b：把点选的那几枚标成「入盒」或「地面增援」（两种去向互斥，这批余下的留在窗里继续选）。
+func _ic_opt_apply(choice: String) -> void:
 	var prof = _ic_opt_mod()
-	if prof == null:
+	if prof == null or not prof.has_method("resolve_special_pending"):
 		return
-	if not _ic_opt_settable("nato"):
+	var side := _viewer_side()
+	if not _ic_side_operable(side):
 		return
-	if _ic_net_op("opt_pomcus"):
+	var uids: Array = []
+	for uid in ic_opt_sel.keys():
+		if bool(ic_opt_sel[uid]):
+			uids.append(str(uid))
+	if uids.is_empty():
+		_why("先在窗口里点选要处理的算子")
 		return
-	if prof.has_method("pomcus_available") and not bool(prof.pomcus_available()):
-		_why("本年代没有 POMCUS 站点")
+	if _ic_net_op("special_batch", {"uids": uids, "choice": choice}):
+		ic_opt_sel.clear()
+		ic_opt_sig = ""
 		return
-	prof.set_pomcus_enabled(not bool(prof.pomcus_enabled))
-	_ic_opt_sync_undo(prof)
-	_toast("9.1 POMCUS：%s" % ("开" if bool(prof.pomcus_enabled) else "关"))
-	ic_opt_sig = ""
-	_refresh()
-
-
-## 勘误 S3 备选初设：开 = 把 alternateSetup 的单位加到指定格（正式初设保留），关 = 移除。
-func _ic_opt_toggle_alt_setup() -> void:
-	var prof = _ic_opt_mod()
-	if prof == null or not prof.has_method("set_alternate_setup") or state == null:
-		return
-	if not _ic_opt_alt_visible(prof):
-		return
-	if _ic_net_op("opt_alt"):
-		return
-	var r: Dictionary = prof.set_alternate_setup(state, not bool(prof.alternate_setup_enabled))
+	var r: Dictionary = prof.resolve_special_pending(state, side, uids, choice)
 	if not bool(r.get("ok", false)):
-		_why(str(r.get("error", "现在不能切换")))
+		_why("这一批已经处理过了")
 		ic_opt_sig = ""
 		_refresh()
 		return
-	_ic_opt_sync_undo(prof)
-	_toast("勘误 S3 备选初设：%s" % ("开" if bool(prof.alternate_setup_enabled) else "关"))
-	ic_opt_sig = ""
-	_refresh()
-
-
-## 2.3b 二选一：某一枚候选在「进 Special Assets Box」与「普通增援（5.3b）」之间切换。
-func _ic_opt_toggle_special(uid: String) -> void:
-	var prof = _ic_opt_mod()
-	if prof == null or uid == "":
-		return
-	for it in prof.special_candidates():
-		if str(it.get("unitId", "")) == uid and bool(it.get("arrived", false)):
-			_why("这一批已到达，预设不再生效")
-			return
-	var nxt := "box" if str(prof.special_choice_of(uid)) == "regular" else "regular"
-	if _ic_net_op("opt_special", {"uid": uid, "choice": nxt}):
-		ic_opt_sig = ""
-		return
-	prof.set_special_choice(uid, nxt)
-	_ic_opt_sync_undo(prof)
-	_toast("%s：%s" % [state.unit_name(uid),
-		"进盒" if nxt == "box" else "转普通增援"])
+	_toast("2.3b：%d 枚%s%s" % [int(r.get("count", 0)),
+		"进特殊资产盒（当回合可登陆）" if choice == "box" else "转地面增援（回合末进场）",
+		" · 还剩 %d 枚待选" % int(r.get("left", 0)) if int(r.get("left", 0)) > 0 else ""])
+	ic_opt_sel.clear()
 	ic_opt_sig = ""
 	_refresh()
 
@@ -14385,20 +14418,61 @@ func _refresh_ic_opt_window() -> void:
 		ic_opt_window.visible = false
 		ic_opt_sig = ""
 		return
+	var side := _viewer_side()
+	var pending := _ic_opt_pending(prof, side)
+	# PVE：AI 那一方的到货没有窗口可点，由本机代它按 2.3b 默认「入盒」落账；
+	# 联机由裁判侧代落（客机不碰权力面）。
+	if not _is_net() and _is_pve() and ai_side != "" \
+			and not _ic_opt_pending(prof, ai_side).is_empty():
+		var akey := "%d|%d" % [int(state.turn), prof.special_pending.size()]
+		if akey != ic_opt_ai_key:
+			ic_opt_ai_key = akey
+			call_deferred("_ic_opt_ai_flush")
+	# 2.3b：准备阶段一到货就把窗展开，让玩家当场定「入盒 / 地面增援」，不用自己去找按钮。
+	if not pending.is_empty():
+		ic_opt_window.visible = true
+	# 批次43 窗口隔离：只给本视角方看本方盒子；对手那一方到货时不在本方窗里出现。
+	if side == "":
+		ic_opt_window.visible = false
 	if ic_opt_btn != null:
 		_paint_toggle(ic_opt_btn, ic_opt_window.visible)
 	if not ic_opt_window.visible:
+		ic_opt_sig = ""
 		return
+	if pending.is_empty():
+		ic_opt_sel.clear()
+	else:
+		var alive: Dictionary = {}
+		for u in prof.special_pending_units(side):
+			var uid := str((u as Dictionary).get("unitId", ""))
+			if bool(ic_opt_sel.get(uid, false)):
+				alive[uid] = true
+		ic_opt_sel = alive
 	_ic_opt_fit()
 	var bits: Array = []
-	for it in _ic_opt_candidates(prof):
-		bits.append("%s:%s%s" % [str(it.get("unitId", "")), str(it.get("choice", "")),
-			":a" if bool(it.get("arrived", false)) else ""])
-	var alt_vis := _ic_opt_alt_visible(prof)
-	var alt_on := alt_vis and bool(prof.alternate_setup_enabled)
-	var alt_lock := alt_vis and bool(prof.alternate_setup_locked(state))
-	var sig := "%d|%s|%d|%s|%s|%s|%s" % [int(prof.era()), str(bool(prof.pomcus_enabled)),
-		int(state.phase), ",".join(bits), str(alt_on), str(alt_lock), str(local_side)]
+	for e in pending:
+		var ids: Array = []
+		for u in (e as Dictionary).get("units", []):
+			ids.append(str((u as Dictionary).get("unitId", "")))
+		bits.append("%s%s:%s" % [str((e as Dictionary).get("period", "")),
+			int((e as Dictionary).get("periodTurn", 0)), ",".join(ids)])
+	var pool_ids: Array = []
+	if prof.has_method("landing_module"):
+		var lmod = prof.landing_module()
+		if lmod != null:
+			for e in lmod.pool_for(side):
+				pool_ids.append(str((e as Dictionary).get("iid", "")))
+	var mun = prof.special_module() if prof.has_method("special_module") else null
+	var left_txt := "%s|%s" % ["", ""]
+	if mun != null:
+		left_txt = "%s|%s" % [str(mun.left.get(side, {}).get("nuclear", 0)),
+			str(mun.left.get(side, {}).get("chemical", 0))]
+	var sel_ids: Array = []
+	for uid in ic_opt_sel.keys():
+		sel_ids.append(str(uid))
+	sel_ids.sort()
+	var sig := "%s|%s|%s|%s|%s|%s" % [side, str(state.phase_key()), ",".join(bits),
+		",".join(pool_ids), left_txt, ",".join(sel_ids)]
 	if sig == ic_opt_sig:
 		return
 	ic_opt_sig = sig
@@ -14409,88 +14483,115 @@ func _refresh_ic_opt_window() -> void:
 
 
 func _fill_ic_opt_window(prof) -> void:
-	var alt_vis := _ic_opt_alt_visible(prof)
-	ic_opt_title.text = "作品选项（9.1 · 2.3b · 备选初设）" if alt_vis else "作品选项（9.1 · 2.3b）"
-	var avail := true
-	if prof.has_method("pomcus_available"):
-		avail = bool(prof.pomcus_available())
-	var pomcus_operable := _ic_opt_settable("nato")
-	var on := bool(prof.pomcus_enabled) and avail
-	ic_opt_pomcus_btn.disabled = not avail or not pomcus_operable
-	if avail:
-		ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：%s" % [int(prof.era()), "开" if on else "关"]
-		ic_opt_pomcus_btn.tooltip_text = "开：US/CA 增援改在 POMCUS 点名格入场"
-		if not pomcus_operable:
-			ic_opt_pomcus_btn.tooltip_text += "\n联机仅北约席位可设定"
-		_why_on_disabled(ic_opt_pomcus_btn, _not_operable_reason() if not pomcus_operable else "")
+	var side := _viewer_side()
+	ic_opt_title.text = "特殊资产盒 · %s" % state.side_name(side)
+	# ---- 顶部行：盒内可用的核 / 化标记数（7.5a：只用盒里还剩的标记，每枚一次打击）
+	for c in ic_opt_count.get_children():
+		ic_opt_count.remove_child(c)
+		c.queue_free()
+	var mun = prof.special_module() if prof.has_method("special_module") else null
+	var nuke_left := 0
+	var chem_left := 0
+	if mun != null:
+		var lf: Dictionary = mun.left.get(side, {})
+		nuke_left = int(lf.get("nuclear", 0))
+		chem_left = int(lf.get("chemical", 0))
+	ic_opt_count.add_child(_list_counter_thumb(_spec_marker_tex("nuke"), 24.0, "核",
+		Color(0.62, 0.42, 0.52, 1.0), nuke_left <= 0))
+	ic_opt_count.add_child(_airbox_cell("核武 %d" % nuke_left, Color(1.0, 0.72, 0.86), 10))
+	ic_opt_count.add_child(_list_counter_thumb(_spec_marker_tex("chem"), 24.0, "化",
+		Color(0.30, 0.52, 0.46, 1.0), chem_left <= 0))
+	ic_opt_count.add_child(_airbox_cell("化武 %d" % chem_left, Color(0.72, 0.92, 0.86), 10))
+	# ---- 到货待选（2.3b）：这批算子平铺出来供点选，底部出「入盒 / 地面增援」二选一
+	var pending := _ic_opt_pending(prof, side)
+	var pend_units: Array = []
+	for e in pending:
+		for u in (e as Dictionary).get("units", []):
+			pend_units.append(u)
+	ic_opt_actions.visible = not pend_units.is_empty()
+	if ic_opt_actions.visible:
+		var sel := ic_opt_sel.size()
+		ic_opt_info.text = "2.3b：本回合到货 %d 枚 · 已选 %d 枚 — 点算子多选，再点下面按钮定去向" % [
+			pend_units.size(), sel]
+		ic_opt_box_btn.disabled = sel == 0
+		_why_on_disabled(ic_opt_box_btn, "先点选算子")
+		ic_opt_reg_btn.disabled = sel == 0
+		_why_on_disabled(ic_opt_reg_btn, "先点选算子")
+		ic_opt_info.visible = true
 	else:
-		ic_opt_pomcus_btn.text = "9.1 历史 POMCUS（%d）：不适用" % int(prof.era())
-		ic_opt_pomcus_btn.tooltip_text = "本年代没有 POMCUS 站点"
-		_why_on_disabled(ic_opt_pomcus_btn, "本年代没有 POMCUS 站点")
-	_choice_button(ic_opt_pomcus_btn, on and pomcus_operable)
-	var alt_on := false
-	var alt_lock := false
-	ic_opt_alt_btn.visible = alt_vis
-	if alt_vis:
-		alt_on = bool(prof.alternate_setup_enabled)
-		alt_lock = bool(prof.alternate_setup_locked(state))
-		ic_opt_alt_btn.disabled = alt_lock
-		ic_opt_alt_btn.text = "勘误 S3 备选初设：%s%s" % [
-			"开" if alt_on else "关", "（锁定）" if alt_lock else ""]
-		ic_opt_alt_btn.tooltip_text = "%s\n%s" % [
-			str(prof.alternate_setup_note()), str(prof.alternate_setup_summary(state))]
-		_why_on_disabled(ic_opt_alt_btn, "开局行动后已锁定")
-		_choice_button(ic_opt_alt_btn, alt_on)
-	# 窗口里不再写「怎么用」的说明段落：9.1 的对照条款、2.3b 的切换方式都在按钮 tooltip 里，
-	# 勘误 S3 的摘要也在备选初设按钮 tooltip 里。这里只留清单本身，窗才不会撑高盖住下面。
-	ic_opt_info.text = ""
-	ic_opt_info.visible = false
+		ic_opt_info.text = ""
+		ic_opt_info.visible = false
 	for c in ic_opt_list.get_children():
 		ic_opt_list.remove_child(c)
 		c.queue_free()
-	var side_short := {"nato": "北", "wp": "华"}
-	# 2.3b 候选平铺成算子图格：点算子本身就是切换（和空战窗「点算子即选中」同口径），
-	# 不再为每枚单出一行「名称 + 进盒按钮」；当前预设看格子的描边（亮青 = 进盒）与图下短签。
 	var grid := GridContainer.new()
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 2)
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	ic_opt_list.add_child(grid)
-	for it in _ic_opt_candidates(prof):
-		var choice := str(it.get("choice", "box"))
-		var arrived := bool(it.get("arrived", false))
-		var uid := str(it.get("unitId", ""))
-		var in_box := (not arrived) and choice == "box"
-		var state_text := "已到达" if arrived else ("进盒" if in_box else "普通增援")
-		var cell := VBoxContainer.new()
-		cell.add_theme_constant_override("separation", 0)
-		grid.add_child(cell)
-		# 算子图本身就是按钮：点图 = 在「进盒 ↔ 普通增援」之间切换，不再另出文字按钮。
-		var tile := _list_counter_thumb(_counter_texture(uid), 40.0,
-			str(it.get("name", uid)).substr(0, 4),
-			Color(0.63, 0.93, 1.0) if in_box else Color(0.255, 0.395, 0.545), arrived)
-		tile.mouse_filter = Control.MOUSE_FILTER_STOP
-		tile.mouse_default_cursor_shape = Control.CURSOR_ARROW if arrived else Control.CURSOR_POINTING_HAND
-		tile.tooltip_text = "%s\n点击切换：%s" % [str(it.get("name", uid)), state_text]
-		tile.gui_input.connect(func(ev):
-			if arrived:
-				_why("这一批已到达，预设不再生效")
-				return
-			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed \
-					and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
-				_ic_opt_toggle_special(uid))
-		cell.add_child(tile)
-		var cap := _airbox_cell("%s%d·%s" % [
-			str(side_short.get(str(it.get("side", "")), str(it.get("side", "")))),
-			int(it.get("periodTurn", 0)),
-			"到" if arrived else ("盒" if in_box else "援")],
-			Color(0.8, 0.87, 0.96) if arrived else Color(0.93, 0.96, 1.0), 8)
-		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cell.add_child(cap)
-	if ic_opt_list.get_child_count() == 0:
-		ic_opt_list.add_child(_airbox_cell("没有可设定的 2.3b 候选",
-			Color(0.8, 0.87, 0.96), 9))
+	if ic_opt_actions.visible:
+		# 待选：只列这批到货的算子图，点图 = 选中/取消（选中描亮），不写能干什么。
+		for u in pend_units:
+			var uid := str((u as Dictionary).get("unitId", ""))
+			var picked := bool(ic_opt_sel.get(uid, false))
+			var tile := _list_counter_thumb(_counter_texture(uid), 40.0,
+				str((u as Dictionary).get("name", uid)).substr(0, 4),
+				Color(0.63, 0.93, 1.0) if picked else Color(0.255, 0.395, 0.545, 1.0))
+			tile.mouse_filter = Control.MOUSE_FILTER_STOP
+			tile.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			tile.tooltip_text = str((u as Dictionary).get("name", uid))
+			tile.set_meta("uid", uid)
+			tile.gui_input.connect(func(ev):
+				if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed \
+						and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+					_ic_opt_pick(uid))
+			grid.add_child(tile)
+		return
+	# 平时：盒内可空降/登陆的算子平铺（只给算子图，不写能力说明；点开登陆窗才选落法）。
+	var pool: Array = []
+	if prof.has_method("landing_module"):
+		var lmod = prof.landing_module()
+		if lmod != null:
+			pool = lmod.pool_for(side)
+	if pool.is_empty():
+		ic_opt_list.add_child(_airbox_cell("盒内暂无登陆算子", Color(0.8, 0.87, 0.96), 9))
+		return
+	for e in pool:
+		var iid := str((e as Dictionary).get("iid", ""))
+		var tile2 := _list_counter_thumb(_counter_texture(iid), 40.0,
+			str((e as Dictionary).get("name", iid)).substr(0, 4))
+		tile2.tooltip_text = str((e as Dictionary).get("name", iid))
+		tile2.set_meta("uid", iid)
+		grid.add_child(tile2)
+
+
+## 2.3b：点算子切换选中（多选）。
+func _ic_opt_pick(uid: String) -> void:
+	if uid == "":
+		return
+	if bool(ic_opt_sel.get(uid, false)):
+		ic_opt_sel.erase(uid)
+	else:
+		ic_opt_sel[uid] = true
+	ic_opt_sig = ""
+	_refresh()
+
+
+## PVE：AI 方的到货按 2.3b 默认进盒落账（AI 无窗口；细则见 profile.resolve_special_pending）。
+func _ic_opt_ai_flush() -> void:
+	var prof = _ic_opt_mod()
+	if prof == null or ai_side == "":
+		return
+	var uids: Array = []
+	for u in prof.special_pending_units(ai_side):
+		uids.append(str((u as Dictionary).get("unitId", "")))
+	if uids.is_empty():
+		return
+	var r: Dictionary = prof.resolve_special_pending(state, ai_side, uids, "box")
+	if bool(r.get("ok", false)):
+		ic_opt_sig = ""
+		_refresh()
 
 
 # ---------------------------------------------------------------- Run Up（6.0–6.2）

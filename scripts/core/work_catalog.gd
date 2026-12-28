@@ -178,6 +178,9 @@ static func scenario(profile: WorkProfile, sid: String) -> Dictionary:
 		"background": str(d.get("background", "")),
 		"airSummary": str(d.get("airSupport", {}).get("briefing", "")),
 		"air": air,
+		# 批次73：本剧本开局前可勾的可选规则（作品层给清单，如 IC 的 9.1 POMCUS /
+		# 勘误 S3 备选初设）。没有可选规则的作品给空表，剧本页就不画那条「可选规则」条。
+		"optionals": profile.scenario_optionals(d) if profile.has_method("scenario_optionals") else [],
 	}
 
 

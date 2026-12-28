@@ -510,12 +510,24 @@ static func join_text(text: String, seat_override: String = "",
 	return {"ok": true, "guest": guest, "seat": str(r.get("seat", ""))}
 
 
+## 批次73：可选规则（9.1 POMCUS / 勘误 S3 备选初设）在房主建局时就落地，
+## 再写开局快照 —— 续局/复位都按剧本页勾定的那份走；落地口径在作品 profile 里。
+static func _apply_start_options(game, options: Dictionary) -> void:
+	if game == null or game.profile == null or not (options is Dictionary):
+		return
+	if not (game.profile as Object).has_method("apply_start_options"):
+		return
+	game.profile.apply_start_options(game, options)
+
+
 static func create_host(work_id: String, scenario_id: String, seed: int,
 		seats: Dictionary, listen_port: int = 7777, host_seat: String = "a",
-		save_dir: String = "user://net_matches", match_id: String = "") -> Dictionary:
+		save_dir: String = "user://net_matches", match_id: String = "",
+		options: Dictionary = {}) -> Dictionary:
 	var game := GameState.new()
 	if not game.load_work(work_id, scenario_id, seed):
 		return {"ok": false, "error": "作品或剧本无法载入"}
+	_apply_start_options(game, options)
 	var mid := match_id
 	if mid == "":
 		mid = "m_%d" % int(Time.get_ticks_msec())
@@ -560,15 +572,22 @@ static func _host_from_session(session, mid: String, listen_port: int,
 static func create_relay_host(work_id: String, scenario_id: String, seed: int,
 		seats: Dictionary, host_seat: String = "a",
 		save_dir: String = "user://net_matches", match_id: String = "",
-		tree_node: Node = null, origin: String = "", ai_map: Dictionary = {}) -> Dictionary:
+		tree_node: Node = null, origin: String = "", ai_map: Dictionary = {},
+		persist_store: bool = true, options: Dictionary = {}) -> Dictionary:
 	var game := GameState.new()
 	if not game.load_work(work_id, scenario_id, seed):
 		return {"ok": false, "error": "作品或剧本无法载入"}
+	_apply_start_options(game, options)
 	var mid := match_id
 	if mid == "":
 		mid = "m_%d" % int(Time.get_ticks_msec())
-	var store = StoreScript.new()
-	store.setup(save_dir, mid)
+	# 网页版房间与房主页面同生共死（刷新/关闭即失效），每笔命令落盘且回读校验
+	# 没有续局收益，只会用整份快照的 JSON 规范化和写文件阻塞 WASM 主线程。
+	# 站点中继局在浏览器里改用内存裁判；桌面/测试仍保留落盘。
+	var store = null
+	if persist_store and not OS.has_feature("web"):
+		store = StoreScript.new()
+		store.setup(save_dir, mid)
 	var session = SessionScript.new()
 	var r: Dictionary = session.setup_new(game, seats, store, work_id, scenario_id, ai_map)
 	if not bool(r.get("ok", false)):

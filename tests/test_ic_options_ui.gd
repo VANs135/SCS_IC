@@ -1,12 +1,13 @@
 extends SceneTree
 
-## Iron Curtain 作品选项窗验收（批次 5 收尾 · 9.1 / 2.3b UI 入口）：
-##  - 底栏「作品选项」按钮只在带选项钩子的作品（IC profile）出现；
-##  - 点开 → 9.1 历史 POMCUS 开关按钮在「关 ↔ 开」之间切换 profile.pomcus_enabled；
-##  - 2.3b 候选逐枚列在窗里，点按钮在「进盒 ↔ 普通增援」之间切换 profile.special_choice；
-##  - 仅含 IC 一本，不再有「非 IC 作品不出现按钮」的跨作品用例。
-##  - review 修正：撤回不回滚选项；1945（无站点）禁用 9.1；已到达候选置灰；
-##    PVE 过滤对手方候选；联机客席无入口；选项窗与回合援军窗互斥；标题通用。
+## Iron Curtain 特殊资产盒窗验收（2.3b · 批次74 重写）：
+##  - 底栏「特殊资产盒」按钮只在带 2.3b 钩子（special_pending_for / special_module）的作品出现；
+##  - 窗顶部一行是本方盒内剩余核 / 化标记数（7.5a：只用盒里还剩的标记）；
+##  - 没有待选时算子栏平铺盒内可空降/登陆的算子图，顶栏不出现「入盒 / 地面增援」；
+##  - 回合准备阶段到货 → 窗自动展开，只列这批算子图，点图多选（无选中按钮、无型号文字）；
+##  - 点「入盒」→ 该批进 Special Assets Box（当回合可登陆）；点「地面增援」→ 转本回合末 5.3b；
+##  - 没选就点按钮不出账；窗口隔离：只列本视角方的到货，对手方的批次不进本方窗；
+##  - 待选未决不许过准备阶段（profile.phase_end_block 闸门）。
 ## 运行：godot --headless --path . --script tests/test_ic_options_ui.gd
 
 var fails := 0
@@ -25,33 +26,6 @@ func check_true(label: String, cond: bool) -> void:
 	check(label, cond, true)
 
 
-## 候选行的切换按钮：行内控件顺序不再固定（批次60 在按钮前插了算子图缩略），按类型找。
-func _row_btn(row: Node) -> Button:
-	for c in row.get_children():
-		if c is Button:
-			return c
-	return null
-
-
-## 候选格本身就是算子图（PanelContainer + TextureRect），点图即切换。
-func _row_tile(cell: Node) -> Control:
-	if cell.get_child_count() < 1:
-		return null
-	var c: Node = cell.get_child(0)
-	return c as Control if c is PanelContainer else null
-
-
-## 候选格里的算子图缩略有真图，不是空格子。
-func _row_has_art(cell: Node) -> bool:
-	var tile := _row_tile(cell)
-	if tile == null:
-		return false
-	for c in tile.get_children():
-		if c is TextureRect and (c as TextureRect).texture != null:
-			return true
-	return false
-
-
 ## 模拟左键点击算子图格（走真实的 gui_input 通道）。
 func _click(tile: Control) -> void:
 	if tile == null:
@@ -62,15 +36,42 @@ func _click(tile: Control) -> void:
 	tile.gui_input.emit(ev)
 
 
-## 候选格数：清单里只有一个 GridContainer，候选是它的子格。
-func _cand_count(app) -> int:
-	var list: Node = app.ic_opt_list
-	if list.get_child_count() < 1:
-		return 0
-	var grid: Node = list.get_child(0)
-	if grid is GridContainer:
-		return grid.get_child_count()
-	return 0
+## 清单里只有一个 GridContainer，算子图格是它的子格。
+func _grid(app) -> GridContainer:
+	if app.ic_opt_list == null or app.ic_opt_list.get_child_count() < 1:
+		return null
+	return app.ic_opt_list.get_child(0) as GridContainer
+
+
+func _tiles(app) -> int:
+	var g := _grid(app)
+	return g.get_child_count() if g != null else 0
+
+
+func _tile(app, i: int) -> Control:
+	var g := _grid(app)
+	if g == null or g.get_child_count() <= i:
+		return null
+	return g.get_child(i) as Control
+
+
+## 算子图缩略有真图，不是空格子。
+func _has_art(tile: Control) -> bool:
+	if tile == null:
+		return false
+	for c in tile.get_children():
+		if c is TextureRect and (c as TextureRect).texture != null:
+			return true
+	return false
+
+
+## 顶栏计数行的文本拼串（核武 / 化武）。
+func _count_text(app) -> String:
+	var out: Array = []
+	for c in app.ic_opt_count.get_children():
+		if c is Label:
+			out.append((c as Label).text)
+	return " ".join(out)
 
 
 func _init() -> void:
@@ -92,189 +93,163 @@ func _boot(packed, work_id: String, scenario_id: String, game_mode: String = "SO
 	return app
 
 
+## 让 10.5 进战争回合 2 并触发 2.3b 到货（双方各有一批），返回本方（10.5 先手 wp）视角的批数。
+func _arrive_war_t2(app) -> void:
+	var prof = app.state.profile
+	prof.mode = "war"
+	prof.war_turn = 2
+	app.state.active_side = "wp"
+	prof.on_turn_begin(app.state)
+	app.ic_opt_sig = ""
+	app._refresh()
+
+
 func _run() -> void:
 	var packed = load("res://main.tscn")
 	var app = await _boot(packed, "iron-curtain", "10.5")
 
 	var gs = app.state
 	var prof = gs.profile if gs != null else null
-	check_true("app: 10.5 loaded (IC profile)", prof != null and prof.has_method("special_candidates"))
-	check_true("IC: bottom-bar '作品选项' button is shown", app.ic_opt_btn != null and app.ic_opt_btn.visible)
-	check_true("IC: options window starts hidden", app.ic_opt_window != null and not app.ic_opt_window.visible)
+	check_true("app: 10.5 loaded (IC profile with 2.3b hooks)",
+		prof != null and prof.has_method("special_pending_for") and prof.has_method("special_module"))
+	check_true("IC: bottom-bar '特殊资产盒' button is shown",
+		app.ic_opt_btn != null and app.ic_opt_btn.visible)
+	check("IC: tool button is renamed to 特殊资产盒", app.ic_opt_btn.text, "特殊资产盒")
+	check_true("IC: Special Assets window starts hidden",
+		app.ic_opt_window != null and not app.ic_opt_window.visible)
+	check_true("IC: no 9.1 POMCUS switch row in the window anymore",
+		not app.has_method("_ic_opt_toggle_pomcus") and app.get("ic_opt_pomcus_btn") == null)
+	check_true("IC: no separate 勘误 S3 alternate-setup row anymore",
+		not app.has_method("_ic_opt_toggle_alt_setup") and app.get("ic_opt_alt_btn") == null)
 
-	# 点底栏按钮 → 窗开
+	# ---- 平时（无到货待选）：顶部计数 + 盒内算子图平铺，没有二选一按钮
 	app.ic_opt_btn.pressed.emit()
-	check_true("IC: clicking the tool button opens the options window", app.ic_opt_window.visible)
-	check("IC: 9.1 toggle starts off", prof.pomcus_enabled, false)
-	check_true("IC: 9.1 button text reads 关",
-		app.ic_opt_pomcus_btn.text.contains("9.1") and app.ic_opt_pomcus_btn.text.contains("关"))
-	check("IC: 1983 has POMCUS stations → 9.1 enabled", app.ic_opt_pomcus_btn.disabled, false)
-	check("IC: window title is the generic 作品选项（含备选初设）", app.ic_opt_title.text, "作品选项（9.1 · 2.3b · 备选初设）")
+	check_true("IC: clicking the tool button opens the window", app.ic_opt_window.visible)
+	check("IC: window title carries the side name",
+		app.ic_opt_title.text, "特殊资产盒 · %s" % gs.side_name(app._viewer_side()))
+	check_true("top row shows the nuke count", _count_text(app).contains("核武"))
+	check_true("top row shows the chemical count", _count_text(app).contains("化武"))
+	check_true("top row carries marker art", app.ic_opt_count.get_child_count() >= 4)
+	check("no pending at start → the two-way buttons stay hidden", app.ic_opt_actions.visible, false)
+	check("the box grid lists every landing-capable counter in the Box",
+		_tiles(app), prof.landing_module().pool_for("wp").size())
+	check_true("box counters carry real art", _tiles(app) == 0 or _has_art(_tile(app, 0)))
+	check_true("box counters do not spell out abilities",
+		app.ic_opt_info.text == "" or not app.ic_opt_info.text.contains("可登陆"))
 
-	# 9.1 开关：关 → 开 → 关
-	app.ic_opt_pomcus_btn.pressed.emit()
-	check("IC: pressing 9.1 toggle turns pomcus on", prof.pomcus_enabled, true)
-	check_true("IC: 9.1 button text flips to 开", app.ic_opt_pomcus_btn.text.contains("开"))
-	check("IC: 9.1 on → 194 (IC5709) pinned to Pirmasens 22.30",
-		str(prof._pomcus_hexes().get("IC5709", "")), "22.30")
-	app.ic_opt_pomcus_btn.pressed.emit()
-	check("IC: pressing 9.1 toggle again turns pomcus off", prof.pomcus_enabled, false)
+	# ---- 准备阶段到货：窗自动展开、只列这批算子、点图多选
+	_arrive_war_t2(app)
+	var pend: Array = prof.special_pending_for("wp")
+	check_true("2.3b: war-T2 arrival queues a pending batch for the active side", not pend.is_empty())
+	check_true("2.3b: the window opens itself when the batch arrives", app.ic_opt_window.visible)
+	check_true("2.3b: the two-way buttons appear", app.ic_opt_actions.visible)
+	var pend_units: Array = prof.special_pending_units("wp")
+	check("2.3b: grid lists exactly this batch's counters", _tiles(app), pend_units.size())
+	check_true("2.3b: info line names the arrival batch",
+		app.ic_opt_info.text.contains("2.3b：本回合到货"))
+	check("2.3b: both buttons disabled while nothing is picked", "%s/%s" % [
+		app.ic_opt_box_btn.disabled, app.ic_opt_reg_btn.disabled], "true/true")
+	var first_uid := str((pend_units[0] as Dictionary).get("unitId", ""))
+	_click(_tile(app, 0))
+	check("2.3b: clicking a counter picks it", bool(app.ic_opt_sel.get(first_uid, false)), true)
+	check("2.3b: picking one enables both buttons", "%s/%s" % [
+		app.ic_opt_box_btn.disabled, app.ic_opt_reg_btn.disabled], "false/false")
+	check_true("2.3b: info line counts the picks",
+		app.ic_opt_info.text.contains("已选 1 枚"))
+	_click(_tile(app, 0))
+	check("2.3b: clicking it again un-picks it", bool(app.ic_opt_sel.get(first_uid, false)), false)
+	check("2.3b: buttons disable again", app.ic_opt_box_btn.disabled, true)
 
-	# 勘误 S3 备选初设：10.5 有，默认关，点一下加 IC5660 到 27.28（与正式初设并存）
-	check_true("alt setup: button shown on 10.5", app.ic_opt_alt_btn.visible)
-	check_true("alt setup: button starts 关", app.ic_opt_alt_btn.text.contains("勘误 S3") and app.ic_opt_alt_btn.text.contains("关"))
-	check("alt setup: unlocked at start", app.ic_opt_alt_btn.disabled, false)
-	check("alt setup: starts off", prof.alternate_setup_enabled, false)
-	app.ic_opt_alt_btn.pressed.emit()
-	check("alt setup: click turns on", prof.alternate_setup_enabled, true)
-	check("alt setup: IC5660 placed at 27.28", str(gs.unit_state.get("IC5660", {}).get("hex", "")), "27.28")
-	check_true("alt setup: formal IC5722 kept", gs.hex_units("27.28").has("IC5722"))
-	check_true("alt setup: button text flips to 开", app.ic_opt_alt_btn.text.contains("开"))
-	app.ic_opt_alt_btn.pressed.emit()
-	check("alt setup: click again turns off", prof.alternate_setup_enabled, false)
-	check("alt setup: IC5660 removed", gs.unit_state.has("IC5660"), false)
-	check_true("alt setup: formal IC5722 still at 27.28", gs.hex_units("27.28").has("IC5722"))
+	# 空选点按钮：报原因、不出账
+	var pending_before: int = prof.special_pending.size()
+	app.ic_opt_box_btn.pressed.emit()
+	check("2.3b: pressing 入盒 with nothing picked changes nothing",
+		prof.special_pending.size(), pending_before)
 
-	# 2.3b 候选：平铺成算子图格，点算子即切换预设
-	var cands: Array = prof.special_candidates()
-	check_true("IC: 10.5 has 2.3b candidates", cands.size() > 0)
-	var grid: Node = app.ic_opt_list.get_child(0)
-	check("IC: options list shows every 2.3b candidate", grid.get_child_count(), cands.size())
-	var first: Dictionary = cands[0]
-	var uid := str(first.get("unitId", ""))
-	check("2.3b: default choice is box", str(first.get("choice", "")), "box")
-	check("2.3b: nobody has arrived yet at game start", bool(first.get("arrived", true)), false)
-	var cell: Node = grid.get_child(0)
-	var tile: Control = _row_tile(cell)
-	check_true("2.3b: candidate cell carries a counter tile", tile != null)
-	check_true("2.3b: candidate tile shows counter art", tile != null and _row_has_art(cell))
-	check_true("2.3b: default reads 进盒", tile != null and tile.tooltip_text.contains("进盒"))
-	_click(tile)
-	check("2.3b: clicking the tile sets regular", prof.special_choice_of(uid), "regular")
-	check("2.3b: profile preset recorded", str(prof.special_choice.get(uid, "")), "regular")
-	check_true("2.3b: tile reads 普通增援 after the switch",
-		_row_tile(app.ic_opt_list.get_child(0).get_child(0)).tooltip_text.contains("普通增援"))
-	_click(_row_tile(app.ic_opt_list.get_child(0).get_child(0)))
-	check("2.3b: clicking it again goes back to box", prof.special_choice_of(uid), "box")
-	check("2.3b: preset cleared back to box", str(prof.special_choice.get(uid, "box")), "box")
+	# ---- 入盒：这批选中的进 Special Assets Box
+	_click(_tile(app, 0))
+	app.ic_opt_box_btn.pressed.emit()
+	var in_box := false
+	for e in prof.landing_module().pool_for("wp"):
+		if str(e.get("iid", "")) == first_uid:
+			in_box = true
+	check("2.3b 入盒: the picked counter lands in the Special Assets Box", in_box, true)
+	var still := false
+	for u in prof.special_pending_units("wp"):
+		if str((u as Dictionary).get("unitId", "")) == first_uid:
+			still = true
+	check("2.3b 入盒: the picked counter leaves the waiting batch", still, false)
+	check("2.3b 入盒: selection is cleared after the commit", app.ic_opt_sel.size(), 0)
+	var grid_after: int = _tiles(app)
+	var want_after: int = prof.special_pending_units("wp").size()
+	if want_after == 0:
+		want_after = prof.landing_module().pool_for("wp").size()
+	check("2.3b 入盒: the grid switches to what is left (batch or Box)",
+		grid_after, want_after)
 
-	# review P2：撤回不能把刚设的选项一起回滚
-	gs.push_undo("占位动作")
-	app.ic_opt_sig = ""
-	app._refresh()
-	check("alt setup: button locked once an action happened", app.ic_opt_alt_btn.disabled, true)
-	check_true("alt setup: locked label shown", app.ic_opt_alt_btn.text.contains("锁定"))
-	app.ic_opt_alt_btn.pressed.emit()
-	check("alt setup: pressing locked button does not enable it", prof.alternate_setup_enabled, false)
-	app.ic_opt_pomcus_btn.pressed.emit()
-	_click(_row_tile(app.ic_opt_list.get_child(0).get_child(0)))
-	check("undo: precondition — 9.1 on", prof.pomcus_enabled, true)
-	check("undo: precondition — first candidate regular", prof.special_choice_of(uid), "regular")
-	gs.undo()
-	app.ic_opt_sig = ""
-	app._refresh()
-	check("undo: 9.1 toggle survives undo (not rolled back by snapshot)", prof.pomcus_enabled, true)
-	check("undo: 2.3b preset survives undo", prof.special_choice_of(uid), "regular")
-	check_true("undo: 9.1 button text stays 开 after undo", app.ic_opt_pomcus_btn.text.contains("开"))
-	check_true("undo: alt setup button unlocked again after undo to pre-game", not app.ic_opt_alt_btn.disabled)
-	# 复位：关 9.1、候选回进盒
-	app.ic_opt_pomcus_btn.pressed.emit()
-	_click(_row_tile(app.ic_opt_list.get_child(0).get_child(0)))
-	check("undo: reset back to off/box", "%s/%s" % [prof.pomcus_enabled, prof.special_choice_of(uid)], "false/box")
+	# ---- 地面增援：余下的整批转本回合末 5.3b
+	var rest: Array = prof.special_pending_units("wp")
+	if not rest.is_empty():
+		for u in rest:
+			for i in range(_tiles(app)):
+				var t := _tile(app, i)
+				if t != null and str(t.get_meta("uid", "")) == str(u.get("unitId", "")):
+					_click(t)
+		var due_before: int = gs.due_reinforcements.size()
+		app.ic_opt_reg_btn.pressed.emit()
+		check("2.3b 地面增援: a reinforcement batch is queued",
+			gs.due_reinforcements.size(), due_before + 1)
+		check("2.3b 地面增援: nothing is left waiting",
+			prof.special_pending_units("wp").size(), 0)
+		check("2.3b 地面增援: the two-way buttons hide again",
+			app.ic_opt_actions.visible, false)
 
-	# review P3-2：已到达的候选置灰、点了也不再改预设
-	prof.arrival_done["war|2|nato"] = true
-	app.ic_opt_sig = ""
-	app._refresh()
-	var ab: Control = _row_tile(app.ic_opt_list.get_child(0).get_child(0))
-	check_true("arrived: tile reads 已到达", ab.tooltip_text.contains("已到达"))
-	_click(ab)
-	check("arrived: clicking it does not change the preset", prof.special_choice_of(uid), "box")
-	prof.arrival_done.erase("war|2|nato")
-	app.ic_opt_sig = ""
-	app._refresh()
-	var ab2: Control = _row_tile(app.ic_opt_list.get_child(0).get_child(0))
-	check_true("arrived: tile back to 进盒", ab2.tooltip_text.contains("进盒"))
-
-	# review P3-3a：PVE 下对手方（AI）的候选不列入
-	var n_all: int = cands.size()
-	var n_nato := 0
-	for c in cands:
-		if str(c.get("side", "")) == "nato":
-			n_nato += 1
-	app.game_mode = "PVE"
-	app.ai_side = "wp"
-	check("PVE: _ic_opt_candidates keeps own side only", app._ic_opt_candidates(prof).size(), n_nato)
-	check("PVE: human NATO still sees alt setup (AI is WP)", app._ic_opt_alt_visible(prof), true)
-	app.ai_side = "nato"
-	check("PVE: alt setup hidden when AI is NATO", app._ic_opt_alt_visible(prof), false)
-	app.ai_side = "wp"
+	# ---- 窗口隔离：对手方的到货不进本方窗
+	check_true("isolation: the opponent side also has a waiting batch",
+		not prof.special_pending_for("nato").is_empty())
+	check("isolation: window lists own side only",
+		app._ic_opt_pending(prof, "wp").size(), prof.special_pending_for("wp").size())
+	app.state.active_side = "nato"
 	app.ic_opt_sig = ""
 	app._refresh_ic_opt_window()
-	check("PVE: options list drops the AI side's candidates", _cand_count(app), n_nato)
-	app.game_mode = "SOLO"
-	app.ai_side = ""
-	app.ic_opt_sig = ""
-	app._refresh_ic_opt_window()
-	check("SOLO: options list shows both sides again", _cand_count(app), n_all)
+	var grid_ids: Array = []
+	for i in range(_tiles(app)):
+		grid_ids.append(str(_tile(app, i).get_meta("uid", "")))
+	var nato_ids: Array = []
+	for u in prof.special_pending_units("nato"):
+		nato_ids.append(str((u as Dictionary).get("unitId", "")))
+	check_true("isolation: switching sides switches the window to that side's batch",
+		grid_ids.size() == nato_ids.size())
+	app.state.active_side = "wp"
 
-	# 联机：选项由裁判校验下发，各席在联机下保留入口但只能看/改本方候选。
-	app.net_guest = RefCounted.new()
-	app.local_side = "nato"
-	check_true("NET guest: _ic_opt_mod() keeps options hook", app._ic_opt_mod() != null)
-	var net_cands: Array = app._ic_opt_candidates(prof)
-	var net_all_nato := true
-	for c in net_cands:
-		if str((c as Dictionary).get("side", "")) != "nato":
-			net_all_nato = false
-	check("NET: options list only shows own side candidates", net_all_nato, true)
-	app.local_side = "wp"
-	check("NET: alt setup hidden when local seat is WP and alt is NATO", app._ic_opt_alt_visible(prof), false)
-	# 联机 UI 同单机：POMCUS 按钮对非北约席位保留但置灰，直接调用无效
-	app._fill_ic_opt_window(prof)
-	check("NET: WP seat sees POMCUS button disabled", app.ic_opt_pomcus_btn.disabled, true)
-	var pomcus_before := bool(prof.pomcus_enabled)
-	app._ic_opt_toggle_pomcus()
-	check("NET: WP direct POMCUS call no-op", bool(prof.pomcus_enabled), pomcus_before)
-	app.local_side = "nato"
-	app._fill_ic_opt_window(prof)
-	check("NET: NATO seat sees POMCUS button enabled", app.ic_opt_pomcus_btn.disabled, false)
-	app.local_side = "wp"
-	app.net_guest = null
-	app.local_side = ""
-	check_true("NET guest: host/solo still has the options hook", app._ic_opt_mod() != null)
+	# ---- 闸门：待选未决不许过准备阶段（对手那批还没定，换到它的时段也不放行）
+	gs.active_side = "nato"
+	check_true("2.3b gate: phase end is blocked while a batch is waiting",
+		str(prof.phase_end_block(gs)).begins_with("2.3b"))
+	gs.active_side = "wp"
 
-	# 关窗
+	# 关窗 / 与回合援军窗互斥
 	app.ic_opt_btn.pressed.emit()
 	check_true("IC: clicking the tool button again hides the window", not app.ic_opt_window.visible)
-
-	# review P3-4：选项窗与回合援军窗同占右上，互斥显示
 	app.track_window.visible = true
 	app.ic_opt_btn.pressed.emit()
-	check_true("overlap: opening options closes the track window", not app.track_window.visible)
-	check_true("overlap: options window is open", app.ic_opt_window.visible)
+	check_true("overlap: opening the box window closes the track window", not app.track_window.visible)
 	app._open_track_window(1, {"nato_units": ["IC5761"]})
-	check_true("overlap: opening the track window closes options", not app.ic_opt_window.visible)
-	check_true("overlap: track window is shown", app.track_window.visible)
+	check_true("overlap: opening the track window closes the box window", not app.ic_opt_window.visible)
 	app.track_window.visible = false
 
-	# review P3-1：1945 剧本（10.1）无 POMCUS 站点 → 9.1 按钮禁用、点了也不生效
+	# ---- 1945（10.1）：钩子仍在，盒里没有登陆算子也不崩
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame
 	var app3 = await _boot(packed, "iron-curtain", "10.1")
 	var prof3 = app3.state.profile
-	check("1945: pomcus_available() is false", prof3.pomcus_available(), false)
-	check_true("1945: 作品选项 button still shown (title + 2.3b note)", app3.ic_opt_btn.visible)
+	check_true("1945: the box button still shown", app3.ic_opt_btn.visible)
 	app3.ic_opt_btn.pressed.emit()
-	check("1945: options window opens", app3.ic_opt_window.visible, true)
-	check("1945: 9.1 button disabled (no POMCUS stations this era)", app3.ic_opt_pomcus_btn.disabled, true)
-	check_true("1945: 9.1 button text reads 不适用", app3.ic_opt_pomcus_btn.text.contains("不适用"))
-	check("1945: no alternate setup button", app3.ic_opt_alt_btn.visible, false)
-	check("1945: title keeps the plain options title", app3.ic_opt_title.text, "作品选项（9.1 · 2.3b）")
-	app3.ic_opt_pomcus_btn.pressed.emit()
-	check("1945: pressing the disabled 9.1 button keeps pomcus off", prof3.pomcus_enabled, false)
-	check("1945: 10.1 has no 2.3b candidates → single note label", app3.ic_opt_list.get_child_count(), 1)
+	check("1945: the window opens", app3.ic_opt_window.visible, true)
+	check("1945: title still names the side", app3.ic_opt_title.text.begins_with("特殊资产盒 · "), true)
+	check("1945: nothing to pick yet → no two-way buttons", app3.ic_opt_actions.visible, false)
+	check_true("1945: top counts still render", _count_text(app3).contains("核武"))
 
-	print("IC OPTIONS UI  pass=%d fails=%d" % [passes, fails])
+	print("IC SPECIAL ASSETS BOX UI  pass=%d fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)

@@ -81,6 +81,12 @@ func _run() -> void:
 
 	var portrait: Control = app.staff_dock.portrait
 	var pr: Rect2 = portrait.get_global_rect()
+	# 批次74：新窗的常态内容很短（只平铺盒内算子），不一定自然压到立绘；
+	# 这里把窗拉到立绘上方，专门验证「重叠处点击归浮窗」这条树序修复。
+	app.ic_opt_window.size = Vector2(app.ic_opt_window.size.x, maxf(260.0, pr.size.y + 40.0))
+	app.ic_opt_window.position = Vector2(pr.position.x + 40.0, pr.position.y - 20.0)
+	await process_frame
+	await process_frame
 	var wr: Rect2 = app.ic_opt_window.get_global_rect()
 	check_true("10.4 option window overlaps the staff portrait area", wr.intersects(pr))
 	# 批次61：2.3b 候选改成「算子图格」后窗收短，压在立绘上的是窗体本身而不是某一枚按钮；
@@ -105,26 +111,36 @@ func _run() -> void:
 	await process_frame
 	check("clicking the option window does not open the staff room",
 		app.staff_dock.card.visible, card_before)
-	# 窗内算子图格仍然可点（点一枚就把 2.3b 预设翻过去）
-	var tile: Control = null
-	for row in app.ic_opt_list.get_children():
-		for cell in row.get_children():
-			for c in cell.get_children():
-				if c is PanelContainer and (c as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
-					tile = c
-					break
-			if tile != null:
-				break
-		if tile != null:
-			break
-	check_true("option window still lists clickable counter tiles", tile != null)
-	if tile != null:
-		var before := str(prof.special_choice)
-		await _click(app, (tile as Control).get_global_rect().get_center())
+	# 窗内算子图格仍然可点：到货待选时点一枚图即选中（批次74 的交互口径）
+	var prof0 = app.state.profile
+	prof0.mode = "war"
+	prof0.war_turn = 2
+	app.state.active_side = "wp"
+	prof0.on_turn_begin(app.state)
+	app.ic_opt_sig = ""
+	app._refresh()
+	await process_frame
+	var grid: GridContainer = app.ic_opt_list.get_child(0) as GridContainer \
+		if app.ic_opt_list.get_child_count() > 0 else null
+	check_true("option window still lists clickable counter tiles",
+		grid != null and grid.get_child_count() > 0)
+	if grid != null and grid.get_child_count() > 0:
+		var tile: Control = grid.get_child(0) as Control
+		var uid := str(tile.get_meta("uid", ""))
+		await _click(app, tile.get_global_rect().get_center())
 		await process_frame
 		await process_frame
-		check_true("clicking a counter tile flips the 2.3b choice",
-			str(prof.special_choice) != before)
+		check_true("clicking a counter tile picks it for the Box / reinforcement choice",
+			app.ic_opt_sel.has(uid))
+
+	# 把待选批次落掉，否则关窗后下一次刷新会因「有待选」自动再展开。
+	var all_uids: Array = []
+	for u in prof0.special_pending_units("wp"):
+		all_uids.append(str((u as Dictionary).get("unitId", "")))
+	if not all_uids.is_empty():
+		prof0.resolve_special_pending(app.state, "wp", all_uids, "box")
+	app.ic_opt_sig = ""
+	app._refresh()
 
 	# 关掉作品选项窗后，露出来的立绘仍可正常点开参谋室。
 	app._ic_opt_toggle()

@@ -133,8 +133,18 @@ func begin_half_turn() -> void:
 ## One atomic decision. "acted" means the caller should refresh and call again;
 ## false means this phase has nothing left, so the caller ends it.
 func step() -> Dictionary:
-	if state == null or state.game_over or state.active_side != side:
+	if state == null or state.game_over:
 		return {"acted": false}
+	# 7.3b：空战指派挂在先手方的半回合里，但后手方（AI）也必须自己封存名册。
+	# 此时 active_side 仍是先手方，所以这一段单独放行「我方还没确认的指派」。
+	if state.active_side != side:
+		if not _acting_as_air_responder():
+			return {"acted": false}
+		return _step_air_war()
+	# 2.3b：本方准备阶段到货的特殊资产先定去向 —— AI 没有二选一窗口，
+	# 按默认「入盒」（规则两种去向都合法，进盒保留当回合登陆能力）。
+	if _step_special_pending():
+		return {"acted": true}
 	var scoped := not unit_scope.is_empty()
 	if not defer_moves and not scoped:
 		var bridge := state.bridge_pending()
@@ -186,6 +196,31 @@ func step() -> Dictionary:
 			return {"acted": true}
 		return {"acted": false}
 	return {"acted": false}
+
+
+## 2.3b：把本方还没定去向的特殊资产批次按「入盒」落掉（AI 无窗口，规则允许两种去向）。
+func _step_special_pending() -> bool:
+	if state.profile == null or not state.profile.has_method("special_pending_for"):
+		return false
+	var units: Array = state.profile.special_pending_units(side)
+	if units.is_empty():
+		return false
+	var uids: Array = []
+	for u in units:
+		uids.append(str((u as Dictionary).get("unitId", "")))
+	var r: Dictionary = state.profile.resolve_special_pending(state, side, uids, "box")
+	return bool(r.get("ok", false))
+
+
+## 7.3b：我是空战的后手方，且我方名册还没封存 —— 全流程里唯一允许 AI 在
+## 对方半回合内出手的动作就是这一件事（指派 + 确认），做完立刻停手。
+func _acting_as_air_responder() -> bool:
+	if state == null or state.phase != GameState.Phase.AIR_WAR:
+		return false
+	var mod = _ai_air_module()
+	if mod == null or str(mod.stage) != "assign":
+		return false
+	return not bool(mod.assigned.get(side, false))
 
 
 func report() -> String:
@@ -474,6 +509,29 @@ func _step_special_munitions() -> Dictionary:
 	return {"acted": bool(r.get("ok", false))}
 
 
+## 7.3b：把本方 Available 盒里所有能派的机全部落盒，然后确认本侧名册。
+## 先手方与后手方共用这一份口径（单机 PVE 的补指派、联机裁判代打都走这里），
+## 免得两条路径给出不同的盒内分布。返回落盒的架数。
+func assign_air_side() -> int:
+	var mod = _ai_air_module()
+	if mod == null or str(mod.stage) != "assign":
+		return 0
+	if bool(mod.assigned.get(side, false)):
+		return 0
+	var placed := 0
+	for raw in mod.units_in(side, "available"):
+		var iid := str(raw)
+		for box in ["superiority", "strike"]:
+			if not bool(mod.can_assign(state, iid, box)):
+				continue
+			var ar: Dictionary = state.profile.air_assign(state, iid, box)
+			if bool(ar.get("ok", false)):
+				placed += 1
+			break
+	state.profile.air_confirm(side)
+	return placed
+
+
 ## 7.3 空战：一次一步 —— 我方指派并确认 → 等对方确认 → 掷空优 → 潜在损失检定 → 损失结算。
 ## 对方（玩家）在空战窗里自己指派/确认；没确认前返回 waiting，让外壳逐帧等而不空转。
 func _step_air_war() -> Dictionary:
@@ -483,18 +541,8 @@ func _step_air_war() -> Dictionary:
 	var stage := str(mod.stage)
 	if stage == "assign":
 		if not bool(mod.assigned.get(side, false)):
-			var placed := 0
-			for raw in mod.units_in(side, "available"):
-				var iid := str(raw)
-				for box in ["superiority", "strike"]:
-					if not bool(mod.can_assign(state, iid, box)):
-						continue
-					var ar: Dictionary = state.profile.air_assign(state, iid, box)
-					if bool(ar.get("ok", false)):
-						placed += 1
-					break
-			var cr: Dictionary = state.profile.air_confirm(side)
-			if bool(cr.get("ok", false)):
+			var placed := assign_air_side()
+			if bool(mod.assigned.get(side, false)):
 				counts["air"] = int(counts.get("air", 0)) + placed
 				log_lines.append("空战：指派 %d 架并确认" % placed)
 			return {"acted": true}

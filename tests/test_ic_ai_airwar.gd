@@ -7,6 +7,7 @@ extends SceneTree
 ## 运行：godot --headless --path . --script res://tests/test_ic_ai_airwar.gd
 
 const WORK_ID := "iron-curtain"
+const SCENARIOS := ["10.1", "10.2", "10.3", "10.4", "10.5", "10.6", "10.7", "10.8"]
 
 var fails := 0
 var passes := 0
@@ -161,8 +162,101 @@ func _run() -> void:
 	check_true("wp strike box emptied", aw.striker_ids("wp").is_empty())
 	check("ground: end → movement", _end_ground(gs), "movement")
 
+	# ---------- 批次72：8 本剧本 × 两个席位（AI 当先手 / AI 当后手）都要能把名册封存
+	for sid in SCENARIOS:
+		_check_round(sid, true)
+		_check_round(sid, false)
+
 	print("IC AI AIRWAR  passes=%d  fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)
+
+
+## AI 先手：指派并确认 → 等玩家 → 玩家确认 → 空优/潜损/结算。
+## AI 后手：玩家（先手）先确认，AI 必须在自己不是 active_side 的情况下补上指派，
+## 之后空战四步照旧走完。两席都核「可指派数 == 落盒数」「面角色 == 所在盒」。
+func _check_round(sid: String, ai_first: bool) -> void:
+	var gs := DiceState.new()
+	if not gs.load_work(WORK_ID, sid, 20261229):
+		check("load %s" % sid, false, true)
+		return
+	var p = gs.profile
+	p.mode = "war"
+	p.war_turn = 1
+	gs._begin_turn()
+	var aw = p.airwar
+	aw.weather = "Fair"
+	var first := str(p._first_side())
+	var other := "nato" if first == "wp" else "wp"
+	var ai_side := first if ai_first else other
+	var human_side := other if ai_first else first
+	check("%s airWar on entry" % sid, gs.phase_key(), "airWar")
+	var ai = SimpleAI.new()
+	ai.setup(gs, ai_side)
+	ai.begin_half_turn()
+	var assignable := _assignable(gs, aw, ai_side)
+	if ai_first:
+		check_true("%s AI(先手 %s) 指派 acted" % [sid, ai_side], bool(ai.step().get("acted", false)))
+		check("%s AI(先手) 已确认" % sid, bool(aw.assigned.get(ai_side, false)), true)
+		check("%s AI(先手) 全机落盒" % sid, _boxed(aw, ai_side), assignable)
+		check("%s 等玩家确认" % sid, bool(ai.step().get("waiting", false)), true)
+		_human_assign(p, gs, aw, human_side)
+		check("%s 双方确认 → superiority" % sid, str(aw.stage), "superiority")
+		var guard := 0
+		while str(aw.stage) != "done" and guard < 6:
+			guard += 1
+			gs.dice = [6, 6] if str(aw.stage) == "superiority" else ([6] if str(aw.stage) == "losses" else [])
+			gs.cursor = 0
+			check_true("%s AI 推进 %s" % [sid, str(aw.stage)], bool(ai.step().get("acted", false)))
+		check("%s AI(先手) 四步走完" % sid, str(aw.stage), "done")
+	else:
+		_human_assign(p, gs, aw, human_side)
+		check("%s 玩家确认后仍等 AI 那一半" % sid, str(aw.stage), "assign")
+		check("%s AI 还没确认" % sid, bool(aw.assigned.get(ai_side, false)), false)
+		# 关键：active_side 是玩家那侧，AI 仍要能补上自己那一半（批次72 的修复点）
+		check("%s AI(后手 %s) 在对方半回合内指派" % [sid, ai_side], bool(ai.step().get("acted", false)), true)
+		check("%s AI(后手) 已确认" % sid, bool(aw.assigned.get(ai_side, false)), true)
+		check("%s AI(后手) 全机落盒" % sid, _boxed(aw, ai_side), assignable)
+		check("%s 双方确认 → superiority" % sid, str(aw.stage), "superiority")
+		# AI 只做指派这一件事：空优之后不再越界出手（由先手方玩家掷）
+		check("%s AI(后手) 不在空优段出手" % sid, bool(ai.step().get("acted", true)), false)
+		gs.dice = [6, 6]; gs.cursor = 0
+		check_true("%s 玩家掷空优" % sid, bool(p.air_resolve_superiority(gs).get("ok", false)))
+		gs.dice = [6]; gs.cursor = 0
+		p.air_potential_loss_check(gs)
+		p.air_resolve_losses(gs)
+		check("%s 后手路径四步走完" % sid, str(aw.stage), "done")
+	# 面角色必须等于所在盒（单面机不进错盒）
+	var wrong: Array = []
+	for side in ["wp", "nato"]:
+		for box in ["superiority", "strike"]:
+			for raw in aw.units_in(side, box):
+				var iid := str(raw)
+				if str(aw.face_role(gs, iid, str(aw.unit_face(iid)))) != box:
+					wrong.append(iid)
+	check("%s 面角色与盒不符的机" % sid, ",".join(wrong), "")
+
+
+func _assignable(gs, aw, side: String) -> int:
+	var n := 0
+	for raw in aw.units_in(side, "available"):
+		var iid := str(raw)
+		if bool(aw.can_assign(gs, iid, "superiority")) or bool(aw.can_assign(gs, iid, "strike")):
+			n += 1
+	return n
+
+
+func _boxed(aw, side: String) -> int:
+	return aw.units_in(side, "superiority").size() + aw.units_in(side, "strike").size()
+
+
+func _human_assign(p, gs, aw, side: String) -> void:
+	for raw in aw.units_in(side, "available"):
+		var iid := str(raw)
+		for box in ["superiority", "strike"]:
+			if bool(aw.can_assign(gs, iid, box)):
+				p.air_assign(gs, iid, box)
+				break
+	p.air_confirm(side)
 
 
 func _end_ground(gs) -> String:

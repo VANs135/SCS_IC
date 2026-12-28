@@ -142,7 +142,10 @@ func _test_weather() -> void:
 	_dice(gs2, [1])
 	p2.on_turn_begin(gs2)
 	var ns2 := _notices(gs2)
-	check("3.2 soup: title", _titles(ns2), ["3.2 天气"])
+	# 批次74：10.3 的战争回合 2 有 2.3b 特殊资产到货，触发提示会追加在同一次回合开始里；
+	# 这里只核对天气提示本身（标题按天气那条取，其余条目允许存在）。
+	check_true("3.2 soup: title", _titles(ns2).has("3.2 天气"))
+	check("3.2 soup: title", _titles(ns2)[0], "3.2 天气")
 	check("3.2 soup: text", _text_of(ns2, "3.2 天气"),
 		"天气骰 1 → 浓雾 Soup：仅标 W 的全天候飞机可用、禁止空降")
 

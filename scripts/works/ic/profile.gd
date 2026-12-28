@@ -187,6 +187,35 @@ func _country_of(state, hx: String) -> String:
 	return raw
 
 
+## 6.0c 兜底用：国籍 → 阵营（map.json meta.country_db.bloc，与导入器 WP_/NATO_COUNTRIES 同源）。
+## 空串 = 这份国别没落表（不拦，也不臆造）。
+func _country_bloc(state, hx: String) -> String:
+	if state == null or not state.hexes.has(hx):
+		return ""
+	var c := _country_of(state, hx)
+	if c == "":
+		return ""
+	var db: Dictionary = (state.map.get("meta", {}) as Dictionary).get("country_db", {})
+	var bloc: Dictionary = db.get("bloc", {})
+	if bloc.is_empty():
+		return ""
+	if (bloc.get("wp", []) as Array).has(c):
+		return "wp"
+	if (bloc.get("nato", []) as Array).has(c):
+		return "nato"
+	return ""
+
+
+## 6.0c：这一格边是否横跨两大阵营（战后年代）。印面那条铁幕线在河口、河线并行段
+## 与手工改过的边上只标到 national / 早期接触线（3.1d 史注：铁幕就是西德与奥地利 vs
+## 东德、捷克斯洛伐克、匈牙利、南斯拉夫之间的国界），所以剧本 curtainEdges 与
+## 跨阵营国界取并集，漏口不再让华约在调度阶段走进北约一侧。
+func _crosses_bloc_border(state, from_hx: String, to_hx: String) -> bool:
+	var a := _country_bloc(state, from_hx)
+	var b := _country_bloc(state, to_hx)
+	return a != "" and b != "" and a != b
+
+
 func _is_forbidden_country(state, hx: String) -> bool:
 	# 3.1g：任何单位不得进入 Switzerland / Sweden 任意格。
 	var c := _country_of(state, hx)
@@ -1103,6 +1132,8 @@ func reinforcement_window() -> bool:
 
 ## 6.0c：不得越过构成铁幕的格边（剧本 runUp.curtainEdges：早年代剧本按 3.1d-2 取
 ## "Line of Contact"（loc_1945 那组边），其余取 Iron Curtain —— 由导入照 live border_class 落数据）。
+## 战后年代该集合再并上「跨阵营国界」：印面那条线在河口、河线并行段与手改边上只落到
+## national / 早期接触线，单看 curtainEdges 会漏口（战后剧本苏军能在调度阶段走进西德）。
 ## 3.1f：Run-Up 期间 NATO 不能越过任何国界，只能留在当前国境内（eraSplit 之后的年代；
 ## 早年代剧本的西方盟军不必理会西欧友邦国界 —— 只此一档例外，华约从不受此限）。
 ## 判据直接比国别（country_assign 校准后的国境线 + 铁幕/封锁格边），不依赖某条格边
@@ -1118,6 +1149,8 @@ func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bo
 	if mode != "runup":
 		return true
 	if runup.crosses_curtain(state, from_hx, to_hx):
+		return false
+	if int(era()) > era_split() and _crosses_bloc_border(state, from_hx, to_hx):
 		return false
 	if state == null or str(state.unit_side(uid)) != "nato":
 		return true

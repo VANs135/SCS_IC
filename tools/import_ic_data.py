@@ -894,6 +894,19 @@ def initial_side_of_hex(hx, era):
     return initial_side_of_country(str(h.get("country", "")), era)
 
 
+# 6.0c 兜底：作品层判「这一格属于哪个阵营」不再自己写死国家表，名单落 map.json。
+# 印面那条铁幕线（剧本 curtainEdges）本身还带华约内部的匈南段，所以两者是并集：
+# 跨阵营国界只补「英国防军线在河口/河线并行处只标到 national 或 1945 线」的漏口。
+MAP_META["country_db"]["bloc"] = {
+    "wp": sorted(WP_COUNTRIES),
+    # 战后年代按 3.1d 史注：West Berlin 与奥地利都在西方一侧（奥地利部队归北约玩家）；
+    # 1945 两本里它们是苏占区，但 6.0c 的跨阵营兜底只在 eraSplit 之后生效，故这里按战后记。
+    "nato": sorted(NATO_COUNTRIES | {"West Berlin", "Austria"}),
+    "note": "国籍 → 阵营（6.0c 兜底判据）。West Berlin / Austria 的年代差异由作品层 eraSplit 处理，"
+            "这份表按战后年代记：West Berlin、Austria 都在西方一侧。",
+}
+
+
 def build_victory(s, era):
     v = s.get("victory") or {}
     owners = {}

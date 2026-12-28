@@ -72,7 +72,42 @@
     "Yugoslavia"
    ],
    "home_pool_empty": [],
-   "usage": "只给 5.3b 入场池用（编辑器说明.md：目检辅助层）；3.1f 国界限制读格边 border_class，不读这份国别"
+   "usage": "只给 5.3b 入场池用（编辑器说明.md：目检辅助层）；3.1f 国界限制读格边 border_class，不读这份国别",
+   "bloc": {
+    "wp": [
+     "Albania",
+     "Bulgaria",
+     "Czechoslovakia",
+     "East Germany",
+     "Hungary",
+     "Poland",
+     "Romania",
+     "Soviet Union",
+     "Yugoslavia"
+    ],
+    "nato": [
+     "Austria",
+     "Belgium",
+     "Canada",
+     "Denmark",
+     "France",
+     "Greece",
+     "Italy",
+     "Luxembourg",
+     "Netherlands",
+     "Norway",
+     "Portugal",
+     "Spain",
+     "Sweden",
+     "Switzerland",
+     "Turkey",
+     "United Kingdom",
+     "United States",
+     "West Berlin",
+     "West Germany"
+    ],
+    "note": "国籍 → 阵营（6.0c 兜底判据）。West Berlin / Austria 的年代差异由作品层 eraSplit 处理，这份表按战后年代记：West Berlin、Austria 都在西方一侧。"
+   }
   },
   "known_gaps": []
  },

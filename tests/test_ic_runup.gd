@@ -909,6 +909,72 @@ func _test_ai_runup() -> void:
 		check_true("a done phase blocks every stack", blocked_all)
 
 
+# ---------------------------------------------------------------- 6.0c 跨阵营兜底
+## 印面那条铁幕线在北段（42.15/42.16/43.16/43.17，河线并行段 + 手改边）与
+## 捷克—奥地利（15.8/16.8）只标到 1945 线，单靠 curtainEdges 会让华约在调度阶段
+## 走进北约一侧。6.0c 的判据取「印面铁幕线 ∪ 跨阵营国界」。
+func _test_bloc_border_curtain() -> void:
+	var c := _load("10.3")
+	check_true("10.3 map.json carries the country bloc table",
+		not (c.map.get("meta", {}).get("country_db", {}).get("bloc", {}) as Dictionary).is_empty())
+	var wp := _side_uid(c, "wp")
+	var nato := _side_uid(c, "nato")
+	check_true("10.3 has units of both sides", wp != "" and nato != "")
+	var gaps := [["42.15", "42.16"], ["42.16", "43.16"], ["43.16", "43.17"], ["15.8", "16.8"]]
+	for g in gaps:
+		var a := str(g[0])
+		var b := str(g[1])
+		check("fixture %s|%s is not in the printed curtain set" % [a, b],
+			bool(c.profile.runup_module().crosses_curtain(c, a, b)), false)
+		check("6.0c 1962: WP cannot step into the NATO side at %s|%s" % [a, b],
+			bool(c.profile.move_step_allowed(c, wp, a, b)), false)
+		check("6.0c 1962: nor the other way at %s|%s" % [a, b],
+			bool(c.profile.move_step_allowed(c, wp, b, a)), false)
+		check("6.0c 1962: NATO cannot cross the same edge either at %s|%s" % [a, b],
+			bool(c.profile.move_step_allowed(c, nato, b, a)), false)
+	# 同阵营内部（东德↔捷克）照旧可走，兜底不是把国界一律封死。
+	check("6.0c leaves intra-WP borders open", bool(c.profile.move_step_allowed(c, wp, "26.13", "27.13")), true)
+	# 开战即解除（3.1d-2 "not until the first War Turn"）。
+	c.profile.mode = "war"
+	check("6.0c bloc guard ends with the War Outbreak Turn",
+		bool(c.profile.move_step_allowed(c, wp, "42.15", "42.16")), true)
+	c.profile.mode = "runup"
+	# 1945 两本按接触线判，不套跨阵营兜底（苏军可以走进西占区那一侧的格）。
+	var a45 := _load("10.1")
+	var wp45 := _side_uid(a45, "wp")
+	check("1945 scenarios do not apply the bloc guard",
+		bool(a45.profile.move_step_allowed(a45, wp45, "42.15", "42.16")), false)
+	check("1945 still blocks it through the 1945 contact line",
+		bool(a45.profile.runup_module().crosses_curtain(a45, "42.15", "42.16")), true)
+
+
+## 全剧本扫一遍：战后年代的调度阶段，没有任何一条「跨阵营国界」格边能被华约走通。
+## 这是防地图库再漏标（河口、河线并行、手改边）的回归网。
+func _test_bloc_border_sweep() -> void:
+	for sid in ["10.3", "10.4", "10.5", "10.6", "10.7", "10.8"]:
+		var gs := _load(sid)
+		var wp := _side_uid(gs, "wp")
+		var leaks: Array = []
+		var unresolved: Array = []
+		for raw in gs.hexes:
+			var a := str(raw)
+			var ha: Dictionary = gs.hexes[a]
+			if bool(ha.get("playable", true)) and str(ha.get("country", "")) != "" \
+					and str(gs.profile._country_bloc(gs, a)) == "":
+				unresolved.append(a)
+			for nb in ha.get("nb", []):
+				var b := str(nb)
+				if b == "" or not gs.hexes.has(b) or a > b:
+					continue
+				if not bool(gs.profile._crosses_bloc_border(gs, a, b)):
+					continue
+				if wp != "" and (bool(gs.profile.move_step_allowed(gs, wp, a, b))
+						or bool(gs.profile.move_step_allowed(gs, wp, b, a))):
+					leaks.append(a + "|" + b)
+		check("%s: every country resolves to a bloc" % sid, unresolved, [])
+		check("%s: no cross-bloc step is legal in the Run-Up" % sid, leaks, [])
+
+
 func _init() -> void:
 	_test_params()
 	_test_reinf_turns()
@@ -924,6 +990,8 @@ func _init() -> void:
 	_test_unstopped_mover_guard()
 	_test_assembly()
 	_test_curtain()
+	_test_bloc_border_curtain()
+	_test_bloc_border_sweep()
 	_test_national_borders()
 	_test_autobahn_breaks()
 	_test_outbreak()

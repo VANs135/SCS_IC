@@ -533,6 +533,7 @@ class DieFace:
 		for p in pts:
 			draw_circle(c + p, dot, Color(0.07, 0.088, 0.17))
 
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
@@ -5068,10 +5069,20 @@ func _update_hex_tip_timer() -> void:
 		_hide_hex_tip()
 
 
+## 进程内贴图缓存：`load()` 对 res:// 大图每次都要整张解一遍（地图 3630×5610
+## lossless 单次 ~240 ms，包外算子图单张 ~5 ms），同一进程里换剧本、回菜单再开、
+## 联机重开都还是这几张图，按「路径|目标边长」缓存贴图，第二次起直接命中。
+static var _tex_file_cache: Dictionary = {}
+
+
 func _load_texture(path: String, max_dim: int = 0) -> Texture2D:
+	var key := "%s|%d" % [path, max_dim]
+	if _tex_file_cache.has(key):
+		return _tex_file_cache[key]
 	var tex = load(path)
 	if tex is Texture2D:
 		if max_dim <= 0:
+			_tex_file_cache[key] = tex
 			return tex
 		var longest := maxi(tex.get_width(), tex.get_height())
 		if longest <= max_dim:
@@ -5088,11 +5099,14 @@ func _load_texture(path: String, max_dim: int = 0) -> Texture2D:
 			Image.INTERPOLATE_LANCZOS)
 		var resized := ImageTexture.create_from_image(img)
 		_tex_resize_cache[cache_key] = resized
+		_tex_file_cache[key] = resized
 		return resized
 	var abs_path := ProjectSettings.globalize_path(path)
 	var img2 := Image.load_from_file(abs_path)
 	if img2 != null:
-		return ImageTexture.create_from_image(img2)
+		var made := ImageTexture.create_from_image(img2)
+		_tex_file_cache[key] = made
+		return made
 	push_error("Texture missing: " + path)
 	return null
 
@@ -5419,9 +5433,14 @@ func _scan_counters(dir_path: String, need: Dictionary, out: Dictionary) -> void
 	for f in dir.get_files():
 		if not f.ends_with(".png") or not need.has(f):
 			continue
-		var tex := _load_texture(dir_path + "/" + f)
+		var cname := f.get_basename()
+		var tex: Texture2D = _counter_tex_cache.get(cname)
+		if tex == null:
+			tex = _load_texture(dir_path + "/" + f)
+			if tex != null:
+				_counter_tex_cache[cname] = tex
 		if tex != null:
-			out[f.get_basename()] = tex
+			out[cname] = tex
 	for sub in dir.get_directories():
 		_scan_counters(dir_path + "/" + sub, need, out)
 

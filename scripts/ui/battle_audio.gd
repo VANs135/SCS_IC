@@ -29,30 +29,56 @@ var _pool: Array[AudioStreamPlayer] = []
 var _pool_next := 0
 var _loops: Dictionary = {}
 var _muted_by_headless := false
+## 分批加载的游标：进盘后空转几帧里把 42 个音效铺完，别让开局那一帧背 180 ms。
+var _warm_next := 1
+var _loaded_all := false
+const WARM_PER_FRAME := 6
 
 
 func _ready() -> void:
 	_muted_by_headless = DisplayServer.get_name() == "headless"
-	_ensure_loaded()
 	if _muted_by_headless:
+		_ensure_loaded()
 		return
 	for i in POOL_SIZE:
 		var p := AudioStreamPlayer.new()
 		p.name = "OneShot%d" % i
 		add_child(p)
 		_pool.append(p)
+	# 首帧只装池子，音效留到 idle 分帧装（真要立刻播某条，play() 会单条补载）。
+	_warm_next = 1
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	if _warm_next > FILES.size():
+		set_process(false)
+		return
+	var end := mini(_warm_next + WARM_PER_FRAME, FILES.size() + 1)
+	for n in range(_warm_next, end):
+		_load_one(n)
+	_warm_next = end
+	if _warm_next > FILES.size():
+		set_process(false)
+
+
+func _load_one(n: int) -> void:
+	if _streams.has(n):
+		return
+	var path: String = DIR + str(FILES[n - 1])
+	if not ResourceLoader.exists(path):
+		return
+	var loaded: Resource = load(path)
+	if loaded is AudioStream:
+		_streams[n] = loaded
 
 
 func _ensure_loaded() -> void:
-	if not _streams.is_empty():
+	if _loaded_all:
 		return
 	for i in FILES.size():
-		var path: String = DIR + str(FILES[i])
-		if not ResourceLoader.exists(path):
-			continue
-		var loaded: Resource = load(path)
-		if loaded is AudioStream:
-			_streams[i + 1] = loaded
+		_load_one(i + 1)
+	_loaded_all = true
 
 
 func _loop_variant(n: int) -> AudioStream:
@@ -76,7 +102,7 @@ func _loop_variant(n: int) -> AudioStream:
 func play(n: int, vol: float = 1.0, pitch: float = 1.0, mix: float = 1.0) -> void:
 	if _muted_by_headless:
 		return
-	_ensure_loaded()
+	_load_one(n)
 	var s: AudioStream = _streams.get(n)
 	if s == null or _pool.is_empty():
 		return
@@ -100,7 +126,7 @@ func start_loop(key: String, n: int, vol: float = 1.0, mix: float = 1.0) -> void
 	stop_loop(key)
 	if _muted_by_headless:
 		return
-	_ensure_loaded()
+	_load_one(n)
 	var s := _loop_variant(n)
 	if s == null:
 		return

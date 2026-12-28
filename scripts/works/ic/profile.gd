@@ -187,18 +187,6 @@ func _country_of(state, hx: String) -> String:
 	return raw
 
 
-## 6.0c 补判：这条格边两侧的国别配对是否属于印面铁幕清单（战后年代）。live 库里一条格边
-## 只能存一个 border_class，北段易北河那几条边同时压着铁幕与早期接触线（43.17 那条刺网墨
-## 119 px），却被归成 loc_1945，于是战后各本按 iron_curtain 取值就漏口。这里不猜墨迹，只认
-## 「剧本铁幕清单里出现过的国别配对」——把全图同配对的边一起算铁幕：既补回西德/东德、奥地利/
-## 捷克斯洛伐克、奥地利/匈牙利、匈牙利/南斯拉夫、西柏林/东德这些真边，也不会把南斯拉夫与
-## 意大利、奥地利之间那些印面没画刺网的国界一并封死。
-func _crosses_curtain_pair(state, from_hx: String, to_hx: String) -> bool:
-	if state == null:
-		return false
-	return runup.has_curtain_pair(_country_of(state, from_hx), _country_of(state, to_hx))
-
-
 func _is_forbidden_country(state, hx: String) -> bool:
 	# 3.1g：任何单位不得进入 Switzerland / Sweden 任意格。
 	var c := _country_of(state, hx)
@@ -1113,11 +1101,9 @@ func reinforcement_window() -> bool:
 	return true
 
 
-## 6.0c：不得越过构成铁幕的格边（剧本 runUp.curtainEdges：早年代剧本按 3.1d-2 取
-## "Line of Contact"（loc_1945 那组边），其余取 Iron Curtain —— 由导入照 live border_class 落数据）。
-## 战后年代该集合再并上「印面铁幕清单里出现过的国别配对的其余同类边」：live 库一条边只能
-## 存一个 border_class，铁幕与早期接触线 / sealine / national 重合的边会被归到别类，单看
-## curtainEdges 会漏口（战后剧本苏军能在调度阶段走进西德）。
+## 6.0c：不得越过分隔两阵营的那条印面线（剧本 runUp.curtainEdges：早年代剧本按 3.1d-2 取
+## "Line of Contact"（loc_1945 那组边），其余取 Iron Curtain —— 由导入照 live border_class 落数据，
+## 两条线在印面重合的格边由导入按另一条线的墨量补回本表，故这里只认清单、不再按国别推阵营）。
 ## 3.1f：Run-Up 期间 NATO 不能越过任何国界，只能留在当前国境内（eraSplit 之后的年代；
 ## 早年代剧本的西方盟军不必理会西欧友邦国界 —— 只此一档例外，华约从不受此限）。
 ## 判据直接比国别（country_assign 校准后的国境线 + 铁幕/封锁格边），不依赖某条格边
@@ -1133,8 +1119,6 @@ func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bo
 	if mode != "runup":
 		return true
 	if runup.crosses_curtain(state, from_hx, to_hx):
-		return false
-	if int(era()) > era_split() and _crosses_curtain_pair(state, from_hx, to_hx):
 		return false
 	if state == null or str(state.unit_side(uid)) != "nato":
 		return true

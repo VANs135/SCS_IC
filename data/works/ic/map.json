@@ -46,7 +46,7 @@
    },
    "border_asym": {},
    "border_unclassified_directed": 0,
-   "border_note": "格边 token border_iron_curtain / border_national / border_loc_1945 照 live border_class；6.0c 拦铁幕（1945 两本按 3.1d-2 取 loc_1945），3.1f 拦 national"
+   "border_note": "格边 token border_iron_curtain / border_national / border_loc_1945 照 live border_class；6.0c 拦本年代印面线（1945 两本按 3.1d-2 取 loc_1945），两条线在印面重合的段按本线墨量补回（runUp.curtainOverlap），3.1f 拦 national"
   },
   "country_db": {
    "source": "country_assign.json (snapshot, schema ic-country-assign/2)",

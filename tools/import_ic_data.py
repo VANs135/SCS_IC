@@ -296,6 +296,10 @@ def edge_tok_between(a, b):
 
 
 BORDER_PAIRS = {"iron_curtain": set(), "national": set(), "loc_1945": set()}
+# 同一格边可能同时压着两条印面线（刺网带与亮红接触线重合，或铁幕沿水线/海岸走），
+# 但库一条边只能记一个 border_class。这里按边聚合并保留两线的墨量读数，用来把「重合段」
+# 归回各自那条线（见 build_runup）。
+PAIR_INK = {}
 _unclassified_border = 0
 for k, erec in edges.items():
     if not isinstance(erec, dict):
@@ -306,7 +310,12 @@ for k, erec in edges.items():
         bc = str(er.get("border_class") or "")
         other = er.get("other")
         if bc in BORDER_PAIRS and other and str(other) in hexes:
-            BORDER_PAIRS[bc].add(pair_key(k, str(other)))
+            pk = pair_key(k, str(other))
+            BORDER_PAIRS[bc].add(pk)
+            ink = PAIR_INK.setdefault(pk, {"iron": 0, "loc": 0, "cls": set()})
+            ink["iron"] = max(ink["iron"], int(er.get("border_iron_px") or 0))
+            ink["loc"] = max(ink["loc"], int(er.get("border_loc_px") or 0))
+            ink["cls"].add(bc)
         elif bc not in BORDER_PAIRS:
             _unclassified_border += 1
 BORDER_PAIRS = {k: sorted(v) for k, v in BORDER_PAIRS.items()}
@@ -361,7 +370,7 @@ meta = {
         "border_pairs": {k: len(v) for k, v in BORDER_PAIRS.items()},
         "border_asym": {k: len(v) for k, v in BORDER_ASYM.items()},
         "border_unclassified_directed": _unclassified_border,
-        "border_note": "格边 token border_iron_curtain / border_national / border_loc_1945 照 live border_class；6.0c 拦铁幕（1945 两本按 3.1d-2 取 loc_1945），3.1f 拦 national",
+        "border_note": "格边 token border_iron_curtain / border_national / border_loc_1945 照 live border_class；6.0c 拦本年代印面线（1945 两本按 3.1d-2 取 loc_1945），两条线在印面重合的段按本线墨量补回（runUp.curtainOverlap），3.1f 拦 national",
     },
     "country_db": {
         "source": "country_assign.json (snapshot, schema %s)" % COUNTRY_SRC.get("schema"),
@@ -826,6 +835,25 @@ RUNUP_PATCH = {
 #   1945 两本用 "1945 Line of Contact"（3.1d-2：铁幕在 1945 未成形，力线接触线代替，
 #   所有适用于铁幕的规则同样适用于 10.1 & 10.2 的接触线）；其余剧本用 Iron Curtain。
 # 数据源是 live map_edges_v2 的 border_class（BORDER_PAIRS），不写死边表。
+# 当年份线在印面与另一条线重合时（库只能存一个 border_class），按「另一条线自己的墨量」
+# 补回：铁幕线的某一段可能印在接触线格边上（北段易北河 42.15|42.16 等），接触线的某一段
+# 也可能印在刺网格边上（43.17|44.16）。判据只看印面墨量与已知类别，不按国别推阵营。
+CURTAIN_OVERLAP_INK = 10  # border_iron_px / border_loc_px 两侧取大后达到这个读数算该线落在本边
+
+
+def curtain_line(cls):
+    """按印面线取本年代的格挡边表：本线类别 ∪ 另一条线墨量足够的重合段（不按水类过滤）。
+    重合判据看的是**本线**的墨量（铁幕线落在接触线格边上 → border_iron_px 高）。"""
+    other = "loc_1945" if cls == "iron_curtain" else "iron_curtain"
+    key = "iron" if cls == "iron_curtain" else "loc"
+    out = set(BORDER_PAIRS[cls])
+    for pk in BORDER_PAIRS[other]:
+        ink = PAIR_INK.get(pk)
+        if ink and ink[key] >= CURTAIN_OVERLAP_INK:
+            out.add(pk)
+    return sorted(out), sorted(out - set(BORDER_PAIRS[cls]))
+
+
 def curtain_class_for_era(era):
     return "loc_1945" if int(era) == 1945 else "iron_curtain"
 
@@ -833,8 +861,13 @@ def curtain_class_for_era(era):
 def build_runup(scen_id, era):
     patch = json.loads(json.dumps(RUNUP_PATCH.get(scen_id, {})))
     cls = curtain_class_for_era(era)
+    line, overlap = curtain_line(cls)
     patch["curtainClass"] = cls
-    patch["curtainEdges"] = list(BORDER_PAIRS[cls])
+    patch["curtainEdges"] = line
+    if overlap:
+        # 重合段单独留档，便于核对「这条边在印面上两边都画了」
+        patch["curtainOverlap"] = overlap
+    log("CURTAIN %s cls=%s edges=%d overlap=%s" % (scen_id, cls, len(line), overlap))
     return patch
 
 

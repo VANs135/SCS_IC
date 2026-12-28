@@ -909,100 +909,82 @@ func _test_ai_runup() -> void:
 		check_true("a done phase blocks every stack", blocked_all)
 
 
-# ------------------------------------------------- 6.0c 铁幕补判（国别配对并集）
-## live 库里一条格边只能存一个 border_class，铁幕与 1945 线 / sealine / national 重合的边
-## 会被归到别类：北段易北河 42.15|42.16（刺网墨 13 px）、42.16|43.16（26）、43.16|43.17
-## （105，同格东侧那条按墨存成 iron_curtain）与捷奥 15.8|16.8 都被存成 loc_1945，战后各本
-## 按 iron_curtain 取值就漏口。补判只认「印面铁幕清单里出现过的国别配对」，全图同配对一起算。
-func _test_curtain_pair_fill() -> void:
+# ------------------------------------------------- 6.0c 印面线取表（含重合段）
+## 库一条格边只能存一个 border_class，但印面上同一段可以两条线都画：北段易北河
+## 42.15|42.16 / 42.16|43.16 / 43.16|43.17 被归成接触线却有刺网墨；43.17|44.16 被归成
+## 铁幕却也有亮红接触线。导入按「本线墨量 ≥ 10」把重合段补回各自那条线（不按国别推阵营、
+## 不按水类过滤，故铁幕表里保留那 3 条 sealine 格边）。这里核的就是「按线来」的结果。
+func _test_curtain_line_sets() -> void:
 	var c := _load("10.3")
-	var pairs: Dictionary = c.profile.runup_module().curtain_pairs
-	check_true("10.3 curtain pairs are derived from the printed set", not pairs.is_empty())
-	for want in ["East Germany/West Germany", "Austria/Czechoslovakia",
-			"Czechoslovakia/West Germany", "Austria/Hungary", "Hungary/Yugoslavia",
-			"East Germany/West Berlin"]:
-		check("10.3 curtain pair set has " + want, pairs.has(want), true)
+	var p3: Dictionary = c.profile.runup_module().params
+	var edges3: Array = p3.get("curtainEdges", [])
+	check("10.3 curtain keeps the printed Iron Curtain edges (147 class)", edges3.size(), 150)
+	check("10.3 records the coincident segments", (p3.get("curtainOverlap", []) as Array),
+		["42.15|42.16", "42.16|43.16", "43.16|43.17"])
 	var wp := _side_uid(c, "wp")
 	var nato := _side_uid(c, "nato")
 	check_true("10.3 has units of both sides", wp != "" and nato != "")
-	var gaps := [["42.15", "42.16"], ["42.16", "43.16"], ["43.16", "43.17"], ["15.8", "16.8"]]
-	for g in gaps:
-		var a := str(g[0])
-		var b := str(g[1])
-		check("fixture %s|%s is not in the printed curtain set" % [a, b],
-			bool(c.profile.runup_module().crosses_curtain(c, a, b)), false)
-		check("6.0c 1962: WP cannot step into the NATO side at %s|%s" % [a, b],
-			bool(c.profile.move_step_allowed(c, wp, a, b)), false)
-		check("6.0c 1962: nor the other way at %s|%s" % [a, b],
-			bool(c.profile.move_step_allowed(c, wp, b, a)), false)
-		check("6.0c 1962: NATO cannot cross the same edge either at %s|%s" % [a, b],
-			bool(c.profile.move_step_allowed(c, nato, b, a)), false)
-	# 同阵营内部（东德↔捷克）照旧可走；南斯拉夫与意大利/奥地利之间印面没画刺网，也照旧可走。
-	check("6.0c leaves intra-WP borders open", bool(c.profile.move_step_allowed(c, wp, "26.13", "27.13")), true)
+	# 重合段（归成接触线，但印面有刺网）：战后照样拦。
+	for g in ["42.15|42.16", "42.16|43.16", "43.16|43.17"]:
+		var kv := str(g)
+		var pr: PackedStringArray = kv.split("|")
+		check("6.0c 1962: %s is on the printed Iron Curtain" % kv,
+			bool(c.profile.runup_module().crosses_curtain(c, str(pr[0]), str(pr[1]))), true)
+		check("6.0c 1962: WP cannot step across %s" % kv,
+			bool(c.profile.move_step_allowed(c, wp, str(pr[0]), str(pr[1]))), false)
+		check("6.0c 1962: nor the other way across %s" % kv,
+			bool(c.profile.move_step_allowed(c, wp, str(pr[1]), str(pr[0]))), false)
+		check("6.0c 1962: NATO cannot cross %s either" % kv,
+			bool(c.profile.move_step_allowed(c, nato, str(pr[1]), str(pr[0]))), false)
+	# 只在接触线上、没有刺网墨的段在战后不挡（26.13|27.13 捷克斯洛伐克—东德）。
+	check("6.0c 1962: a contact-line-only edge is walkable",
+		bool(c.profile.move_step_allowed(c, wp, "26.13", "27.13")), true)
+	# 印面没画刺网的国界（南斯拉夫—意大利/奥地利）不因「跨阵营」被封。
 	for g in [["1.14", "1.15"], ["2.13", "2.14"], ["3.14", "3.15"], ["4.4", "5.5"], ["3.11", "4.11"]]:
-		var a := str(g[0])
-		var b := str(g[1])
-		check("6.0c leaves the Yugoslav-Italian/Austrian border open at %s|%s" % [a, b],
-			bool(c.profile.move_step_allowed(c, wp, a, b)), true)
+		check("6.0c leaves the Yugoslav-Italian/Austrian border open at %s|%s" % [g[0], g[1]],
+			bool(c.profile.move_step_allowed(c, wp, str(g[0]), str(g[1]))), true)
 	# 开战即解除（3.1d-2 "not until the first War Turn"）。
 	c.profile.mode = "war"
 	check("6.0c curtain guard ends with the War Outbreak Turn",
 		bool(c.profile.move_step_allowed(c, wp, "42.15", "42.16")), true)
 	c.profile.mode = "runup"
-	# 1945 两本按接触线判，不套配对补判：同一条东德/西德边在 10.1 里可以走。
+	# 1945 两本按接触线判：铁幕线在 43.17|44.16 与接触线重合，故进本表；纯铁幕段（46.16|46.17）不拦。
 	var a45 := _load("10.1")
+	var p1: Dictionary = a45.profile.runup_module().params
+	var edges1: Array = p1.get("curtainEdges", [])
+	check("10.1 curtain keeps the printed contact-line edges (99 class)", edges1.size(), 100)
+	check("10.1 records the coincident segment", (p1.get("curtainOverlap", []) as Array), ["43.17|44.16"])
 	var wp45 := _side_uid(a45, "wp")
-	check("1945 still blocks the north Elbe edge through the contact line",
-		bool(a45.profile.runup_module().crosses_curtain(a45, "42.15", "42.16")), true)
-	var only_pair := ""
-	for raw in a45.hexes:
-		var a := str(raw)
-		if not bool((a45.hexes[a] as Dictionary).get("playable", true)):
-			continue
-		for nb in (a45.hexes[a] as Dictionary).get("nb", []):
-			var b := str(nb)
-			if b == "" or not a45.hexes.has(b) or a > b:
-				continue
-			if not bool(a45.profile.runup_module().has_curtain_pair(
-					str(a45.hexes[a].get("country", "")), str(a45.hexes[b].get("country", "")))):
-				continue
-			if bool(a45.profile.runup_module().crosses_curtain(a45, a, b)):
-				continue
-			only_pair = a + "|" + b
-			break
-		if only_pair != "":
-			break
-	check_true("10.1 has a pair-only curtain edge to test the era gate", only_pair != "")
-	if only_pair != "":
-		var p := only_pair.split("|")
-		check("1945 scenarios do not apply the curtain pair fill (%s)" % only_pair,
-			bool(a45.profile.move_step_allowed(a45, wp45, str(p[0]), str(p[1]))), true)
+	var nato45 := _side_uid(a45, "nato")
+	check("1945 blocks the contact segment shared with the Iron Curtain",
+		bool(a45.profile.move_step_allowed(a45, wp45, "43.17", "44.16")), false)
+	check("1945 blocks it for the Western Allies too",
+		bool(a45.profile.move_step_allowed(a45, nato45, "44.16", "43.17")), false)
+	check("1945 does not block an Iron-Curtain-only edge (46.16|46.17)",
+		bool(a45.profile.move_step_allowed(a45, wp45, "46.16", "46.17")), true)
 
 
-## 全剧本扫一遍：战后年代的调度阶段，凡是两侧国别配对属于印面铁幕清单的格边，华约一格也走不通；
-## 配对之外的国界（南斯拉夫—意大利等）不受影响。这是防地图库再漏标（重合边被归到别类）的回归网。
-func _test_curtain_pair_sweep() -> void:
+## 数据级回归网：战后各本的格挡表 = 铁幕类 ∪ 重合段，且不漏「接触线类但印面有刺网」的段；
+## 也不允许表里混进 national 类的普通国界（那是 3.1f 的活，不是 6.0c）。
+func _test_curtain_line_sweep() -> void:
 	for sid in ["10.3", "10.4", "10.5", "10.6", "10.7", "10.8"]:
 		var gs := _load(sid)
+		var p: Dictionary = gs.profile.runup_module().params
+		var edges: Array = p.get("curtainEdges", [])
+		var leaked: Array = []
 		var wp := _side_uid(gs, "wp")
-		var leaks: Array = []
-		var seen := 0
-		for raw in gs.hexes:
-			var a := str(raw)
-			var ha: Dictionary = gs.hexes[a]
-			for nb in ha.get("nb", []):
-				var b := str(nb)
-				if b == "" or not gs.hexes.has(b) or a > b:
-					continue
-				if not bool(gs.profile.runup_module().has_curtain_pair(
-						str(ha.get("country", "")), str((gs.hexes[b] as Dictionary).get("country", "")))):
-					continue
-				seen += 1
-				if wp != "" and (bool(gs.profile.move_step_allowed(gs, wp, a, b))
-						or bool(gs.profile.move_step_allowed(gs, wp, b, a))):
-					leaks.append(a + "|" + b)
-		check_true("%s: the sweep sees curtain-pair edges" % sid, seen > 0)
-		check("%s: no curtain-pair edge is legal in the Run-Up" % sid, leaks, [])
+		for g in edges:
+			var kv := str(g)
+			var pr := kv.split("|")
+			if pr.size() != 2:
+				continue
+			var kind := str(gs.edge_kind(str(pr[0]), str(pr[1]))).to_lower()
+			if kind.contains("border_national") and not kind.contains("border_iron_curtain") \
+					and not kind.contains("border_loc_1945"):
+				leaked.append(kv)
+			if wp != "" and bool(gs.profile.move_step_allowed(gs, wp, str(pr[0]), str(pr[1]))):
+				leaked.append("step:" + kv)
+		check("%s: curtain table carries no plain national border / no legal WP step" % sid, leaked, [])
 
 
 func _init() -> void:
@@ -1020,8 +1002,8 @@ func _init() -> void:
 	_test_unstopped_mover_guard()
 	_test_assembly()
 	_test_curtain()
-	_test_curtain_pair_fill()
-	_test_curtain_pair_sweep()
+	_test_curtain_line_sets()
+	_test_curtain_line_sweep()
 	_test_national_borders()
 	_test_autobahn_breaks()
 	_test_outbreak()

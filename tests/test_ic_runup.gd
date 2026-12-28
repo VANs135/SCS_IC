@@ -909,14 +909,19 @@ func _test_ai_runup() -> void:
 		check_true("a done phase blocks every stack", blocked_all)
 
 
-# ---------------------------------------------------------------- 6.0c 跨阵营兜底
-## 印面那条铁幕线在北段（42.15/42.16/43.16/43.17，河线并行段 + 手改边）与
-## 捷克—奥地利（15.8/16.8）只标到 1945 线，单靠 curtainEdges 会让华约在调度阶段
-## 走进北约一侧。6.0c 的判据取「印面铁幕线 ∪ 跨阵营国界」。
-func _test_bloc_border_curtain() -> void:
+# ------------------------------------------------- 6.0c 铁幕补判（国别配对并集）
+## live 库里一条格边只能存一个 border_class，铁幕与 1945 线 / sealine / national 重合的边
+## 会被归到别类：北段易北河 42.15|42.16（刺网墨 13 px）、42.16|43.16（26）、43.16|43.17
+## （105，同格东侧那条按墨存成 iron_curtain）与捷奥 15.8|16.8 都被存成 loc_1945，战后各本
+## 按 iron_curtain 取值就漏口。补判只认「印面铁幕清单里出现过的国别配对」，全图同配对一起算。
+func _test_curtain_pair_fill() -> void:
 	var c := _load("10.3")
-	check_true("10.3 map.json carries the country bloc table",
-		not (c.map.get("meta", {}).get("country_db", {}).get("bloc", {}) as Dictionary).is_empty())
+	var pairs: Dictionary = c.profile.runup_module().curtain_pairs
+	check_true("10.3 curtain pairs are derived from the printed set", not pairs.is_empty())
+	for want in ["East Germany/West Germany", "Austria/Czechoslovakia",
+			"Czechoslovakia/West Germany", "Austria/Hungary", "Hungary/Yugoslavia",
+			"East Germany/West Berlin"]:
+		check("10.3 curtain pair set has " + want, pairs.has(want), true)
 	var wp := _side_uid(c, "wp")
 	var nato := _side_uid(c, "nato")
 	check_true("10.3 has units of both sides", wp != "" and nato != "")
@@ -932,47 +937,72 @@ func _test_bloc_border_curtain() -> void:
 			bool(c.profile.move_step_allowed(c, wp, b, a)), false)
 		check("6.0c 1962: NATO cannot cross the same edge either at %s|%s" % [a, b],
 			bool(c.profile.move_step_allowed(c, nato, b, a)), false)
-	# 同阵营内部（东德↔捷克）照旧可走，兜底不是把国界一律封死。
+	# 同阵营内部（东德↔捷克）照旧可走；南斯拉夫与意大利/奥地利之间印面没画刺网，也照旧可走。
 	check("6.0c leaves intra-WP borders open", bool(c.profile.move_step_allowed(c, wp, "26.13", "27.13")), true)
+	for g in [["1.14", "1.15"], ["2.13", "2.14"], ["3.14", "3.15"], ["4.4", "5.5"], ["3.11", "4.11"]]:
+		var a := str(g[0])
+		var b := str(g[1])
+		check("6.0c leaves the Yugoslav-Italian/Austrian border open at %s|%s" % [a, b],
+			bool(c.profile.move_step_allowed(c, wp, a, b)), true)
 	# 开战即解除（3.1d-2 "not until the first War Turn"）。
 	c.profile.mode = "war"
-	check("6.0c bloc guard ends with the War Outbreak Turn",
+	check("6.0c curtain guard ends with the War Outbreak Turn",
 		bool(c.profile.move_step_allowed(c, wp, "42.15", "42.16")), true)
 	c.profile.mode = "runup"
-	# 1945 两本按接触线判，不套跨阵营兜底（苏军可以走进西占区那一侧的格）。
+	# 1945 两本按接触线判，不套配对补判：同一条东德/西德边在 10.1 里可以走。
 	var a45 := _load("10.1")
 	var wp45 := _side_uid(a45, "wp")
-	check("1945 scenarios do not apply the bloc guard",
-		bool(a45.profile.move_step_allowed(a45, wp45, "42.15", "42.16")), false)
-	check("1945 still blocks it through the 1945 contact line",
+	check("1945 still blocks the north Elbe edge through the contact line",
 		bool(a45.profile.runup_module().crosses_curtain(a45, "42.15", "42.16")), true)
+	var only_pair := ""
+	for raw in a45.hexes:
+		var a := str(raw)
+		if not bool((a45.hexes[a] as Dictionary).get("playable", true)):
+			continue
+		for nb in (a45.hexes[a] as Dictionary).get("nb", []):
+			var b := str(nb)
+			if b == "" or not a45.hexes.has(b) or a > b:
+				continue
+			if not bool(a45.profile.runup_module().has_curtain_pair(
+					str(a45.hexes[a].get("country", "")), str(a45.hexes[b].get("country", "")))):
+				continue
+			if bool(a45.profile.runup_module().crosses_curtain(a45, a, b)):
+				continue
+			only_pair = a + "|" + b
+			break
+		if only_pair != "":
+			break
+	check_true("10.1 has a pair-only curtain edge to test the era gate", only_pair != "")
+	if only_pair != "":
+		var p := only_pair.split("|")
+		check("1945 scenarios do not apply the curtain pair fill (%s)" % only_pair,
+			bool(a45.profile.move_step_allowed(a45, wp45, str(p[0]), str(p[1]))), true)
 
 
-## 全剧本扫一遍：战后年代的调度阶段，没有任何一条「跨阵营国界」格边能被华约走通。
-## 这是防地图库再漏标（河口、河线并行、手改边）的回归网。
-func _test_bloc_border_sweep() -> void:
+## 全剧本扫一遍：战后年代的调度阶段，凡是两侧国别配对属于印面铁幕清单的格边，华约一格也走不通；
+## 配对之外的国界（南斯拉夫—意大利等）不受影响。这是防地图库再漏标（重合边被归到别类）的回归网。
+func _test_curtain_pair_sweep() -> void:
 	for sid in ["10.3", "10.4", "10.5", "10.6", "10.7", "10.8"]:
 		var gs := _load(sid)
 		var wp := _side_uid(gs, "wp")
 		var leaks: Array = []
-		var unresolved: Array = []
+		var seen := 0
 		for raw in gs.hexes:
 			var a := str(raw)
 			var ha: Dictionary = gs.hexes[a]
-			if bool(ha.get("playable", true)) and str(ha.get("country", "")) != "" \
-					and str(gs.profile._country_bloc(gs, a)) == "":
-				unresolved.append(a)
 			for nb in ha.get("nb", []):
 				var b := str(nb)
 				if b == "" or not gs.hexes.has(b) or a > b:
 					continue
-				if not bool(gs.profile._crosses_bloc_border(gs, a, b)):
+				if not bool(gs.profile.runup_module().has_curtain_pair(
+						str(ha.get("country", "")), str((gs.hexes[b] as Dictionary).get("country", "")))):
 					continue
+				seen += 1
 				if wp != "" and (bool(gs.profile.move_step_allowed(gs, wp, a, b))
 						or bool(gs.profile.move_step_allowed(gs, wp, b, a))):
 					leaks.append(a + "|" + b)
-		check("%s: every country resolves to a bloc" % sid, unresolved, [])
-		check("%s: no cross-bloc step is legal in the Run-Up" % sid, leaks, [])
+		check_true("%s: the sweep sees curtain-pair edges" % sid, seen > 0)
+		check("%s: no curtain-pair edge is legal in the Run-Up" % sid, leaks, [])
 
 
 func _init() -> void:
@@ -990,8 +1020,8 @@ func _init() -> void:
 	_test_unstopped_mover_guard()
 	_test_assembly()
 	_test_curtain()
-	_test_bloc_border_curtain()
-	_test_bloc_border_sweep()
+	_test_curtain_pair_fill()
+	_test_curtain_pair_sweep()
 	_test_national_borders()
 	_test_autobahn_breaks()
 	_test_outbreak()

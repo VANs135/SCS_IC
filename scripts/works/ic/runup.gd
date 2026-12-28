@@ -39,6 +39,11 @@ var assembled: Array = []
 ## 导入按年代填（3.1d-2）：早年代剧本 = "Line of Contact"（loc_1945），其余 = Iron Curtain。
 ## 为空 = 该剧本没带边界数据（旧存档），此时不拦越界。
 var curtain: Dictionary = {}
+## 6.0c 补判用：清单里出现过的「国别配对」（归一化成 A/B，A<B）。live 库里一条格边只能
+## 存一个 border_class，于是同时压着铁幕与早期接触线（或与 sealine / national 重合）的边会被
+## 归到别类，战后各本按铁幕类取值就漏口（北段易北河 42.15|42.16 等）。补判不猜墨迹，只认
+## 「印面铁幕清单里出现过的国别配对」，把全图同配对的边一起算铁幕；年代切分前的剧本不启用。
+var curtain_pairs: Dictionary = {}
 
 
 func setup(state) -> void:
@@ -51,19 +56,23 @@ func setup(state) -> void:
 	rolls = []
 	assembled = []
 	curtain = {}
+	curtain_pairs = {}
 	if state == null:
 		return
 	var raw = state.scenario.get("runUp", {})
 	params = (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
-	_load_curtain()
+	_load_curtain(state)
 
 
 func _edge_key(a: String, b: String) -> String:
 	return a + "|" + b if a < b else b + "|" + a
 
 
-func _load_curtain() -> void:
+func _load_curtain(state = null) -> void:
 	curtain = {}
+	# 快照回滚（restore）不带 state，配对表沿用本剧本已算好的那份。
+	if state != null:
+		curtain_pairs = {}
 	var raw = params.get("curtainEdges", [])
 	if not (raw is Array):
 		return
@@ -81,6 +90,33 @@ func _load_curtain() -> void:
 		if a == "" or b == "":
 			continue
 		curtain[_edge_key(a, b)] = true
+		if state == null:
+			continue
+		var pair := _pair_key(_raw_country(state, a), _raw_country(state, b))
+		if pair != "":
+			curtain_pairs[pair] = true
+
+
+func _raw_country(state, hx: String) -> String:
+	if state == null or not state.hexes.has(hx):
+		return ""
+	return str((state.hexes[hx] as Dictionary).get("country", ""))
+
+
+func _pair_key(a: String, b: String) -> String:
+	if a == "" or b == "" or a == b:
+		return ""
+	return a + "/" + b if a < b else b + "/" + a
+
+
+## 6.0c 补判：这条格边的两侧国别配对是否出现在印面铁幕清单里（清单为空时一律 false）。
+func has_curtain_pair(a: String, b: String) -> bool:
+	if curtain_pairs.is_empty():
+		return false
+	var pair := _pair_key(a, b)
+	if pair == "":
+		return false
+	return curtain_pairs.has(pair)
 
 
 ## 6.0c：这条格边是不是铁幕（无数据时一律 false）。

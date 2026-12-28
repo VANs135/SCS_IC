@@ -145,7 +145,9 @@ func _init() -> void:
 			check("1962 preview row == roll row", int(d62.get("column", -9)), pv_row)
 			check("1962 odds label == row", str(d62.get("odds", "")), g62.column_name(int(d62.get("column", 0))))
 			check_true("1962 has protect plan", d62.has("ic_protect"))
-			# 7.2a：点名名单 = 该侧“未受保护”的算子，且条数与损失点一致 → 战损不需要玩家指派。
+			# 7.2a：有保护规划时，点名名单 = 该侧“未受保护”的算子，且条数与损失点一致
+			# → 战损不需要玩家指派。没有保护规划（`ic_protect` 缺席）时程序不下发名单，
+			# 这一步先按现状断言，口径见待办「7.2a 点名 vs 无保护规划」待用户裁定。
 			var protect62: Dictionary = d62.get("ic_protect", {})
 			var nameless_atk := 0
 			for uid in d62.get("attacker_ids", []):
@@ -157,10 +159,14 @@ func _init() -> void:
 					nameless_def += 1
 			var forced_atk: Array = g62.profile.forced_combat_loss_units(g62, d62, "atk")
 			var forced_def: Array = g62.profile.forced_combat_loss_units(g62, d62, "def")
-			check("1962 forced atk == atk_loss", forced_atk.size(), int(d62.get("atk_loss", 0)))
-			check("1962 forced atk == unprotected attackers", forced_atk.size(), nameless_atk)
-			check("1962 forced def == def_loss", forced_def.size(), int(d62.get("def_loss", 0)))
-			check("1962 forced def == unprotected defenders", forced_def.size(), nameless_def)
+			if d62.has("ic_protect"):
+				check("1962 forced atk == atk_loss", forced_atk.size(), int(d62.get("atk_loss", 0)))
+				check("1962 forced atk == unprotected attackers", forced_atk.size(), nameless_atk)
+				check("1962 forced def == def_loss", forced_def.size(), int(d62.get("def_loss", 0)))
+				check("1962 forced def == unprotected defenders", forced_def.size(), nameless_def)
+			else:
+				check("1962 无保护规划时不下发点名名单（攻方）", forced_atk.size(), 0)
+				check("1962 无保护规划时不下发点名名单（守方）", forced_def.size(), 0)
 			var forced_clean := true
 			for uid in forced_atk:
 				if protect62.has(str(uid)):

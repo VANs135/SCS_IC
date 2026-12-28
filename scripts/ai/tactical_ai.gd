@@ -55,6 +55,12 @@ var _last_moved := ""
 var _occ: Dictionary = {}
 var _ov_cache: Dictionary = {}
 var _ov_key_cache: Dictionary = {}
+## 本阶段每枚单位上一步的出发格：目标是等权的相邻格时，不许原地折返
+## （10.3 Run-Up 里同一枚在 22.28/23.28 之间来回走的死循环）。
+var _prev_hex: Dictionary = {}
+## 本阶段每枚单位走过的格（uid → {hex: true}）：同一枚不许再被派回走过的格，
+## 否则「最近的空格目标」在链式目标上会绕成 A→B→C→A 的循环。
+var _visited: Dictionary = {}
 
 
 func _init(p_difficulty: String = "veteran") -> void:
@@ -95,6 +101,8 @@ func begin_half_turn() -> void:
 	_occ.clear()
 	_ov_cache.clear()
 	_ov_key_cache.clear()
+	_prev_hex.clear()
+	_visited.clear()
 	ace_fallbacks = 0
 	if planner != null:
 		planner.invalidate()
@@ -165,6 +173,16 @@ func _build_occ() -> void:
 			_occ[hx] = [u]
 
 
+## 该格有没有本方单位（用本步的占格索引，别再回扫整张单位表）。
+func _ally_at(hx: String) -> bool:
+	if hx == "" or not _occ.has(hx):
+		return false
+	for raw in _occ[hx]:
+		if state.unit_side(str(raw)) == side:
+			return true
+	return false
+
+
 func _occ_sig(hx: String) -> String:
 	if hx == "" or not _occ.has(hx):
 		return "-"
@@ -216,6 +234,8 @@ func _walk_cached(uid: String) -> Dictionary:
 		_field_stamp.clear()
 		_field_phase = state.phase
 		_field_turn = state.turn
+		_prev_hex.clear()
+		_visited.clear()
 	if _field_env == "":
 		_field_env = _field_env_now()
 	var st: Dictionary = state.unit_state.get(uid, {})
@@ -230,10 +250,17 @@ func _walk_cached(uid: String) -> Dictionary:
 
 
 func _apply_move(uid: String, pick: String, reach: Dictionary, field: Dictionary) -> bool:
+	var origin := str(state.unit_state.get(uid, {}).get("hex", ""))
 	var ok: bool = super._apply_move(uid, pick, reach, field)
 	if ok:
 		_moved_this_step = true
 		_last_moved = uid
+		if origin != "":
+			_prev_hex[uid] = origin
+			var seen: Dictionary = _visited.get(uid, {})
+			seen[origin] = true
+			seen[pick] = true
+			_visited[uid] = seen
 	return ok
 
 
@@ -325,6 +352,22 @@ func _step_move() -> bool:
 				if not state.is_exit_hex(str(h)):
 					return true
 				return may_exit and str(state.exit_rule.get("side", "")) in ["", side])
+		# 目标去重：本格、上一步的出发格、已有友军驻守的目标格都不再当目标——
+		# 只要还有别的目标可选。否则同一枚会在等权的相邻目标格里原地横跳
+		# （10.3 Run-Up 那道「反复调度一个单位」的死循环），或一进目标格就停住。
+		if not unit_targets.is_empty():
+			var prev := str(_prev_hex.get(uid, ""))
+			var seen: Dictionary = _visited.get(uid, {})
+			var fresh: Array = []
+			for raw_t in unit_targets:
+				var th := str(raw_t)
+				if th == start or th == prev or seen.has(th):
+					continue
+				if not state.is_exit_hex(th) and _ally_at(th):
+					continue
+				fresh.append(th)
+			if not fresh.is_empty():
+				unit_targets = fresh
 		var goal := _best_goal(uid, start, unit_targets) if not unit_targets.is_empty() else ""
 		if goal == "" and not disperse:
 			continue
@@ -377,6 +420,11 @@ func _step_move() -> bool:
 			var is_exit_hit: bool = state.is_exit_hex(h)
 			# 出图格只给符合出图任务的本方单位；其余人当作不可落脚格。
 			if is_exit_hit and not may_exit:
+				continue
+			# 不许原地折返（除非那一格正是当前目标）：目标表里有等权相邻格时，
+			# 同一枚单位会在两格之间来回走一路，表现为「反复调度一个单位」的死循环。
+			if not open_any and not is_exit_hit and h != goal \
+					and str(_prev_hex.get(uid, "")) == h:
 				continue
 			var d := HexGrid.distance(h, goal) if goal != "" else 0
 			if not is_exit_hit:

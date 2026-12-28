@@ -620,12 +620,18 @@ func goal_priority(uid: String, from_hx: String, to_hx: String) -> float:
 	if w <= 0.0:
 		w = 1.0
 	var sc := w / (1.0 + float(d))
+	# 现值目标（本格）：驻军余量与占格都要把自己这枚排除掉。否则“站在目标格上”
+	# 会按「已被友军占住」打折（×0.2），相邻空格反而更值钱，单位就在两个等权
+	# 相邻目标格之间来回横跳（10.3 Run-Up 那道死循环）。
+	var stack := state.stack_count(to_hx, side)
+	var room := state.stack_room_at(to_hx, side)
+	if to_hx == from_hx:
+		stack = maxi(0, stack - 1)
+		room = state.stack_room_at(to_hx, side, [uid])
 	if not is_exit and _goal_w.is_empty() and _hold_w.has(to_hx):
 		# 守备模式：按该格受到的相邻敌军威胁与当前驻军余量重新加权，
 		# 优先把兵力补到受威胁且空格/单薄的目标格，满堆目标不再吸引援兵。
 		var threat := threat_at(to_hx)
-		var stack := state.stack_count(to_hx, side)
-		var room := state.stack_room_at(to_hx, side)
 		sc *= 1.0 + minf(threat, 12.0) * 0.35
 		if not state.enemy_units_at(to_hx, side).is_empty():
 			sc *= 1.4
@@ -637,7 +643,7 @@ func goal_priority(uid: String, from_hx: String, to_hx: String) -> float:
 			sc *= 1.25
 	elif not is_exit and state.control_of(to_hx) == side \
 			and state.enemy_units_at(to_hx, side).is_empty() \
-			and state.stack_count(to_hx, side) > 0:
+			and stack > 0:
 		sc *= 0.2
 	return sc
 

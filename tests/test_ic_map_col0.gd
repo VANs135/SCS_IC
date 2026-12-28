@@ -89,11 +89,12 @@ func _init() -> void:
 	check_true("30.0 terrains 含 City", (hexes["30.0"]["terrains"] as Array).has("City"))
 	for n in ["30.1", "29.1", "31.1"]:
 		check_true("30.0 nb 含 " + n, (hexes["30.0"]["nb"] as Array).has(n))
-	# 00 列上的国界/铁幕格边（从新格自己那侧看）
-	check_true("10.0 有 border_iron_curtain 边", (hexes["10.0"].get("hexsides", {}) as Dictionary).values().has("border_iron_curtain"))
-	check_true("12.0 有 border_iron_curtain 边", (hexes["12.0"].get("hexsides", {}) as Dictionary).values().has("border_iron_curtain"))
-	check_true("24.0 有 border_national 边", (hexes["24.0"].get("hexsides", {}) as Dictionary).values().has("border_national"))
-	check_true("10.0 有 sea_line 边（Lake Neusiedl）", (hexes["10.0"].get("hexsides", {}) as Dictionary).values().has("sea_line"))
+	# 00 列上的国界/铁幕格边（从新格自己那侧看）；一条格边可同时压两类线，token 用 + 拼
+	for pair in [["10.0", "border_iron_curtain"], ["12.0", "border_iron_curtain"],
+			["24.0", "border_national"], ["10.0", "sea_line"]]:
+		var sides := (hexes[pair[0]].get("hexsides", {}) as Dictionary)
+		var joined := " ".join(sides.values())
+		check_true("%s 有 %s 边" % [pair[0], pair[1]], joined.contains(pair[1]))
 
 	# --- 8 本剧本：引用格全在图内（hexNotInMap 全空），map meta.known_gaps 空
 	check("map known_gaps 空", JSON.stringify(meta.get("known_gaps", [])), "[]")

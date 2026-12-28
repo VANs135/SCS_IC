@@ -1126,6 +1126,10 @@ func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bo
 		return true
 	if _country_of(state, from_hx) != _country_of(state, to_hx):
 		return false
+	# 3.1f：铁幕本身就是国境线的一段（印面上刺网与暗红国界常压同一格边），所以格边上带
+	# border_national / border_iron_curtain 的都按国别线算，即使两侧国别字段相同也拦。
+	if _edge_has_any_token(state, from_hx, to_hx, ["border_national", "border_iron_curtain"]):
+		return false
 	return true
 
 

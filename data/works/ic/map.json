@@ -25,11 +25,11 @@
   "hex_id_scheme": "A.B（A行/B列，去前导零；printed_id 印面 A.BB）",
   "terrain_db": {
    "source": "Iron_Curtain/图片素材/map/_数据库/_terr → 快照 _工作文件/ic/src/map/_terr（tools/sync_ic_map_snapshot.py）",
-   "syncedAt": "2026-12-28T10:29:11",
+   "syncedAt": "2026-12-28T19:44:23",
    "version": "ic-grid-1.8-20261226",
    "edge_version": "ic-edges-2.9-20261226+patch",
-   "hex_sha12": "4b28120806d2",
-   "edges_sha12": "96584389e22d",
+   "hex_sha12": "e34c14d79016",
+   "edges_sha12": "4850a8f3b68b",
    "terrain_model": "3.1b 多地形：terrains = live terrains_present 集合 + 聚落；地形 MP 取集合最高，natural 为有效地形",
    "terrain_set_sizes": {
     "1": 1249,
@@ -40,13 +40,13 @@
    "terrains_present_conflict": [],
    "coastal_note": "7.6c 海岸格：读 live coastal 字段（2026-12-26 起用户在编辑器自标，113 格），landings.is_coastal 优先读它；字段缺失才退回「六邻有 Ocean」",
    "border_pairs": {
-    "iron_curtain": 147,
-    "national": 350,
-    "loc_1945": 99
+    "iron_curtain": 152,
+    "national": 351,
+    "loc_1945": 102
    },
    "border_asym": {},
    "border_unclassified_directed": 0,
-   "border_note": "格边 token border_iron_curtain / border_national / border_loc_1945 照 live border_class；6.0c 拦本年代印面线（1945 两本按 3.1d-2 取 loc_1945），两条线在印面重合的段按本线墨量补回（runUp.curtainOverlap），3.1f 拦 national"
+   "border_note": "格边 token border_iron_curtain / border_national / border_loc_1945 照 live border_classes（一条格边可同时压两类线，按 + 拼成一条 token）；6.0c 拦本年代印面线（1945 两本按 3.1d-2 取 loc_1945），两条线在印面重合的段按本线墨量补回（runUp.curtainOverlap），3.1f 拦 national 与铁幕（铁幕本身是国境线的一段）"
   },
   "country_db": {
    "source": "country_assign.json (snapshot, schema ic-country-assign/2)",
@@ -18046,8 +18046,8 @@
    ],
    "hexsides": {
     "NE": "river",
-    "S": "river+border_loc_1945",
-    "SW": "river+border_loc_1945",
+    "S": "river+border_loc_1945+border_iron_curtain",
+    "SW": "river+border_loc_1945+border_iron_curtain",
     "NW": "river+border_loc_1945"
    }
   },
@@ -18081,7 +18081,7 @@
     "44.17"
    ],
    "hexsides": {
-    "N": "river+border_loc_1945",
+    "N": "river+border_loc_1945+border_iron_curtain",
     "NE": "river+border_iron_curtain",
     "NW": "river+border_iron_curtain"
    }
@@ -19184,7 +19184,7 @@
    ],
    "hexsides": {
     "SE": "river+border_loc_1945",
-    "S": "river+border_loc_1945",
+    "S": "river+border_loc_1945+border_iron_curtain",
     "SW": "river+border_loc_1945"
    }
   },
@@ -19218,8 +19218,8 @@
     "43.17"
    ],
    "hexsides": {
-    "N": "river+border_loc_1945",
-    "NE": "river+border_loc_1945",
+    "N": "river+border_loc_1945+border_iron_curtain",
+    "NE": "river+border_loc_1945+border_iron_curtain",
     "SE": "border_iron_curtain",
     "SW": "border_iron_curtain"
    }
@@ -37083,7 +37083,7 @@
     "N": "border_national",
     "SE": "border_national",
     "S": "border_loc_1945",
-    "SW": "border_loc_1945",
+    "SW": "border_national+border_loc_1945",
     "NW": "border_loc_1945"
    }
   },
@@ -38302,7 +38302,7 @@
    ],
    "hexsides": {
     "N": "border_loc_1945",
-    "NE": "border_loc_1945",
+    "NE": "border_national+border_loc_1945",
     "NW": "border_national"
    }
   },
@@ -49888,7 +49888,7 @@
    "hexsides": {
     "N": "border_loc_1945",
     "NE": "border_loc_1945",
-    "SE": "border_loc_1945",
+    "SE": "border_loc_1945+border_iron_curtain",
     "SW": "border_iron_curtain"
    }
   },
@@ -51052,7 +51052,7 @@
     "NE": "border_iron_curtain",
     "S": "border_loc_1945",
     "SW": "border_loc_1945",
-    "NW": "border_loc_1945"
+    "NW": "border_loc_1945+border_iron_curtain"
    }
   },
   "15.9": {
@@ -56939,7 +56939,7 @@
     "11.2"
    ],
    "hexsides": {
-    "N": "sea_line",
+    "N": "sea_line+border_iron_curtain",
     "NE": "sea_line",
     "SE": "border_iron_curtain",
     "SW": "border_iron_curtain"
@@ -65451,7 +65451,7 @@
    ],
    "hexsides": {
     "NE": "river+border_national",
-    "S": "border_national",
+    "S": "border_national+border_loc_1945",
     "NW": "river+border_national"
    }
   },
@@ -65485,11 +65485,11 @@
     "4.10"
    ],
    "hexsides": {
-    "N": "border_national",
+    "N": "border_national+border_loc_1945",
     "NE": "river+border_loc_1945",
-    "SE": "border_national",
+    "SE": "border_national+border_loc_1945",
     "S": "border_national",
-    "SW": "border_national",
+    "SW": "border_national+border_loc_1945",
     "NW": "river"
    }
   },
@@ -66216,7 +66216,7 @@
     "3.10"
    ],
    "hexsides": {
-    "NW": "border_national"
+    "NW": "border_national+border_loc_1945"
    }
   },
   "2.10": {
@@ -66251,7 +66251,7 @@
     "3.11"
    ],
    "hexsides": {
-    "NE": "border_national",
+    "NE": "border_national+border_loc_1945",
     "NW": "border_loc_1945"
    }
   },
@@ -68415,7 +68415,7 @@
     "11.1"
    ],
    "hexsides": {
-    "S": "sea_line",
+    "S": "sea_line+border_iron_curtain",
     "NW": "border_iron_curtain"
    }
   },

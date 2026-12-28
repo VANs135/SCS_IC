@@ -918,7 +918,7 @@ func _test_curtain_line_sets() -> void:
 	var c := _load("10.3")
 	var p3: Dictionary = c.profile.runup_module().params
 	var edges3: Array = p3.get("curtainEdges", [])
-	check("10.3 curtain keeps the printed Iron Curtain edges (147 class)", edges3.size(), 151)
+	check("10.3 curtain keeps the printed Iron Curtain edges (border_classes)", edges3.size(), 152)
 	check("10.3 records the coincident segments", (p3.get("curtainOverlap", []) as Array),
 		["15.8|16.8", "42.15|42.16", "42.16|43.16", "43.16|43.17"])
 	var wp := _side_uid(c, "wp")
@@ -953,8 +953,10 @@ func _test_curtain_line_sets() -> void:
 	var a45 := _load("10.1")
 	var p1: Dictionary = a45.profile.runup_module().params
 	var edges1: Array = p1.get("curtainEdges", [])
-	check("10.1 curtain keeps the printed contact-line edges (99 class)", edges1.size(), 100)
-	check("10.1 records the coincident segment", (p1.get("curtainOverlap", []) as Array), ["43.17|44.16"])
+	check("10.1 curtain keeps the printed contact-line edges (border_classes)", edges1.size(), 103)
+	check("10.1 records the multi-line segments", (p1.get("curtainOverlap", []) as Array),
+		["15.8|16.8", "2.10|3.10", "2.9|3.10", "26.13|27.13", "3.10|3.9",
+			"42.15|42.16", "42.16|43.16", "43.16|43.17", "43.17|44.16"])
 	var wp45 := _side_uid(a45, "wp")
 	var nato45 := _side_uid(a45, "nato")
 	check("1945 blocks the contact segment shared with the Iron Curtain",

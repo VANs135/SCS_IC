@@ -74,8 +74,17 @@ var _prefer_exit := false
 ## 战役计划层（三档共用）：目标/守备权重、紧急补给、预留守备与最晚时点。
 var planner = null
 var _seal_scores: Dictionary = {}
-var _seal_rev := -999999
-var _seal_phase := -1
+## 逐格缓存的目标指纹：`_targets` 是 target_pull / 封退路分的唯一输入，
+## 目标表没变（多数情况下一步移动只改友军位置）就不要清这两套缓存。
+var _target_sig := ""
+## 封退路分的输入指纹（目标 + 在场敌军落点），每次重建时算一次。
+var _seal_sig_now := ""
+var _seal_sig_cached := ""
+var _target_sig_done := ""
+## 补给网缓存：只随阶段/回合/天气/敌军落点变化，友军位置不影响。
+var _supply_sig_cached := ""
+var _supply_map_cached: Dictionary = {}
+var _supply_side := ""
 
 
 func setup(p_state: GameState, p_side: String, p_difficulty := "veteran") -> void:
@@ -201,11 +210,7 @@ func _rebuild() -> void:
 	_has_victory_paths = false
 	_target_w.clear()
 	_targets.clear()
-	_pull_cache.clear()
-	_pull_no_exit_cache.clear()
 	_path_w.clear()
-	_seal_scores.clear()
-	_seal_rev = -999999
 	var raw_targets: Array = brief.get("targets", [])
 	for item in raw_targets:
 		if not (item is Dictionary):
@@ -342,14 +347,43 @@ func _rebuild() -> void:
 				var eh := str(raw_hx)
 				if eh != "" and state.hexes.has(eh):
 					_entry_hexes[eh] = true
-	# 补给可达图由核心/作品缓存（src 的 supply_map 已按版本缓存）。
-	var sm = state.profile.ai_supply_map(state, side) if state.profile != null \
-		and state.profile.has_method("ai_supply_map") else state.supply_map(side)
-	if sm is Dictionary:
-		_supply = sm
-	else:
-		_supply = {}
+	# 补给可达图：整方 supply trace 在 1989 大图上约 250 ms，而它只随「阶段/回合/天气/
+	# 敌军落点」变化，友军自己走一步不影响补给网。输入没变就复用上一张图，
+	# 否则一步移动都要重跑一次全图 BFS（旧实现即此处卡死）。
+	var supply_parts: Array = [str(state.phase), str(state.turn), str(state.weather)]
+	var enemy_hex_keys: Array = _enemy_hexes.keys()
+	enemy_hex_keys.sort()
+	supply_parts.append(",".join(enemy_hex_keys))
+	var supply_sig := "|".join(supply_parts)
+	if supply_sig != _supply_sig_cached or _supply_map_cached.is_empty() \
+			or _supply_side != side:
+		_supply_sig_cached = supply_sig
+		_supply_side = side
+		var sm = state.profile.ai_supply_map(state, side) if state.profile != null \
+				and state.profile.has_method("ai_supply_map") else state.supply_map(side)
+		_supply_map_cached = sm if sm is Dictionary else {}
+	_supply = _supply_map_cached
 	_supply_ok = not _supply.is_empty()
+	# 目标表指纹：变了才作废 target_pull 的逐格缓存（否则一步移动会重算全可达格）。
+	var sig_parts: Array = []
+	for t in _targets:
+		sig_parts.append("%s:%.3f" % [str(t.get("hex", "")), float(t.get("weight", 0.0))])
+	for hx in _hold_w:
+		sig_parts.append("h%s" % str(hx))
+	_target_sig = "|".join(sig_parts)
+	if _target_sig != _target_sig_done:
+		_target_sig_done = _target_sig
+		_pull_cache.clear()
+		_pull_no_exit_cache.clear()
+	# 封退路分指纹：目标表 + 在场敌军落点与其状态（DG/OOS 会改退路可选项）。
+	var seal_parts: Array = [_target_sig, str(state.phase), str(state.turn)]
+	for raw in _enemy_on_map:
+		var eu := str(raw)
+		var est: Dictionary = state.unit_state.get(eu, {})
+		seal_parts.append("%s@%s%s%s" % [eu, str(est.get("hex", "")),
+			"D" if bool(est.get("dg", false)) else "",
+			"O" if bool(est.get("oos", false)) else ""])
+	_seal_sig_now = "|".join(seal_parts)
 
 
 # ------------------------------------------------------------------ 目标
@@ -836,10 +870,13 @@ func move_score(uid: String, start: String, hx: String, own_count: int,
 
 
 func _ensure_seal_scores() -> void:
-	if _seal_rev == state.state_revision and _seal_phase == state.phase:
+	# 一颗敌军退路分要跑一次 retreat_next_hexes（1989 大图上约 130 ms）。
+	# 输入（目标表 + 敌军落点 + 阶段/回合）没变就直接复用：整阶段只算一次。
+	if _seal_sig_now == "":
+		_seal_sig_now = "|".join([_target_sig, str(state.phase), str(state.turn)])
+	if _seal_sig_cached == _seal_sig_now:
 		return
-	_seal_rev = state.state_revision
-	_seal_phase = state.phase
+	_seal_sig_cached = _seal_sig_now
 	_seal_scores.clear()
 	if _goal_w.is_empty():
 		return

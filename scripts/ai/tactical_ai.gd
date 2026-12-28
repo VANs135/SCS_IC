@@ -42,9 +42,19 @@ var force_budget_fallback := false
 
 var _ace_t0_ms := 0
 var _ace_hit := false
+## 行走场缓存。过去按 state.state_revision 整体失效：每走一步就把全队 Dijkstra
+## 全部重建（1989 大图 158 枚、单枚 20–40 ms，整方一阶段几十秒，表现为卡死）。
+## 现在逐单位记指纹：一步移动只作废被移动的那一枚，其余单位的可达格没变。
 var _field_cache: Dictionary = {}
-var _field_rev := -999999
+var _field_stamp: Dictionary = {}
+var _field_env := ""
 var _field_phase := -1
+var _field_turn := -999999
+var _moved_this_step := false
+var _last_moved := ""
+var _occ: Dictionary = {}
+var _ov_cache: Dictionary = {}
+var _ov_key_cache: Dictionary = {}
 
 
 func _init(p_difficulty: String = "veteran") -> void:
@@ -76,8 +86,15 @@ func begin_half_turn() -> void:
 	super.begin_half_turn()
 	_fire.clear()
 	_field_cache.clear()
-	_field_rev = -999999
+	_field_stamp.clear()
+	_field_env = ""
 	_field_phase = -1
+	_field_turn = -999999
+	_moved_this_step = false
+	_last_moved = ""
+	_occ.clear()
+	_ov_cache.clear()
+	_ov_key_cache.clear()
 	ace_fallbacks = 0
 	if planner != null:
 		planner.invalidate()
@@ -94,14 +111,87 @@ func refresh_plan() -> void:
 func step() -> Dictionary:
 	_ace_t0_ms = Time.get_ticks_msec()
 	_ace_hit = false
-	if evaluator != null:
-		evaluator.ensure()
+	_moved_this_step = false
+	_last_moved = ""
+	# 环境指纹（敌方落点/状态、天气、渡口用量、工兵作业）每步算一次：
+	# 我方自己的移动不在其中，所以一步移动不会牵连别的单位的行走场。
+	_field_env = _field_env_now()
+	_build_occ()
 	var r: Dictionary = super.step()
 	if bool(r.get("acted", false)) and evaluator != null:
 		# 一步动作后状态/控制区/ZOC 都会变，下一次决策重新评估。
 		evaluator.invalidate()
-		_field_cache.clear()
+		if _moved_this_step and _last_moved != "":
+			_field_cache.erase(_last_moved)
+			_field_stamp.erase(_last_moved)
+		else:
+			# 炮击/空袭/战斗/突袭/增援等会改敌军或在盘面新增单位：整表作废最稳。
+			_field_cache.clear()
+			_field_stamp.clear()
 	return r
+
+
+func _field_env_now() -> String:
+	var parts: Array = [str(state.phase), str(state.turn), str(state.weather)]
+	for id in state.unit_state:
+		var st: Dictionary = state.unit_state[id]
+		if not bool(state.is_alive(id)) or state.unit_side(id) == side:
+			continue
+		var hx := str(st.get("hex", ""))
+		if hx == "":
+			continue
+		parts.append("%s@%s%s%s" % [str(id), hx, "D" if bool(st.get("dg", false)) else "",
+			"O" if bool(st.get("oos", false)) else ""])
+	for key in state.ferry_crossings:
+		parts.append("f%s=%d" % [str(key), int(state.ferry_crossings[key])])
+	parts.append("w%d" % state.engineer_works.size())
+	return "|".join(parts)
+
+
+## 本步的占格索引（hex → 在场单位 id）：突袭候选要按格内编组判断，
+## 每步建一次 O(单位数)，比逐格回扫整张单位表便宜得多。
+func _build_occ() -> void:
+	_occ = {}
+	for id in state.unit_state:
+		var u := str(id)
+		if not state.is_alive(u):
+			continue
+		var hx := str(state.unit_state[u].get("hex", ""))
+		if hx == "":
+			continue
+		if _occ.has(hx):
+			(_occ[hx] as Array).append(u)
+		else:
+			_occ[hx] = [u]
+
+
+func _occ_sig(hx: String) -> String:
+	if hx == "" or not _occ.has(hx):
+		return "-"
+	var ids: Array = (_occ[hx] as Array).duplicate()
+	ids.sort()
+	return ",".join(ids)
+
+
+## 突袭候选逐单位缓存：`overrun_targets_for` 要对每格边跑作品层的攻击/突袭准入，
+## 1989 大图全员扫一遍 60–100 ms，而它只随本格/邻格占位、自身脚程、突袭锁定变化。
+func _overrun_options(uid: String) -> Array:
+	if _occ.is_empty():
+		_build_occ()
+	var st: Dictionary = state.unit_state.get(uid, {})
+	var hx := str(st.get("hex", ""))
+	var parts: Array = [str(state.phase), str(state.turn), str(state.weather), hx,
+		"%.2f" % float(st.get("mp_spent", 0.0)), str(state.overrun_units.size()),
+		_occ_sig(hx)]
+	for nb in HexGrid.neighbors(hx):
+		parts.append(_occ_sig(str(nb)))
+	var key := "|".join(parts)
+	if _ov_cache.has(uid) and str(_ov_key_cache.get(uid, "")) == key:
+		return _ov_cache[uid]
+	var opts: Array = super._overrun_options(uid)
+	_ov_cache[uid] = opts
+	_ov_key_cache[uid] = key
+	return opts
 
 
 func _ace_budget_hit() -> bool:
@@ -121,15 +211,30 @@ func _ace_budget_hit() -> bool:
 
 
 func _walk_cached(uid: String) -> Dictionary:
-	if state.state_revision != _field_rev or state.phase != _field_phase:
+	if state.phase != _field_phase or state.turn != _field_turn:
 		_field_cache.clear()
-		_field_rev = state.state_revision
+		_field_stamp.clear()
 		_field_phase = state.phase
-	if _field_cache.has(uid):
+		_field_turn = state.turn
+	if _field_env == "":
+		_field_env = _field_env_now()
+	var st: Dictionary = state.unit_state.get(uid, {})
+	var key := "%s|%s|%.2f|%s" % [_field_env, str(st.get("hex", "")),
+		float(st.get("mp_spent", 0.0)), str(st.get("entry_turn", ""))]
+	if _field_cache.has(uid) and str(_field_stamp.get(uid, "")) == key:
 		return _field_cache[uid]
 	var f: Dictionary = state.walk_field(uid)
 	_field_cache[uid] = f
+	_field_stamp[uid] = key
 	return f
+
+
+func _apply_move(uid: String, pick: String, reach: Dictionary, field: Dictionary) -> bool:
+	var ok: bool = super._apply_move(uid, pick, reach, field)
+	if ok:
+		_moved_this_step = true
+		_last_moved = uid
+	return ok
 
 
 # ------------------------------------------------------------------ 移动
@@ -620,7 +725,8 @@ func _step_overrun() -> bool:
 			continue
 		if not is_in_scope(u) or u in held:
 			continue
-		for hx in _overrun_options(u):
+		var opts: Array = _overrun_options(u)
+		for hx in opts:
 			var h := str(hx)
 			var key := "ov:%s:%s" % [u, h]
 			if _tried.has(key):

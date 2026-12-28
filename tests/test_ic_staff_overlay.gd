@@ -83,35 +83,47 @@ func _run() -> void:
 	var pr: Rect2 = portrait.get_global_rect()
 	var wr: Rect2 = app.ic_opt_window.get_global_rect()
 	check_true("10.4 option window overlaps the staff portrait area", wr.intersects(pr))
-	var probe: Button = null
+	# 批次61：2.3b 候选改成「算子图格」后窗收短，压在立绘上的是窗体本身而不是某一枚按钮；
+	# 这里验证的是“窗压在立绘上时点击不漏给参谋”，再另点一枚图格确认窗内交互没被参谋挡住。
+	var ix0 := maxf(wr.position.x, pr.position.x)
+	var iy0 := maxf(wr.position.y, pr.position.y)
+	var ix1 := minf(wr.end.x, pr.end.x)
+	var iy1 := minf(wr.end.y, pr.end.y)
+	check_true("option window / portrait overlap is non-empty", ix1 > ix0 and iy1 > iy0)
+	var pos := Vector2((ix0 + ix1) * 0.5, (iy0 + iy1) * 0.5)
+	check_true("probe point really sits over the portrait", pr.has_point(pos))
+	var hov = await _hover(app, pos)
+	var hp := str(hov.get_path()) if hov != null else ""
+	check_true("pointer over the option window is not grabbed by staff (%s)" % hp,
+		hov != null and not hp.contains("StaffDock"))
+	check_true("pointer lands on the option window (%s)" % hp,
+		hp.contains("ic_opt") or hov == app.ic_opt_window or (hov != null and app.ic_opt_window.is_ancestor_of(hov)))
+	var prof = app.state.profile
+	var card_before: bool = app.staff_dock.card.visible
+	await _click(app, pos)
+	await process_frame
+	await process_frame
+	check("clicking the option window does not open the staff room",
+		app.staff_dock.card.visible, card_before)
+	# 窗内算子图格仍然可点（点一枚就把 2.3b 预设翻过去）
+	var tile: Control = null
 	for row in app.ic_opt_list.get_children():
-		for c in row.get_children():
-			if c is Button and not c.disabled:
-				var cr: Rect2 = c.get_global_rect()
-				if cr.size.x > 0.0 and pr.has_point(cr.get_center()):
-					probe = c
+		for cell in row.get_children():
+			for c in cell.get_children():
+				if c is PanelContainer and (c as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+					tile = c
 					break
-		if probe != null:
+			if tile != null:
+				break
+		if tile != null:
 			break
-	check_true("an enabled option button sits over the portrait", probe != null)
-	if probe != null:
-		var pos: Vector2 = probe.get_global_rect().get_center()
-		var hov = await _hover(app, pos)
-		var hp := str(hov.get_path()) if hov != null else ""
-		check_true("option button overlaps portrait", pr.has_point(pos))
-		check_true("pointer over the option button is not grabbed by staff (%s)" % hp,
-			hov != null and not hp.contains("StaffDock"))
-		check_true("pointer lands on the option button / its window (%s)" % hp,
-			hov == probe or hp.contains("ic_opt") or (hov != null and probe.is_ancestor_of(hov)))
-		var prof = app.state.profile
+	check_true("option window still lists clickable counter tiles", tile != null)
+	if tile != null:
 		var before := str(prof.special_choice)
-		var card_before: bool = app.staff_dock.card.visible
-		await _click(app, pos)
+		await _click(app, (tile as Control).get_global_rect().get_center())
 		await process_frame
 		await process_frame
-		check("clicking the option button does not open the staff room",
-			app.staff_dock.card.visible, card_before)
-		check_true("clicking the option button flips the 2.3b choice",
+		check_true("clicking a counter tile flips the 2.3b choice",
 			str(prof.special_choice) != before)
 
 	# 关掉作品选项窗后，露出来的立绘仍可正常点开参谋室。

@@ -25,6 +25,54 @@ func check_true(label: String, cond: bool) -> void:
 	check(label, cond, true)
 
 
+## 候选行的切换按钮：行内控件顺序不再固定（批次60 在按钮前插了算子图缩略），按类型找。
+func _row_btn(row: Node) -> Button:
+	for c in row.get_children():
+		if c is Button:
+			return c
+	return null
+
+
+## 候选格本身就是算子图（PanelContainer + TextureRect），点图即切换。
+func _row_tile(cell: Node) -> Control:
+	if cell.get_child_count() < 1:
+		return null
+	var c: Node = cell.get_child(0)
+	return c as Control if c is PanelContainer else null
+
+
+## 候选格里的算子图缩略有真图，不是空格子。
+func _row_has_art(cell: Node) -> bool:
+	var tile := _row_tile(cell)
+	if tile == null:
+		return false
+	for c in tile.get_children():
+		if c is TextureRect and (c as TextureRect).texture != null:
+			return true
+	return false
+
+
+## 模拟左键点击算子图格（走真实的 gui_input 通道）。
+func _click(tile: Control) -> void:
+	if tile == null:
+		return
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	tile.gui_input.emit(ev)
+
+
+## 候选格数：清单里只有一个 GridContainer，候选是它的子格。
+func _cand_count(app) -> int:
+	var list: Node = app.ic_opt_list
+	if list.get_child_count() < 1:
+		return 0
+	var grid: Node = list.get_child(0)
+	if grid is GridContainer:
+		return grid.get_child_count()
+	return 0
+
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -87,25 +135,27 @@ func _run() -> void:
 	check("alt setup: IC5660 removed", gs.unit_state.has("IC5660"), false)
 	check_true("alt setup: formal IC5722 still at 27.28", gs.hex_units("27.28").has("IC5722"))
 
-	# 2.3b 候选：列表与候选数一致，点一枚按钮切换预设
+	# 2.3b 候选：平铺成算子图格，点算子即切换预设
 	var cands: Array = prof.special_candidates()
 	check_true("IC: 10.5 has 2.3b candidates", cands.size() > 0)
-	check("IC: options list shows every 2.3b candidate", app.ic_opt_list.get_child_count(), cands.size())
+	var grid: Node = app.ic_opt_list.get_child(0)
+	check("IC: options list shows every 2.3b candidate", grid.get_child_count(), cands.size())
 	var first: Dictionary = cands[0]
 	var uid := str(first.get("unitId", ""))
 	check("2.3b: default choice is box", str(first.get("choice", "")), "box")
 	check("2.3b: nobody has arrived yet at game start", bool(first.get("arrived", true)), false)
-	var row: Node = app.ic_opt_list.get_child(0)
-	check_true("2.3b: candidate row carries a choice button", row.get_child_count() >= 2)
-	var b: Button = row.get_child(1)
-	check("2.3b: choice button starts 进盒", b.text, "进盒")
-	b.pressed.emit()
-	check("2.3b: pressing the choice button sets regular", prof.special_choice_of(uid), "regular")
+	var cell: Node = grid.get_child(0)
+	var tile: Control = _row_tile(cell)
+	check_true("2.3b: candidate cell carries a counter tile", tile != null)
+	check_true("2.3b: candidate tile shows counter art", tile != null and _row_has_art(cell))
+	check_true("2.3b: default reads 进盒", tile != null and tile.tooltip_text.contains("进盒"))
+	_click(tile)
+	check("2.3b: clicking the tile sets regular", prof.special_choice_of(uid), "regular")
 	check("2.3b: profile preset recorded", str(prof.special_choice.get(uid, "")), "regular")
-	check_true("2.3b: button text flips to 普通增援",
-		(app.ic_opt_list.get_child(0).get_child(1) as Button).text == "普通增援")
-	(app.ic_opt_list.get_child(0).get_child(1) as Button).pressed.emit()
-	check("2.3b: pressing it again goes back to box", prof.special_choice_of(uid), "box")
+	check_true("2.3b: tile reads 普通增援 after the switch",
+		_row_tile(app.ic_opt_list.get_child(0).get_child(0)).tooltip_text.contains("普通增援"))
+	_click(_row_tile(app.ic_opt_list.get_child(0).get_child(0)))
+	check("2.3b: clicking it again goes back to box", prof.special_choice_of(uid), "box")
 	check("2.3b: preset cleared back to box", str(prof.special_choice.get(uid, "box")), "box")
 
 	# review P2：撤回不能把刚设的选项一起回滚
@@ -117,7 +167,7 @@ func _run() -> void:
 	app.ic_opt_alt_btn.pressed.emit()
 	check("alt setup: pressing locked button does not enable it", prof.alternate_setup_enabled, false)
 	app.ic_opt_pomcus_btn.pressed.emit()
-	(app.ic_opt_list.get_child(0).get_child(1) as Button).pressed.emit()
+	_click(_row_tile(app.ic_opt_list.get_child(0).get_child(0)))
 	check("undo: precondition — 9.1 on", prof.pomcus_enabled, true)
 	check("undo: precondition — first candidate regular", prof.special_choice_of(uid), "regular")
 	gs.undo()
@@ -129,24 +179,22 @@ func _run() -> void:
 	check_true("undo: alt setup button unlocked again after undo to pre-game", not app.ic_opt_alt_btn.disabled)
 	# 复位：关 9.1、候选回进盒
 	app.ic_opt_pomcus_btn.pressed.emit()
-	(app.ic_opt_list.get_child(0).get_child(1) as Button).pressed.emit()
+	_click(_row_tile(app.ic_opt_list.get_child(0).get_child(0)))
 	check("undo: reset back to off/box", "%s/%s" % [prof.pomcus_enabled, prof.special_choice_of(uid)], "false/box")
 
 	# review P3-2：已到达的候选置灰、点了也不再改预设
 	prof.arrival_done["war|2|nato"] = true
 	app.ic_opt_sig = ""
 	app._refresh()
-	var ab: Button = app.ic_opt_list.get_child(0).get_child(1)
-	check("arrived: first candidate (war T2 nato) button disabled", ab.disabled, true)
-	check("arrived: button text reads 已到达", ab.text, "已到达")
-	ab.pressed.emit()
-	check("arrived: pressing it does not change the preset", prof.special_choice_of(uid), "box")
+	var ab: Control = _row_tile(app.ic_opt_list.get_child(0).get_child(0))
+	check_true("arrived: tile reads 已到达", ab.tooltip_text.contains("已到达"))
+	_click(ab)
+	check("arrived: clicking it does not change the preset", prof.special_choice_of(uid), "box")
 	prof.arrival_done.erase("war|2|nato")
 	app.ic_opt_sig = ""
 	app._refresh()
-	var ab2: Button = app.ic_opt_list.get_child(0).get_child(1)
-	check("arrived: reverting arrival_done re-enables the button", ab2.disabled, false)
-	check("arrived: button back to 进盒", ab2.text, "进盒")
+	var ab2: Control = _row_tile(app.ic_opt_list.get_child(0).get_child(0))
+	check_true("arrived: tile back to 进盒", ab2.tooltip_text.contains("进盒"))
 
 	# review P3-3a：PVE 下对手方（AI）的候选不列入
 	var n_all: int = cands.size()
@@ -163,12 +211,12 @@ func _run() -> void:
 	app.ai_side = "wp"
 	app.ic_opt_sig = ""
 	app._refresh_ic_opt_window()
-	check("PVE: options list drops the AI side's candidates", app.ic_opt_list.get_child_count(), n_nato)
+	check("PVE: options list drops the AI side's candidates", _cand_count(app), n_nato)
 	app.game_mode = "SOLO"
 	app.ai_side = ""
 	app.ic_opt_sig = ""
 	app._refresh_ic_opt_window()
-	check("SOLO: options list shows both sides again", app.ic_opt_list.get_child_count(), n_all)
+	check("SOLO: options list shows both sides again", _cand_count(app), n_all)
 
 	# 联机：选项由裁判校验下发，各席在联机下保留入口但只能看/改本方候选。
 	app.net_guest = RefCounted.new()

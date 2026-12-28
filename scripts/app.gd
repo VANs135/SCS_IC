@@ -14160,8 +14160,11 @@ func _ic_opt_sync_undo(prof) -> void:
 func _ic_opt_fit() -> void:
 	if ic_opt_window == null:
 		return
-	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
-	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
+	# 以实际可视区为准：拉伸/高 DPI 下窗口尺寸可能大于视口逻辑宽，取小的那个，
+	# 否则窗会算到屏幕右侧外面（2.3b 候选窗曾因此被裁掉右半边）。
+	var vp := get_viewport_rect().size
+	var vh := minf(size.y, vp.y) if size.y > 1.0 else vp.y
+	var vw := minf(size.x, vp.x) if size.x > 1.0 else vp.x
 	var w := minf(330.0, maxf(260.0, vw - 20.0))
 	_fit_floating_window(ic_opt_window, w, vh - 110.0)
 	ic_opt_window.position = Vector2(maxf(10.0, vw - w - 14.0), 46.0)
@@ -14349,39 +14352,53 @@ func _fill_ic_opt_window(prof) -> void:
 			str(prof.alternate_setup_note()), str(prof.alternate_setup_summary(state))]
 		_why_on_disabled(ic_opt_alt_btn, "开局行动后已锁定")
 		_choice_button(ic_opt_alt_btn, alt_on)
-	var opt_lines: Array = []
-	if avail:
-		opt_lines.append("9.1 关＝照 5.3b")
-	opt_lines.append("2.3b 点按钮切换：进盒 / 普通增援")
-	if alt_vis:
-		opt_lines.append("勘误 S3：%s" % str(prof.alternate_setup_summary(state)))
-	ic_opt_info.text = "\n".join(opt_lines)
-	ic_opt_info.visible = not opt_lines.is_empty()
+	# 窗口里不再写「怎么用」的说明段落：9.1 的对照条款、2.3b 的切换方式都在按钮 tooltip 里，
+	# 勘误 S3 的摘要也在备选初设按钮 tooltip 里。这里只留清单本身，窗才不会撑高盖住下面。
+	ic_opt_info.text = ""
+	ic_opt_info.visible = false
 	for c in ic_opt_list.get_children():
 		ic_opt_list.remove_child(c)
 		c.queue_free()
-	var side_names := {"nato": "北约", "wp": "华约"}
+	var side_short := {"nato": "北", "wp": "华"}
+	# 2.3b 候选平铺成算子图格：点算子本身就是切换（和空战窗「点算子即选中」同口径），
+	# 不再为每枚单出一行「名称 + 进盒按钮」；当前预设看格子的描边（亮青 = 进盒）与图下短签。
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 2)
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ic_opt_list.add_child(grid)
 	for it in _ic_opt_candidates(prof):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 3)
-		ic_opt_list.add_child(row)
 		var choice := str(it.get("choice", "box"))
 		var arrived := bool(it.get("arrived", false))
-		var lbl := _airbox_cell("%s T%d · %s%s" % [
-			str(side_names.get(str(it.get("side", "")), str(it.get("side", "")))),
-			int(it.get("periodTurn", 0)), str(it.get("name", it.get("unitId", ""))),
-			"" if str(it.get("period", "")) == "war" else "（Run-Up）"],
-			Color(0.8, 0.87, 0.96) if arrived else Color(0.93, 0.96, 1.0), 9)
-		row.add_child(lbl)
-		var b := _airbox_btn("已到达" if arrived else ("进盒" if choice == "box" else "普通增援"),
-			(not arrived) and choice == "box", 74.0)
-		b.disabled = arrived
-		b.tooltip_text = "已到达，不再切换" if arrived \
-			else "切换：进盒 / 普通增援"
-		_why_on_disabled(b, "这一批已到达，预设不再生效")
 		var uid := str(it.get("unitId", ""))
-		b.pressed.connect(func(): _ic_opt_toggle_special(uid))
-		row.add_child(b)
+		var in_box := (not arrived) and choice == "box"
+		var state_text := "已到达" if arrived else ("进盒" if in_box else "普通增援")
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 0)
+		grid.add_child(cell)
+		# 算子图本身就是按钮：点图 = 在「进盒 ↔ 普通增援」之间切换，不再另出文字按钮。
+		var tile := _list_counter_thumb(_counter_texture(uid), 40.0,
+			str(it.get("name", uid)).substr(0, 4),
+			Color(0.63, 0.93, 1.0) if in_box else Color(0.255, 0.395, 0.545), arrived)
+		tile.mouse_filter = Control.MOUSE_FILTER_STOP
+		tile.mouse_default_cursor_shape = Control.CURSOR_ARROW if arrived else Control.CURSOR_POINTING_HAND
+		tile.tooltip_text = "%s\n点击切换：%s" % [str(it.get("name", uid)), state_text]
+		tile.gui_input.connect(func(ev):
+			if arrived:
+				_why("这一批已到达，预设不再生效")
+				return
+			if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed \
+					and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				_ic_opt_toggle_special(uid))
+		cell.add_child(tile)
+		var cap := _airbox_cell("%s%d·%s" % [
+			str(side_short.get(str(it.get("side", "")), str(it.get("side", "")))),
+			int(it.get("periodTurn", 0)),
+			"到" if arrived else ("盒" if in_box else "援")],
+			Color(0.8, 0.87, 0.96) if arrived else Color(0.93, 0.96, 1.0), 8)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cell.add_child(cap)
 	if ic_opt_list.get_child_count() == 0:
 		ic_opt_list.add_child(_airbox_cell("没有可设定的 2.3b 候选",
 			Color(0.8, 0.87, 0.96), 9))

@@ -619,6 +619,16 @@ func _test_curtain() -> void:
 	c.profile.runup_module().setup(c)
 	check("restoring curtainEdges blocks WP again",
 		bool(c.profile.move_step_allowed(c, wp3, x3, y3)), false)
+	# 水面格边（湖/河/海）不印刺网、也测不到线墨：库侧已把这类格边的界线类别一起标好，程序照类别取表。
+	check_true("a water edge on the curtain joins the Iron Curtain set",
+		(edges3 as Array).has("47.17|48.17"))
+	check_true("the curtain lake edge carries the token on both hexes",
+		str(c.edge_kind("47.17", "48.17")).contains("border_iron_curtain")
+		and str(c.edge_kind("48.17", "47.17")).contains("border_iron_curtain"))
+	check_true("a water edge on the 1945 line is in that table, not the Iron Curtain one",
+		(edges1 as Array).has("45.16|46.15") and not (edges3 as Array).has("45.16|46.15"))
+	check_true("the 1945 table stays off the inner-German lake",
+		not (edges1 as Array).has("47.17|48.17"))
 
 
 # ---------------------------------------------------------------- 3.1f Run-Up 国界
@@ -675,6 +685,15 @@ func _test_national_borders() -> void:
 		bool(c.profile.move_step_allowed(c, nato, "17.16", "17.17")), true)
 	check("3.1f 1945: Western Allies ignore the Denmark-West Germany border",
 		bool(a.profile.move_step_allowed(a, nato1, "55.24", "54.23")), true)
+	# 奥地利—南斯拉夫同样是国境线（3.1f 战后拦北约；1945 西方盟军不受限）。
+	check_true("the Austria-Yugoslavia border carries a national token",
+		str(c.edge_kind("3.9", "4.9")).contains("border_national"))
+	check("3.1f 1962: NATO cannot cross the Austria-Yugoslavia border",
+		bool(c.profile.move_step_allowed(c, nato, "3.9", "4.9")), false)
+	check("3.1f 1962: WP is never bound at the Austria-Yugoslavia border",
+		bool(c.profile.move_step_allowed(c, wp, "3.9", "4.9")), true)
+	check("3.1f 1945: Western Allies may cross the Austria-Yugoslavia border",
+		bool(a.profile.move_step_allowed(a, nato1, "3.9", "4.9")), true)
 
 
 # ---------------------------------------------------------------- 4.3d 三对白路
@@ -918,7 +937,7 @@ func _test_curtain_line_sets() -> void:
 	var c := _load("10.3")
 	var p3: Dictionary = c.profile.runup_module().params
 	var edges3: Array = p3.get("curtainEdges", [])
-	check("10.3 curtain keeps the printed Iron Curtain edges (border_classes)", edges3.size(), 152)
+	check("10.3 curtain keeps the printed Iron Curtain edges (border_classes)", edges3.size(), 153)
 	check("10.3 records the coincident segments", (p3.get("curtainOverlap", []) as Array),
 		["15.8|16.8", "42.15|42.16", "42.16|43.16", "43.16|43.17"])
 	var wp := _side_uid(c, "wp")
@@ -953,7 +972,7 @@ func _test_curtain_line_sets() -> void:
 	var a45 := _load("10.1")
 	var p1: Dictionary = a45.profile.runup_module().params
 	var edges1: Array = p1.get("curtainEdges", [])
-	check("10.1 curtain keeps the printed contact-line edges (border_classes)", edges1.size(), 103)
+	check("10.1 curtain keeps the printed contact-line edges (border_classes)", edges1.size(), 106)
 	check("10.1 records the multi-line segments", (p1.get("curtainOverlap", []) as Array),
 		["15.8|16.8", "2.10|3.10", "2.9|3.10", "26.13|27.13", "3.10|3.9",
 			"42.15|42.16", "42.16|43.16", "43.16|43.17", "43.17|44.16"])

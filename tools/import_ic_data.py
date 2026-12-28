@@ -386,7 +386,7 @@ meta = {
         "border_pairs": {k: len(v) for k, v in BORDER_PAIRS.items()},
         "border_asym": {k: len(v) for k, v in BORDER_ASYM.items()},
         "border_unclassified_directed": _unclassified_border,
-        "border_note": "格边 token border_iron_curtain / border_national / border_loc_1945 照 live border_classes（一条格边可同时压两类线，按 + 拼成一条 token）；6.0c 拦本年代印面线（1945 两本按 3.1d-2 取 loc_1945），两条线在印面重合的段按本线墨量补回（runUp.curtainOverlap），3.1f 拦 national 与铁幕（铁幕本身是国境线的一段）",
+        "border_note": "格边 token border_iron_curtain / border_national / border_loc_1945 照 live border_classes（一条格边可同时压两类线，按 + 拼成一条 token）；6.0c 拦本年代印面线（1945 两本按 3.1d-2 取 loc_1945），两条线在印面重合的段按本线墨量补回（runUp.curtainOverlap），3.1f 拦 national 与铁幕（铁幕本身是国境线的一段）；湖/河/海面的 sea_line 格边同样照 live border_classes（库侧已把这类水面边的界线类别一起标了），程序不按国别推线",
     },
     "country_db": {
         "source": "country_assign.json (snapshot, schema %s)" % COUNTRY_SRC.get("schema"),

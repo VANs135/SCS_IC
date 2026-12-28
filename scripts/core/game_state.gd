@@ -2471,10 +2471,7 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 			left.append(u)
 			continue
 		_place_unit(uid, hx, bool(u.get("stepLoss", false)))
-		# 5.1b：增援在 Entry locations 不适用堆叠；记住其入场池用于入场格免堆。
-		unit_state[uid]["reinforced"] = true
-		if cand.size() <= 20:
-			unit_state[uid]["entry_hexes"] = cand.duplicate()
+		_mark_reinforced(uid, cand, hx)
 		_mark_entry_area_arrival(uid, hx)
 		if usage.has(hx):
 			_entry_usage_add(usage, hx, uid)
@@ -2492,6 +2489,22 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 		"placed": placed, "left": left, "landed": landed, "labels": labels,
 		"areas": area_ids, "hexes": [first_hex] if first_hex != "" else [],
 	}
+
+
+## 5.1b：增援在 Entry locations 不适用堆叠；记住其入场池用于入场格免堆。
+## 自动入场（_place_batch）与玩家手动入场（place_reinforcement_units）都必须走这里，
+## 否则手工落子的增援会在阶段末被当普通单位算进超堆叠消灭。
+func _mark_reinforced(uid: String, cand: Array, hx: String = "") -> void:
+	if not unit_state.has(uid):
+		return
+	unit_state[uid]["reinforced"] = true
+	var pool: Array = cand.duplicate()
+	if hx != "" and not pool.has(hx):
+		pool.append(hx)  # 入场区满时外溢落到的格，也算它自己的入场格
+	if pool.size() <= 32:
+		unit_state[uid]["entry_hexes"] = pool
+	else:
+		unit_state[uid].erase("entry_hexes")
 
 
 # ---------------------------------------------------------------- 3.3 entry shift
@@ -2639,6 +2652,9 @@ func place_reinforcement_units(index: int, hx: String, uids: Array) -> Dictionar
 		if not bool(chk.get("ok", false)):
 			return {"ok": false, "reason": str(chk.get("reason", "")), "placed": 0}
 	var side := str(b.get("side", ""))
+	# 5.1b：手动入场也要打上入场格豁免，否则这批算子会被当普通单位算堆叠。
+	var pool := _batch_base_pool(b)
+	var unit_pools := batch_unit_pools(side, b, pool.duplicate())
 	for uid in uids:
 		var step := false
 		for u in b.get("units", []):
@@ -2646,6 +2662,7 @@ func place_reinforcement_units(index: int, hx: String, uids: Array) -> Dictionar
 				step = bool(u.get("stepLoss", false))
 				break
 		_place_unit(str(uid), hx, step)
+		_mark_reinforced(str(uid), unit_pools.get(str(uid), pool))
 		_mark_entry_area_arrival(str(uid), hx)
 	var keep: Array = []
 	var gone: Array = b.get("placed_defs", [])

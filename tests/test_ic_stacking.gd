@@ -312,6 +312,61 @@ func _test_overstack_timing() -> void:
 	check("5.1b 4 枚入场增援一枚不少", still, 4)
 	check("5.1b 结算后普通单位剩 2", gs2.stack_count(hx, "nato"), 2)
 
+	# 玩家手动入场（窗口里选算子点格）也必须带上 5.1b 豁免：旧版只有自动入场
+	# 打 reinforced 标记，手工落子的增援会在阶段末被当普通单位算进超堆叠消灭。
+	var gs4 = _fresh("10.3")
+	var hx4 := _empty_hex(gs4)
+	var manual: Array = []
+	for uid5 in gs4.unit_defs:
+		if manual.size() >= 3:
+			break
+		var d5: Dictionary = gs4.unit_defs[uid5]
+		if str(d5.get("side", "")) != "nato" or gs4.unit_state.has(str(uid5)):
+			continue
+		if not gs4.profile.counts_for_stacking(d5):
+			continue
+		manual.append(str(uid5))
+	check("5.1b 手动入场有 3 枚可放", manual.size(), 3)
+	var batch4 := {"units": [], "hexes": [hx4], "side": "nato", "formation": "TEST-5.1b-manual"}
+	for uid6 in manual:
+		batch4["units"].append({"unitId": uid6, "stepLoss": false})
+	gs4.due_reinforcements = [batch4]
+	check_true("5.1b 手动入场格在本组入场池内",
+		gs4.reinforcement_entry_hexes(0).has(hx4))
+	var r4: Dictionary = gs4.place_reinforcement_units(0, hx4, manual)
+	check("5.1b 手动入场放 3 枚", int(r4.get("placed", 0)), 3)
+	var flagged := 0
+	for uid7 in manual:
+		if bool(gs4.unit_state.get(str(uid7), {}).get("reinforced", false)) \
+				and gs4.profile.unit_ignored_for_stacking(gs4, str(uid7)):
+			flagged += 1
+	check("5.1b 手动入场 3 枚都免堆叠", flagged, 3)
+	check("5.1b 手动入场 3 枚不占堆叠位", gs4.stack_count(hx4, "nato"), 0)
+	var normals4: Array = []
+	for uid8 in gs4.unit_state:
+		if normals4.size() >= 3:
+			break
+		var st8: Dictionary = gs4.unit_state[uid8]
+		if str(gs4.unit_side(str(uid8))) != "nato" or str(st8.get("hex", "")) == "":
+			continue
+		if bool(st8.get("reinforced", false)):
+			continue
+		normals4.append(str(uid8))
+	for uid8 in normals4:
+		gs4.unit_state[uid8]["hex"] = hx4
+	var applied4: Dictionary = gs4.apply_overstack("nato", "phase")
+	check_true("5.1b 手动入场格阶段末只排队普通单位",
+		(applied4.get("pending_hexes", []) as Array).has(hx4))
+	var entry4 := {}
+	for e4 in gs4.overstack_entries("nato"):
+		if str(e4.get("hex", "")) == hx4:
+			entry4 = e4
+	var only_normals := true
+	for uid9 in entry4.get("ids", []):
+		if bool(gs4.unit_state.get(str(uid9), {}).get("reinforced", false)):
+			only_normals = false
+	check_true("5.1b 手动入场增援不在消灭候选里", only_normals)
+
 	# 4.0a：撤退造成的超堆叠，本回合剩下的阶段都不提前结算，
 	# 到自己下一个移动阶段末才放行。
 	var gs3 = _fresh("10.3")

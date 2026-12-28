@@ -837,19 +837,28 @@ RUNUP_PATCH = {
 # 数据源是 live map_edges_v2 的 border_class（BORDER_PAIRS），不写死边表。
 # 当年份线在印面与另一条线重合时（库只能存一个 border_class），按「另一条线自己的墨量」
 # 补回：铁幕线的某一段可能印在接触线格边上（北段易北河 42.15|42.16 等），接触线的某一段
-# 也可能印在刺网格边上（43.17|44.16）。判据只看印面墨量与已知类别，不按国别推阵营。
-CURTAIN_OVERLAP_INK = 10  # border_iron_px / border_loc_px 两侧取大后达到这个读数算该线落在本边
+# 也可能印在刺网格边上（43.17|44.16）；林茨—布拉格一线的 AT/CZ 边 15.8|16.8 印面上刺网带与
+# 亮红接触线同压一格边（各 2 px），两条线都算。判据只看印面墨量与已知类别，不按国别推阵营。
+# 重合判据：本线墨量够厚（>= 10 px），或本线墨量虽薄但占本边两线墨量 >= 1/4——后者用于
+# 「两线真的并排压在同一格边上」的段（15.8|16.8 = 2/4），同时把「别线边蹭到一点墨」的噪声
+# （如 26.13|27.13 = iron 1 / loc 24）挡在外面。
+CURTAIN_OVERLAP_INK = 10      # 本线墨量单独够厚
+CURTAIN_OVERLAP_SHARE = 0.25  # 或本线墨量 >= 本边两线合计的这个比例（且 > 0）
 
 
 def curtain_line(cls):
-    """按印面线取本年代的格挡边表：本线类别 ∪ 另一条线墨量足够的重合段（不按水类过滤）。
-    重合判据看的是**本线**的墨量（铁幕线落在接触线格边上 → border_iron_px 高）。"""
+    """按印面线取本年代的格挡边表：本线类别 ∪ 另一条线墨量的重合段（不按水类过滤）。
+    重合判据看的是**本线**的墨量（铁幕线落在接触线格边上 → border_iron_px 有墨）。"""
     other = "loc_1945" if cls == "iron_curtain" else "iron_curtain"
     key = "iron" if cls == "iron_curtain" else "loc"
     out = set(BORDER_PAIRS[cls])
     for pk in BORDER_PAIRS[other]:
         ink = PAIR_INK.get(pk)
-        if ink and ink[key] >= CURTAIN_OVERLAP_INK:
+        if not ink:
+            continue
+        mine = int(ink[key])
+        total = int(ink["iron"]) + int(ink["loc"])
+        if mine >= CURTAIN_OVERLAP_INK or (mine > 0 and total > 0 and mine >= total * CURTAIN_OVERLAP_SHARE):
             out.add(pk)
     return sorted(out), sorted(out - set(BORDER_PAIRS[cls]))
 

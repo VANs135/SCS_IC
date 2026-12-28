@@ -918,14 +918,15 @@ func _test_curtain_line_sets() -> void:
 	var c := _load("10.3")
 	var p3: Dictionary = c.profile.runup_module().params
 	var edges3: Array = p3.get("curtainEdges", [])
-	check("10.3 curtain keeps the printed Iron Curtain edges (147 class)", edges3.size(), 150)
+	check("10.3 curtain keeps the printed Iron Curtain edges (147 class)", edges3.size(), 151)
 	check("10.3 records the coincident segments", (p3.get("curtainOverlap", []) as Array),
-		["42.15|42.16", "42.16|43.16", "43.16|43.17"])
+		["15.8|16.8", "42.15|42.16", "42.16|43.16", "43.16|43.17"])
 	var wp := _side_uid(c, "wp")
 	var nato := _side_uid(c, "nato")
 	check_true("10.3 has units of both sides", wp != "" and nato != "")
-	# 重合段（归成接触线，但印面有刺网）：战后照样拦。
-	for g in ["42.15|42.16", "42.16|43.16", "43.16|43.17"]:
+	# 重合段（归成接触线，但印面有刺网）：战后照样拦。15.8|16.8 是林茨—布拉格一线
+	# 奥捷边上的重合段（刺网带与亮红接触线同压一格边），它隔离着维也纳。
+	for g in ["15.8|16.8", "42.15|42.16", "42.16|43.16", "43.16|43.17"]:
 		var kv := str(g)
 		var pr: PackedStringArray = kv.split("|")
 		check("6.0c 1962: %s is on the printed Iron Curtain" % kv,

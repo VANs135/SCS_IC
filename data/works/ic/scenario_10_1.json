@@ -2003,7 +2003,8 @@
      "38.10"
     ],
     "vp": 4,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Dresden",
@@ -2011,7 +2012,8 @@
      "30.9"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Prague",
@@ -2020,7 +2022,8 @@
      "24.8"
     ],
     "vp": 2,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Vienna",
@@ -2029,7 +2032,8 @@
      "13.3"
     ],
     "vp": 2,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Poznań",
@@ -2037,7 +2041,8 @@
      "37.1"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Cottbus",
@@ -2045,13 +2050,27 @@
      "34.7"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    }
   ],
   "need": 6,
   "of": 11,
   "winner": "The Western Allies",
-  "type": "cityPoints"
+  "type": "cityPoints",
+  "initialControl": {
+   "39.10": "wp",
+   "39.11": "wp",
+   "38.9": "wp",
+   "38.10": "wp",
+   "30.9": "wp",
+   "24.7": "wp",
+   "24.8": "wp",
+   "12.3": "wp",
+   "13.3": "wp",
+   "37.1": "wp",
+   "34.7": "wp"
+  }
  },
  "airStrikes": {
   "nato": 0,

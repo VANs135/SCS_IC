@@ -1013,6 +1013,18 @@ func _reset_to_scenario() -> void:
 			if hexes.has(hx):
 				control[hx] = owner
 
+	# 逐格开局归属（victory.initialControl：格号 → 方）。胜利条件不是「城市点表」的
+	# 剧本（如只给柏林触发格）没有 locations，逐格给；有地点的剧本也给，避免地点里
+	# 解析不出整组归属的格掉成空归属（空归属盘面会按第一方兜底涂色）。
+	var init_ctl: Dictionary = victory.get("initialControl", {}) if victory is Dictionary else {}
+	for hx_key in init_ctl:
+		var owner_hex := str(init_ctl[hx_key])
+		if owner_hex == "" or not sides.has(owner_hex):
+			continue
+		var hx_i := str(hx_key)
+		if hexes.has(hx_i):
+			control[hx_i] = owner_hex
+
 	if missing_hex > 0:
 		_log("初设 %d 个单位的格号不在图内，未摆放。" % missing_hex)
 	_prepare_setup()

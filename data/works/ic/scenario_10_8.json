@@ -3227,7 +3227,8 @@
      "38.9"
     ],
     "vp": 2,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Leipzig",
@@ -3236,7 +3237,8 @@
      "32.14"
     ],
     "vp": 2,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Dresden",
@@ -3244,7 +3246,8 @@
      "30.9"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Rostock",
@@ -3252,7 +3255,8 @@
      "48.13"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Prague",
@@ -3261,7 +3265,8 @@
      "24.8"
     ],
     "vp": 2,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Poznań",
@@ -3269,7 +3274,8 @@
      "37.1"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    },
    {
     "name": "Wrocław",
@@ -3277,13 +3283,26 @@
      "30.0"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "wp"
    }
   ],
   "need": 6,
   "of": 10,
   "winner": "NATO",
-  "type": "cityPoints"
+  "type": "cityPoints",
+  "initialControl": {
+   "39.10": "wp",
+   "38.9": "wp",
+   "32.13": "wp",
+   "32.14": "wp",
+   "30.9": "wp",
+   "48.13": "wp",
+   "24.7": "wp",
+   "24.8": "wp",
+   "37.1": "wp",
+   "30.0": "wp"
+  }
  },
  "airStrikes": {
   "nato": 0,

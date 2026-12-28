@@ -433,3 +433,17 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - 测试：新建 `tests/test_ic_supply_trace_cache.gd` 22 项（独立暴力 BFS 对 10.1 全部 2017 格逐格比对、天气切换与复原、`eliminate_unit` 后重算、性能门）；改 `tests/test_ic_air_faces.gd`（行→格 helpers，128/0）、`tests/test_ic_airwar_ui.gd`（159/0）、`tests/test_ic_window_counter_art.gd`（`_textures_in` 收 `Button.icon`，35/0）；`tests/test_ic_window_fit.gd` 未改动仍 46/0。
 - 验证：全量无 AI `TOTAL PASS=3368 FAIL=0 ERR=0`（新测自报 `TOTAL 22 PASS 22 FAIL 0`）；三门禁 exit 0；无头冒烟 exit 0；截图 `_工作文件/airbox_01_multi_tab.png` / `airbox_02_selected.png` / `airbox_03_nato.png`（1792×828）已目视。
 - 提交范围：`scripts/works/ic/profile.gd`、`scripts/app.gd`、`tests/test_ic_supply_trace_cache.gd`、`tests/test_ic_air_faces.gd`、`tests/test_ic_airwar_ui.gd`、`tests/test_ic_window_counter_art.gd`、`data/works/ic/*`（本次真实变化仅 `map.json` 8 个 `hexsides`）、`docs/IC接入交接.md`、`docs/待办事项-IC-2026-12-25.md`、`docs/地图数据库侧说明与待修正-2026-12-26.md`。未 push。
+
+## 21. 版本卡赢点开局归属：按剧本/年代推导（批次 54）
+
+- 来源：用户「按剧本修正一下开局的胜利点所属，例如第一个 1945 剧本的柏林等胜利初设就归属苏联」。
+- 缺陷定位：`game_state._load_scenario` 只把「初设单位占住的格」写进 `control`，没单位的胜利格是空归属；`scripts/ui/board.gd` 画 VP 圆点时对空归属按「作品第一方」兜底，而 IC 第一方是 `nato`，于是 10.1 的柏林、维也纳这些苏联占领区里的胜利格被涂成北约蓝（胜利条件本身按实际单位计分，不受影响，但盘面归属显示错）。
+- 改法：
+  - `tools/import_ic_data.py`：新增 `initial_side_of_hex(hx, era)`（地图 `country` + 剧本 `era` → 方；`West Berlin` 在 `era ≤ eraSplit` 归 `wp`＝3.1e 早期全柏林属苏联占领区；奥地利 1945 归 `wp`＝苏占区；瑞士/瑞典 3.1g 中立法不给归属），`build_victory(s, era)` 逐格产出 `victory.initialControl`，`locations[].initialOwner` 在同组同属一方时填写，解析不出或多格跨方时打 `WARN` 留空、不臆造。
+  - `scripts/core/game_state.gd`：在 `locations[].initialOwner` 之后加通用键 `victory.initialControl` 的应用（2 个方 ID 校验 + 格存在校验），L1 不引用作品/剧本/年份字面。
+- 结果（8 本剧本，导入日志 `VICTORY`）：10.1 全部 `wp`（柏林四格、德累斯顿、布拉格、维也纳、波兹南、科特布斯）；10.2 全部 `nato`；10.3/10.4/10.5/10.7 柏林东半 `wp`、西半 `nato`；10.6/10.8 全部 `wp`。与初设占用单位零冲突。
+- 数据改动范围：仅 8 个 `data/works/ic/scenario_10_*.json` 的 `victory` 块（每个 location 加 `initialOwner`，victory 加 `initialControl`）；map/units/增援等字节未变（重导日志 `HEX_NOT_IN_MAP` 全空、`MAP_GAPS []`）。
+- 测试：新建 `tests/test_ic_victory_owner.gd` 134 项（逐剧本归属断言、无空归属、无与初设单位冲突、`initialControl` 覆盖完整、10.1 十一格全华约色且不落兜底分支）。
+- 验证：定向 `test_ic_entry` / `test_ic_full_game` / `test_ic_victory_window` / `test_ic_ai_victory` / `test_ic_supply_rhine` / `test_ic_map_col0` / `test_ic_supply_trace_cache` / `test_ic_scenario_brief` 全 exit 0；全量无 AI 回归、三门禁、无头冒烟见本批次台账。
+- 探针：`_工作文件/victory_owner_probe.gd`（非 headless）打 `_vp_color` 实测色——10.1 十一格全 `(0.78,0.16,0.16)` 华约红，兜底色 `(0.2,0.38,0.66)` 不再出现。
+- 提交范围：`tools/import_ic_data.py`、`scripts/core/game_state.gd`、`data/works/ic/scenario_10_*.json`、`tests/test_ic_victory_owner.gd`、`docs/IC接入交接.md`、`docs/待办事项-IC-2026-12-25.md`、`docs/剧本与单位数据库侧说明与待修正-2026-12-26.md`。未 push。

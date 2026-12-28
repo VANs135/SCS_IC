@@ -857,19 +857,84 @@ for _pk in AUTOBAHN_BREAKS_1945:
         edge_tok_between(_a, _b), edge_tok_between(_b, _a)))
 
 
-def build_victory(s):
+# 10.x 开局胜利格归属。胜利格如果开局没有单位占住，control 就是空，盘面会把空归属
+# 按「作品第一方」兜底涂成北约色——于是 10.1 的柏林、维也纳这些苏联占领区里的胜利格
+# 会显示成北约色。口径（用户定）：不存在中立格，未被敌方易手就保持初始归属。
+# 判据是地图国别 + 剧本年代，不按某格有没有初设单位（城市多格会半红半蓝）。
+WP_COUNTRIES = {"East Germany", "Poland", "Czechoslovakia", "Hungary", "Soviet Union",
+                "Romania", "Bulgaria", "Albania"}
+NATO_COUNTRIES = {"West Germany", "France", "Netherlands", "Belgium", "Luxembourg",
+                  "Denmark", "Italy", "Norway", "United Kingdom", "United States",
+                  "Canada", "Greece", "Turkey", "Spain", "Portugal"}
+NEUTRAL_COUNTRIES = {"Switzerland", "Sweden"}  # 3.1g：任何单位不得进入
+ERA_SPLIT = 1945  # work.json 的 eraSplit；早期年代 = 1945 两本剧本
+
+
+def initial_side_of_hex(hx, era):
+    """胜利格开局归属：'' = 解析不出（导入时告警，不臆造）。"""
+    h = hexes.get(hx) or {}
+    c = str(h.get("country", ""))
+    early = int(era or 0) <= ERA_SPLIT
+    # 3.1e：早期年代全柏林属苏联占领区，没有单独的 West Berlin。
+    if c == "West Berlin":
+        return "wp" if early else "nato"
+    if c in WP_COUNTRIES:
+        return "wp"
+    if c in NATO_COUNTRIES:
+        return "nato"
+    # 奥地利：1945 是苏占区（10.1 维也纳），之后按中立处理，不给归属。
+    if c == "Austria":
+        return "wp" if early else ""
+    if c in NEUTRAL_COUNTRIES:
+        return ""
+    return ""
+
+
+def build_victory(s, era):
     v = s.get("victory") or {}
+    owners = {}
+
+    def own(hx):
+        if hx not in owners:
+            owners[hx] = initial_side_of_hex(hx, era)
+            if owners[hx] == "":
+                log("WARN victory hex %s country=%s unresolved (%s)" % (
+                    hx, str((hexes.get(hx) or {}).get("country", "")),
+                    s.get("scenarioId", "")))
+        return owners[hx]
+
     if v.get("cityHexes"):
         locs = []
         for c in v["cityHexes"]:
-            locs.append({"name": c.get("city", ""), "hexes": c.get("hexes", []),
-                         "vp": c.get("points", 1), "enterVp": 0})
-        return {"locations": locs, "need": v.get("need"), "of": v.get("of"),
-                "winner": v.get("winner"), "type": "cityPoints"}
-    return {"type": "victoryReasons", "warTurns": v.get("warTurns", 10),
-            "berlinTriggerHexes": v.get("berlinTriggerHexes", []),
-            "wpWin": v.get("wpWin"), "natoWin": v.get("natoWin"),
-            "collapseRule": v.get("collapseRule"), "ruleRef": v.get("ruleRef", [])}
+            hs = [str(h) for h in c.get("hexes", [])]
+            sides = {own(h) for h in hs}
+            # 多格城市整组同属一方（同组里解析出不同方或解析不出时留空，逐格归属兜底）。
+            group = sides.pop() if len(sides) == 1 else ""
+            if group == "":
+                log("WARN victory location %s spans mixed/unresolved sides (%s)" % (
+                    c.get("city", ""), ",".join(str(owners.get(h, "")) for h in hs)))
+            locs.append({"name": c.get("city", ""), "hexes": hs,
+                         "vp": c.get("points", 1), "enterVp": 0,
+                         "initialOwner": group})
+        block = {"locations": locs, "need": v.get("need"), "of": v.get("of"),
+                 "winner": v.get("winner"), "type": "cityPoints"}
+    else:
+        block = {"type": "victoryReasons", "warTurns": v.get("warTurns", 10),
+                 "berlinTriggerHexes": [str(x) for x in v.get("berlinTriggerHexes", [])],
+                 "wpWin": v.get("wpWin"), "natoWin": v.get("natoWin"),
+                 "collapseRule": v.get("collapseRule"), "ruleRef": v.get("ruleRef", [])}
+    # 逐格开局归属（L1 的通用键）：胜利窗/盘面都在读 victory 块，逐格给不会漏。
+    hs_all = [h for loc in block.get("locations", []) for h in loc.get("hexes", [])]
+    hs_all += block.get("berlinTriggerHexes", [])
+    ctl = {}
+    for h in hs_all:
+        sd = own(h)
+        if sd in ("nato", "wp"):
+            ctl[h] = sd
+    block["initialControl"] = ctl
+    log("VICTORY %s control=%s" % (s.get("scenarioId", ""),
+        ",".join("%s:%s" % (k, ctl[k]) for k in sorted(ctl))))
+    return block
 
 
 # ---------------------------------------------------------------- special boxes (air / special assets)
@@ -1015,7 +1080,7 @@ for sid in scen_ids:
     war_turns = int((s.get("victory") or {}).get("warTurns") or 10)
     first_turn, last_turn = 1, war_base + war_turns
     weather = "Fair"
-    victory_block = build_victory(s)
+    victory_block = build_victory(s, era)
     # 缺格登记同时覆盖初设单位与胜利点表：胜利点格不在图时 control_of 为空，VP 会静默失效。
     victory_hexes = [h for loc in victory_block.get("locations", []) for h in loc.get("hexes", [])]
     miss = sorted({u["hex"] for u in units_setup if u["hex"] and u["hex"] not in hexes}

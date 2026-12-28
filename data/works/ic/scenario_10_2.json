@@ -2005,7 +2005,8 @@
      "46.20"
     ],
     "vp": 2,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "nato"
    },
    {
     "name": "Hannover",
@@ -2013,7 +2014,8 @@
      "39.22"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "nato"
    },
    {
     "name": "Essen",
@@ -2021,7 +2023,8 @@
      "35.31"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "nato"
    },
    {
     "name": "Düsseldorf",
@@ -2029,7 +2032,8 @@
      "34.31"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "nato"
    },
    {
     "name": "Dortmund",
@@ -2037,7 +2041,8 @@
      "35.29"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "nato"
    },
    {
     "name": "Munich",
@@ -2046,7 +2051,8 @@
      "14.18"
     ],
     "vp": 2,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "nato"
    },
    {
     "name": "Frankfurt am Main",
@@ -2054,7 +2060,8 @@
      "26.26"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "nato"
    },
    {
     "name": "Stuttgart",
@@ -2062,13 +2069,26 @@
      "18.26"
     ],
     "vp": 1,
-    "enterVp": 0
+    "enterVp": 0,
+    "initialOwner": "nato"
    }
   ],
   "need": 6,
   "of": 10,
   "winner": "The Soviets",
-  "type": "cityPoints"
+  "type": "cityPoints",
+  "initialControl": {
+   "46.19": "nato",
+   "46.20": "nato",
+   "39.22": "nato",
+   "35.31": "nato",
+   "34.31": "nato",
+   "35.29": "nato",
+   "13.19": "nato",
+   "14.18": "nato",
+   "26.26": "nato",
+   "18.26": "nato"
+  }
  },
  "airStrikes": {
   "nato": 0,

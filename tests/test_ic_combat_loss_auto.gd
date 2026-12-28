@@ -5,7 +5,11 @@ extends SceneTree
 ##   A. 1962：被点名单位直接吃损，未点名单位不动，指派窗不开。
 ##   B. 1945：开指派窗，盘面高亮只落在印刷攻击力最高的那几枚所在格。
 ##   C. 联机口径：裁判下发的 forced 名单走同一条自动落账出口。
+##   D. 联机裁判校验：forced 名单按数组原序（未必战力降序）提交也必须被接受；
+##      同一份载荷在无 forced 的年代（通规 8.0）仍按“最强先吃”被拒。
 ## 运行：godot --headless --path . --script tests/test_ic_combat_loss_auto.gd
+
+const Flow = preload("res://scripts/core/decision_flow.gd")
 
 var fails := 0
 var passes := 0
@@ -154,5 +158,87 @@ func _run() -> void:
 	check("联机 forced 保护另一枚", app.state.is_alive(c_kept) \
 		and not bool(app.state.unit_state[c_kept].get("step_loss", false)), true)
 
+	# ---------------------------------------------------------------- D. 裁判校验：forced 原序也接受
+	app.state.profile._loss_plan.clear()
+	var dpair := _pair_by_defense([])
+	check_true("找到防御不同的两枚守军", dpair.size() == 2)
+	if dpair.size() == 2:
+		var lo := str(dpair[0])
+		var hi := str(dpair[1])
+		var hx3 := str(app.state.unit_state[lo]["hex"])
+		app.state.unit_state[hi]["hex"] = hx3
+		var d62 := {
+			"ok": true, "target": hx3, "overrun": false,
+			"attacker_ids": [], "defender_ids": [lo, hi],
+			"atk_loss": 0, "atk_retreat": 0, "def_loss": 2, "def_retreat": 0,
+			"result": "D2", "ic_protect": {"__none__": true},
+		}
+		var dec62: Dictionary = Flow._loss_decision(app.state, d62, "def")
+		var forced62: Array = (dec62.get("options", {}) as Dictionary).get("forced", [])
+		check("1962 forced 原序", forced62, [lo, hi])
+		check("1962 首点合法者只有高防御那枚",
+			app.state.loss_candidates([lo, hi], "defense", {}), [hi])
+		var combat62 := {"d": d62, "plan": {}}
+		var r_ok: Dictionary = Flow.apply_answer(app.state, combat62, dec62,
+			{"units": [lo, hi], "steps": 0})
+		check("裁判接受 forced 原序（不再套 8.0a）", bool(r_ok.get("ok", false)), true)
+		check("落账后两枚各损一步", _took_loss(lo) and _took_loss(hi), true)
+
+		# 同一份载荷在无 forced 的年代（通规 8.0）仍必须按“最强先吃”被拒。
+		# 上一段已经把那两枚打掉一步，这里换一对没用过的算子。
+		var dpair2 := _pair_by_defense([lo, hi])
+		check_true("另找到一对可用守军", dpair2.size() == 2)
+		if dpair2.size() == 2:
+			var lo2 := str(dpair2[0])
+			var hi2 := str(dpair2[1])
+			var hx4 := str(app.state.unit_state[lo2]["hex"])
+			app.state.unit_state[hi2]["hex"] = hx4
+			var d45b := {
+				"ok": true, "target": hx4, "overrun": false,
+				"attacker_ids": [], "defender_ids": [lo2, hi2],
+				"atk_loss": 0, "atk_retreat": 0, "def_loss": 2, "def_retreat": 0,
+				"result": "D2",
+			}
+			var dec45b: Dictionary = Flow._loss_decision(app.state, d45b, "def")
+			check("1945 forced 为空", (dec45b.get("options", {}) as Dictionary).get("forced", []), [])
+			var combat45b := {"d": d45b, "plan": {}}
+			var r_bad: Dictionary = Flow.apply_answer(app.state, combat45b, dec45b,
+				{"units": [lo2, hi2], "steps": 0})
+			check("1945 原序仍被 8.0a 拒绝", bool(r_bad.get("ok", true)), false)
+			var r_good: Dictionary = Flow.apply_answer(app.state, combat45b, dec45b,
+				{"units": [hi2, lo2], "steps": 0})
+			check("1945 按最强先吃才通过", bool(r_good.get("ok", false)), true)
+			check("1945 落账后两枚各损一步", _took_loss(lo2) and _took_loss(hi2), true)
+
 	print("IC COMBAT LOSS AUTO  passes=%d  fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)
+
+
+## 取两枚同一方、印刷防御不同的活算子；返回 [低防御, 高防御]。
+func _pair_by_defense(skip: Array) -> Array:
+	var by_side := {}
+	for uid in app.state.unit_state.keys():
+		var id := str(uid)
+		if skip.has(id):
+			continue
+		if not app.state.is_alive(id) or int(app.state.loss_capacity(id)) <= 0:
+			continue
+		var side: String = str(app.state.unit_side(id))
+		if not by_side.has(side):
+			by_side[side] = []
+		(by_side[side] as Array).append(id)
+	for side in by_side:
+		var ids: Array = by_side[side]
+		for a in ids:
+			for b in ids:
+				if a == b:
+					continue
+				if int(app.state.printed_defense(a)) < int(app.state.printed_defense(b)):
+					return [str(a), str(b)]
+	return []
+
+
+func _took_loss(uid: String) -> bool:
+	return (not app.state.is_alive(uid)) \
+		or bool(app.state.unit_state[uid].get("step_loss", false))
+

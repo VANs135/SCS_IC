@@ -410,15 +410,35 @@ static func _apply_combat_loss(state, combat: Dictionary, decision: Dictionary,
 		stage_ids.append(str((u as Dictionary).get("uid", "")))
 	var assigned := {}
 	var kind := "defense" if stage == "def" else "attack"
+	# 7.2a 那类“骰子已点名”的程序：作品在 options.forced 里给了必吃名单，
+	# 名单是本次答案的唯一合法集合，不再套 8.0a/8.0b 的“最强先吃”排序
+	# （点名单位未必是战力最高者，顺序也只是数组序）。
+	var forced: Array = []
+	var forced_raw: Variant = options.get("forced", [])
+	if forced_raw is Array:
+		for raw in forced_raw:
+			var fuid := str(raw)
+			if not forced.has(fuid):
+				forced.append(fuid)
+	var forced_payload := false
+	if not forced.is_empty() and forced.size() == units.size():
+		var submitted: Array = []
+		for raw in units:
+			submitted.append(str(raw))
+		submitted.sort()
+		var wanted := forced.duplicate()
+		wanted.sort()
+		forced_payload = submitted == wanted
 	for raw in units:
 		var uid := str(raw)
 		per_unit[uid] = int(per_unit.get(uid, 0)) + 1
 		if int(per_unit[uid]) > int(state.loss_capacity(uid)):
 			return {"ok": false, "error": Proto.ERR_BAD_DECISION}
-		# 8.0a/8.0b：首点取印刷战力最高；之后先让还没损过的单位各吃一点。
-		var legal: Array = state.loss_candidates(stage_ids, kind, assigned)
-		if not legal.has(uid):
-			return {"ok": false, "error": Proto.ERR_BAD_DECISION}
+		if not forced_payload:
+			# 8.0a/8.0b：首点取印刷战力最高；之后先让还没损过的单位各吃一点。
+			var legal: Array = state.loss_candidates(stage_ids, kind, assigned)
+			if not legal.has(uid):
+				return {"ok": false, "error": Proto.ERR_BAD_DECISION}
 		assigned[uid] = int(assigned.get(uid, 0)) + 1
 	var plan: Dictionary = combat.get("plan", {})
 	plan["%s_steps" % stage] = steps

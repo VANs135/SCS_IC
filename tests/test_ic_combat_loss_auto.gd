@@ -7,6 +7,8 @@ extends SceneTree
 ##   C. 联机口径：裁判下发的 forced 名单走同一条自动落账出口。
 ##   D. 联机裁判校验：forced 名单按数组原序（未必战力降序）提交也必须被接受；
 ##      同一份载荷在无 forced 的年代（通规 8.0）仍按“最强先吃”被拒。
+##   E. AI / 非本席侧代打：1962 按点名落账（哪怕点名者不是战力最高者）；
+##      1945 仍按 8.0a 最强先吃 —— 两个年代行为必须分开。
 ## 运行：godot --headless --path . --script tests/test_ic_combat_loss_auto.gd
 
 const Flow = preload("res://scripts/core/decision_flow.gd")
@@ -210,11 +212,68 @@ func _run() -> void:
 			check("1945 按最强先吃才通过", bool(r_good.get("ok", false)), true)
 			check("1945 落账后两枚各损一步", _took_loss(lo2) and _took_loss(hi2), true)
 
+	# ------------------------------------------- E. AI / 非本席代打：两个年代分开
+	# 用 local_side 标出本席（联机与单机都按它判“这一侧是否需要玩家自己点”），
+	# 不设 ai_side，避免顺手把 AI 走子跑起来。
+	app.local_side = "wp"
+	app.state.profile._loss_plan.clear()
+	var epair := _pair_by_defense([])
+	check_true("找到 E 段的一对守军", epair.size() == 2)
+	if epair.size() == 2:
+		var e_lo := str(epair[0])
+		var e_hi := str(epair[1])
+		var hx5 := str(app.state.unit_state[e_lo]["hex"])
+		app.state.unit_state[e_hi]["hex"] = hx5
+		var d_e62 := {
+			"ok": true, "target": hx5, "overrun": false,
+			"attacker_ids": [], "defender_ids": [e_lo, e_hi],
+			"atk_loss": 0, "atk_retreat": 0, "def_loss": 1, "def_retreat": 0,
+			"result": "D1", "ic_protect": {e_hi: true},
+		}
+		app._reset_choice_context()
+		app._cd = d_e62
+		app._cside = "nato"
+		app._cprefix = "def"
+		app._csides = ["nato"]
+		app._csidx = 0
+		check("E 段确认代打侧（PVE 对手）", app._is_human_side("nato"), false)
+		app._begin_choice_side()
+		check("1962 代打：点名者吃损", _took_loss(e_lo), true)
+		check("1962 代打：非点名的高防御者不动",
+			app.state.is_alive(e_hi) and not bool(app.state.unit_state[e_hi].get("step_loss", false)), true)
+		check_true("1962 代打：已落账记号", bool(d_e62.get("def_losses_applied", false)))
+
+		# 1945 相同局面（无 ic_protect → 无点名名单）：仍按 8.0a 由最强守军先吃。
+		var fpair := _pair_by_defense([])
+		check_true("找到 F 段的一对守军", fpair.size() == 2)
+		if fpair.size() == 2:
+			var f_lo := str(fpair[0])
+			var f_hi := str(fpair[1])
+			var hx6 := str(app.state.unit_state[f_lo]["hex"])
+			app.state.unit_state[f_hi]["hex"] = hx6
+			var d_e45 := {
+				"ok": true, "target": hx6, "overrun": false,
+				"attacker_ids": [], "defender_ids": [f_lo, f_hi],
+				"atk_loss": 0, "atk_retreat": 0, "def_loss": 1, "def_retreat": 0,
+				"result": "D1",
+			}
+			app._reset_choice_context()
+			app._cd = d_e45
+			app._cside = "nato"
+			app._cprefix = "def"
+			app._csides = ["nato"]
+			app._csidx = 0
+			app._begin_choice_side()
+			check("1945 代打：8.0a 最强守军先吃", _took_loss(f_hi), true)
+			check("1945 代打：弱防御者不动",
+				app.state.is_alive(f_lo) and not bool(app.state.unit_state[f_lo].get("step_loss", false)), true)
+
 	print("IC COMBAT LOSS AUTO  passes=%d  fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)
 
 
 ## 取两枚同一方、印刷防御不同的活算子；返回 [低防御, 高防御]。
+## 只取完好（未吃过步损）且可减损的，避免复用前一段已经打残的算子。
 func _pair_by_defense(skip: Array) -> Array:
 	var by_side := {}
 	for uid in app.state.unit_state.keys():
@@ -222,6 +281,8 @@ func _pair_by_defense(skip: Array) -> Array:
 		if skip.has(id):
 			continue
 		if not app.state.is_alive(id) or int(app.state.loss_capacity(id)) <= 0:
+			continue
+		if bool(app.state.unit_state[id].get("step_loss", false)):
 			continue
 		var side: String = str(app.state.unit_side(id))
 		if not by_side.has(side):

@@ -9625,6 +9625,9 @@ func _begin_choice_side() -> void:
 	_cprefix = "def" if _csidx == 0 else "atk"
 	board.clear_selection_highlights()
 	if not _is_human_side(_cside):
+		# 非本席 / AI 代打：7.2a 那种“骰子已点名”的减损也按名单落账，
+		# 不能交给 8.0a 的最强优先去挑人；没有点名名单的年代（通规 8.0）保持原样。
+		_auto_loss_named()
 		_next_after_side()
 		return
 	_set_cstage("loss")
@@ -9702,6 +9705,22 @@ func _forced_loss_units() -> Array:
 			or not state.profile.has_method("forced_combat_loss_units"):
 		return []
 	return state.profile.forced_combat_loss_units(state, _cd, _cprefix)
+
+
+## 非本席 / AI 代打时的点名减损：按 7.2a 的名单各吃一点，并落“已结算”记号，
+## 让 apply_combat_side 的减损段跳过（否则会按 8.0a 最强优先另挑人）。
+## 无点名名单（通规 8.0 的年代）什么都不做，仍由 8.0a/8.0b 结算。
+func _auto_loss_named() -> void:
+	if int(_cconv.get(_cprefix, 0)) != 0:
+		return
+	if int(_cd.get("%s_loss" % _cprefix, 0)) <= 0:
+		return
+	var forced := _forced_loss_units()
+	if forced.is_empty():
+		return
+	_cplan["%s_loss_units" % _cprefix] = forced
+	state.apply_named_loss(forced)
+	_cd["%s_losses_applied" % _cprefix] = true
 
 
 ## 点名减损直接落账：损失先落、再按撤退格数进撤退窗（或结束这一侧），与手动指派同一出口。

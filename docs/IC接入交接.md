@@ -439,7 +439,7 @@ $godot = 'E:\godot\Godot_v4.8-stable_win64.exe\Godot_v4.8-stable_win64_console.e
 - 来源：用户「按剧本修正一下开局的胜利点所属，例如第一个 1945 剧本的柏林等胜利初设就归属苏联」。
 - 缺陷定位：`game_state._load_scenario` 只把「初设单位占住的格」写进 `control`，没单位的胜利格是空归属；`scripts/ui/board.gd` 画 VP 圆点时对空归属按「作品第一方」兜底，而 IC 第一方是 `nato`，于是 10.1 的柏林、维也纳这些苏联占领区里的胜利格被涂成北约蓝（胜利条件本身按实际单位计分，不受影响，但盘面归属显示错）。
 - 改法：
-  - `tools/import_ic_data.py`：新增 `initial_side_of_hex(hx, era)`（地图 `country` + 剧本 `era` → 方；`West Berlin` 在 `era ≤ eraSplit` 归 `wp`＝3.1e 早期全柏林属苏联占领区；奥地利 1945 归 `wp`＝苏占区；瑞士/瑞典 3.1g 中立法不给归属），`build_victory(s, era)` 逐格产出 `victory.initialControl`，`locations[].initialOwner` 在同组同属一方时填写，解析不出或多格跨方时打 `WARN` 留空、不臆造。
+  - `tools/import_ic_data.py`：新增 `initial_side_of_country(c, era)` / `initial_side_of_hex(hx, era)`（地图 `country` + 剧本 `era` → 方，**不存在中立控制**：领土开局一律落在铁幕一侧）——东德/波兰/捷克斯洛伐克/匈牙利/南斯拉夫/苏联/罗马尼亚/保加利亚/阿尔巴尼亚 → `wp`（3.1d 史注）；西德/法/荷/比/卢/丹/意/挪/英/美/加/希/土/西/葡，及 3.1g 禁入的瑞士/瑞典（记西方一侧，无人能进）→ `nato`；`West Berlin` 在 `era ≤ eraSplit` 归 `wp`（3.1e 早期全柏林属苏联占领区），之后 `nato`；奥地利 1945 归 `wp`（苏占区），之后 `nato`（3.1d 史注 + 国籍表 `Austrian units are controlled by the NATO player`）。导入末尾 `OWNER_COVERAGE` 体检：有可玩格国别落不到任何一侧即失败退出。
   - `scripts/core/game_state.gd`：在 `locations[].initialOwner` 之后加通用键 `victory.initialControl` 的应用（2 个方 ID 校验 + 格存在校验），L1 不引用作品/剧本/年份字面。
 - 结果（8 本剧本，导入日志 `VICTORY`）：10.1 全部 `wp`（柏林四格、德累斯顿、布拉格、维也纳、波兹南、科特布斯）；10.2 全部 `nato`；10.3/10.4/10.5/10.7 柏林东半 `wp`、西半 `nato`；10.6/10.8 全部 `wp`。与初设占用单位零冲突。
 - 数据改动范围：仅 8 个 `data/works/ic/scenario_10_*.json` 的 `victory` 块（每个 location 加 `initialOwner`，victory 加 `initialControl`）；map/units/增援等字节未变（重导日志 `HEX_NOT_IN_MAP` 全空、`MAP_GAPS []`）。

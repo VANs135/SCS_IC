@@ -132,6 +132,51 @@ func _test_owner_survives_display_path() -> void:
 	check("10.1 全部 11 个胜利格都是华约色", east, 11)
 
 
+## 不存在中立控制：可玩格的国别必须能落到铁幕某一侧（3.1d 史注）。
+## 地图库以后再加国别却没人归类，这条会先红。
+const SIDE_BY_COUNTRY := {
+	"East Germany": "wp", "Poland": "wp", "Czechoslovakia": "wp", "Hungary": "wp",
+	"Yugoslavia": "wp", "Soviet Union": "wp", "Romania": "wp", "Bulgaria": "wp",
+	"Albania": "wp",
+	"West Germany": "nato", "Denmark": "nato", "Netherlands": "nato",
+	"Belgium": "nato", "Luxembourg": "nato", "France": "nato", "Italy": "nato",
+	"Norway": "nato", "United Kingdom": "nato", "United States": "nato",
+	"Canada": "nato", "Greece": "nato", "Turkey": "nato", "Spain": "nato",
+	"Portugal": "nato",
+	# 3.1g 禁入国仍属西方一侧，只是任何单位都进不去。
+	"Switzerland": "nato", "Sweden": "nato",
+}
+
+
+func _test_no_neutral_territory() -> void:
+	# 反例检查：没有哪个可玩格是「中立/无主」——国别必须能对上铁幕某一侧。
+	var gs := _load("10.1")
+	var unowned := {}
+	for k in gs.hexes:
+		var hx := str(k)
+		var h: Dictionary = gs.hexes[hx]
+		if not bool(h.get("playable", false)):
+			continue
+		var c := str(h.get("country", ""))
+		if c == "":
+			unowned[hx] = "空国别"
+			continue
+		if c == "West Berlin" or c == "Austria":
+			continue  # 3.1e/年代切换，engine 侧另有口径
+		if not SIDE_BY_COUNTRY.has(c):
+			unowned[hx] = c
+	check("10.1 可玩格无中立/无主国别 %s" % str(unowned.keys().slice(0, 6)), unowned.size(), 0)
+	# 3.1d 史注 + 国籍表：奥地利在西方一侧（1945 苏占，之后的剧本归北约）。
+	for sid in ["10.3", "10.4", "10.5", "10.6", "10.7", "10.8"]:
+		var g2 := _load(sid)
+		var au := 0
+		for k2 in g2.hexes:
+			var h2: Dictionary = g2.hexes[str(k2)]
+			if str(h2.get("country", "")) == "Austria":
+				au += 1
+		check("%s 奥地利格存在（3.1d 西侧）" % sid, au > 0, true)
+
+
 func _init() -> void:
 	_test_1945_west_first()
 	_test_1945_east_first()
@@ -139,5 +184,6 @@ func _init() -> void:
 	_test_1980s_nato_attack()
 	_test_no_empty_and_no_contradiction()
 	_test_owner_survives_display_path()
+	_test_no_neutral_territory()
 	print("TOTAL  %d  PASS %d  FAIL %d" % [passes + fails, passes, fails])
 	quit(0 if fails == 0 else 1)

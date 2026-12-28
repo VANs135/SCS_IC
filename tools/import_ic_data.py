@@ -861,33 +861,37 @@ for _pk in AUTOBAHN_BREAKS_1945:
 # 按「作品第一方」兜底涂成北约色——于是 10.1 的柏林、维也纳这些苏联占领区里的胜利格
 # 会显示成北约色。口径（用户定）：不存在中立格，未被敌方易手就保持初始归属。
 # 判据是地图国别 + 剧本年代，不按某格有没有初设单位（城市多格会半红半蓝）。
-WP_COUNTRIES = {"East Germany", "Poland", "Czechoslovakia", "Hungary", "Soviet Union",
-                "Romania", "Bulgaria", "Albania"}
+# 口径（用户定）：不存在中立控制——领土开局一律按所属国落在铁幕某一侧，没有「中立/无归属」这一档。
+WP_COUNTRIES = {"East Germany", "Poland", "Czechoslovakia", "Hungary", "Yugoslavia",
+                "Soviet Union", "Romania", "Bulgaria", "Albania"}
 NATO_COUNTRIES = {"West Germany", "France", "Netherlands", "Belgium", "Luxembourg",
                   "Denmark", "Italy", "Norway", "United Kingdom", "United States",
-                  "Canada", "Greece", "Turkey", "Spain", "Portugal"}
-NEUTRAL_COUNTRIES = {"Switzerland", "Sweden"}  # 3.1g：任何单位不得进入
+                  "Canada", "Greece", "Turkey", "Spain", "Portugal",
+                  "Switzerland", "Sweden"}  # 3.1g 禁入国仍记西方一侧，只是无人能进
 ERA_SPLIT = 1945  # work.json 的 eraSplit；早期年代 = 1945 两本剧本
 
 
-def initial_side_of_hex(hx, era):
-    """胜利格开局归属：'' = 解析不出（导入时告警，不臆造）。"""
-    h = hexes.get(hx) or {}
-    c = str(h.get("country", ""))
+def initial_side_of_country(c, era):
+    """国籍 → 开局归属方：'' = 解析不出（导入时告警，不臆造；不代表「中立」）。"""
     early = int(era or 0) <= ERA_SPLIT
-    # 3.1e：早期年代全柏林属苏联占领区，没有单独的 West Berlin。
+    # 3.1e：早期年代全柏林属苏联占领区（1945 Berlin: 没有单独的 West Berlin）。
     if c == "West Berlin":
+        return "wp" if early else "nato"
+    # 3.1d 史注：铁幕把「西德与奥地利」与「东德、捷克斯洛伐克、匈牙利、南斯拉夫」分开，
+    # 故奥地利在西方一侧（国籍表：Austrian units are controlled by the NATO player）；
+    # 1945 的奥地利是苏占区，10.1 维也纳按苏方记。
+    if c == "Austria":
         return "wp" if early else "nato"
     if c in WP_COUNTRIES:
         return "wp"
     if c in NATO_COUNTRIES:
         return "nato"
-    # 奥地利：1945 是苏占区（10.1 维也纳），之后按中立处理，不给归属。
-    if c == "Austria":
-        return "wp" if early else ""
-    if c in NEUTRAL_COUNTRIES:
-        return ""
     return ""
+
+
+def initial_side_of_hex(hx, era):
+    h = hexes.get(hx) or {}
+    return initial_side_of_country(str(h.get("country", "")), era)
 
 
 def build_victory(s, era):
@@ -1156,9 +1160,19 @@ if BORDER_ASYM:
     gaps.append("国界格边双向不一致: %s" % {k: len(v) for k, v in BORDER_ASYM.items()})
 if tp_conflict:
     gaps.append("terrains_present 不含 natural 的格（已把 natural 并入集合）: %s" % "; ".join(tp_conflict))
+# 开局归属体检：不存在中立控制，可玩格的国别必须能落到铁幕某一侧。
+# 之后地图库再加国别（比如补一个 Balkan 国）而没同步 WP_/NATO_COUNTRIES 时，这里直接失败。
+_unowned = sorted({str(h.get("country", "")) for h in hexes.values()
+                   if bool(h.get("playable", False)) and str(h.get("country", "")) != ""
+                   and initial_side_of_country(str(h.get("country", "")), 0) == ""})
+if _unowned:
+    gaps.append("国别未落到任何一侧（不存在中立控制）: %s" % ", ".join(_unowned))
 meta["known_gaps"] = gaps
 dump(OUT / "map.json", {"meta": meta, "hexes": hexes})
 log("MAP_GAPS %s" % json.dumps(gaps, ensure_ascii=False))
+log("OWNER_COVERAGE %s" % ("ok" if not _unowned else "FAIL " + ", ".join(_unowned)))
+if _unowned:
+    raise SystemExit("开局归属请先补国别集合：%s" % ", ".join(_unowned))
 
 # ---------------------------------------------------------------- work.json
 work = {

@@ -5837,10 +5837,18 @@ func _on_hex_clicked(hx: String) -> void:
 				% str(_net_pending_barrage.get("target", "")))
 			return
 	# AI 半回合里盘面只归它动；玩家能插手的只有 1.6b 的空袭（走 _air_mode）
-	# 与 7.5 本方特种弹药时段的目标格（AI 在 _step_special_munitions 里等这一步作答）。
-	if _ai_running and not _air_mode and not _spec_aim_waiting() \
+	# 与 7.5 本方特种弹药时段（AI 在 _step_special_munitions 里等这一步作答）。
+	if _ai_running and not _air_mode and not _spec_slot_open() \
 			and not choice_card.visible and _pending_choice.is_empty():
 		_why("对方（AI）行动中，盘面暂不可操作")
+		return
+	# 7.5：本方时段一开，盘面点击只服务这个时段 —— 已点【核/化打击】就是打那一格，
+	# 没点就是看格；不让别的操作（增援落位/抽死杯/行军…）在半回合里抢走这一手。
+	if _spec_slot_open():
+		if spec_aim_kind != "":
+			_spec_hex_click(hx)
+		else:
+			_select_hex(hx, false)
 		return
 	# 3.3：窗口里选好单位后，点盘面高亮格就是放入场格。
 	if _on_reinf_pick_hex(hx):
@@ -13821,10 +13829,14 @@ func _spec_slot(kind: String, released: bool, left: int, operable: bool, oper: S
 	var strike := "核打击" if kind == "nuclear" else "化武打击"
 	var b: Button
 	if not released:
-		b = _spec_btn("释放%s武" % kn, operable)
-		b.disabled = not operable
-		_why_on_disabled(b, oper)
-		b.pressed.connect(_spec_release.bind(kind))
+		# 1945 剧本按剧本数据没有核/化标记（specialMarkers 0/0）：先把【释放】堵住，
+		# 免得玩家点了释放却发现同一格变出的【打击】是灰的（无弹可放）。
+		var no_stock := left <= 0
+		b = _spec_btn("释放%s武" % kn, operable and not no_stock)
+		b.disabled = not operable or no_stock
+		_why_on_disabled(b, oper if not operable else "本剧本无此类弹药标记")
+		if not no_stock:
+			b.pressed.connect(_spec_release.bind(kind))
 		return b
 	var aiming := spec_aim_kind == kind
 	b = _spec_btn(("取消" + strike) if aiming else strike, operable and aiming)
@@ -13917,17 +13929,18 @@ func _spec_finish() -> void:
 	_refresh()
 
 
-## 7.5a–c：本方时段已点【核/化打击】、正等目标格的那一步。
-## AI 半回合里也能出现这一手（10.6/10.8 先手是北约时，华约时段落在 AI 半回合内，
-## simple_ai 在 _step_special_munitions 里返回 waiting 等玩家作答），
-## 所以盘面点击闸门要给它开口，否则"点格子没反应"且没有任何提示。
-func _spec_aim_waiting() -> bool:
-	if spec_aim_kind == "":
-		return false
+## 7.5：当前时段属于本视角方（PVE=玩家方；联机=本机席位；SOLO 跟时段交接）。
+## 先手方是 AI 时，第二个时段（对手方）也落在 AI 半回合里，盘面点击要给这个时段开口。
+func _spec_slot_open() -> bool:
 	var mod = _spec_mod()
 	if mod == null or str(mod.stage) != "active":
 		return false
 	return _ic_side_operable(str(mod.cur_side()))
+
+
+## 7.5a–c：本方时段已点【核/化打击】、正等目标格的那一步。
+func _spec_aim_waiting() -> bool:
+	return _spec_slot_open() and spec_aim_kind != ""
 
 
 ## 7.5a–c：特种弹药瞄准中点盘面 = 对那格打击；true = 这次点击已消费。

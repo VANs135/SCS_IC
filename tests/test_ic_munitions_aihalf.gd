@@ -94,15 +94,19 @@ func _run() -> void:
 	check("repeat strike flagged repeat", bool(p.munitions.last_strike.get("repeat", false)), true)
 	check("repeat strike rolled no dice",
 		(p.munitions.last_strike.get("results", [1]) as Array).size(), 0)
-	# 取消瞄准后，盘面点击回到 AI 手里（闸门本意不能丢）
+	# 取消瞄准后：本方时段还在，盘面点击只当看格（不吞掉、也不误走、不耗弹）
 	app._spec_aim("nuclear")
 	await process_frame
 	check("aim cancelled", app.spec_aim_kind, "")
 	check("gate closed again", app._spec_aim_waiting(), false)
+	check("slot still open for the human", app._spec_slot_open(), true)
+	var left_before: int = int(p.munitions.left["wp"]["nuclear"])
 	app.board.selected_hex = ""
+	app.selected_hex = ""
 	app._on_hex_clicked(target)
 	await process_frame
-	check("click ignored while AI owns the board", app.board.selected_hex, "")
+	check("unarmed click peeks the hex", app.selected_hex, target)
+	check("unarmed click spends no marker", int(p.munitions.left["wp"]["nuclear"]), left_before)
 	# 交回 AI：华约时段收尾后 AI 继续自己的阶段
 	app._spec_finish()
 	await process_frame

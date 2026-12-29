@@ -201,8 +201,9 @@ func _run() -> void:
 			gs.due_reinforcements.size(), due_before + 1)
 		check("2.3b 地面增援: nothing is left waiting",
 			prof.special_pending_units("wp").size(), 0)
-		check("2.3b 地面增援: the two-way buttons hide again",
-			app.ic_opt_actions.visible, false)
+		check("2.3b 地面增援: the window hands the view to the side still owing",
+			app._viewer_side(), "nato")
+		check_true("that side still gets the two-way buttons", app.ic_opt_actions.visible)
 
 	# ---- 窗口隔离：对手方的到货不进本方窗
 	check_true("isolation: the opponent side also has a waiting batch",
@@ -227,6 +228,14 @@ func _run() -> void:
 	check_true("2.3b gate: phase end is blocked while a batch is waiting",
 		str(prof.phase_end_block(gs)).begins_with("2.3b"))
 	gs.active_side = "wp"
+
+	# 收尾：把对手那批也定掉，窗口才回到常态（不再钉住），下面才验关窗与互斥
+	var rest_ids: Array = []
+	for u in prof.special_pending_units("nato"):
+		rest_ids.append(str((u as Dictionary).get("unitId", "")))
+	prof.resolve_special_pending(gs, "nato", rest_ids, "box")
+	app.ic_opt_sig = ""
+	app._refresh_ic_opt_window()
 
 	# 关窗 / 与回合援军窗互斥
 	app.ic_opt_btn.pressed.emit()

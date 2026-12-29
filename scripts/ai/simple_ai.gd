@@ -145,6 +145,10 @@ func step() -> Dictionary:
 	# 按默认「入盒」（规则两种去向都合法，进盒保留当回合登陆能力）。
 	if _step_special_pending():
 		return {"acted": true}
+	# 1.4：双方的空降/登陆算子去向没定完之前，空军指派这一段先不开席 ——
+	# 交回玩家去窗里定（end_phase 会被 2.3b 闸门拦住并给出提示）。
+	if state.phase == GameState.Phase.AIR_WAR and not _air_reinforcements_done():
+		return {"acted": false}
 	var scoped := not unit_scope.is_empty()
 	if not defer_moves and not scoped:
 		var bridge := state.bridge_pending()
@@ -210,6 +214,17 @@ func _step_special_pending() -> bool:
 		uids.append(str((u as Dictionary).get("unitId", "")))
 	var r: Dictionary = state.profile.resolve_special_pending(state, side, uids, "box")
 	return bool(r.get("ok", false))
+
+
+## 1.4：双方（含玩家）的 2.3b 到货去向都定完了吗 —— 空军指派窗要等这个。
+func _air_reinforcements_done() -> bool:
+	if state.profile == null or not state.profile.has_method("special_pending_for"):
+		return true
+	var sides: Array = state.profile.side_ids() if state.profile.has_method("side_ids") else []
+	for sd in sides:
+		if not (state.profile.special_pending_for(str(sd)) as Array).is_empty():
+			return false
+	return true
 
 
 ## 7.3b：我是空战的后手方，且我方名册还没封存 —— 全流程里唯一允许 AI 在

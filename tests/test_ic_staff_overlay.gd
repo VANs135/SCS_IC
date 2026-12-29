@@ -133,12 +133,14 @@ func _run() -> void:
 		check_true("clicking a counter tile picks it for the Box / reinforcement choice",
 			app.ic_opt_sel.has(uid))
 
-	# 把待选批次落掉，否则关窗后下一次刷新会因「有待选」自动再展开。
-	var all_uids: Array = []
-	for u in prof0.special_pending_units("wp"):
-		all_uids.append(str((u as Dictionary).get("unitId", "")))
-	if not all_uids.is_empty():
-		prof0.resolve_special_pending(app.state, "wp", all_uids, "box")
+	# 把待选批次落掉（双方都要落：同机视角会交接给还欠账的那一方，留下一批窗就钉住关不掉），
+	# 否则关窗后下一次刷新会因「有待选」自动再展开。
+	for sd in ["wp", "nato"]:
+		var all_uids: Array = []
+		for u in prof0.special_pending_units(sd):
+			all_uids.append(str((u as Dictionary).get("unitId", "")))
+		if not all_uids.is_empty():
+			prof0.resolve_special_pending(app.state, sd, all_uids, "box")
 	app.ic_opt_sig = ""
 	app._refresh()
 

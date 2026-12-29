@@ -273,7 +273,9 @@ func apply_rule_action(state, action: Dictionary) -> bool:
 
 
 # ---------------------------------------------------------------- phase flow
-## 1.4 War Turn：Air War（双方共享，挂在先手方那一段的开头）→ 该方玩家回合
+## 1.4 War Turn：Air & Special Asset Reinforcements（1.4）在回合开始那一刻到货，双方先把
+## 空降/登陆算子的去向定完（2.3b），这两扇窗关掉之后才开空军指派窗；随后 Air War（双方共享，
+## 挂在先手方那一段的开头）→ 该方玩家回合
 ## Ground Strikes / Movement / Combat / Exploitation / Reinforcements（增援在回合末，5.3）。
 ## 1.3 + R3 Run-Up：每回合增援在该回合 Movement 之前到位，只有这两段。
 func phase_order(side: String) -> Array:
@@ -300,11 +302,22 @@ func phase_label(id: String) -> String:
 ## 7.3：空战四步（指派 → 空优 → 潜在损失检定 → 损失结算）走完才能进下一段；
 ## 7.4：一次空袭出击（含 x2 第二击的确认）没有收尾前，Ground Strikes 阶段不能结束。
 func phase_end_block(state) -> String:
-	# 2.3b：本回合到货的特殊资产还没定去向（入盒 / 地面增援）就不许过准备阶段，
-	# 免得单位被悄悄漏掉；对手方的待选不拦本方。
-	for e in special_pending:
-		if str((e as Dictionary).get("side", "")) == str(state.active_side):
+	# 2.3b：本回合到货的特殊资产必须在回合准备阶段就定去向（入盒 / 地面增援），不选不能过阶段。
+	# 待选是「本回合准备阶段的事」，不按行动方切：双方到货在这一段一起问完，谁没定都不能往下走。
+	if not special_pending.is_empty():
+		var names: Array = []
+		var own_only := true
+		for e in special_pending:
+			var sd := str((e as Dictionary).get("side", ""))
+			if sd == "":
+				continue
+			if sd != str(state.active_side):
+				own_only = false
+			if not names.has(side_name(sd)):
+				names.append(side_name(sd))
+		if own_only:
 			return "2.3b：先决定特殊资产到货去向（入盒 / 地面增援）"
+		return "2.3b：%s 到货还得先定去向（入盒 / 地面增援）" % "、".join(names)
 	if state.phase == state.Phase.AIR_WAR and airwar.stage != airwar.STAGE_DONE:
 		return "空战未完成"
 	if mode == "runup" and state.phase == state.Phase.MOVEMENT \
@@ -417,6 +430,7 @@ func on_turn_begin(state) -> void:
 		state.log_event("空战：Recovery 归队 %d 架（%s）" % [back.size(), ", ".join(back)])
 	# 1.4：Air & Special Asset Reinforcements 阶段（Weather 之后、Air War 之前，双方）。
 	# 5.3c：空军增援直入 Available Box；2.3b：Special Assets 候选进盒或转回合末普通增援。
+	# 这段到货的决定（2.3b 二选一）没做完之前，界面上不开空军指派窗。
 	for sd in side_ids():
 		_run_arrivals(state, str(sd), "war", war_turn)
 	airwar.begin_turn(war_turn)

@@ -3328,13 +3328,20 @@ func _open_track_window(turn_no: int, data: Dictionary) -> void:
 		rows += int(ceil(float(ids.size()) / 9.0))
 	track_window.size = Vector2(430, clampf(66.0 + float(rows) * 45.0, 120.0, 316.0))
 	# 靠右上，避开左侧的指派 / 增援窗。作品选项窗也停在右上（同 y）：让位，别互相盖住。
-	track_window.position = Vector2(maxf(6.0, size.x - track_window.size.x - 10.0), 46.0)
-	if ic_opt_window != null and ic_opt_window.visible:
+	var track_y := 46.0
+	if _ic_opt_pinned():
+		# 2.3b 待选优先：它留在原位、钉在最前，援军窗往下排，不把它盖掉也不把它收走。
+		track_y = 46.0 + maxf(120.0, ic_opt_window.size.y) + 6.0
+	elif ic_opt_window != null and ic_opt_window.visible:
 		ic_opt_window.visible = false
 		ic_opt_sig = ""
 		_refresh_ic_opt_window()
+	track_window.position = Vector2(maxf(6.0, size.x - track_window.size.x - 10.0), track_y)
 	track_window.visible = true
-	track_window.move_to_front()
+	if _ic_opt_pinned():
+		ic_opt_window.move_to_front()
+	else:
+		track_window.move_to_front()
 
 
 func _track_counter(uid: String) -> Control:
@@ -5596,6 +5603,15 @@ func _viewer_side() -> String:
 func _hotseat_actor_side() -> String:
 	if state == null or _is_pve() or _is_net() or local_side != "":
 		return ""
+	# 2.3b：谁还欠着到货去向就先给谁视角（本方答完自动交给另一方）——
+	# 同机一人扮两方时，不能只让行动方看得到自己那批，否则这一阶段谁也过不去。
+	if state.profile != null and state.profile.has_method("special_pending_for"):
+		var act2 := str(state.active_side)
+		if not (state.profile.special_pending_for(act2) as Array).is_empty():
+			return act2
+		for raw in state.profile.side_ids():
+			if not (state.profile.special_pending_for(str(raw)) as Array).is_empty():
+				return str(raw)
 	var smod = _spec_mod()
 	if smod != null and str(smod.stage) == "active":
 		var cs := str(smod.cur_side())
@@ -13010,11 +13026,27 @@ func _airbox_secret_assign(mod) -> bool:
 		and bool(mod.secret_assignment())
 
 
+## 1.4 到货闸门：双方的空降/登陆算子去向（2.3b 入盒 / 地面增援）都定完、这两扇窗关掉之后，
+## 才开空军指派窗。还没定完时返回 false，空战窗不开、指派动作也不受理。
+func _air_after_reinforcements() -> bool:
+	var prof = _ic_opt_mod()
+	if prof == null or not prof.has_method("special_pending_for"):
+		return true
+	var sides: Array = prof.side_ids() if prof.has_method("side_ids") else ["nato", "wp"]
+	for sd in sides:
+		if not _ic_opt_pending(prof, str(sd)).is_empty():
+			return false
+	return true
+
+
 ## 空战窗可见性（批次43 窗口隔离）：
 ##  - 秘密指派期：双方各自都要指派，窗口属于本视角方（SOLO 确认即交接 / 联机各自席位 / PVE 玩家）；
 ##  - 揭晓后：窗口属于行动方 —— 只有视角方 == 行动方才开窗。
+##  - 1.4 还没收尾（2.3b 待选未定）：先不开，等空降/登陆那两扇窗关掉。
 func _airbox_visible(mod) -> bool:
 	if mod == null or not _airbox_on():
+		return false
+	if not _air_after_reinforcements():
 		return false
 	if _airbox_secret_assign(mod):
 		return _side_can_see(_viewer_side())
@@ -13043,6 +13075,10 @@ func _ic_net_op(op: String, fields: Dictionary = {}) -> bool:
 
 
 func _airbox_assign(iid: String, box: String) -> void:
+	# 1.4：空降/登陆算子的去向没定完之前不指派空军。
+	if not _air_after_reinforcements():
+		_why("1.4：先把特殊资产到货去向定完（入盒 / 地面增援），再指派空军")
+		return
 	# 批次43：SOLO/PVE/联机同口径 —— 只能指派本视角方的飞机（联机裁判仍再校验）。
 	var um = _airbox_mod()
 	var u: Dictionary = um._find(iid) if um != null and um.has_method("_find") else {}
@@ -13058,6 +13094,10 @@ func _airbox_assign(iid: String, box: String) -> void:
 
 
 func _airbox_confirm(side: String) -> void:
+	# 1.4：空降/登陆算子的去向没定完之前不封存空军名册。
+	if not _air_after_reinforcements():
+		_why("1.4：先把特殊资产到货去向定完（入盒 / 地面增援），再确认空军指派")
+		return
 	# 空战指派各自确认本方：只有当前视角方能确认自己那一方；切到对手页签（揭晓后只读）
 	# 也绝不能代确认对手。SOLO 确认后视角自动交接给对方（_hotseat_actor_side）。
 	if not _ic_side_operable(side):
@@ -14333,6 +14373,8 @@ var ic_opt_sel: Dictionary = {}
 var ic_opt_sig := ""
 ## PVE 代 AI 落 2.3b 到货的节流键（同一次待选只落一次）。
 var ic_opt_ai_key := ""
+## 2.3b 待选「到本方回合开始时再点一次名」的节流键：回合|行动方|待选枚数。
+var ic_opt_pin_key := ""
 
 
 ## 带 2.3b 特殊资产钩子的作品（IC profile：special_pending_for / special_module）才出这块面板。
@@ -14417,8 +14459,22 @@ func _build_ic_opt_window() -> void:
 	ic_opt_actions.add_child(ic_opt_reg_btn)
 
 
+## 2.3b 待选是「必须先答」的到货去向：本视角方还有没定去向的批次时为真。
+## 处于这个状态时，窗口钉在最前、不收起来，别的浮窗给它让位（不让准备阶段的对话框
+## 被别的操作带过去就漏掉，本方回合开始时还能继续选）。
+func _ic_opt_pinned() -> bool:
+	var prof = _ic_opt_mod()
+	if prof == null or ic_opt_window == null:
+		return false
+	return not _ic_opt_pending(prof, _viewer_side()).is_empty()
+
+
 func _ic_opt_toggle() -> void:
 	if ic_opt_window == null:
+		return
+	# 还没定到货去向时不许收起：这一批必须在这回合里落「入盒 / 地面增援」。
+	if _ic_opt_pinned() and ic_opt_window.visible:
+		_why("2.3b：这批到货还没定去向（入盒 / 地面增援）")
 		return
 	ic_opt_window.visible = not ic_opt_window.visible
 	# 选项窗和回合援军窗都停在右上：开一个就收起另一个，别互相盖住。
@@ -14459,6 +14515,10 @@ func _ic_opt_apply(choice: String) -> void:
 	ic_opt_sel.clear()
 	ic_opt_sig = ""
 	_refresh()
+	# PVE 里 AI 那半回合可能正停在这道 2.3b 闸门上等玩家作答（AI 先手、玩家后手时
+	# 玩家那批在 AI 回合开头到货）：答完最后一枚就把 AI 接回去，不用玩家再点一次结束阶段。
+	if _is_pve() and not state.game_over and state.active_side == ai_side:
+		_ai_turn()
 
 
 func _refresh_ic_opt_window() -> void:
@@ -14484,6 +14544,18 @@ func _refresh_ic_opt_window() -> void:
 	# 2.3b：准备阶段一到货就把窗展开，让玩家当场定「入盒 / 地面增援」，不用自己去找按钮。
 	if not pending.is_empty():
 		ic_opt_window.visible = true
+		# 待选没答完之前钉在最前：空战/援军/参谋等浮窗浮在同一位时不许把它盖住。
+		ic_opt_window.move_to_front()
+		# 到货即点名（每「回合|待选枚数」只点一次）：这段准备阶段不选就不许过阶段，
+		# 别的操作带过去也躲不掉。
+		var pend_n: int = prof.special_pending_units(side).size() \
+			if prof.has_method("special_pending_units") else pending.size()
+		var pkey := "%d|%d" % [int(state.turn), pend_n]
+		if pkey != ic_opt_pin_key:
+			ic_opt_pin_key = pkey
+			_toast("2.3b：%d 枚特殊资产到货 — 先定去向（入盒 / 地面增援），不选过不了这一阶段" % pend_n)
+	elif ic_opt_pin_key != "":
+		ic_opt_pin_key = ""
 	# 批次43 窗口隔离：只给本视角方看本方盒子；对手那一方到货时不在本方窗里出现。
 	if side == "":
 		ic_opt_window.visible = false

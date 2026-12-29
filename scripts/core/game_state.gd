@@ -5734,10 +5734,14 @@ func apply_named_loss(units: Array) -> void:
 		_step_loss_unit(uid)
 
 
-func loss_capacity(uid: String) -> int:
+## 8.0a/b/c：某单位此刻还能吃几点损失。
+## `ignore_combat_protection` 给「不是战斗骰点名」的折损用（2.1d 撤退进入 EZOC、9.0b 撤不完
+## 的格数）：那两类损失按 9.0b「由拥有者选择由哪个或哪些单位承担」，与 7.2a 的中签名单无关，
+## 不能被「本场战斗没中签」的保护集合吞成 0 点。
+func loss_capacity(uid: String, ignore_combat_protection: bool = false) -> int:
 	if not is_alive(uid):
 		return 0
-	if profile != null and profile.has_method("protected_from_combat_loss") \
+	if not ignore_combat_protection and profile != null and profile.has_method("protected_from_combat_loss") \
 			and profile.protected_from_combat_loss(self, uid):
 		return 0
 	return maxi(0, unit_steps(uid) - int(bool(unit_state[uid].get("step_loss", false))))
@@ -6066,7 +6070,7 @@ func _queue_retreat_loss(ids: Array, count: int) -> void:
 		if ids.has(uid):
 			order.append(uid)
 	for uid in ids:
-		for i in loss_capacity(uid):
+		for i in loss_capacity(uid, true):
 			order.append(uid)
 	_apply_retreat_loss_points(ids, count, order)
 
@@ -6090,7 +6094,7 @@ func apply_retreat_loss(order: Array) -> bool:
 	var available := {}
 	var required := 0
 	for uid in ids:
-		available[uid] = loss_capacity(uid)
+		available[uid] = loss_capacity(uid, true)
 		required += int(available[uid])
 	required = mini(required, int(e["count"]))
 	if order.size() != required:

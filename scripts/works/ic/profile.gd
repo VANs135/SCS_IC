@@ -1940,6 +1940,13 @@ func barrage_mod(_terrain: String, _tec: Dictionary) -> int:
 	return 0
 
 
+## 展示用（盘面格号小窗）：IC 的格内地形只有「防御方地形 / 无效果」二值，
+## 且战斗表按年代分代，所以按当前年代选战斗表判，
+## 不用基类按位移负数折算的口径。只在界面用，不参与任何判定。
+func terrain_attack_penalty(terrain: String, _tec: Dictionary) -> float:
+	return 1.0 if IcTablesScript.defender_terrain(rules.combat_tec(era()), [terrain]) else 0.0
+
+
 ## Early-era abbreviated supply: CRT DRM from defender/attacker OOS at combat instant.
 func combat_roll_modifier_at(state, target_hx: String, attacker_ids: Array, _overrun: bool = false) -> int:
 	if era() > era_split():

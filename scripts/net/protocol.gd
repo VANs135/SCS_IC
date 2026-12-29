@@ -45,7 +45,7 @@ const IC_ACTION_OPS := ["air_assign", "air_confirm", "air_superiority", "air_pot
 	"air_losses", "air_strike_start", "air_strike_second", "air_strike_finish",
 	"air_strike_cancel", "air_strike_hex", "spec_release", "spec_finish",
 	"spec_strike", "landing_do", "runup_roll", "runup_end", "runup_assemble",
-	"opt_pomcus", "opt_alt", "opt_special"]
+	"opt_pomcus", "opt_alt", "opt_special", "special_batch"]
 const ENGINEER_KINDS := ["canal_bridge", "ferry", "setup_ferry", "ferry_down", "bridge"]
 const ANSWER_KINDS := ["combat_loss", "retreat_hop", "retreat_loss", "advance",
 	"overstack", "bridge", "reinforcement", "step_loss", "setup"]
@@ -94,7 +94,7 @@ const _PAYLOAD_KEYS := {
 	"repl_undo_flip": ["uid"],
 	"rule_action": ["uid", "op", "item", "upgrade"],
 	"engineer": ["uid", "kind", "hex"],
-	"ic_action": ["op", "iid", "box", "hex", "kind", "uid", "choice"],
+	"ic_action": ["op", "iid", "box", "hex", "kind", "uid", "uids", "choice"],
 }
 
 
@@ -383,6 +383,11 @@ static func validate_payload(kind: String, payload) -> Dictionary:
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
 			if iop == "opt_special":
 				if not _is_id_list([payload.get("uid", "")], 1):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
+				if not ["box", "regular"].has(str(payload.get("choice", ""))):
+					return {"ok": false, "error": ERR_BAD_PAYLOAD}
+			if iop == "special_batch":
+				if not _is_id_list(payload.get("uids", []), 1):
 					return {"ok": false, "error": ERR_BAD_PAYLOAD}
 				if not ["box", "regular"].has(str(payload.get("choice", ""))):
 					return {"ok": false, "error": ERR_BAD_PAYLOAD}

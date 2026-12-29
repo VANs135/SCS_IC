@@ -1333,6 +1333,15 @@ func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bo
 		return true
 	if runup.crosses_curtain(state, from_hx, to_hx):
 		return false
+	# 6.0c：挡路的是「构成铁幕的那条界线」，而这条线从亚得里亚海到波罗的海，在北端
+	# 吕贝克湾是收在海岸上的 —— 海上没有第二条线可画，库侧 sea_line 格边也不带界线类别。
+	# Air Mobile 按 5.2 无视地形与格边花费（还能飞越 Prohibited 格但不能停），照字面就能
+	# 从东德海岸那几段 sea_line 缺口飞进西德，或干脆飞越波罗的海落进丹麦 —— 等于绕过铁幕。
+	# 故 Run-Up 期间 Air Mobile 只能走「能实际跨水」的格边（桥 / 渡口 / 道路），也不许借
+	# 飞越之名踩 Prohibited（Ocean）格；开战（mode 转 "war"）即恢复 5.2 原样。
+	if state != null and bool(state.unit_def(uid).get("air_mobile", false)) \
+			and not _runup_sea_step_allows(state, from_hx, to_hx):
+		return false
 	if state == null or str(state.unit_side(uid)) != "nato":
 		return true
 	if int(era()) <= era_split():
@@ -1344,6 +1353,20 @@ func move_step_allowed(state, uid: String, from_hx: String, to_hx: String) -> bo
 	if _edge_has_any_token(state, from_hx, to_hx, ["border_national", "border_iron_curtain"]):
 		return false
 	return true
+
+
+## 6.0c 的越海判据（见 move_step_allowed）：Run-Up 期间 Air Mobile 只走能实际跨水的
+## 格边，也不许以「飞越」方式踩 Prohibited（Ocean）格。
+func _runup_sea_step_allows(state, from_hx: String, to_hx: String) -> bool:
+	if state == null:
+		return true
+	if _hex_is_prohibited(state, to_hx):
+		return false
+	var ek := str(state.edge_kind(from_hx, to_hx)).to_lower()
+	if not ek.contains("sea_line"):
+		return true
+	return ek.contains("bridge") or ek.contains("ferry") \
+		or IcTablesScript.has_road_or_rail_token(ek)
 
 
 func _is_nato_west_berlin_exit(state, uid: String, from_hx: String, to_hx: String) -> bool:

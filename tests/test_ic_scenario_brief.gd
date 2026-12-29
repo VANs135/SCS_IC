@@ -169,8 +169,13 @@ func _run() -> void:
 	var gs1 = GameState.new()
 	check_true("load 10.1", gs1.load_work(WORK_ID, "10.1"))
 	var cond1 := _section_text(gs1, "胜利条件")
-	check_true("10.1 victory window keeps VP table wording",
-		cond1.contains("按下方 VP 地点表") and not cond1.contains("主胜利条件（8.0"))
+	# cityPoints：不再落「按下方 VP 地点表…控制分与进入分」那句通用兜底，
+	# 改按原文口径写实际单位占格/每格 1 分 + 达标线 + 未达标归属（VP 地点表照旧列在下方）。
+	check_true("10.1 victory window states occupying-city criterion",
+		cond1.contains("胜方：北约") and cond1.contains("11 个城市格中的 6 个即胜")
+		and cond1.contains("每格 1 分") and cond1.contains("未达标：由另一方获胜")
+		and not cond1.contains("控制分与进入分")
+		and not cond1.contains("主胜利条件（8.0"))
 	check_true("10.5 victory window lists main victory conditions",
 		_section_text(_load("10.5"), "胜利条件").contains("胜利理由（8.2"))
 	check_true("10.7 victory window lists main victory conditions",

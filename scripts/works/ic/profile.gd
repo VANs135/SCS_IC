@@ -2313,6 +2313,29 @@ func main_victory_lines(v: Dictionary) -> Array:
 	return rules.main_victory_lines(v) if rules != null else []
 
 
+## cityPoints（10.1 / 10.2 / 10.6 / 10.8）的中文条件行，VictoryDetails「胜利条件」段用。
+## 原文口径：剧本结束时由胜方「occupying」城市格，每格 1 分（按格内实际单位，不看 control，
+## 也不要求同一城市的多个格全占）；未达标即由另一方获胜。
+func city_points_lines(v: Dictionary) -> Array:
+	if v.is_empty():
+		return []
+	var winner_side := _victory_winner_side(v)
+	var total := 0
+	for loc in v.get("locations", []):
+		if loc is Dictionary:
+			for _hx in loc.get("hexes", []):
+				total += 1
+	var of := int(v.get("of", total))
+	if of <= 0:
+		of = total
+	var need := int(v.get("need", of))
+	return [
+		"胜方：%s —— 剧本结束时占住下列 %d 个城市格中的 %d 个即胜（每格 1 分，按格内实际单位算，不看控制）。" \
+			% [side_name(winner_side), of, need],
+		"未达标：由另一方获胜；同一城市的多个格逐格计，不要求整座城市全占。",
+	]
+
+
 ## ---------------------------------------------------------------- AI 判胜 / 简报
 ## 战役计划层（AiCampaignPlanner）与评估器（AiEvaluator）共用：
 ## - 10.x cityPoints：胜利方需实际单位占据 need 个城市格（每格 1 分，不按 control）；
@@ -2646,7 +2669,9 @@ func compute_vp(state) -> Dictionary:
 		var of := int(v.get("of", total))
 		if of <= 0:
 			of = total
-		var out := {"vp": vp, "details": details, "need": need, "of": of}
+		# `max` 是引擎通用的「比分上限」字段：这里就是城市格总数（of），
+		# 顶栏与胜利窗的「★ n/of」靠它显示分母，达标线仍是 need。
+		var out := {"vp": vp, "details": details, "need": need, "of": of, "max": of}
 		if bool(state.game_over):
 			var other_side := "wp" if winner_side == "nato" else "nato"
 			var achieved := vp >= need

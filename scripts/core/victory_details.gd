@@ -12,6 +12,7 @@ static func sections(state) -> Array:
 		return out
 	var scenario: Dictionary = state.scenario if state.scenario != null else {}
 	var victory = scenario.get("victory", {})
+	var vtype := str(victory.get("type", "")) if victory is Dictionary else ""
 	var live: Dictionary = state.compute_vp()
 
 	var status: Array = []
@@ -62,7 +63,7 @@ static func sections(state) -> Array:
 			condition.append("未达成上述条件时：%s获胜。" % state.side_name(default_winner))
 		# victoryReasons 类剧本（IC 8.0 主胜利条件）原文不印胜利段：由作品层给出
 		# 主胜利条件逐条说明，别只留一句「请按主胜利条件判定」。
-		# 只限没有自带 VP 地点/胜负阈值表的剧本；cityPoints 类仍走下方地点表说明。
+		# 只限没有自带 VP 地点/胜负阈值表的剧本；cityPoints 类另走下面的精确条件行。
 		var has_vp_tables: bool = not victory.get("locations", []).is_empty() \
 			or not victory.get("thresholds", []).is_empty() or not victory.get("levels", []).is_empty()
 		if condition.is_empty() and not has_vp_tables and state.profile != null \
@@ -70,6 +71,15 @@ static func sections(state) -> Array:
 			var main_lines = state.profile.main_victory_lines(victory)
 			if main_lines is Array:
 				for line in main_lines:
+					_append_text(condition, line)
+		# cityPoints（城市占格）类剧本：原文口径是「剧本结束时按实际单位占格、每格 1 分」，
+		# 既没有控制分也没有进入分，还必须写明达标线与未达标归属；通用兜底句会把口径写错，
+		# 所以这里先问作品层要精确条件行（VP 地点表仍照旧列在下方）。
+		if condition.is_empty() and vtype == "cityPoints" and state.profile != null \
+				and state.profile.has_method("city_points_lines"):
+			var cp_lines = state.profile.city_points_lines(victory)
+			if cp_lines is Array:
+				for line in cp_lines:
 					_append_text(condition, line)
 		if condition.is_empty():
 			if not victory.get("locations", []).is_empty():
@@ -83,7 +93,6 @@ static func sections(state) -> Array:
 	out.append({"title": "胜利条件", "items": condition})
 
 	var timing: Array = []
-	var vtype := str(victory.get("type", "")) if victory is Dictionary else ""
 	if vtype == "victoryReasons":
 		# 8.0：崩没崩在每回合末就掷，不是等到最后一回合才算。
 		timing.append("判定时点：每个战争回合结束做一次北约崩溃检定（8.2）；撑到战争第 %d 回合结束仍未崩溃即北约胜。" % int(victory.get("warTurns", 10)))

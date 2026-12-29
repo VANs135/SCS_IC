@@ -39,6 +39,13 @@ func _status_text(gs: GameState) -> String:
 	return ""
 
 
+func _condition_text(gs: GameState) -> String:
+	for sec in VictoryDetails.sections(gs):
+		if sec is Dictionary and str(sec.get("title", "")) == "胜利条件":
+			return "\n".join(sec.get("items", []))
+	return ""
+
+
 func _put_side_units(gs: GameState, side: String, hexes: Array) -> Array:
 	var avail: Array = []
 	for uid in gs.unit_state:
@@ -84,6 +91,39 @@ func _test_victory_reasons_live() -> void:
 		text2.contains("× NATO 核释放而华约未核释放"))
 
 
+## cityPoints：胜利条件段要写原文口径（实际单位占格、每格 1 分）+ 达标线 + 未达标归属，
+## 不能再落「控制分与进入分」那句通用兜底；比分要带分母（城市格总数）。
+func _test_city_points_condition_and_denominator() -> void:
+	var cases := [
+		{"sid": "10.1", "side": "北约", "of": 11},
+		{"sid": "10.2", "side": "华约", "of": 10},
+		{"sid": "10.6", "side": "北约", "of": 10},
+		{"sid": "10.8", "side": "北约", "of": 10},
+	]
+	for c in cases:
+		var sid := str(c["sid"])
+		var gs := _load(sid)
+		var cond := _condition_text(gs)
+		check_true(sid + " 条件段写明胜方 " + str(c["side"]), cond.contains("胜方：%s" % str(c["side"])))
+		check_true(sid + " 条件段写明 %d 格中的 6 格" % int(c["of"]),
+			cond.contains("%d 个城市格中的 6 个即胜" % int(c["of"])))
+		check_true(sid + " 条件段写明每格 1 分/按实际单位/不看控制",
+			cond.contains("每格 1 分") and cond.contains("按格内实际单位算") and cond.contains("不看控制"))
+		check_true(sid + " 条件段写明未达标对方胜", cond.contains("未达标：由另一方获胜"))
+		check_true(sid + " 条件段不再出现控制分/进入分兜底",
+			not cond.contains("控制分与进入分"))
+		# 进行中比分带分母
+		check_true(sid + " 比分带分母 ★ 0/%d" % int(c["of"]),
+			_status_text(gs).contains("比分：★ 0/%d" % int(c["of"])))
+	# 达标后分母不变，分子跟着涨
+	var gs6 := _load("10.1")
+	_put_side_units(gs6, "nato", ["39.10", "39.11", "38.9", "30.9", "24.7", "37.1"])
+	check_true("10.1 6 格时比分 ★ 6/11", _status_text(gs6).contains("比分：★ 6/11"))
+	# victoryReasons 剧本没有分母（比的是理由条数）
+	var s3 := _status_text(_load("10.3"))
+	check_true("10.3 比分不带分母", s3.contains("比分：★ 0") and not s3.contains("比分：★ 0/"))
+
+
 func _test_game_over_summary_glyphs() -> void:
 	var gs := _load("10.3")
 	gs.game_over = true
@@ -117,5 +157,6 @@ func _run() -> void:
 	_test_victory_reasons_live()
 	_test_game_over_summary_glyphs()
 	_test_city_points_live()
+	_test_city_points_condition_and_denominator()
 	print("IC VICTORY WINDOW  passes=%d  fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)

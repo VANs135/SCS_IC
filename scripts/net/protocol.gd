@@ -34,7 +34,7 @@ const TYPES := ["hello", "welcome", "command", "committed", "rejected", "resync"
 ## 客户端可提交的动作；`answer` 单独走答复通道。
 const COMMAND_KINDS := ["setup_place", "setup_auto", "setup_confirm", "move", "finish_move",
 	"combat", "overrun", "barrage", "barrage_begin", "barrage_resolve", "air_strike", "air_split", "air_interrupt_begin",
-	"air_interrupt_end", "end_phase",
+	"air_interrupt_end", "end_phase", "undo",
 	"repl_draw", "repl_place", "repl_return", "repl_flip", "repl_undo_flip",
 	"rule_action", "engineer", "ic_action"]
 const RULE_ACTION_OPS := ["guard", "gold", "evacuate", "removeStanding", "reorganize",
@@ -86,6 +86,7 @@ const _PAYLOAD_KEYS := {
 	"air_interrupt_begin": [],
 	"air_interrupt_end": [],
 	"end_phase": [],
+	"undo": [],
 	"repl_draw": [],
 	"repl_place": ["uid", "hex"],
 	"repl_return": ["uid"],
@@ -284,7 +285,7 @@ static func validate_payload(kind: String, payload) -> Dictionary:
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
 			if not _is_id_list(payload.get("units", [])):
 				return {"ok": false, "error": ERR_BAD_PAYLOAD}
-		"setup_auto", "setup_confirm", "end_phase", "air_interrupt_begin", "air_interrupt_end", "barrage_resolve":
+		"setup_auto", "setup_confirm", "end_phase", "undo", "air_interrupt_begin", "air_interrupt_end", "barrage_resolve":
 			pass
 		"move":
 			if not _is_hex(str(payload.get("target", ""))):

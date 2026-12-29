@@ -245,7 +245,12 @@ func _apply_committed(d: Dictionary) -> void:
 		# 不再整份 deep duplicate（10.3/10.8 单份 70KB+，Web/WASM 每次复制都可观）。
 		view = new_view
 	seq = new_seq
-	if new_seq > old_seq and d.get("logs") is Array:
+	if d.get("logsReset") is Array:
+		# 撤回会缩短战报：这一笔用整份窗口替换本地战报，不再按增量追加。
+		logs_reset = (d.get("logsReset") as Array).duplicate()
+		logs_reset_pending = true
+		logs_delta = []
+	elif new_seq > old_seq and d.get("logs") is Array:
 		for raw_line in (d.get("logs") as Array):
 			logs_delta.append(str(raw_line))
 	if new_seq > old_seq:

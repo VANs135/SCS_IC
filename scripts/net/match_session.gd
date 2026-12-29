@@ -220,13 +220,16 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 		# 同一条命令重发：返回当前已提交的结果，不重复结算。
 		var dup_events: Array = state.log_lines.slice(maxi(0, state.log_lines.size() - 2))
 		return {"ok": true, "seq": seq, "duplicate": true,
-			"messages": _attach_logs(_committed_for_seats(dup_events))}
+			"messages": _attach_logs(_committed_for_seats(dup_events, kind == "undo"))}
 	if expected != seq:
 		return _fail(Proto.ERR_STALE_SEQ if expected < seq else Proto.ERR_FUTURE_SEQ)
 	if bool(state.game_over):
 		return _fail(Proto.ERR_MATCH_OVER)
 	if not decision.is_empty() and kind != Proto.T_ANSWER:
-		return _fail(Proto.ERR_ILLEGAL, "还有待选事项未完成")
+		# 超堆叠/爆桥/增援这类棋盘待选仍可撤回上一步（撤回会连同待选一起退回）；
+		# 战斗/撤退等结算待选期间一律锁住撤回。
+		if kind != "undo" or not _undo_pending_decision_ok(side):
+			return _fail(Proto.ERR_ILLEGAL, "还有待选事项未完成")
 	var check: Dictionary = Proto.validate_payload(kind, payload)
 	if not bool(check.get("ok", false)):
 		return _fail(str(check.get("error", Proto.ERR_BAD_PAYLOAD)))
@@ -258,6 +261,9 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 		if kind != "air_strike" or not _air_phase_allows(side):
 			return _fail(Proto.ERR_WRONG_SEAT)
 	var before := snapshot()
+	var undo_top: Dictionary = {}
+	if kind == "undo" and not state.undo_stack.is_empty():
+		undo_top = state.undo_stack[state.undo_stack.size() - 1]
 	var apply := _apply_command(kind, side, payload)
 	if not bool(apply.get("ok", false)):
 		_restore(before)
@@ -271,6 +277,8 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 	var persisted := _persist()
 	if not bool(persisted.get("ok", false)):
 		_restore(before)
+		if kind == "undo" and bool(apply.get("ok", false)) and not undo_top.is_empty():
+			state.undo_stack.append(undo_top)
 		return _fail(Proto.ERR_STORE_FAILED, str(persisted.get("error", "")))
 	if kind == "end_phase" or kind == "setup_confirm":
 		# 阶段边界额外写一份完整检查点，崩溃恢复不用从开局快照重放整局。
@@ -291,7 +299,7 @@ func _handle_command(msg: Dictionary, seat: String) -> Dictionary:
 		maxi(0, state.log_lines.size() - 3)))
 	# 每个席位只构造一次本席视图与摘要，不再先 _broadcast 再整表覆盖重算。
 	return {"ok": true, "seq": seq,
-		"messages": _attach_logs(_committed_for_seats(events))}
+		"messages": _attach_logs(_committed_for_seats(events, kind == "undo"))}
 
 
 ## 给本笔提交的每个席位消息附上新增公共战报行（只发增量，不重复发历史）。
@@ -301,6 +309,17 @@ func _attach_logs(messages: Dictionary) -> Dictionary:
 	if state == null:
 		return messages
 	var total: int = int(state.log_total)
+	# 撤回会缩短战报并补一行「撤回一步」：增量的日志游标只能追加、不能删行，
+	# 这一笔改为整份窗口重置，客机才能把被撤掉的旧行一起清掉。
+	var has_reset := false
+	for raw_seat in messages.keys():
+		var raw_msg = messages[raw_seat]
+		if raw_msg is Dictionary and (raw_msg as Dictionary).has("logsReset"):
+			has_reset = true
+			break
+	if has_reset:
+		_log_sent = total
+		return messages
 	if _log_sent < 0 or _log_sent > total:
 		_log_sent = total
 		return messages
@@ -409,7 +428,73 @@ func _apply_command(kind: String, side: String, payload: Dictionary) -> Dictiona
 			return _end_air_interrupt(side)
 		"end_phase":
 			return _do_end_phase(side)
+		"undo":
+			return _do_undo(side)
 	return {"ok": false, "error": Proto.ERR_UNKNOWN_KIND}
+
+
+## 待选未答时允许撤回的棋盘类待选：它们由「结束阶段/移动」直接产生，
+## 单机撤回同样会连同待选窗一起退回去；战斗/撤退等待骰后的结算不在此列。
+func _undo_pending_decision_ok(side: String) -> bool:
+	if decision.is_empty():
+		return true
+	if str(decision.get("owner", "")) != side:
+		return false
+	return str(decision.get("kind", "")) in ["overstack", "bridge", "reinforcement"]
+
+
+## 联机撤回的权威判定：只有当前行动方、且栈顶是自己的一步才准退。
+## 铁幕的空战指派与特种弹药时段双方轮流操作、没有本方可压的撤回点，整段锁住。
+func _undo_check(side: String) -> Dictionary:
+	if state == null:
+		return {"ok": false, "detail": "没有棋局"}
+	if bool(state.game_over):
+		return {"ok": false, "detail": "本局已结束"}
+	if bool(state.setup_active):
+		return {"ok": false, "detail": "初设阶段不能撤回"}
+	if int(state.phase) in [GameState.Phase.AIR_WAR, GameState.Phase.SPECIAL_MUNITIONS]:
+		return {"ok": false, "detail": "当前阶段不能撤回"}
+	if not bool(state.undo_enabled):
+		return {"ok": false, "detail": "当前不能撤回"}
+	if state.undo_stack.is_empty():
+		return {"ok": false, "detail": "没有可撤回的步骤"}
+	if side == "" or side != str(state.active_side):
+		return {"ok": false, "detail": "现在不是你这一席操作"}
+	var entry: Dictionary = state.undo_stack[state.undo_stack.size() - 1]
+	var owner := str(state.undo_owner())
+	if owner != "" and owner != side:
+		return {"ok": false, "detail": "只能撤回本方的行动"}
+	if not combat.is_empty() or not step_pending.is_empty() or not step_queue.is_empty():
+		return {"ok": false, "detail": "战斗尚未结算"}
+	if not interrupt.is_empty():
+		return {"ok": false, "detail": "对手正在插入空袭"}
+	if not pending_barrage.is_empty():
+		return {"ok": false, "detail": "先结算已宣布的炮击"}
+	if not decision.is_empty() and not _undo_pending_decision_ok(side):
+		return {"ok": false, "detail": "还有待选事项未完成"}
+	return {"ok": true, "label": str(entry.get("label", "")), "owner": owner}
+
+
+func _undo_view(side: String) -> Dictionary:
+	var info := _undo_check(side)
+	if not bool(info.get("ok", false)):
+		return {"available": false, "label": ""}
+	return {"available": true, "label": str(info.get("label", ""))}
+
+
+func _do_undo(side: String) -> Dictionary:
+	var info := _undo_check(side)
+	if not bool(info.get("ok", false)):
+		return {"ok": false, "error": Proto.ERR_ILLEGAL,
+			"detail": str(info.get("detail", ""))}
+	var label := str(info.get("label", ""))
+	if not state.undo():
+		return {"ok": false, "error": Proto.ERR_ILLEGAL, "detail": "没有可撤回的步骤"}
+	# 撤回把 AI 可能推进过的半回合也一起退回；清掉半回合标记，下一拍重新开局。
+	_ai_turn_mark.clear()
+	var who: String = state.side_name(side)
+	state.log_event("%s 撤回一步%s" % [who, ("：" + label) if label != "" else ""])
+	return {"ok": true, "logsReset": true}
 
 
 func _do_setup_place(side: String, payload: Dictionary) -> Dictionary:
@@ -1158,10 +1243,32 @@ func _do_end_phase(side: String) -> Dictionary:
 
 # ---------------------------------------------------------------- 待选刷新
 
+## 炮击/空袭可能在同一笔命令里排队多个减损待选；前面的待选把某枚算子消灭后，
+## 后续待选里的旧候选可能已经阵亡。每次刷新先清掉失效候选与已完成项，避免
+## AI/玩家选到已消灭单位被 Flow 拒绝而卡住。
+func _prune_step_pending() -> void:
+	while not step_pending.is_empty():
+		var pending: Dictionary = step_pending.get("pending", {})
+		var alive: Array = []
+		for raw in pending.get("candidates", []):
+			var uid := str(raw)
+			if state.is_alive(uid) and not alive.has(uid):
+				alive.append(uid)
+		if bool(pending.get("done", false)) or alive.is_empty():
+			_advance_step_pending()
+			continue
+		if alive.size() != (pending.get("candidates", []) as Array).size():
+			var fixed: Dictionary = pending.duplicate(true)
+			fixed["candidates"] = alive
+			step_pending["pending"] = fixed
+		break
+
+
 func _refresh_decision() -> void:
 	_flush_special_pending_ai()
 	var prev := decision
 	decision = {}
+	_prune_step_pending()
 	if not combat.is_empty():
 		Flow.settle_combat(state, combat)
 		if Flow.combat_done(combat):
@@ -1339,6 +1446,8 @@ func view_for(seat: String) -> Dictionary:
 		"icAirSealed": _ic_air_sealed(side),
 		"work": _view_work(seat),
 		"vp": vp,
+		# 联机撤销按本席视图下发：客户端不能拿本地镜像的撤回栈判按钮状态。
+		"undo": _undo_view(side),
 		# 联机 PVE：客机据此走与单机 PVE 同一套界面流程（AI 芯片/难度、AI 行动中、上一行动报告）。
 		"aiSides": ai_sides.duplicate(),
 		"aiReport": ai_report,
@@ -1438,13 +1547,18 @@ func _public_pending_barrage() -> Dictionary:
 
 ## 每个席位拿到的是自己的视图，不是对手的；视图与摘要每席只算一次。
 ## 把本笔权威局面产生的 fx_event 一并下发，客机按 seq 去重后回放动画。
-func _committed_for_seats(events: Array) -> Dictionary:
+func _committed_for_seats(events: Array, logs_reset: bool = false) -> Dictionary:
 	var fx: Array = _fx_buf.duplicate(true)
 	_fx_buf.clear()
+	var logs_reset_lines: Array = []
+	if logs_reset and state != null:
+		logs_reset_lines = state.log_lines.duplicate()
 	var messages := {}
 	for s in seats:
 		var msg: Dictionary = Proto.make_committed(match_id, seq, view_for(s),
 			events, _public_decision(s), false)
+		if logs_reset:
+			msg["logsReset"] = logs_reset_lines.duplicate()
 		if not fx.is_empty():
 			msg["fx"] = fx.duplicate(true)
 		messages[s] = msg
@@ -1513,8 +1627,14 @@ func _ai_commit(before: Dictionary, events: Array, boundary: bool = false) -> Di
 					break
 	if boundary and store != null:
 		store.write_checkpoint(seq, snapshot())
+	# 本拍动作已记完账；生成视图时按人类可操作口径给出撤回可用性。
+	# 包装层随后会恢复 undo_enabled，AI 下一拍仍不压撤回点。
+	var undo_was := bool(state.undo_enabled)
+	state.set_undo_enabled(true)
+	var ai_msgs: Dictionary = _attach_logs(_committed_for_seats(events))
+	state.set_undo_enabled(undo_was)
 	return {"ok": true, "acted": true, "seq": seq, "events": events,
-		"messages": _attach_logs(_committed_for_seats(events))}
+		"messages": ai_msgs}
 
 
 ## 推进一步 AI 方动作（一次提交）。acted=false 表示轮到人类、在等人类作答，
@@ -1522,7 +1642,16 @@ func _ai_commit(before: Dictionary, events: Array, boundary: bool = false) -> Di
 func pump_ai_beat() -> Dictionary:
 	if state == null or ai_sides.is_empty() or bool(state.game_over):
 		return {"ok": true, "acted": false}
-		return {"ok": true, "acted": false}
+	# 与单机 PVE 同口径：AI 行动不压撤回点、也不清掉人类已有的撤回栈；
+	# 人类交出阶段后若 AI 没掷骰，仍能撤回自己的上一步（连带退回 AI 已走的棋）。
+	var undo_was := bool(state.undo_enabled)
+	state.set_undo_enabled(false)
+	var r: Dictionary = _pump_ai_beat()
+	state.set_undo_enabled(undo_was)
+	return r
+
+
+func _pump_ai_beat() -> Dictionary:
 	_fx_buf.clear()
 	# 1) AI 方初设：自动铺开 + 确认（与单机 PVE _maybe_auto_setup_ai 同口径）。
 	if bool(state.setup_active) and _is_ai_side(str(state.setup_side)):
@@ -1601,6 +1730,8 @@ func pump_ai_beat() -> Dictionary:
 	# 让待选广播出去；既不换相也没有待选才算真卡住，停表等人处理。
 	if not moved and Flow.board_decision(state, {}).is_empty():
 		var stuck := str(state.notice)
+		if stuck == "":
+			stuck = "AI 无法结束当前阶段"
 		_restore(before)
 		_ai_stalled = true
 		return {"ok": false, "acted": false, "detail": stuck}
@@ -1879,9 +2010,26 @@ func _ai_combat_loss_choice(d: Dictionary, options: Dictionary) -> Dictionary:
 	var rolled: Dictionary = combat.get("d", {})
 	var ids: Array = rolled.get("defender_ids" if stage == "def" else "attacker_ids", [])
 	var kind := "defense" if stage == "def" else "attack"
+	# 7.2a 点名减损：作品在 forced 里给了唯一合法名单时直接照名单出。
+	var forced: Array = []
+	if options.get("forced") is Array:
+		for raw_uid in options.get("forced", []):
+			var fuid := str(raw_uid)
+			if fuid != "" and not forced.has(fuid):
+				forced.append(fuid)
+	if not forced.is_empty():
+		return {"steps": int(options.get("retreat", 0)), "units": forced}
+	# 8.0c：战损点数超出承受容量时按容量封顶；与 Flow 裁判口径一致，避免 AI
+	# 在 D3r2 这类超容结果上反复选不出合法单位而停表。
+	var capacity := int(options.get("capacity", 0))
+	if not options.has("capacity"):
+		for raw_unit in options.get("units", []):
+			if raw_unit is Dictionary:
+				capacity += int((raw_unit as Dictionary).get("capacity", 0))
+	var need := mini(int(options.get("loss", 0)), maxi(0, capacity))
 	var assigned := {}
 	var units: Array = []
-	for _i in int(options.get("loss", 0)):
+	for _i in need:
 		var legal: Array = state.loss_candidates(ids, kind, assigned)
 		if legal.is_empty():
 			return {"_fail": true}
@@ -1971,9 +2119,11 @@ func _ai_step_loss_choice(options: Dictionary, cmd) -> Dictionary:
 	var cands: Array = []
 	for raw in options.get("units", []):
 		var u: Dictionary = raw
-		cands.append(str(u.get("uid", "")))
+		var uid := str(u.get("uid", ""))
+		if uid != "" and state.is_alive(uid):
+			cands.append(uid)
 	var pick := ""
-	if cmd != null:
+	if cmd != null and not cands.is_empty():
 		pick = str(cmd.choose_step_loss(cands))
 	if not cands.has(pick):
 		pick = str(cands[0]) if not cands.is_empty() else ""

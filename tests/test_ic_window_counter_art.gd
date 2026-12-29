@@ -224,7 +224,8 @@ func _run() -> void:
 	var spec_text := ""
 	_textures_in(a.spec_list, [])
 	spec_text = _node_text(a.spec_list)
-	check_true("spec: placed marker row still names the hex", spec_text.contains("Chem 标记 " + aim_hex))
+	check_true("spec: placed marker row still names the hex",
+		spec_text.contains(aim_hex) and spec_text.contains("回合末移除"))
 	a._spec_aim("chemical")
 	a._refresh()
 	await process_frame

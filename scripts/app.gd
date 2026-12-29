@@ -5836,9 +5836,11 @@ func _on_hex_clicked(hx: String) -> void:
 			_why("对方已宣布炮击 %s，等待结算（可点空军栏插入空袭）"
 				% str(_net_pending_barrage.get("target", "")))
 			return
-	# AI 半回合里盘面只归它动；玩家能插手的只有 1.6b 的空袭（走 _air_mode）。
-	if _ai_running and not _air_mode and not choice_card.visible \
-			and _pending_choice.is_empty():
+	# AI 半回合里盘面只归它动；玩家能插手的只有 1.6b 的空袭（走 _air_mode）
+	# 与 7.5 本方特种弹药时段的目标格（AI 在 _step_special_munitions 里等这一步作答）。
+	if _ai_running and not _air_mode and not _spec_aim_waiting() \
+			and not choice_card.visible and _pending_choice.is_empty():
+		_why("对方（AI）行动中，盘面暂不可操作")
 		return
 	# 3.3：窗口里选好单位后，点盘面高亮格就是放入场格。
 	if _on_reinf_pick_hex(hx):
@@ -12724,10 +12726,12 @@ func _hex_marker_icons() -> Array:
 	var chem_tex := _spec_marker_tex("chem")
 	if nuke_tex != null:
 		for hx in mod.nuke.keys():
-			out.append({"hex": str(hx), "kind": "nuke", "texture": nuke_tex})
+			out.append({"hex": str(hx), "kind": "nuke", "texture": nuke_tex,
+				"side": str(mod.nuke[hx].get("by", ""))})
 	if chem_tex != null:
 		for hx2 in mod.chem.keys():
-			out.append({"hex": str(hx2), "kind": "chem", "texture": chem_tex})
+			out.append({"hex": str(hx2), "kind": "chem", "texture": chem_tex,
+				"side": str(mod.chem[hx2].get("by", ""))})
 	return out
 
 
@@ -13721,6 +13725,7 @@ var spec_window: PanelContainer
 var spec_title: Label
 var spec_info: Label
 var spec_actions: HBoxContainer
+var spec_end: HBoxContainer
 var spec_list: VBoxContainer
 var spec_sig := ""
 var spec_aim_kind := ""
@@ -13737,12 +13742,14 @@ func _spec_mod():
 	return state.profile.special_module()
 
 
+const SPEC_W := 226.0  # 7.5 窗只需两枚按钮并排的宽度（释放/打击共位 + 完成单独一行）
+
 func _spec_fit() -> void:
 	if spec_window == null:
 		return
 	var vh := size.y if size.y > 1.0 else get_viewport_rect().size.y
 	var vw := size.x if size.x > 1.0 else get_viewport_rect().size.x
-	_fit_floating_window(spec_window, minf(398.0, maxf(260.0, vw - 20.0)),
+	_fit_floating_window(spec_window, minf(SPEC_W, maxf(200.0, vw - 20.0)),
 		vh - spec_window.position.y - 32.0)
 
 
@@ -13770,15 +13777,20 @@ func _build_spec_window() -> void:
 	spec_title.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
 	box.add_child(spec_title)
 	spec_info = Label.new()
-	spec_info.custom_minimum_size.x = 240
+	spec_info.custom_minimum_size.x = 0.0
 	spec_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spec_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	spec_info.add_theme_font_size_override("font_size", 9)
 	spec_info.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 	box.add_child(spec_info)
+	# 第一行：核 / 化两枚「释放 ⇄ 打击」共位按钮（7.5a：解锁后同格变打击）。
 	spec_actions = HBoxContainer.new()
 	spec_actions.add_theme_constant_override("separation", 4)
 	box.add_child(spec_actions)
+	# 第二行：完成本方时段（占满整行，窗宽只按上一行两枚按钮定）。
+	spec_end = HBoxContainer.new()
+	spec_end.add_theme_constant_override("separation", 4)
+	box.add_child(spec_end)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -13798,6 +13810,27 @@ func _spec_btn(text_value: String, primary: bool = false, width: float = 0.0) ->
 	_choice_button(b, primary)
 	if width <= 0.0:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return b
+
+
+## 7.5a：核/化两枚按钮各自「释放 ⇄ 打击」共用一个位置。
+## 未宣布释放＝【释放核武】/【释放化武】；已释放＝同一格直接变【核打击】/【化武打击】
+## （瞄准中变【取消…】）。这样窗里只要两枚按钮的宽度，不再并排五行。
+func _spec_slot(kind: String, released: bool, left: int, operable: bool, oper: String) -> Button:
+	var kn := "核" if kind == "nuclear" else "化"
+	var strike := "核打击" if kind == "nuclear" else "化武打击"
+	var b: Button
+	if not released:
+		b = _spec_btn("释放%s武" % kn, operable)
+		b.disabled = not operable
+		_why_on_disabled(b, oper)
+		b.pressed.connect(_spec_release.bind(kind))
+		return b
+	var aiming := spec_aim_kind == kind
+	b = _spec_btn(("取消" + strike) if aiming else strike, operable and aiming)
+	b.disabled = not operable or left <= 0
+	_why_on_disabled(b, oper if not operable else "%s标记已用完" % ("核" if kind == "nuclear" else "化学"))
+	b.pressed.connect(_spec_aim.bind(kind))
 	return b
 
 
@@ -13882,6 +13915,19 @@ func _spec_finish() -> void:
 	else:
 		_toast("%s 收尾，轮到 %s" % [state.side_name(cur), state.side_name(str(r.get("next", "")))])
 	_refresh()
+
+
+## 7.5a–c：本方时段已点【核/化打击】、正等目标格的那一步。
+## AI 半回合里也能出现这一手（10.6/10.8 先手是北约时，华约时段落在 AI 半回合内，
+## simple_ai 在 _step_special_munitions 里返回 waiting 等玩家作答），
+## 所以盘面点击闸门要给它开口，否则"点格子没反应"且没有任何提示。
+func _spec_aim_waiting() -> bool:
+	if spec_aim_kind == "":
+		return false
+	var mod = _spec_mod()
+	if mod == null or str(mod.stage) != "active":
+		return false
+	return _ic_side_operable(str(mod.cur_side()))
 
 
 ## 7.5a–c：特种弹药瞄准中点盘面 = 对那格打击；true = 这次点击已消费。
@@ -13972,6 +14018,9 @@ func _fill_spec_window(mod) -> void:
 	for c in spec_actions.get_children():
 		spec_actions.remove_child(c)
 		c.queue_free()
+	for c in spec_end.get_children():
+		spec_end.remove_child(c)
+		c.queue_free()
 	for c in spec_list.get_children():
 		spec_list.remove_child(c)
 		c.queue_free()
@@ -13986,46 +14035,37 @@ func _fill_spec_window(mod) -> void:
 	var oper := "" if operable else _not_operable_reason()
 	var rel: Dictionary = mod.released[side]
 	var lf: Dictionary = mod.left[side]
-	var rn := _spec_btn("已释放核武" if bool(rel["nuclear"]) else "释放核武", operable and not bool(rel["nuclear"]))
-	rn.disabled = not operable or bool(rel["nuclear"])
-	_why_on_disabled(rn, oper if not operable else "核武已释放")
-	rn.pressed.connect(_spec_release.bind("nuclear"))
-	spec_actions.add_child(rn)
-	var rc := _spec_btn("已释放化武" if bool(rel["chemical"]) else "释放化武", operable and not bool(rel["chemical"]))
-	rc.disabled = not operable or bool(rel["chemical"])
-	_why_on_disabled(rc, oper if not operable else "化武已释放")
-	rc.pressed.connect(_spec_release.bind("chemical"))
-	spec_actions.add_child(rc)
-	var bn := _spec_btn("取消核打击" if spec_aim_kind == "nuclear" else "核打击", operable and spec_aim_kind == "nuclear")
-	bn.disabled = not operable or not bool(rel["nuclear"]) or int(lf["nuclear"]) <= 0
-	_why_on_disabled(bn, oper if not operable else ("核标记已用完" if int(lf["nuclear"]) <= 0 else "先释放核武"))
-	bn.pressed.connect(_spec_aim.bind("nuclear"))
-	spec_actions.add_child(bn)
-	var bc := _spec_btn("取消化武打击" if spec_aim_kind == "chemical" else "化武打击", operable and spec_aim_kind == "chemical")
-	bc.disabled = not operable or not bool(rel["chemical"]) or int(lf["chemical"]) <= 0
-	_why_on_disabled(bc, oper if not operable else ("化武标记已用完" if int(lf["chemical"]) <= 0 else "先释放化武"))
-	bc.pressed.connect(_spec_aim.bind("chemical"))
-	spec_actions.add_child(bc)
+	# 7.5a：解锁与打击共用一个位置 —— 未宣布释放时是【释放核/化武】，
+	# 宣布释放后同一格直接变成【核/化打击】（瞄准中变【取消…】），窗里就两枚按钮。
+	spec_actions.add_child(_spec_slot("nuclear", bool(rel["nuclear"]), int(lf["nuclear"]),
+		operable, oper))
+	spec_actions.add_child(_spec_slot("chemical", bool(rel["chemical"]), int(lf["chemical"]),
+		operable, oper))
 	var fb := _spec_btn("完成%s时段" % state.side_name(side), operable)
 	fb.disabled = not operable
 	_why_on_disabled(fb, oper)
 	fb.pressed.connect(_spec_finish)
-	spec_actions.add_child(fb)
+	spec_end.add_child(fb)
 	# ---- 库存 / 已放标记（批次43 窗口隔离：库存行只列当前时段方，不列对手库存）
 	# 批次47：库存行与已落标记行都带标记算子图（核=蘑菇云 IC-4-F_347 / 化=化学符号 IC-4-F_289），不再纯文字。
 	var l: Dictionary = mod.left[cur]
 	var rl: Dictionary = mod.released[cur]
 	var nuke_tex := _spec_marker_tex("nuke")
 	var chem_tex := _spec_marker_tex("chem")
+	# 核/化库存并排一行（窗宽只有两枚按钮，横向排得下，少一行就矮一截）。
 	var inv := HBoxContainer.new()
-	inv.add_theme_constant_override("separation", 4)
+	inv.add_theme_constant_override("separation", 6)
 	spec_list.add_child(inv)
-	inv.add_child(_list_counter_thumb(nuke_tex, 30.0, "核", Color(0.62, 0.42, 0.52, 1.0), int(l["nuclear"]) <= 0))
-	inv.add_child(_airbox_cell("核标记 余 %d · %s" % [int(l["nuclear"]),
-		"已释放" if bool(rl["nuclear"]) else "未释放"], Color(0.8, 0.87, 0.96), 9))
-	inv.add_child(_list_counter_thumb(chem_tex, 30.0, "化", Color(0.30, 0.52, 0.46, 1.0), int(l["chemical"]) <= 0))
-	inv.add_child(_airbox_cell("化学标记 余 %d · %s" % [int(l["chemical"]),
-		"已释放" if bool(rl["chemical"]) else "未释放"], Color(0.8, 0.87, 0.96), 9))
+	for e in [["nuclear", nuke_tex, "核", Color(0.62, 0.42, 0.52, 1.0)],
+			["chemical", chem_tex, "化", Color(0.30, 0.52, 0.46, 1.0)]]:
+		var kind := str(e[0])
+		var cell := HBoxContainer.new()
+		cell.add_theme_constant_override("separation", 3)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		inv.add_child(cell)
+		cell.add_child(_list_counter_thumb(e[1], 22.0, str(e[2]), e[3], int(l[kind]) <= 0))
+		cell.add_child(_airbox_cell("%s %d·%s" % ["核" if kind == "nuclear" else "化",
+			int(l[kind]), "已释" if bool(rl[kind]) else "未释"], Color(0.8, 0.87, 0.96), 9))
 	var nkeys: Array = mod.nuke.keys()
 	nkeys.sort()
 	for hx in nkeys:
@@ -14034,7 +14074,7 @@ func _fill_spec_window(mod) -> void:
 		nrow.add_theme_constant_override("separation", 3)
 		spec_list.add_child(nrow)
 		nrow.add_child(_list_counter_thumb(nuke_tex, 22.0, "核"))
-		nrow.add_child(_airbox_cell("Nuke 标记 %s · %s投放（%s）" % [str(hx), state.side_name(str(e.get("by", ""))),
+		nrow.add_child(_airbox_cell("%s · %s（%s）" % [str(hx), state.side_name(str(e.get("by", ""))),
 			"8.3 算华约占领" if bool(e.get("nato", false)) else "8.3a 须华约幸存"],
 			Color(1.0, 0.6, 0.78), 9))
 	var ckeys: Array = mod.chem.keys()
@@ -14045,7 +14085,7 @@ func _fill_spec_window(mod) -> void:
 		crow.add_theme_constant_override("separation", 3)
 		spec_list.add_child(crow)
 		crow.add_child(_list_counter_thumb(chem_tex, 22.0, "化"))
-		crow.add_child(_airbox_cell("Chem 标记 %s · %s投放（回合末移除）" % [str(hx),
+		crow.add_child(_airbox_cell("%s · %s（回合末移除）" % [str(hx),
 			state.side_name(str(ce.get("by", "")))], Color(0.52, 0.86, 1.0), 9))
 
 

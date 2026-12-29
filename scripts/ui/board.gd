@@ -1377,6 +1377,7 @@ func _draw_work_markers(r: float, view_rect: Rect2) -> void:
 
 ## 落格标记（核/化标记算子图）：画在算子之后、格左下角，有守军也看得见，不压算子
 ## 下缘的攻防/移动数值；同一格同时有 Nuke 与 Chem 时向上叠排。
+## 7.5b：标记外框按投放方上色（北约=蓝、华约=红），一眼看出这格是谁打的。
 func _draw_hex_marker_icons(r: float, view_rect: Rect2) -> void:
 	if hex_marker_icons.is_empty() or state == null:
 		return
@@ -1393,8 +1394,21 @@ func _draw_hex_marker_icons(r: float, view_rect: Rect2) -> void:
 		if not view_rect.has_point(center):
 			continue
 		var index := int(counts.get(hx, 0))
-		draw_texture_rect(tex, hex_marker_rect(center, r, index), false)
+		var rect := hex_marker_rect(center, r, index)
+		draw_texture_rect(tex, rect, false)
+		var frame := marker_side_color(str(item.get("side", "")))
+		if frame.a > 0.0:
+			draw_rect(rect.grow(1.0), frame, false, maxf(1.0, r * 0.085))
 		counts[hx] = index + 1
+
+
+## 投放方配色：北约蓝 / 华约红；未知投放方不上框。
+func marker_side_color(side: String) -> Color:
+	if side == "nato":
+		return Color(0.32, 0.66, 1.0, 0.95)
+	if side == "wp":
+		return Color(1.0, 0.33, 0.36, 0.95)
+	return Color(0, 0, 0, 0)
 
 
 ## 落格标记的屏幕矩形：贴在六角格左下角（格内靠边），大小跟着格半径缩放。

@@ -126,6 +126,14 @@ func _run() -> void:
 	check_true("nuke: module nuke dict records the hex", gs.profile.munitions.nuke.has(occupied))
 	check_true("nuke: burn residue / nuke marker does not touch chem dict",
 		not gs.profile.munitions.chem.has(occupied))
+	# 7.5b：标记外框按投放方上色（北约蓝 / 华约红），盘面标记清单要带 side
+	var striker := str(gs.profile.munitions.cur_side())
+	check("nuke: board marker carries the striking side", ni.get("side", ""), striker)
+	check_true("nuke: side colour is nato blue",
+		a.board.marker_side_color("nato").b > a.board.marker_side_color("nato").r)
+	check_true("nuke: side colour is wp red",
+		a.board.marker_side_color("wp").r > a.board.marker_side_color("wp").b)
+	check("nuke: unknown side draws no frame", a.board.marker_side_color("").a, 0.0)
 
 	# ---------- 7.5c 化武打击：打击格摆 Chem 标记算子图
 	a._spec_release("chemical")

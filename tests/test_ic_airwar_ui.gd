@@ -341,7 +341,10 @@ func _run_ui() -> void:
 	app.net_guest = {}
 	app.local_side = "nato"
 	app._fill_spec_window(smod)
-	check("net spec: non-current slot keeps 5 buttons", app.spec_actions.get_child_count(), 5)
+	# 7.5 窗只有两枚「释放 ⇄ 打击」共位按钮（核/化各一），完成按钮单独一行
+	check("net spec: 2 shared slots", app.spec_actions.get_child_count(), 2)
+	check("net spec: release label before unlock",
+		(app.spec_actions.get_child(0) as Button).text, "释放核武")
 	var spec_all_disabled := true
 	for c in app.spec_actions.get_children():
 		if c is Button and not (c as Button).disabled:
@@ -364,8 +367,15 @@ func _run_ui() -> void:
 	# 释放化武 → 瞄准 → 点盘面空格落标记
 	app._spec_release("chemical")
 	check("special: wp chem released", smod.is_released("wp", "chemical"), true)
+	# 7.5a：解锁后同一格换成打击按钮（不再另起一枚、也不留「已释放化武」死按钮）
+	check("special: chem slot morphs to strike",
+		(app.spec_actions.get_child(1) as Button).text, "化武打击")
+	check("special: chem slot strike enabled",
+		(app.spec_actions.get_child(1) as Button).disabled, false)
 	app._spec_aim("chemical")
 	check("special: aim on", app.spec_aim_kind, "chemical")
+	check("special: chem slot morphs to cancel",
+		(app.spec_actions.get_child(1) as Button).text, "取消化武打击")
 	var aim_hex := ""
 	for k in gs.hexes:
 		var hh: Dictionary = gs.hexes[str(k)]
@@ -397,7 +407,7 @@ func _run_ui() -> void:
 	check_true("special: wp finish", bool(gs.profile.special_finish_side(gs, "wp").get("ok", false)))
 	check("special: cur nato", str(smod.cur_side()), "nato")
 	app._refresh()
-	check("special: nato slot buttons redrawn", app.spec_actions.get_child_count() >= 4, true)
+	check("special: nato slot buttons redrawn", app.spec_actions.get_child_count() >= 2, true)
 	gs.notice = ""
 	gs.end_phase()
 	check("special: end blocked until nato slot done", gs.phase_key(), "specialMunitions")

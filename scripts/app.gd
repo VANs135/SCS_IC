@@ -263,6 +263,11 @@ var dialog_collapse: Button
 ## 收起结算窗后留的小入口，点一下把结算窗放回来。
 var dialog_restore: Button
 var _dialog_exits := false
+## 回主菜单的二次确认小窗：跟结算提示不是一只框，只摆一句提醒和两个按钮。
+var exit_confirm: PanelContainer
+var exit_confirm_body: Label
+var exit_confirm_cancel: Button
+var exit_confirm_go: Button
 var _last_phase := -1
 ## 上一次算过移动范围/战斗目标的阶段：换阶段就把旧范围作废。
 var _last_ctx_phase := -1
@@ -844,6 +849,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_undo()
 			return
 	if event.is_action_pressed("ui_cancel"):
+		# 确认窗开着时，Esc 等同「继续对局」：收窗，不再叠一层问。
+		if exit_confirm_open():
+			get_viewport().set_input_as_handled()
+			_hide_exit_confirm()
+			return
 		if _cstage == "assign":
 			get_viewport().set_input_as_handled()
 			_cancel_assign()
@@ -853,7 +863,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		get_viewport().set_input_as_handled()
-		exit_to_menu.emit()
+		# Esc 也是误退高发口：先弹二次确认，不在这里直接丢掉这一局。
+		_show_exit_confirm()
 
 
 func _build_board() -> void:
@@ -1223,7 +1234,7 @@ func _on_menu_id(id: int) -> void:
 	elif id == 1:
 		_open_log_download()
 	elif id == 2:
-		exit_to_menu.emit()
+		_show_exit_confirm()
 
 
 func _ensure_tables_window():
@@ -9814,6 +9825,87 @@ func _split_2d6(total: int) -> Array:
 		a = maxi(1, total - 1)
 		b = total - a
 	return [a, clampi(b, 1, 6)]
+
+
+## 回合中退出要二次确认：点错菜单或顺手按 Esc 都不会直接把这一局丢掉。
+## 用一只独立的小确认窗（不是结算提示那只大框），只摆一句提醒和两个按钮。
+func _ensure_exit_confirm() -> PanelContainer:
+	if exit_confirm != null and is_instance_valid(exit_confirm):
+		return exit_confirm
+	exit_confirm = PanelContainer.new()
+	exit_confirm.name = "退出确认"
+	var s := _style(Color(0.062, 0.078, 0.155, 0.99), Color(0.255, 0.395, 0.545, 1.0), 8)
+	s.content_margin_left = 12
+	s.content_margin_right = 12
+	s.content_margin_top = 9
+	s.content_margin_bottom = 9
+	exit_confirm.add_theme_stylebox_override("panel", s)
+	exit_confirm.mouse_filter = Control.MOUSE_FILTER_STOP
+	exit_confirm.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	exit_confirm.add_child(v)
+	var t := _label("★ 回主菜单？", 12, Color(0.93, 0.96, 1.0))
+	v.add_child(t)
+	exit_confirm_body = _label("", 10, Color(0.8, 0.92, 1.0))
+	exit_confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	exit_confirm_body.custom_minimum_size = Vector2(320, 0)
+	v.add_child(exit_confirm_body)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	v.add_child(row)
+	exit_confirm_cancel = Button.new()
+	exit_confirm_cancel.name = "继续对局"
+	exit_confirm_cancel.text = "继续对局"
+	exit_confirm_cancel.custom_minimum_size = Vector2(96, 26)
+	exit_confirm_cancel.add_theme_font_size_override("font_size", 10)
+	_choice_button(exit_confirm_cancel, false)
+	exit_confirm_cancel.pressed.connect(_hide_exit_confirm)
+	row.add_child(exit_confirm_cancel)
+	exit_confirm_go = Button.new()
+	exit_confirm_go.name = "回主菜单"
+	exit_confirm_go.text = "回主菜单"
+	exit_confirm_go.custom_minimum_size = Vector2(96, 26)
+	exit_confirm_go.add_theme_font_size_override("font_size", 10)
+	_choice_button(exit_confirm_go, true)
+	exit_confirm_go.pressed.connect(func():
+		_hide_exit_confirm()
+		exit_to_menu.emit())
+	row.add_child(exit_confirm_go)
+	add_child(exit_confirm)
+	return exit_confirm
+
+
+func _hide_exit_confirm() -> void:
+	if exit_confirm != null and is_instance_valid(exit_confirm):
+		exit_confirm.visible = false
+
+
+func exit_confirm_open() -> bool:
+	return exit_confirm != null and is_instance_valid(exit_confirm) and exit_confirm.visible
+
+
+func _show_exit_confirm() -> void:
+	if state != null and state.game_over:
+		# 已经打完的局没什么可丢的，不必再拦一道。
+		exit_to_menu.emit()
+		return
+	var win := _ensure_exit_confirm()
+	var body := "这一局的进度不会保存，回主菜单就得重新开局。"
+	if state != null:
+		body += "\n第 %d 回合 · %s · %s" % [
+			state.turn, state.side_name(state.active_side), state.phase_name()]
+	if _is_net():
+		body += "\n联机对局退回主菜单即退出房间。"
+	exit_confirm_body.text = body
+	win.reset_size()
+	var sz := win.get_combined_minimum_size()
+	win.size = sz
+	var vp := get_viewport_rect().size
+	win.position = ((vp - sz) * 0.5).round()
+	win.move_to_front()
+	win.visible = true
 
 
 func _show_message(title: String, body: String) -> void:

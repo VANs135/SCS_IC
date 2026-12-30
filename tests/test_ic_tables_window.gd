@@ -1,10 +1,11 @@
 extends SceneTree
 
 ## 批次89：右上角设置菜单里的「表格」窗。
-##  - 入口：≡ 菜单第一项「表格」→ 覆盖层窗口；一页签一张印刷表，表头与数值全中文。
+##  - 入口：≡ 菜单第一项「表格」→ 右上角小窗；一页签一张印刷表，表头与数值全中文。
 ##  - 数据只从作品图表库取（tec / tec_combat_1945 / tec_combat_1962_1989 /
 ##    crt_1945 / crt_1962 / nuclear / chemical / air_loss），窗口不认作品名。
-##  - 只由玩家主动关（关闭键 / Esc）；点暗色遮罩不关。
+##  - 非模态：窗只占右上角一块、不压暗盘面、不占满屏，玩家能一边看表一边操作；
+##    只由玩家主动关（关闭键 / Esc），点窗外不关。
 ## 运行：godot --headless --path . --script tests/test_ic_tables_window.gd
 
 var fails := 0
@@ -80,7 +81,21 @@ func _run() -> void:
 	await process_frame
 	var w = a.tables_window
 	check_true("window: opens", w != null and w.visible)
-	check_true("window: blocks the board", w.mouse_filter == Control.MOUSE_FILTER_STOP)
+	check("window: backdrop passes clicks to board", w.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	check("window: card itself takes clicks", w._card.mouse_filter, Control.MOUSE_FILTER_STOP)
+	# 非模态小窗：不铺暗色遮罩、不占满屏、贴在右上角，盘面照旧可看可点。
+	await process_frame
+	await process_frame
+	var vp: Vector2 = w.get_viewport_rect().size
+	check_true("compact: not full screen",
+		w._card.size.x < vp.x * 0.7 and w._card.size.y < vp.y * 0.85)
+	check_true("compact: docked to top right",
+		absf(w._card.position.x + w._card.size.x - (vp.x - 14.0)) < 2.0 and w._card.position.y < 80.0)
+	var dims := 0
+	for c in w.get_children():
+		if c is ColorRect and c.size.x >= vp.x * 0.9 and c.size.y >= vp.y * 0.9:
+			dims += 1
+	check("window: no background dim", dims, 0)
 
 	# ================= 页签：一张表一页
 	check("tabs: count", w.page_count(), 8)
@@ -161,20 +176,52 @@ func _run() -> void:
 						bad.append("%s:%s" % [str(t.get("tab", "")), str(cell)])
 	check("cells: no english left", bad, [])
 
-	# ================= 只由玩家主动关：点遮罩不关，关闭键才关
+	# ================= 拖动：标题行是把手，拖动后换页也不弹回角落；重开回默认右上角
+	check_true("drag: card starts unpinned at top right",
+		absf(w.card_position().x + w._card.size.x - (vp.x - 14.0)) < 2.0)
+	w.move_card_to(Vector2(120, 320))
+	check_true("drag: moved to given point",
+		w.card_position().distance_to(Vector2(120, 320)) < 1.0)
+	w.show_page(1)
+	await process_frame
+	await process_frame
+	check_true("drag: page switch keeps dragged position",
+		w.card_position().distance_to(Vector2(120, 320)) < 1.0)
+	w.move_card_to(Vector2(-9999, -9999))
+	check_true("drag: cannot leave screen left/top",
+		w.card_position().x > -w._card.size.x and w.card_position().y >= 0.0)
+	w.move_card_to(Vector2(9999, 9999))
+	check_true("drag: cannot leave screen right/bottom",
+		w.card_position().x < vp.x and w.card_position().y < vp.y)
+	# 标题行收拖动事件：按下 → 握手状态，松开 → 放开。
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	w._on_head_gui_input(down)
+	check("drag: press on title starts drag", w._dragging, true)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	w._on_head_gui_input(up)
+	check("drag: release ends drag", w._dragging, false)
+
+	# ================= 只由玩家主动关：点窗外不关（非模态，盘面照旧收得到输入）
 	var mb := InputEventMouseButton.new()
 	mb.button_index = MOUSE_BUTTON_LEFT
 	mb.pressed = true
-	mb.position = Vector2(6, 6)
-	w._on_dim_input(mb)
-	check_true("window: dim click does not close", w.visible)
+	mb.position = Vector2(40, 500)
+	w._unhandled_input(mb)
+	check_true("window: outside click keeps it open", w.visible)
 	w.close()
 	check_true("window: close button closes", not w.visible)
 
-	# ================= 换页能切（页签按钮 = 页序）
+	# ================= 换页能切（页签按钮 = 页序）；重开后回到默认右上角
 	a._on_menu_id(3)
 	await process_frame
+	await process_frame
 	w = a.tables_window
+	check_true("drag: reopen back to default corner",
+		absf(w.card_position().x + w._card.size.x - (vp.x - 14.0)) < 2.0)
 	w.show_page(4)
 	check("tabs: switch page", w.current_page(), 4)
 	w.close()

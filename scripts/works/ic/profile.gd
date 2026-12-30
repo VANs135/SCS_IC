@@ -1949,8 +1949,17 @@ func terrain_attack_penalty(terrain: String, _tec: Dictionary) -> float:
 
 ## Early-era abbreviated supply: CRT DRM from defender/attacker OOS at combat instant.
 func combat_roll_modifier_at(state, target_hx: String, attacker_ids: Array, _overrun: bool = false) -> int:
-	if era() > era_split():
+	var parts := combat_drm_parts(state, target_hx, attacker_ids)
+	if parts.is_empty():
 		return 0
+	return int(parts.get("drm", 0))
+
+
+## 展示用（指派卡 / 结算卡）：把早期那段 2d6 DRM 拆成来源，判定仍走 combat_roll_modifier_at。
+## 后期走三段骰表、根本没有 2d6 DRM，返回空字典，界面据此不写 DRM 行。
+func combat_drm_parts(state, target_hx: String, attacker_ids: Array) -> Dictionary:
+	if era() > era_split():
+		return {}
 	var def_oos := _trace_oos(state, target_hx, "wp" if _def_side(state, target_hx) == "wp" else "nato")
 	var any_oos := false
 	var all_oos := true
@@ -1969,8 +1978,9 @@ func combat_roll_modifier_at(state, target_hx: String, attacker_ids: Array, _ove
 	if any_oos:
 		a_state = "All" if all_oos else "Some"
 	if not def_oos:
-		return rules.drm_1945(false, "Any" if any_oos else "None")
-	return rules.drm_1945(true, a_state)
+		return {"drm": rules.drm_1945(false, "Any" if any_oos else "None"),
+			"defender_oos": false, "attacker_oos": a_state}
+	return {"drm": rules.drm_1945(true, a_state), "defender_oos": true, "attacker_oos": a_state}
 
 
 func _def_side(state, hx: String) -> String:

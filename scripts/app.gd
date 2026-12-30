@@ -304,6 +304,7 @@ var preview_def_cap: Label
 var preview_crt_head: Label
 var preview_crt_grid: GridContainer
 var preview_crt_note: Label
+var preview_body: RichTextLabel
 
 ## 空袭芯片/模式条用双方自己的飞机贴图，不再画 ✈ 符号。
 var mode_icon: TextureRect
@@ -822,11 +823,13 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# 表格窗是非模态的：窗只占右上角一块，不压暗、不挡盘面，
+	# 玩家要一边查表一边移动/决定打不打，所以这里只接 Esc 收窗，别的输入照常给盘面。
 	if tables_window != null and is_instance_valid(tables_window) and tables_window.visible:
 		if event.is_action_pressed("ui_cancel"):
 			tables_window.close()
-		get_viewport().set_input_as_handled()
-		return
+			get_viewport().set_input_as_handled()
+			return
 	if guide_window != null and is_instance_valid(guide_window) and guide_window.visible:
 		if event.is_action_pressed("ui_cancel"):
 			guide_window.close()
@@ -1316,7 +1319,7 @@ func _staff_dock_available() -> bool:
 	if _staff_auto_running:
 		if state.active_side != _staff_auto_side:
 			return false
-		for w in [guide_window, tables_window, dialog, track_window, menu_popup]:
+		for w in [guide_window, dialog, track_window, menu_popup]:
 			if is_instance_valid(w) and w.visible:
 				return false
 		return true
@@ -1324,7 +1327,7 @@ func _staff_dock_available() -> bool:
 			or not _staff_phase_available(state.phase):
 		return false
 	# 不因增援/空降/炮兵等阶段侧窗让位：它们是玩家行动阶段的操作面，参谋需要全程在场。
-	for w in [guide_window, tables_window, dialog, track_window, menu_popup]:
+	for w in [guide_window, dialog, track_window, menu_popup]:
 		if is_instance_valid(w) and w.visible:
 			return false
 	return true
@@ -1642,7 +1645,7 @@ func _formation_ai_can_act() -> bool:
 		return false
 	for w in [reinf_window, air_pick_window,
 			bridge_window, repl_window, air_split_window, guide_window, dialog,
-			tables_window, track_window, menu_popup]:
+			track_window, menu_popup]:
 		if is_instance_valid(w) and w.visible:
 			return false
 	return true
@@ -4624,6 +4627,7 @@ func _build_result_card() -> void:
 	preview_crt_grid = pv["crt_grid"]
 	preview_crt_head = pv["crt_head"]
 	preview_crt_note = pv["crt_note"]
+	preview_body = pv["body"]
 	add_child(preview_card)
 	_build_choice_card()
 
@@ -4796,8 +4800,10 @@ func _stat_box(value_color: Color, centered: bool, min_w: float) -> Dictionary:
 
 
 ## 两行 CRT：上行是 2d6 骰段，下行是该段对应结果；roll 落在哪段就高亮哪一列。
+## 整列按印刷表出齐（2..12）；reach 是这次 2d6+DRM 真能掷到的骰段，段外的格子淡化，
+## 让玩家看到完整列、也看得出哪几段这仗摸不到。
 ## 格子只在列数变化时重建，平时只改文字与高亮样式，避免每次刷新都造节点。
-func _fill_crt(grid: GridContainer, spans: Array, roll: int) -> void:
+func _fill_crt(grid: GridContainer, spans: Array, roll: int, reach: Vector2i = Vector2i(2, 12)) -> void:
 	var n := maxi(spans.size(), 1)
 	grid.columns = n
 	if grid.get_child_count() != n * 2:
@@ -4822,18 +4828,20 @@ func _fill_crt(grid: GridContainer, spans: Array, roll: int) -> void:
 		var from_roll := int(span["from"])
 		var to_roll := int(span["to"])
 		var hot := roll > 0 and roll >= from_roll and roll <= to_roll
+		var beyond := to_roll < reach.x or from_roll > reach.y
 		var text := ("%d" % from_roll) if from_roll == to_roll else ("%d-%d" % [from_roll, to_roll])
-		_set_crt_cell(grid.get_child(i) as PanelContainer, text, Color(0.66, 0.75, 0.87), hot, 7)
+		_set_crt_cell(grid.get_child(i) as PanelContainer, text, Color(0.66, 0.75, 0.87), hot, 7, beyond)
 	for i in n:
 		var span: Dictionary = spans[i]
 		var from_roll := int(span["from"])
 		var to_roll := int(span["to"])
 		var hot := roll > 0 and roll >= from_roll and roll <= to_roll
+		var beyond := to_roll < reach.x or from_roll > reach.y
 		var res := str(span["result"])
 		var color := Color(0.63, 0.93, 1.0) if hot else Color(0.93, 0.96, 1.0)
 		if res == "-":
 			color = Color(0.8, 0.87, 0.96)
-		_set_crt_cell(grid.get_child(n + i) as PanelContainer, res, color, hot, res_size)
+		_set_crt_cell(grid.get_child(n + i) as PanelContainer, res, color, hot, res_size, beyond)
 
 
 func _crt_cell(text_value: String, size: int, height: float) -> PanelContainer:
@@ -4850,7 +4858,7 @@ func _crt_cell(text_value: String, size: int, height: float) -> PanelContainer:
 
 
 func _set_crt_cell(cell: PanelContainer, text_value: String, color: Color, hot: bool,
-		font_size: int = 0) -> void:
+		font_size: int = 0, beyond: bool = false) -> void:
 	if cell == null:
 		return
 	var l := cell.get_child(0) as Label
@@ -4858,6 +4866,8 @@ func _set_crt_cell(cell: PanelContainer, text_value: String, color: Color, hot: 
 		if l.text != text_value:
 			l.text = text_value
 		l.add_theme_color_override("font_color", color)
+		# 这次 2d6+DRM 掷不到的骰段淡下去，列仍画齐，不是缺项。
+		l.modulate.a = 0.34 if beyond else 1.0
 		if font_size > 0 and l.get_theme_font_size("font_size") != font_size:
 			l.add_theme_font_size_override("font_size", font_size)
 	if bool(cell.get_meta("hot", false)) != hot:
@@ -5012,14 +5022,17 @@ func _show_combat_card(title: String, d: Dictionary) -> void:
 	result_odds_cap.text = "战力比" + _shift_text(shift)
 	# 大字写左移之后实际查表用的那一列，和下面两行 CRT 保持一致。
 	var col_name := state.column_name(col)
-	result_odds.text = col_name if col_name != "" else str(d.get("odds", ""))
+	result_odds.text = _odds_name_zh(col_name) if col_name != "" else _odds_name_zh(str(d.get("odds", "")))
 	result_def_cap.text = "守 %s" % state.side_name(state.other_side(atk_side))
 	result_def.text = "%.1f" % def
 	result_crt_head.text = "CRT"
+	# 整列按印刷表画齐 2..12；DRM 之后掷不到的骰段淡化，不把列截短。
+	# DRM 本身已经在骰条上写成「2d6 +N = M」，卡里不再加行（结算卡高度不留余量）。
+	var reach := Vector2i(clampi(2 + modifier, 2, 12), clampi(12 + modifier, 2, 12))
 	result_crt_note.text = ""
-	result_crt_note.visible = result_crt_note.text != ""
+	result_crt_note.visible = false
 	# 战力比不足 1:3 是自动结算，没有可查的表列；逐行掷骰表（如三段骰）没有 2d6 网格，网格一并收起。
-	var spans: Array = state.combat_outcome_spans(col, modifier) if col >= 0 else []
+	var spans: Array = state.combat_outcome_spans(col, modifier, true) if col >= 0 else []
 	if col < 0:
 		result_crt_grid.visible = false
 		result_crt_head.text = "自动结算"
@@ -5028,7 +5041,7 @@ func _show_combat_card(title: String, d: Dictionary) -> void:
 		result_crt_head.text = "按本作掷骰程序结算"
 	else:
 		result_crt_grid.visible = true
-		_fill_crt(result_crt_grid, spans, roll + modifier)
+		_fill_crt(result_crt_grid, spans, roll, reach)
 	# 只写着「CRT」的表头没有信息量，网格自己会说话；自动结算时才保留那句。
 	result_crt_head.visible = result_crt_head.text != "CRT"
 	for c in result_combat_dice.get_children():
@@ -5073,6 +5086,11 @@ func _update_preview_card() -> void:
 	if preview_card == null:
 		return
 	if _combat_previews.is_empty():
+		# 指派窗刚打开、还没勾单位：预判卡仍占战斗结算表的位置，先给出该格地形与位移，
+		# 勾上单位后由下面的完整预判接管（同一张卡、同一处）。
+		if _cstage == "assign" and _assign_target != "" and state != null and state.hexes.has(_assign_target):
+			_show_assign_terrain_card(_assign_target)
+			return
 		preview_card.visible = false
 		_preview_hex = ""
 		return
@@ -5086,6 +5104,14 @@ func _update_preview_card() -> void:
 	var pv: Dictionary = _combat_previews[hx]
 	var atk_side := state.active_side
 	var shift := int(pv.get("shift", 0))
+	var assigning := _cstage == "assign"
+	var ids: Array = []
+	if hx == _assign_target and (_cstage == "assign" or _cstage == "attack"):
+		ids = _assign_ids
+	# 指派阶段没开打：战雾。只报自家战力与能看见的守方顶层，不报战力比、不报结果列。
+	if assigning:
+		_show_assign_fog_card(hx, pv, ids)
+		return
 	preview_title.text = "战斗预判"
 	preview_sub.text = "COMBAT PREVIEW · 第 %d 回合 · %s" % [state.turn, hx]
 	preview_atk_cap.text = "攻 %s" % state.side_name(atk_side)
@@ -5097,14 +5123,14 @@ func _update_preview_card() -> void:
 	var eff_col: int = int(state.column_after_shift(base_col, shift))
 	var eff_name := state.column_name(eff_col)
 	var auto_col: bool = base_col < 0 or eff_col < 0
-	preview_odds.text = "自动 A1" if auto_col else (eff_name if eff_name != "" else str(pv.get("odds", "")))
+	preview_odds.text = "自动 A1" if auto_col else (_odds_name_zh(eff_name) if eff_name != "" else _odds_name_zh(str(pv.get("odds", ""))))
 	preview_def_cap.text = "守 %s" % state.side_name(state.other_side(atk_side))
 	preview_def.text = "%.1f" % float(pv.get("defense", 0.0))
 	preview_crt_head.text = "可能结果 · %s CRT" % str(state.work.get("nameZh", "本作"))
 	var modifier := int(pv.get("roll_modifier", 0))
 	preview_crt_note.text = "未投骰 · 2d6 · 按「掷骰」结算"
 	if modifier != 0:
-		preview_crt_note.text = "未投骰 · 2d6%+d · 表内显示修正后点数" % modifier
+		preview_crt_note.text = "未投骰 · 2d6%+d 后查表 · 浅色骰段掷不出" % modifier
 	if bool(pv.get("alternate", false)):
 		preview_crt_note.text = "城市地形 · 守方带 d# 取替代结果"
 	if auto_col:
@@ -5117,7 +5143,14 @@ func _update_preview_card() -> void:
 		preview_crt_note.text = "未投骰 · 按本作战斗程序逐堆/逐单位掷骰"
 	else:
 		preview_crt_grid.visible = true
-		_fill_crt(preview_crt_grid, state.combat_outcome_spans(eff_col, modifier), 0)
+		_fill_crt(preview_crt_grid, state.combat_outcome_spans(eff_col, modifier, true), 0,
+			Vector2i(clampi(2 + modifier, 2, 12), clampi(12 + modifier, 2, 12)))
+	# 修正清单：逐项列出这一仗吃到的地形 / 格边 / 不退 / DRM 与修正后战力，
+	# 和结算卡同源（同一个 preview / 同一套 profile 口径），勾一次单位就变一次。
+	var lines := _combat_modifier_lines(hx, ids, pv, true)
+	if preview_body != null:
+		preview_body.text = "\n".join(PackedStringArray(lines))
+		preview_body.visible = not lines.is_empty()
 	preview_crt_note.visible = preview_crt_note.text != ""
 	preview_combat.visible = true
 	preview_card.visible = true
@@ -5135,6 +5168,216 @@ func _place_preview_card() -> void:
 	else:
 		preview_card.position = Vector2(
 			maxf(10.0, (size.x - preview_card.size.x) * 0.5), COMBAT_CARD_Y)
+
+
+## 指派 / 预判卡 / 结算卡共用的修正清单（每项一行）。只排中文，数值与判定全走
+## state / profile 现成口径：攻方战力取 preview 的最终值、印刷值取 printed_attack；
+## 位移拆成「格内地形」与「格边地形」（defender_shift 只管格内，余下算格边）；
+## DRM 拆来源只在 1945 那段有，1962-1989 走三段骰表、没有 2d6 DRM 就不写这一行。
+## fog = 战雾（指派阶段）：只写自家战力与守方顶层单位，不写修正后列（战力比要开打才知道）。
+func _combat_modifier_lines(hx: String, ids: Array, pv: Dictionary, with_strength: bool,
+		fog: bool = false) -> Array:
+	var out: Array = []
+	if state == null or hx == "" or pv.is_empty():
+		return out
+	if fog:
+		out.append("守方顶层 · %s" % _defender_top_text(hx, ids))
+	if with_strength:
+		var printed := 0.0
+		var zero_atk := 0
+		for raw in ids:
+			var uid := str(raw)
+			if not state.unit_state.has(uid):
+				continue
+			var pa := float(state.printed_attack(uid))
+			printed += pa
+			if pa <= 0.0:
+				zero_atk += 1
+		var atk := float(pv.get("attack", 0.0))
+		if fog:
+			out.append("攻方战力 %.1f" % atk)
+		elif absf(printed - atk) > 0.05:
+			out.append("攻方战力 %.1f → 修正后 %.1f" % [printed, atk])
+		else:
+			out.append("攻方战力 %.1f（印刷值）" % atk)
+		if zero_atk > 0:
+			out.append("含 %d 枚 0 战力随攻（不加战力）" % zero_atk)
+	var total := int(pv.get("shift", 0))
+	var hex_shift := 0
+	if state.has_method("defender_shift"):
+		hex_shift = int(state.defender_shift(hx))
+	var edge_shift := total - hex_shift
+	if hex_shift != 0:
+		out.append("格内地形 · %s%s" % [_terrain_zh(state.hex_worst_terrain(hx)), _shift_paren(hex_shift)])
+	if edge_shift != 0:
+		var edge := _edge_terrain_text(hx, ids)
+		out.append("格边地形%s%s" % [(" · " + edge) if edge != "" else "", _shift_paren(edge_shift)])
+	var prof = state.profile
+	if ids.size() > 0:
+		if prof != null and prof.has_method("combat_no_retreat") and bool(
+				prof.combat_no_retreat(state, hx, ids)):
+			out.append("不退地形 · 守方不掷撤退骰")
+		if prof != null and prof.has_method("combat_drm_parts"):
+			var parts: Dictionary = prof.combat_drm_parts(state, hx, ids)
+			if not parts.is_empty():
+				out.append("DRM %+d · %s" % [int(parts.get("drm", 0)), _drm_sources(parts)])
+	if fog:
+		# 战雾到此为止：上面全是地形与自家单位的公开信息；再往下「基列 → 修正后列」
+		# 就是战力比，不开打不给玩家看。
+		return out
+	var base_col := int(pv.get("column", -1))
+	if base_col < 0:
+		return out
+	var eff_col := int(state.column_after_shift(base_col, total))
+	var base_name := _odds_name_zh(state.column_name(base_col))
+	var eff_name := _odds_name_zh(state.column_name(eff_col))
+	if eff_name != "" and base_name != "" and eff_name != base_name:
+		out.append("修正后 %s → %s" % [base_name, eff_name])
+	elif eff_name != "":
+		out.append("修正后 %s" % eff_name)
+	return out
+
+
+## 位移的中文括注：「左移 1」「下移 1 行」由 state.shift_text 按表型给，这里只加括号。
+func _shift_paren(shift: int) -> String:
+	if shift == 0 or state == null:
+		return ""
+	var t := str(state.shift_text(shift)).strip_edges()
+	if t.begins_with("·"):
+		t = t.substr(1).strip_edges()
+	return "" if t == "" else "（%s）" % t
+
+
+## 本次参战全部跨同一条格边地形时才显示（作品钩子已按 3.1a 判过），中文名给玩家看。
+func _edge_terrain_text(hx: String, ids: Array) -> String:
+	if ids.is_empty() or state == null or state.profile == null:
+		return ""
+	if not state.profile.has_method("hexside_combat_terrains"):
+		return ""
+	var names: Array = state.profile.hexside_combat_terrains(state, hx, ids)
+	var out: Array = []
+	for n in names:
+		var zh := _terrain_zh(str(n))
+		if zh != "" and not out.has(zh):
+			out.append(zh)
+	return " / ".join(PackedStringArray(out))
+
+
+## 地形中文名（含「渡口（xx.xx 格）」这种带格号的印面写法），与表格窗同一套折算。
+func _terrain_zh(raw: String) -> String:
+	var s := raw.strip_edges()
+	if s.begins_with("Ferry (hex "):
+		var inner := s.substr(11).strip_edges()
+		if inner.ends_with(")"):
+			inner = inner.substr(0, inner.length() - 1)
+		return "渡口（%s 格）" % inner
+	return TerrainNames.zh(s)
+
+
+func _drm_sources(parts: Dictionary) -> String:
+	var bits: Array = []
+	if bool(parts.get("defender_oos", false)):
+		bits.append("守方断补")
+	else:
+		bits.append("守方补给正常")
+	var a := str(parts.get("attacker_oos", "None"))
+	if a == "All":
+		bits.append("攻方全断补")
+	elif a == "Some":
+		bits.append("攻方部分堆栈断补")
+	else:
+		bits.append("攻方补给正常")
+	return "，".join(PackedStringArray(bits))
+
+
+## 印面赔率名转中文（4:1 or more → 4:1 及以上；1:1 (Shift Only) → 1:1（仅左移））。
+func _odds_name_zh(name: String) -> String:
+	var s := name.strip_edges()
+	if s.ends_with(" or more"):
+		return s.substr(0, s.length() - 8).strip_edges() + " 及以上"
+	if s.ends_with(" or less"):
+		return s.substr(0, s.length() - 7).strip_edges() + " 及以下"
+	if s.find("(Shift Only)") >= 0:
+		return s.replace("(Shift Only)", "（仅左移）").replace(" （", "（").strip_edges()
+	return s
+
+
+## 指派窗刚打开、还没有勾选单位时的预判卡：表位不变，只报地形与守方顶层（战雾口径）。
+func _show_assign_terrain_card(hx: String) -> void:
+	var atk_side := state.active_side
+	preview_title.text = "战斗预判 · 指派中"
+	preview_sub.text = "COMBAT PREVIEW · 第 %d 回合 · %s" % [state.turn, hx]
+	preview_atk_cap.text = "攻 %s" % state.side_name(atk_side)
+	preview_atk.text = "—"
+	preview_odds_cap.text = "战力比"
+	preview_odds.text = "战雾"
+	preview_def_cap.text = "守 %s · 顶层" % state.side_name(state.other_side(atk_side))
+	preview_def.text = "—"
+	preview_crt_head.text = "可能结果 · 开打后揭晓"
+	preview_crt_grid.visible = false
+	preview_crt_note.text = "尚无关攻单位 · 勾选单位后逐项给出修正"
+	preview_crt_note.visible = true
+	if preview_body != null:
+		var lines := _combat_modifier_lines(
+			hx, _assign_ids, {"shift": int(state.defender_shift(hx)), "column": -1}, false, true)
+		preview_body.text = "\n".join(PackedStringArray(lines))
+		preview_body.visible = not lines.is_empty()
+	preview_combat.visible = true
+	preview_card.visible = true
+	preview_card.reset_size()
+	_place_preview_card()
+	_preview_hex = hx
+
+
+## 指派阶段（已勾单位、还没开打）的预判卡：战雾。自家战力照报，守方只报顶层那一个
+## 单位（地图上本来就看得见的），战力比、结果列、修正后列一律不报 —— 开打才知道。
+func _show_assign_fog_card(hx: String, pv: Dictionary, ids: Array) -> void:
+	var atk_side := state.active_side
+	preview_title.text = "战斗预判 · 指派中"
+	preview_sub.text = "COMBAT PREVIEW · 第 %d 回合 · %s" % [state.turn, hx]
+	preview_atk_cap.text = "攻 %s" % state.side_name(atk_side)
+	preview_atk.text = "%.1f" % float(pv.get("attack", 0.0))
+	preview_odds_cap.text = "战力比"
+	preview_odds.text = "战雾"
+	preview_def_cap.text = "守 %s · 顶层" % state.side_name(state.other_side(atk_side))
+	preview_def.text = "—"
+	preview_crt_head.text = "可能结果 · 开打后揭晓"
+	preview_crt_grid.visible = false
+	preview_crt_note.text = "战雾 · 只知守方顶层，开打后才出战力比"
+	preview_crt_note.visible = true
+	if preview_body != null:
+		var lines := _combat_modifier_lines(hx, ids, pv, true, true)
+		preview_body.text = "\n".join(PackedStringArray(lines))
+		preview_body.visible = not lines.is_empty()
+	preview_combat.visible = true
+	preview_card.visible = true
+	preview_card.reset_size()
+	_place_preview_card()
+	_preview_hex = hx
+
+
+## 战雾里能看见的那一个守方单位（堆顶）+ 还有几个不明单位。
+## 攻方按参战单位自己的阵营取（没勾单位时才退回当前行动方），守方 = 该格里不属于攻方的单位。
+func _defender_top_text(hx: String, ids: Array = []) -> String:
+	if state == null or not state.hexes.has(hx):
+		return "不明"
+	var atk_side: String = state.active_side
+	if not ids.is_empty():
+		atk_side = str(state.unit_side(str(ids[0])))
+	var def_ids: Array = []
+	for raw in state.hex_units(hx):
+		var u := str(raw)
+		if str(state.unit_side(u)) != atk_side:
+			def_ids.append(u)
+	if def_ids.is_empty():
+		return "无守军"
+	var top := str(state.stack_top(def_ids))
+	var name := str(state.unit_name(top)).strip_edges()
+	if name == "":
+		name = top
+	if def_ids.size() <= 1:
+		return name
+	return "%s（另有 %d 个不明单位）" % [name, def_ids.size() - 1]
 
 
 ## 鼠标换格：只有压在可打目标上才切预判卡，避免在地图上扫一圈时乱跳。
@@ -8146,10 +8389,10 @@ func _refresh_assign() -> void:
 		choice_ok.disabled = pv.is_empty()
 		_update_preview_card()
 	else:
-		# 指派阶段：不显示战力比/预判，可自由增减单位或取消。
+		# 指派阶段：左下胜算条仍不占位；改由右侧预判卡逐项写地形 / 格边 / DRM 与
+		# 修正后的攻方战力，勾一次单位就重算一次，和随后弹出的结算卡同一处、同一套数。
 		odds_label.text = ""
 		odds_pill.visible = false
-		_preview_hex = ""
 		choice_alt.visible = true
 		choice_alt.text = "取消"
 		choice_alt.disabled = false
@@ -8157,6 +8400,11 @@ func _refresh_assign() -> void:
 		choice_ok.text = "确认指派"
 		var probe: Dictionary = state.preview_combat(_assign_target, _assign_ids)
 		choice_ok.disabled = _assign_ids.is_empty() or probe.is_empty()
+		_combat_previews = {}
+		_preview_hex = ""
+		if not probe.is_empty():
+			_combat_previews[_assign_target] = probe
+			_preview_hex = _assign_target
 		_update_preview_card()
 	_place_choice_card()
 
@@ -9247,6 +9495,7 @@ func _refresh() -> void:
 	_maybe_ai_bridge()
 	_fill_bridge_window()
 	board.highlights = {}
+	board.reinf_hexes = []
 	# 7.4 地面打击：出击中的机可打的格 = 全部敌格（首格）或相邻未打过敌格（续击）。
 	if state.phase == GameState.Phase.GROUND_STRIKES and not state.setup_active:
 		var strikemod = _airbox_mod()
@@ -9298,7 +9547,7 @@ func _refresh() -> void:
 	else:
 		_reinf_hexes = []
 	for hx in _reinf_hexes:
-		board.highlights[hx] = Color(1.0, 0.82, 0.32, 0.26)
+		board.reinf_hexes.append(hx)  # 琥珀填色走 board 的 fill_style，和可移动范围的绿分开
 	_refresh_air_split_window()
 	_refresh_airbox_window()
 	_refresh_spec_window()
@@ -9398,7 +9647,8 @@ func _refresh() -> void:
 		if not apv.is_empty():
 			_combat_previews[_assign_target] = apv
 		_preview_hex = _assign_target
-	if _combat_previews.is_empty():
+	# 指派阶段左下胜算条不占位（战力比与修正都写在预判卡上），只有选目标/突袭阶段才出条。
+	if _combat_previews.is_empty() or _cstage == "assign":
 		odds_label.text = ""
 		odds_pill.visible = false
 	else:
@@ -15245,4 +15495,5 @@ func _runup_link_open(hx: String) -> void:
 	if state == null or board == null or not state.hexes.has(hx):
 		return
 	_focus_staff_link("", hx)
+
 

@@ -4898,7 +4898,9 @@ func combat_outcome_runs(index: int) -> Array:
 
 
 ## 同 combat_outcome_runs，但保留骰段起止，UI 的「上行骰点 / 下行结果」两行表要用。
-func combat_outcome_spans(index: int, modifier: int = 0) -> Array:
+## full_column = 整列一律画齐 2..12：卡片按印刷表原样出列，DRM 掷不出的骰段由 UI 淡化，
+## 不让「2 A2」这种首段被修正裁掉（玩家会以为表里缺项）。
+func combat_outcome_spans(index: int, modifier: int = 0, full_column: bool = false) -> Array:
 	# 逐行掷骰表没有 2d6 骰点分布可画，返回空数组让卡片收起网格。
 	if crt_is_odds_rows():
 		return []
@@ -4908,8 +4910,8 @@ func combat_outcome_spans(index: int, modifier: int = 0) -> Array:
 		return [{"from": 2, "to": 12, "result": "A1"}]
 	var parts: Array = []
 	# Only the rows reachable by this attack's modified 2d6 belong on its card.
-	var first := clampi(modifier, 0, rows.size() - 1)
-	var last := clampi(10 + modifier, first, rows.size() - 1)
+	var first := 0 if full_column else clampi(modifier, 0, rows.size() - 1)
+	var last := (rows.size() - 1) if full_column else clampi(10 + modifier, first, rows.size() - 1)
 	var run_start := first + 2
 	var prev := str((rows[first] as Dictionary).get(cname, "-"))
 	for i in range(first + 1, last + 1):

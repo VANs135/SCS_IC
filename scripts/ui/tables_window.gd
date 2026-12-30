@@ -3,7 +3,8 @@ extends Control
 ## 「表格」窗：右上角设置菜单 → 表格。窗口顶部一行页签，一页 = 印刷表里的一张表。
 ## 表名与表头按规则书原表出中文，数值原样照数据（P / ot / 1/2 等缩写在表下注里解释）。
 ## 只看不用：本窗不参与任何规则判定，地形名与数值一律照 data/works/ic 的图表库。
-## 只能由玩家主动关闭（关闭键 / Esc）：点暗色遮罩不关，免得看表时误触丢版面。
+## 非模态：窗只占右上角一小块、不做背景变暗，盘面照旧可点可看（要一边查表一边移动/决定打不打）；
+## 窗只由玩家主动关闭（关闭键 / Esc），点窗外的地图不关也不挡。
 
 signal closed
 
@@ -13,10 +14,10 @@ const C_TEXT := Color(0.93, 0.96, 1.0)
 const C_MUTED := Color(0.66, 0.75, 0.87)
 const C_AMBER := Color(0.52, 0.86, 1.0)
 const C_LINE := Color(0.255, 0.395, 0.545)
-const C_ROW := Color(0.09, 0.115, 0.205, 0.62)
+const C_ROW := Color(0.09, 0.115, 0.205, 0.5)
 
-const HEAD_SIZE := 9.5
-const CELL_SIZE := 9.5
+const HEAD_SIZE := 8.5
+const CELL_SIZE := 8.5
 
 var _built := false
 var _card: PanelContainer
@@ -31,11 +32,16 @@ var _specs: Array = []
 var _tab_buttons: Array = []
 var _page := 0
 var _fit_rev := 0
+var _dragging := false
+var _drag_off := Vector2.ZERO
+## 玩家拖过窗就以拖到的位置为准（关窗再开回默认右上角）；(-1,-1) = 没拖过。
+var _pinned := Vector2(-1.0, -1.0)
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	# 窗外一律透过去：不做背景压暗，盘面照旧能点、能看。
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 130
 	set_process_unhandled_input(true)
 	visible = false
@@ -47,71 +53,67 @@ func _build() -> void:
 		return
 	_built = true
 
-	# 遮罩只挡输入，不做“点外面就关”：本窗要玩家自己关。
-	var dim := ColorRect.new()
-	dim.color = Color(0.028, 0.036, 0.082, 0.74)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	dim.gui_input.connect(_on_dim_input)
-	add_child(dim)
-
 	var card := PanelContainer.new()
-	card.anchor_left = 0.5
-	card.anchor_right = 0.5
-	card.anchor_top = 0.5
-	card.anchor_bottom = 0.5
+	card.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
 	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.048, 0.06, 0.125, 0.985)
+	card_style.bg_color = Color(0.048, 0.06, 0.125, 0.97)
 	card_style.border_width_left = 1
 	card_style.border_width_right = 1
 	card_style.border_width_top = 1
 	card_style.border_width_bottom = 1
 	card_style.border_color = C_LINE
-	card_style.set_corner_radius_all(8)
-	card_style.shadow_color = Color(0.36, 0.93, 1.0, 0.35)
-	card_style.shadow_size = 10
+	card_style.set_corner_radius_all(6)
+	card_style.shadow_color = Color(0.36, 0.93, 1.0, 0.28)
+	card_style.shadow_size = 6
 	card.add_theme_stylebox_override("panel", card_style)
 	_card = card
 	add_child(card)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 10)
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 5)
+	margin.add_theme_constant_override("margin_bottom", 5)
 	card.add_child(margin)
 
 	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 6)
+	root.add_theme_constant_override("separation", 2)
 	margin.add_child(root)
 
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
+	head.add_theme_constant_override("separation", 6)
+	# 标题行就是窗把手：按住拖走整张卡（页签、表体、关闭键各管各的）。
+	head.mouse_filter = Control.MOUSE_FILTER_STOP
+	head.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	head.gui_input.connect(_on_head_gui_input)
 	root.add_child(head)
 
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation", 0)
+	title_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(title_box)
 
 	_title_label = Label.new()
 	_title_label.text = "表格"
-	_title_label.add_theme_font_size_override("font_size", 14)
+	_title_label.add_theme_font_size_override("font_size", 12)
 	_title_label.add_theme_color_override("font_color", C_AMBER)
+	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_box.add_child(_title_label)
 
 	_subtitle_label = Label.new()
-	_subtitle_label.add_theme_font_size_override("font_size", 8.5)
+	_subtitle_label.add_theme_font_size_override("font_size", 7.5)
 	_subtitle_label.add_theme_color_override("font_color", C_MUTED)
+	_subtitle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_box.add_child(_subtitle_label)
 
 	_close_button = Button.new()
 	_close_button.text = "关闭"
 	_close_button.focus_mode = Control.FOCUS_NONE
 	_close_button.flat = true
-	_close_button.custom_minimum_size = Vector2(44, 24)
-	_close_button.add_theme_font_size_override("font_size", 9)
+	_close_button.custom_minimum_size = Vector2(40, 18)
+	_close_button.add_theme_font_size_override("font_size", 8)
 	_close_button.add_theme_color_override("font_color", C_TEXT)
 	_close_button.add_theme_color_override("font_hover_color", Color.WHITE)
 	_close_button.pressed.connect(close)
@@ -124,7 +126,7 @@ func _build() -> void:
 	root.add_child(rule)
 
 	_tabs = HBoxContainer.new()
-	_tabs.add_theme_constant_override("separation", 2)
+	_tabs.add_theme_constant_override("separation", 1)
 	root.add_child(_tabs)
 
 	_scroll = ScrollContainer.new()
@@ -136,15 +138,15 @@ func _build() -> void:
 
 	_page_box = VBoxContainer.new()
 	_page_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_page_box.add_theme_constant_override("separation", 3)
+	_page_box.add_theme_constant_override("separation", 1)
 	_scroll.add_child(_page_box)
 
 	_note_label = Label.new()
 	_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_note_label.add_theme_font_size_override("font_size", 8.5)
+	_note_label.add_theme_font_size_override("font_size", 8)
 	_note_label.add_theme_color_override("font_color", C_MUTED)
-	_note_label.add_theme_constant_override("line_spacing", 2)
+	_note_label.add_theme_constant_override("line_spacing", 1)
 	root.add_child(_note_label)
 
 
@@ -160,6 +162,8 @@ func open(charts: Dictionary, era_name: String = "") -> void:
 	if era_name != "":
 		_subtitle_label.text += " · " + era_name
 	_rebuild_tabs()
+	_dragging = false
+	_pinned = Vector2(-1.0, -1.0)
 	visible = true
 	_show_page(0)
 	_fit_card()
@@ -201,21 +205,9 @@ func show_page(index: int) -> void:
 
 
 # ---------------------------------------------------------------- layout
+## 窗只占屏幕右上角一小块：宽按当前页内容收（不拉满屏），高按内容收、
+## 超过八成就把超出的行交给滚动框。盘面既不变暗也不被整块挡住。
 func _fit_card() -> void:
-	if _card == null:
-		return
-	var vp := get_viewport_rect().size
-	if vp.x <= 1.0 or vp.y <= 1.0:
-		vp = Vector2(1280, 900)
-	var w := minf(vp.x - 48.0, 872.0)
-	_card.offset_left = -w * 0.5
-	_card.offset_right = w * 0.5
-	_fit_height()
-
-
-## 页与页的行数差得远（地形移动 15 行、空中损失 3 行），高度按当前页内容收，
-## 免得留一大片空板盖住盘面。
-func _fit_height() -> void:
 	if _card == null:
 		return
 	_fit_rev += 1
@@ -225,19 +217,75 @@ func _fit_height() -> void:
 	if rev != _fit_rev or not visible or _card == null:
 		return
 	var vp := get_viewport_rect().size
-	if vp.y <= 1.0:
+	if vp.x <= 1.0 or vp.y <= 1.0:
 		vp = Vector2(1280, 900)
-	var tabs_h := _tabs.size.y if _tabs != null else 26.0
+	var cap_h := maxf(200.0, vp.y - 96.0)
+	_scroll.custom_minimum_size.y = 0.0
+	var fixed_h := _card.get_combined_minimum_size().y
 	var rows_h := _page_box.get_combined_minimum_size().y
-	var note_h := 0.0
-	if _note_label != null:
-		note_h = _note_label.size.y
-		if note_h <= 0.0:
-			note_h = _note_label.get_combined_minimum_size().y
-	var chrome := 20.0 + 34.0 + 1.0 + tabs_h + 18.0
-	var target := clampf(chrome + rows_h + note_h + 12.0, 200.0, maxf(220.0, vp.y - 48.0))
-	_card.offset_top = -target * 0.5
-	_card.offset_bottom = target * 0.5
+	var room := rows_h
+	if fixed_h + rows_h > cap_h:
+		# 行数多的那一页（地形移动 15 行）：只把滚动框压到剩下这点高度，
+		# 窗高封在八成屏内，不会一路撑到屏幕底。
+		room = maxf(60.0, cap_h - fixed_h)
+	_scroll.custom_minimum_size.y = room
+	var need := _card.get_combined_minimum_size()
+	var w := minf(need.x, vp.x - 24.0)
+	var h := minf(need.y, cap_h)
+	_card.size = Vector2(w, h)
+	# 默认贴右上角；玩家拖过就留在拖到的位置（换页、改尺寸都跟着走，不弹回角落）。
+	if _pinned.x >= 0.0:
+		_card.position = _clamp_pos(_pinned, vp)
+	else:
+		_card.position = Vector2(maxf(12.0, vp.x - w - 14.0), 52.0)
+
+
+## 拖动时不许把窗拖出屏：至少留 44 宽的标题能抓回来。
+func _clamp_pos(p: Vector2, vp: Vector2) -> Vector2:
+	var w := _card.size.x if _card != null else 0.0
+	var h := _card.size.y if _card != null else 0.0
+	var keep := minf(44.0, w)
+	return Vector2(
+		clampf(p.x, keep - w, maxf(keep - w, vp.x - keep)),
+		clampf(p.y, 0.0, maxf(0.0, vp.y - minf(24.0, h))))
+
+
+## 标题行上的拖动：按下记下抓点偏移，移动时整卡跟着鼠标走。
+func _on_head_gui_input(event: InputEvent) -> void:
+	if _card == null:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_dragging = true
+			_drag_off = get_global_mouse_position() - _card.global_position
+		else:
+			_dragging = false
+		accept_event()
+	elif event is InputEventMouseMotion and _dragging:
+		_move_card_to(get_global_mouse_position() - _drag_off)
+		accept_event()
+
+
+func _move_card_to(global_top_left: Vector2) -> void:
+	if _card == null:
+		return
+	var vp := get_viewport_rect().size
+	var local := global_top_left - global_position
+	_pinned = _clamp_pos(local, vp)
+	_card.position = _pinned
+
+
+## 测试与外部摆位用：直接给窗的左上角（本控件坐标系）。
+func move_card_to(pos: Vector2) -> void:
+	if _card == null:
+		return
+	var vp := get_viewport_rect().size
+	_pinned = _clamp_pos(pos, vp)
+	_card.position = _pinned
+
+
+func card_position() -> Vector2:
+	return _card.position if _card != null else Vector2.ZERO
 
 
 func _rebuild_tabs() -> void:
@@ -269,10 +317,10 @@ func _restyle_tabs() -> void:
 		style.border_color = C_LINE if active else Color(C_LINE, 0.45)
 		style.set_border_width_all(1)
 		style.set_corner_radius_all(4)
-		style.content_margin_left = 8
-		style.content_margin_right = 8
-		style.content_margin_top = 4
-		style.content_margin_bottom = 4
+		style.content_margin_left = 4
+		style.content_margin_right = 4
+		style.content_margin_top = 1
+		style.content_margin_bottom = 1
 		b.add_theme_stylebox_override("normal", style)
 		var hover := style.duplicate() as StyleBoxFlat
 		hover.bg_color = C_LINE.lightened(0.12) if active else C_LINE.darkened(0.15)
@@ -302,7 +350,7 @@ func _show_page(index: int) -> void:
 	if _scroll != null:
 		_scroll.scroll_vertical = 0
 	if visible:
-		_fit_height()
+		_fit_card()
 
 
 func _make_row(cells: Array, widths: Array, is_head: bool, striped: bool = false) -> Control:
@@ -312,13 +360,17 @@ func _make_row(cells: Array, widths: Array, is_head: bool, striped: bool = false
 		var bg := StyleBoxFlat.new()
 		bg.bg_color = C_ROW if not is_head else Color(0.12, 0.16, 0.29, 0.92)
 		bg.set_corner_radius_all(2)
+		bg.content_margin_left = 2
+		bg.content_margin_right = 2
+		bg.content_margin_top = 1
+		bg.content_margin_bottom = 1
 		holder.add_theme_stylebox_override("panel", bg)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 5)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(row)
 	for i in cells.size():
-		var w: float = float(widths[i]) if i < widths.size() else 96.0
+		var w: float = float(widths[i]) if i < widths.size() else 72.0
 		var label := Label.new()
 		label.text = str(cells[i])
 		label.custom_minimum_size = Vector2(w, 0)
@@ -327,11 +379,6 @@ func _make_row(cells: Array, widths: Array, is_head: bool, striped: bool = false
 		label.add_theme_color_override("font_color", C_AMBER if is_head else C_TEXT)
 		row.add_child(label)
 	return holder
-
-
-func _on_dim_input(_event: InputEvent) -> void:
-	# 遮罩吃掉点击，但不当“关闭”用：本窗只由玩家按关闭键 / Esc 收。
-	pass
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -384,7 +431,7 @@ func _tem_spec(tem: Dictionary) -> Dictionary:
 		"tab": "地形移动",
 		"title": "地形移动效果表",
 		"header": ["地形类型", "摩托化移动消耗", "徒步移动消耗"],
-		"widths": [250.0, 170.0, 170.0],
+		"widths": [96.0, 84.0, 84.0],
 		"rows": rows,
 		"notes": [
 			"P = 禁止通行：非空运单位除经渡口 / 道路 / 铁路外不得跨该格边（也不得跨该格边攻击）；空运单位不受此限。",
@@ -409,7 +456,7 @@ func _tec_spec(tec: Dictionary, title: String, tab: String, label: String) -> Di
 		"tab": tab,
 		"title": title,
 		"header": ["地形类型", "防御方地形", "不退地形", "空袭成功值"],
-		"widths": [250.0, 210.0, 140.0, 140.0],
+		"widths": [86.0, 88.0, 46.0, 52.0],
 		"rows": rows,
 		"notes": [
 			"是 = 防御方享地形修正（战斗向守方移一列）；不退 = 不退地形（该格不掷撤退骰）；空袭成功值 = 7.3 空袭判定所需掷骰值。",
@@ -422,12 +469,12 @@ func _tec_spec(tec: Dictionary, title: String, tab: String, label: String) -> Di
 func _crt45_spec(crt: Dictionary) -> Dictionary:
 	var cols: Array = crt.get("columns", [])
 	var header: Array = ["骰点"]
-	var widths: Array = [70.0]
+	var widths: Array = [30.0]
 	for i in cols.size():
 		if i == 0:
 			continue
 		header.append(_odds(str(cols[i])))
-		widths.append(112.0)
+		widths.append(60.0)
 	var rows: Array = []
 	for row in crt.get("rows", []):
 		if not row is Dictionary:
@@ -470,7 +517,7 @@ func _crt62_spec(crt: Dictionary) -> Dictionary:
 		"tab": "战斗结果 62–89",
 		"title": "1962–1989 战斗结果表",
 		"header": ["比值", "攻方损失骰", "守方损失骰", "不退", "退 1 格", "退 2 格", "退 3 格"],
-		"widths": [176.0, 128.0, 128.0, 96.0, 96.0, 96.0, 96.0],
+		"widths": [46.0, 58.0, 58.0, 32.0, 38.0, 38.0, 38.0],
 		"rows": rows,
 		"notes": [
 			"守方有地形时整行下移一行（有格 / 有格边 / 兼有都只挪一行）。",
@@ -495,7 +542,7 @@ func _nuclear_spec(nuclear: Dictionary) -> Dictionary:
 		"tab": "核武",
 		"title": "核武表",
 		"header": ["骰点", "打击", "入格"],
-		"widths": [160.0, 200.0, 200.0],
+		"widths": [34.0, 54.0, 54.0],
 		"rows": rows,
 		"notes": [
 			"打击 = 对目标格掷骰；入格 = 单位进入核标记格时掷骰（不看标记归属，7.5d）。",
@@ -520,7 +567,7 @@ func _chemical_spec(chemical: Dictionary) -> Dictionary:
 		"tab": "化武",
 		"title": "化学武器表",
 		"header": ["骰点", "打击", "北约单位入格", "华约单位入格"],
-		"widths": [140.0, 150.0, 190.0, 190.0],
+		"widths": [34.0, 50.0, 66.0, 66.0],
 		"rows": rows,
 		"notes": [
 			"打击 1-3 无损失 / 4-6 损一步；北约单位入格 1-4 无损失 / 5-6 损一步；华约单位入格 1-5 无损失 / 6 损一步（7.5c）。",
@@ -542,7 +589,7 @@ func _air_loss_spec(air_loss: Dictionary) -> Dictionary:
 		"tab": "空中损失",
 		"title": "空中潜在损失结算",
 		"header": ["骰点", "结果"],
-		"widths": [110.0, 600.0],
+		"widths": [30.0, 330.0],
 		"rows": rows,
 		"notes": [
 			"7.3e：空战中落到潜在损失的一方按本表结算；恢复（Recovery）的单位在若干回合后作为增援回到可用盒。",
@@ -682,3 +729,7 @@ func _air_loss_text(raw: String) -> String:
 	if s.begins_with("No Effect"):
 		return "无效果：放回可用盒"
 	return s
+
+
+
+

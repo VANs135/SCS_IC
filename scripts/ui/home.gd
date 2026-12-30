@@ -1878,8 +1878,25 @@ func _render_settings() -> void:
 		vol_label.text = "%d%%" % int(AppSettings.bgm_volume)
 		_apply_bgm_volume())
 
-	row = _settings_row(Vector2(56, 290), "重置",
-		"全屏关、缩放回到 100%%、音乐音量回到 %d%%" % AppSettings.DEFAULT_BGM_VOLUME)
+	# 盘面填色档位：可移动范围、可放增援格、撤离格、撤退/推进落点共用这一档。
+	row = _settings_row(Vector2(56, 290), "盘面填色",
+		"范围/增援/撤离/落点的填色浓度与描边")
+	for i in AppSettings.FILL_STYLES.size():
+		var style_key := str(AppSettings.FILL_STYLES[i])
+		var style_on := style_key == AppSettings.fill_style
+		var style_seg := _panel(row, Vector2(536 + i * 66, 14), Vector2(60, 28),
+			_style(C_RED if style_on else C_CARD2, C_RED_LINE if style_on else C_LINE, 5))
+		style_seg.name = "FillStyle_" + style_key
+		var style_label := _label(str(AppSettings.FILL_STYLE_LABELS.get(style_key, style_key)), 9,
+			C_TEXT if style_on else C_MUTED)
+		style_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_add(style_seg, style_label, Vector2.ZERO, style_seg.size)
+		_hit(style_seg, func():
+			AppSettings.set_fill_style(style_key)
+			_render())
+
+	row = _settings_row(Vector2(56, 356), "重置",
+		"全屏关、缩放回到 100%%、音乐音量回到 %d%%、填色回清晰" % AppSettings.DEFAULT_BGM_VOLUME)
 	var reset := _panel(row, Vector2(636, 14), Vector2(116, 28), _style(C_CARD2, C_LINE, 5))
 	var reset_label := _label("恢复默认", 9, C_TEXT)
 	reset_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1890,7 +1907,7 @@ func _render_settings() -> void:
 		_apply_bgm_volume()
 		_render())
 
-	var done := _panel(page_root, Vector2(700, 356), Vector2(140, 32),
+	var done := _panel(page_root, Vector2(700, 422), Vector2(140, 32),
 		_style(C_GREEN, C_GREEN_LINE, 5))
 	var done_label := _label("完成", 10, C_TEXT)
 	done_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

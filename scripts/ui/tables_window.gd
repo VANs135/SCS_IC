@@ -23,7 +23,7 @@ var _built := false
 var _card: PanelContainer
 var _title_label: Label
 var _subtitle_label: Label
-var _tabs: HBoxContainer
+var _tabs: GridContainer
 var _scroll: ScrollContainer
 var _page_box: VBoxContainer
 var _note_label: Label
@@ -125,8 +125,10 @@ func _build() -> void:
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(rule)
 
-	_tabs = HBoxContainer.new()
-	_tabs.add_theme_constant_override("separation", 1)
+	# 页签排两层：一排页签会把整只窗撑得很宽，折成两行后宽度只剩一半上下。
+	_tabs = GridContainer.new()
+	_tabs.add_theme_constant_override("h_separation", 1)
+	_tabs.add_theme_constant_override("v_separation", 1)
 	root.add_child(_tabs)
 
 	_scroll = ScrollContainer.new()
@@ -152,10 +154,15 @@ func _build() -> void:
 
 ## charts 是图表库原文的字典（tem / tec45 / tec62 / crt45 / crt62 / nuclear / chemical / air_loss），
 ## 缺哪张就不开哪一页。era_name 只用来写副标题。
-func open(charts: Dictionary, era_name: String = "") -> void:
+## era / era_split 给的是本局年代：早于分界只开早期那套表，之后只开后期那套表
+## （另一套在本局根本用不上，白占一排页签、还把窗撑宽）。给 0 时两套都开。
+func open(charts: Dictionary, era_name: String = "", era: int = 0, era_split: int = 0) -> void:
 	if not _built:
 		_build()
-	_specs = _specs_from(charts)
+	var mode := ""
+	if era > 0 and era_split > 0:
+		mode = "early" if era <= era_split else "late"
+	_specs = _specs_from(charts, mode)
 	if _specs.is_empty():
 		return
 	_subtitle_label.text = "印刷表格 · 中文"
@@ -293,6 +300,8 @@ func _rebuild_tabs() -> void:
 		_tabs.remove_child(c)
 		c.queue_free()
 	_tab_buttons = []
+	# 两层：列数取一半（奇数时上排多一个），页签再也不会把窗横着撑开。
+	_tabs.columns = maxi(1, int(ceil(float(_specs.size()) / 2.0)))
 	for i in _specs.size():
 		var spec: Dictionary = _specs[i]
 		var b := Button.new()
@@ -388,17 +397,19 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # ---------------------------------------------------------------- 表数据 → 页面
-func _specs_from(charts: Dictionary) -> Array:
+## mode："" 两套都开；"early" 只开早期那套；"late" 只开后期那套。
+## 每页可带 "era" 标记，没标记的（地形移动、核 / 化 / 空中损失）任何年代都开。
+func _specs_from(charts: Dictionary, mode: String = "") -> Array:
 	var out: Array = []
 	var tem: Dictionary = charts.get("tem", {})
 	if not tem.is_empty():
 		out.append(_tem_spec(tem))
 	var tec45: Dictionary = charts.get("tec45", {})
 	if not tec45.is_empty():
-		out.append(_tec_spec(tec45, "地形战斗 · 1945", "地形战斗 1945", "1945 地形战斗效果表"))
+		out.append(_tec_spec(tec45, "地形战斗 · 1945", "地形战斗 1945", "1945 地形战斗效果表", "early"))
 	var tec62: Dictionary = charts.get("tec62", {})
 	if not tec62.is_empty():
-		out.append(_tec_spec(tec62, "地形战斗 · 1962–1989", "地形战斗 62–89", "1962–1989 地形战斗效果表"))
+		out.append(_tec_spec(tec62, "地形战斗 · 1962–1989", "地形战斗 62–89", "1962–1989 地形战斗效果表", "late"))
 	var crt45: Dictionary = charts.get("crt45", {})
 	if not crt45.is_empty():
 		out.append(_crt45_spec(crt45))
@@ -414,7 +425,14 @@ func _specs_from(charts: Dictionary) -> Array:
 	var air_loss: Dictionary = charts.get("air_loss", {})
 	if not air_loss.is_empty():
 		out.append(_air_loss_spec(air_loss))
-	return out
+	if mode == "":
+		return out
+	var kept: Array = []
+	for spec in out:
+		var tag := str(spec.get("era", ""))
+		if tag == "" or tag == mode:
+			kept.append(spec)
+	return kept
 
 
 func _tem_spec(tem: Dictionary) -> Dictionary:
@@ -441,7 +459,7 @@ func _tem_spec(tem: Dictionary) -> Dictionary:
 	}
 
 
-func _tec_spec(tec: Dictionary, title: String, tab: String, label: String) -> Dictionary:
+func _tec_spec(tec: Dictionary, title: String, tab: String, label: String, era: String = "") -> Dictionary:
 	var rows: Array = []
 	for row in tec.get("rows", []):
 		if not row is Dictionary:
@@ -455,6 +473,7 @@ func _tec_spec(tec: Dictionary, title: String, tab: String, label: String) -> Di
 	return {
 		"tab": tab,
 		"title": title,
+		"era": era,
 		"header": ["地形类型", "防御方地形", "不退地形", "空袭成功值"],
 		"widths": [86.0, 88.0, 46.0, 52.0],
 		"rows": rows,
@@ -469,12 +488,12 @@ func _tec_spec(tec: Dictionary, title: String, tab: String, label: String) -> Di
 func _crt45_spec(crt: Dictionary) -> Dictionary:
 	var cols: Array = crt.get("columns", [])
 	var header: Array = ["骰点"]
-	var widths: Array = [30.0]
+	var widths: Array = [26.0]
 	for i in cols.size():
 		if i == 0:
 			continue
 		header.append(_odds(str(cols[i])))
-		widths.append(60.0)
+		widths.append(50.0)
 	var rows: Array = []
 	for row in crt.get("rows", []):
 		if not row is Dictionary:
@@ -488,6 +507,7 @@ func _crt45_spec(crt: Dictionary) -> Dictionary:
 	return {
 		"tab": "战斗结果 1945",
 		"title": "1945 战斗结果表",
+		"era": "early",
 		"header": header,
 		"widths": widths,
 		"rows": rows,
@@ -516,6 +536,7 @@ func _crt62_spec(crt: Dictionary) -> Dictionary:
 	return {
 		"tab": "战斗结果 62–89",
 		"title": "1962–1989 战斗结果表",
+		"era": "late",
 		"header": ["比值", "攻方损失骰", "守方损失骰", "不退", "退 1 格", "退 2 格", "退 3 格"],
 		"widths": [46.0, 58.0, 58.0, 32.0, 38.0, 38.0, 38.0],
 		"rows": rows,

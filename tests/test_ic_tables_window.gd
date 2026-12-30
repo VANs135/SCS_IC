@@ -91,20 +91,33 @@ func _run() -> void:
 		w._card.size.x < vp.x * 0.7 and w._card.size.y < vp.y * 0.85)
 	check_true("compact: docked to top right",
 		absf(w._card.position.x + w._card.size.x - (vp.x - 14.0)) < 2.0 and w._card.position.y < 80.0)
+	check_true("compact: width pulled in by two-row tabs", w._card.size.x <= 420.0)
 	var dims := 0
 	for c in w.get_children():
 		if c is ColorRect and c.size.x >= vp.x * 0.9 and c.size.y >= vp.y * 0.9:
 			dims += 1
 	check("window: no background dim", dims, 0)
 
-	# ================= 页签：一张表一页
-	check("tabs: count", w.page_count(), 8)
+	# ================= 页签：一张表一页；本局年代那套表才开，页签折成两层
+	check("tabs: count", w.page_count(), 6)
 	check("tabs: titles", w.page_titles(), [
-		"地形移动", "地形战斗 1945", "地形战斗 62–89",
-		"战斗结果 1945", "战斗结果 62–89",
+		"地形移动", "地形战斗 1945", "战斗结果 1945",
 		"核武", "化武", "空中损失",
 	])
 	check("tabs: starts on first", w.current_page(), 0)
+	check("tabs: no late-era pages in an early scenario",
+		str(w.page_titles()).find("62–89"), -1)
+	check("tabs: two rows", w._tabs.columns, 3)
+	await process_frame
+	await process_frame
+	var row0: Button = w._tab_buttons[0]
+	var row1: Button = w._tab_buttons[3]
+	check_true("tabs: second row sits below the first",
+		row1.position.y > row0.position.y + row0.size.y * 0.5)
+	check_true("tabs: same row shares one line",
+		absf(w._tab_buttons[1].position.y - row0.position.y) < 1.0)
+	check_true("tabs: grid is two rows tall",
+		w._tabs.size.y >= row0.size.y * 2.0)
 
 	# ================= 地形移动：只出移动两列，缩写翻中文
 	var tem: Dictionary = _page(w, "地形移动")
@@ -126,10 +139,6 @@ func _run() -> void:
 	check("tec45: ferry", _row(tec45, "渡口（56.15 格）"),
 		["渡口（56.15 格）", "禁止跨此格边攻击", "—", "—"])
 	check("tec45: sea line footnote kept", _row(tec45, "海线"), ["海线", "是[1,2]", "是", "—"])
-	var tec62: Dictionary = _page(w, "地形战斗 62–89")
-	check("tec62: open", _row(tec62, "开阔地"), ["开阔地", "—", "—", "4"])
-	check("tec62: city", _row(tec62, "城市"), ["城市", "是", "—", "5"])
-	check("tec62: mountain", _row(tec62, "山地"), ["山地", "是", "是", "5"])
 
 	# ================= 战斗结果 1945：A/D/r 翻成攻/守/退
 	var crt45: Dictionary = _page(w, "战斗结果 1945")
@@ -139,15 +148,6 @@ func _run() -> void:
 	check("crt45: die5", _row(crt45, "5"), ["5", "攻1", "攻1", "攻1", "攻1", "守1", "守1·退"])
 	check("crt45: die6 ne", _row(crt45, "6"), ["6", "攻1", "攻1", "无效果", "守1", "守1·退", "守1·退"])
 	check("crt45: die8 A1D1", _row(crt45, "8"), ["8", "攻1", "攻1·守1", "守1·退", "守1·退", "守1·退", "守2·退"])
-
-	# ================= 战斗结果 1962-1989：三段骰分列
-	var crt62: Dictionary = _page(w, "战斗结果 62–89")
-	check("crt62: header", crt62.get("header", []),
-		["比值", "攻方损失骰", "守方损失骰", "不退", "退 1 格", "退 2 格", "退 3 格"])
-	check("crt62: rows", crt62.get("rows", []).size(), 8)
-	check("crt62: 4:1", _row(crt62, "4:1 及以上"), ["4:1 及以上", "(1-3)", "4-6", "—", "—", "1", "2-6"])
-	check("crt62: 1:4", _row(crt62, "1:4 及以下"), ["1:4 及以下", "1-4", "6", "1-5", "6", "—", "—"])
-	check("crt62: shift-only row", _row(crt62, "1:1（仅左移）")[1], "1-4")
 
 	# ================= 核 / 化 / 空中损失
 	var nuke: Dictionary = _page(w, "核武")
@@ -226,7 +226,7 @@ func _run() -> void:
 	check("tabs: switch page", w.current_page(), 4)
 	w.close()
 
-	# ================= 62 年剧本同一套表也能开（年代口号只写副标题）
+	# ================= 62 年剧本：只开后期那套表，早期那两页不出现（副标题带年代）
 	var b = _open("10.3")
 	for i in range(3):
 		await process_frame
@@ -237,9 +237,25 @@ func _run() -> void:
 	await process_frame
 	var wb = b.tables_window
 	check("10.3: opens", wb != null and wb.visible, true)
-	check("10.3: same table set", wb.page_count(), 8)
+	check("10.3: late-era pages only", wb.page_count(), 6)
+	check("10.3: titles", wb.page_titles(), [
+		"地形移动", "地形战斗 62–89", "战斗结果 62–89",
+		"核武", "化武", "空中损失",
+	])
+	check("10.3: no early-era pages", str(wb.page_titles()).find("1945"), -1)
 	check("10.3: subtitle carries era", wb._subtitle_label.text, "印刷表格 · 中文 · 1962 年 · 假如我有一把锤子")
 	check("10.3: tem rows intact", _row(_page(wb, "地形移动"), "山地"), ["山地", "5", "2"])
+	var tec62: Dictionary = _page(wb, "地形战斗 62–89")
+	check("tec62: open", _row(tec62, "开阔地"), ["开阔地", "—", "—", "4"])
+	check("tec62: city", _row(tec62, "城市"), ["城市", "是", "—", "5"])
+	check("tec62: mountain", _row(tec62, "山地"), ["山地", "是", "是", "5"])
+	var crt62: Dictionary = _page(wb, "战斗结果 62–89")
+	check("crt62: header", crt62.get("header", []),
+		["比值", "攻方损失骰", "守方损失骰", "不退", "退 1 格", "退 2 格", "退 3 格"])
+	check("crt62: rows", crt62.get("rows", []).size(), 8)
+	check("crt62: 4:1", _row(crt62, "4:1 及以上"), ["4:1 及以上", "(1-3)", "4-6", "—", "—", "1", "2-6"])
+	check("crt62: 1:4", _row(crt62, "1:4 及以下"), ["1:4 及以下", "1-4", "6", "1-5", "6", "—", "—"])
+	check("crt62: shift-only row", _row(crt62, "1:1（仅左移）")[1], "1-4")
 	wb.close()
 
 	print("IC TABLES WINDOW passes=%d fails=%d" % [passes, fails])

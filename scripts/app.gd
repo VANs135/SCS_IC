@@ -1255,14 +1255,19 @@ func _open_tables() -> void:
 		_toast("图表库未加载")
 		return
 	var era_name := ""
+	var era := 0
+	var split := 0
 	if state != null and state.scenario != null:
 		var nm := str(state.scenario.get("nameZh", state.scenario.get("name", "")))
 		var yr := int(state.scenario.get("era", 0))
+		era = yr
 		if nm != "" and yr > 0:
 			era_name = "%d 年 · %s" % [yr, nm]
 		elif yr > 0:
 			era_name = "%d 年" % yr
-	w.open(charts, era_name)
+	if state != null and state.profile != null and state.profile.has_method("era_split"):
+		split = int(state.profile.era_split())
+	w.open(charts, era_name, era, split)
 
 
 func _ic_charts() -> Dictionary:

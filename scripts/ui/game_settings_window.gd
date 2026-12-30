@@ -276,6 +276,9 @@ func _sync() -> void:
 	if _vol_slider != null:
 		_vol_slider.set_value_no_signal(float(AppSettings.bgm_volume))
 	changed.emit()
+	# 改界面缩放会换掉整屏的逻辑尺寸，窗得跟着重新贴回右上角，不然会跑到屏外。
+	if visible:
+		_fit_card()
 
 
 func open() -> void:

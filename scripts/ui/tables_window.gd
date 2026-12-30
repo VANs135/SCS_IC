@@ -23,7 +23,7 @@ var _built := false
 var _card: PanelContainer
 var _title_label: Label
 var _subtitle_label: Label
-var _tabs: GridContainer
+var _tabs: HBoxContainer
 var _scroll: ScrollContainer
 var _page_box: VBoxContainer
 var _note_label: Label
@@ -125,10 +125,9 @@ func _build() -> void:
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(rule)
 
-	# 页签排两层：一排页签会把整只窗撑得很宽，折成两行后宽度只剩一半上下。
-	_tabs = GridContainer.new()
-	_tabs.add_theme_constant_override("h_separation", 1)
-	_tabs.add_theme_constant_override("v_separation", 1)
+	# 页签排一行：五张表一行放得下，两行反而显得零碎。
+	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override("separation", 3)
 	root.add_child(_tabs)
 
 	_scroll = ScrollContainer.new()
@@ -152,8 +151,8 @@ func _build() -> void:
 	root.add_child(_note_label)
 
 
-## charts 是图表库原文的字典（tem / tec45 / tec62 / crt45 / crt62 / nuclear / chemical / air_loss），
-## 缺哪张就不开哪一页。era_name 只用来写副标题。
+## charts 是图表库原文的字典（tem / tec45 / tec62 / crt45 / crt62 / nuclear / chemical），
+## 缺哪张就不开哪一页（五张表一行页签正好放得下）。era_name 只用来写副标题。
 ## era / era_split 给的是本局年代：早于分界只开早期那套表，之后只开后期那套表
 ## （另一套在本局根本用不上，白占一排页签、还把窗撑宽）。给 0 时两套都开。
 func open(charts: Dictionary, era_name: String = "", era: int = 0, era_split: int = 0) -> void:
@@ -300,8 +299,6 @@ func _rebuild_tabs() -> void:
 		_tabs.remove_child(c)
 		c.queue_free()
 	_tab_buttons = []
-	# 两层：列数取一半（奇数时上排多一个），页签再也不会把窗横着撑开。
-	_tabs.columns = maxi(1, int(ceil(float(_specs.size()) / 2.0)))
 	for i in _specs.size():
 		var spec: Dictionary = _specs[i]
 		var b := Button.new()
@@ -398,7 +395,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- 表数据 → 页面
 ## mode："" 两套都开；"early" 只开早期那套；"late" 只开后期那套。
-## 每页可带 "era" 标记，没标记的（地形移动、核 / 化 / 空中损失）任何年代都开。
+## 每页可带 "era" 标记，没标记的（地形移动、核 / 化）任何年代都开。
 func _specs_from(charts: Dictionary, mode: String = "") -> Array:
 	var out: Array = []
 	var tem: Dictionary = charts.get("tem", {})
@@ -422,9 +419,6 @@ func _specs_from(charts: Dictionary, mode: String = "") -> Array:
 	var chemical: Dictionary = charts.get("chemical", {})
 	if not chemical.is_empty():
 		out.append(_chemical_spec(chemical))
-	var air_loss: Dictionary = charts.get("air_loss", {})
-	if not air_loss.is_empty():
-		out.append(_air_loss_spec(air_loss))
 	if mode == "":
 		return out
 	var kept: Array = []
@@ -597,27 +591,6 @@ func _chemical_spec(chemical: Dictionary) -> Dictionary:
 	}
 
 
-func _air_loss_spec(air_loss: Dictionary) -> Dictionary:
-	var rows: Array = []
-	for row in air_loss.get("rows", []):
-		if not row is Dictionary:
-			continue
-		rows.append([
-			str(row.get("roll", "")),
-			_air_loss_text(str(row.get("result", ""))),
-		])
-	return {
-		"tab": "空中损失",
-		"title": "空中潜在损失结算",
-		"header": ["骰点", "结果"],
-		"widths": [30.0, 330.0],
-		"rows": rows,
-		"notes": [
-			"7.3e：空战中落到潜在损失的一方按本表结算；恢复（Recovery）的单位在若干回合后作为增援回到可用盒。",
-		],
-	}
-
-
 # ---------------------------------------------------------------- 单元格中文
 func _terrain(raw: String) -> String:
 	var s := raw.strip_edges()
@@ -739,17 +712,6 @@ func _crt45_result(raw: String) -> String:
 		else:
 			i += 1
 	return "·".join(parts) if parts.size() > 0 else s
-
-
-func _air_loss_text(raw: String) -> String:
-	var s := raw.strip_edges()
-	if s.begins_with("Air Unit Destroyed"):
-		return "空中单位被消灭"
-	if s.begins_with("Recovery"):
-		return "恢复：再掷一骰，该空中单位在若干回合后作为增援返回"
-	if s.begins_with("No Effect"):
-		return "无效果：放回可用盒"
-	return s
 
 
 

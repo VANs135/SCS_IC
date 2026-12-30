@@ -145,6 +145,16 @@ func _run() -> void:
 	check("scale: cfg written", _cfg_value("display", "ui_scale"), 1.25)
 	w.scale_button(1.0).pressed.emit()
 	check("scale: back to 100%", AppSettings.ui_scale, 1.0)
+	# 换缩放会换掉整屏逻辑尺寸：窗要跟着重新贴回右上角，别跑到屏外。
+	w.scale_button(1.5).pressed.emit()
+	await process_frame
+	await process_frame
+	await process_frame
+	var svp: Vector2 = w.get_viewport_rect().size
+	check_true("scale: card re-docks after scale change",
+		w.card_position().x >= 0.0
+		and absf(w.card_position().x + w.card_size().x - (svp.x - 14.0)) < 3.0)
+	w.scale_button(1.0).pressed.emit()
 
 	# 音乐音量：局内没有背景音乐，存的是主菜单那份，拖了要落盘。
 	w.volume_slider().value = 35.0

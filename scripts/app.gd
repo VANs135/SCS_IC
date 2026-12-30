@@ -1323,7 +1323,6 @@ func _ic_charts() -> Dictionary:
 		"crt62": rules.crt62,
 		"nuclear": rules.nuclear,
 		"chemical": rules.chemical,
-		"air_loss": rules.air_loss,
 	}
 
 

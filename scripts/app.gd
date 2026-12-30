@@ -41,7 +41,6 @@ const TerrainNames = preload("res://scripts/core/terrain_names.gd")
 var staff_dock: StaffDock
 var _hex_tip: HexTip
 var _hex_tip_until := 0
-var _hex_tip_hover := ""
 var _staff_orders := StaffOrders.new()
 ## 炮击窗里的空军按“一枚空袭标记一项”列出来，和炮兵一起多选：
 ## 正牌 `air_strike#r1`、`air_strike#r2`…，拆分子 `air_strike#b1`…（1.9b 只出现在
@@ -5082,7 +5081,6 @@ func _place_preview_card() -> void:
 
 ## 鼠标换格：只有压在可打目标上才切预判卡，避免在地图上扫一圈时乱跳。
 func _on_hex_hovered(hx: String) -> void:
-	_hover_hex_tip(hx)
 	if _preview_hex == hx:
 		return
 	if not _combat_previews.has(hx):
@@ -5126,31 +5124,8 @@ func _set_hex_tip_text(hx: String) -> void:
 
 func _hide_hex_tip() -> void:
 	_hex_tip_until = 0
-	_hex_tip_hover = ""
 	if _hex_tip != null:
 		_hex_tip.visible = false
-
-
-## 悬停换格：小窗跟着鼠标走，不多写别的信息；按住拖动时不跟着抖。
-func _hover_hex_tip(hx: String) -> void:
-	if _hex_tip == null or state == null:
-		return
-	if hx == "":
-		if _hex_tip_until == 0:
-			_hide_hex_tip()
-		return
-	if not state.hexes.has(hx):
-		return
-	if _hex_tip_hover == hx and _hex_tip.visible:
-		return
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
-			or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		return
-	_hex_tip_hover = hx
-	_set_hex_tip_text(hx)
-	_hex_tip.visible = true
-	_hex_tip.place_near(get_viewport().get_mouse_position(), size)
-	_hex_tip_until = 0
 
 
 func _on_hex_clicked_tip(hx: String) -> void:

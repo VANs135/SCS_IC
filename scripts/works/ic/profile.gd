@@ -2652,6 +2652,83 @@ func ai_brief(state, side: String) -> Dictionary:
 
 
 # ---------------------------------------------------------------- victory
+## 盘面目标格（剧本没有城市点表时用）。victoryReasons 剧本的胜负全压在 8.x 上，
+## 「和胜利条件有关的格子」分两拨：
+##  - 8.1 Berlin 触发四格：WP 占全四格才准掷崩溃骰；
+##  - 8.2/8.2a 的胜利理由格：鲁尔三城（35.31/34.31/35.29）、Bornholm（53.5）、
+##    Copenhagen（57.11）、北纬 43 以北的 8 个港口（Bremen/Bremerhaven/Emden/
+##    Esbjerg/Hamburg/Kiel/Lübeck/Wilhelmshaven）。
+##    这几组格号直接取 IcRules 的常量，和崩溃检定/VP 读数同一份数据；
+##    Hamburg 是 46.20（规则书印的 48.20 是排印笔误，见 rules.gd 注释）。
+## 8.2 的「莱茵河以西 ≥3 格」是按 major_river 割线判区域，没有固定格号，不标。
+## 有 locations 的城市点剧本用不到这份：board 优先按 locations 出格。
+func vp_map_hexes(state) -> Array:
+	var out: Array = []
+	if state == null:
+		return out
+	var victory = state.scenario.get("victory", {})
+	if not victory is Dictionary:
+		return out
+	var owner_grid: Array = victory.get("berlinTriggerHexes", [])
+	for hx in owner_grid + vp_extra_hexes(state):
+		var key := str(hx)
+		if state.hexes.has(key) and not out.has(key):
+			out.append(key)
+	if not out.is_empty():
+		return out
+	var init_ctl = victory.get("initialControl", {})
+	if init_ctl is Dictionary:
+		for k in init_ctl:
+			var key2 := str(k)
+			if state.hexes.has(key2) and not out.has(key2):
+				out.append(key2)
+	return out
+
+
+## 8.2/8.2a 的胜利理由格本身（城市点剧本也会用到，所以单列一份）：
+## 鲁尔三城（35.31/34.31/35.29）、Bornholm（53.5）、Copenhagen（57.11）、
+## 北纬 43 以北的 8 个港口（Bremen/Bremerhaven/Emden/Esbjerg/Hamburg/Kiel/
+## Lübeck/Wilhelmshaven）。格号直接取 IcRules 的常量，和崩溃检定/VP 读数同一份
+## 数据；Hamburg 是 46.20（规则书印的 48.20 是排印笔误，见 rules.gd 注释）。
+## 8.2 的「莱茵河以西 ≥3 格」是按 major_river 割线判区域，没有固定格号，不标。
+func vp_extra_hexes(state) -> Array:
+	var out: Array = []
+	if state == null:
+		return out
+	var grid: Array = []
+	grid.append_array(IcRulesScript.RUHR_HEXES)
+	grid.append_array(IcRulesScript.BORNHOLM_HEXES)
+	grid.append(str(IcRulesScript.COPENHAGEN_HEX))
+	grid.append_array(IcRulesScript.NORTH_SEA_PORTS)
+	for hx in grid:
+		var key := str(hx)
+		if state.hexes.has(key) and not out.has(key):
+			out.append(key)
+	return out
+
+
+## 8.x 目标格的兜底归属：格内既没有算子、也没被剧本 initialControl 覆盖时用。
+## 按格所属国别归阵营 —— 这份国别表本身就等同「接触线两侧」：
+## 线东（East Germany / Poland / Czechoslovakia / Hungary / …）归 wp，
+## 线西（West Germany / Denmark 等北欧 / …）归 nato，6.0c 的兜底判据也是这张表。
+## 3.1e：早期年代全柏林按苏联领土，`_country_of` 已把 West Berlin 折成 East Germany。
+## 三作通用口径：不存在中立格。
+## 注：接触线（runUp.curtainEdges）是印面断线，库里没有闭合到海岸，
+## 不能拿来当墙漫延判东西（漫一次会把整张图都算成东侧），只能按国别取。
+func default_control(state, hx: String) -> String:
+	var country := _country_of(state, hx)
+	if country == "":
+		return ""
+	var meta: Dictionary = state.map.get("meta", {})
+	var bloc: Dictionary = meta.get("country_db", {}).get("bloc", {})
+	for side in bloc:
+		var list = bloc[side]
+		if list is Array and (list as Array).has(country):
+			return str(side)
+	return ""
+
+
+
 func compute_vp(state) -> Dictionary:
 	var v: Dictionary = scenario.get("victory", {})
 	var details: Array = []

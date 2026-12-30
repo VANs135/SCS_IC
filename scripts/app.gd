@@ -7208,7 +7208,7 @@ func _ai_turn() -> void:
 			var rseq := state.reinforcement_seq
 			var phase_before := int(state.phase)
 			var side_before := str(state.active_side)
-			state.end_phase()
+			_ai_end_phase()
 			if state.reinforcement_seq != rseq:
 				_toast(_reinf_text())
 			if int(state.phase) == phase_before and str(state.active_side) == side_before:
@@ -7241,7 +7241,8 @@ func _ai_turn() -> void:
 ## SCS 4.0a：超堆叠要消灭谁由拥有者自己挑（托管/对手代打时取最弱的一批），
 ## 不能留给 core 按堆叠顺序替它决定。按兵种额外位（5.1a）存在时，单纯取
 ## 攻击力最弱的一枚可能把唯一占额外位的攻击直升机挑掉、剩余仍超堆叠，
-## 所以从弱到强枚举刚好 excess 枚的组合，取第一组能让剩余堆叠合法的。
+## 所以先挑不占额外位的、再按攻击力从弱到强，并枚举刚好 excess 枚的组合，
+## 取第一组能让剩余堆叠合法的。
 func _clear_overstack_for(side: String) -> bool:
 	var entries: Array = state.overstack_entries(side)
 	if entries.is_empty():
@@ -7250,6 +7251,10 @@ func _clear_overstack_for(side: String) -> bool:
 	for e in entries:
 		var ids: Array = (e.get("ids", []) as Array).duplicate()
 		ids.sort_custom(func(a, b):
+			var ea: int = 1 if state._stack_units_kind(str(a)) == "extra" else 0
+			var eb: int = 1 if state._stack_units_kind(str(b)) == "extra" else 0
+			if ea != eb:
+				return ea < eb
 			return state.printed_attack(str(a)) < state.printed_attack(str(b)))
 		var hx := str(e.get("hex", ""))
 		var picks: Array = _overstack_weakest_valid(ids, int(e.get("excess", 0)), 0, [], side, hx)
@@ -7277,8 +7282,23 @@ func _overstack_weakest_valid(ids: Array, want: int, start: int, chosen: Array,
 	return []
 
 
-func _ai_clear_overstack() -> void:
-	_clear_overstack_for(ai_side)
+func _ai_clear_overstack() -> bool:
+	return _clear_overstack_for(ai_side)
+
+
+## 4.0a：AI 自己的超堆叠也由 AI 自己派（托管口径：最弱的一批），不能把
+## 选择窗口甩给玩家、也不能让阶段停在「超堆叠待拥有者选择」上把回合卡死。
+## 清完再收一次阶段；同一回合里另一格又超堆叠时循环处理（有上限）。
+func _ai_end_phase() -> void:
+	if state == null:
+		return
+	state.end_phase()
+	var guard := 0
+	while state.has_overstack_pending(ai_side) and guard < 8:
+		guard += 1
+		if not _ai_clear_overstack():
+			break
+		state.end_phase()
 
 
 
@@ -12851,6 +12871,8 @@ func _spec_marker_tex(marker_type: String) -> Texture2D:
 ## 7.5b/c：盘面落格标记清单（board 在打击格上画 Nuke / Chem 标记算子图）。
 ## 直接读规则模块的 nuke / chem 字典：Nuke 永久留场、Chem 战争回合末由 remove_chem() 清掉，
 ## 所以清除后下一次 _refresh 自然不再下发该格标记。
+## 8.3 的胜利格归属不走这里：由 board._draw_vp_control_rings() 沿格边画控制色环
+## （落格标记贴在格左下角会压住下一行的算子，胜利格太多时盘面很乱）。
 func _hex_marker_icons() -> Array:
 	var out: Array = []
 	if state == null or state.profile == null:

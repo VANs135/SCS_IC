@@ -971,7 +971,64 @@ func _build_vp_hex_list() -> Array:
 			if not seen.has(key2):
 				seen[key2] = true
 				out.append(key2)
+	# 剧本给了城市点表时也照样要标「胜利条件相关格」里不在点表上的那些
+	# （IC 的 8.2/8.2a 理由格），由作品层给清单，L1 只做去重合并。
+	if state.profile != null and state.profile.has_method("vp_extra_hexes"):
+		for hx in state.profile.vp_extra_hexes(state):
+			var key3 := str(hx)
+			if not seen.has(key3):
+				seen[key3] = true
+				out.append(key3)
 	return out
+
+
+## VP 目标格清单（外壳做盘面标记也要用）：首次调用时才按剧本算一次。
+func vp_hexes() -> Array:
+	if not _vp_cache_ready:
+		_vp_hexes_cache = _build_vp_hex_list()
+		_vp_cache_ready = true
+	return _vp_hexes_cache
+
+
+## 8.3 胜利格归属：格号 → 控制方。控制方取状态层 control（占住即控制，
+## 初设归属来自剧本 victory 的 initialOwner / initialControl），不按格内当下
+## 站着谁的算子推；objectiveSides 里有该格时以它为准（8.x 目标派生态）。
+## 目标格里既没算子也没被剧本点名时，问作品层的 default_control（IC 按国别归阵营，
+## 不存在中立格），免得整片目标格一个标记都没有。
+func vp_control_sides() -> Dictionary:
+	var out := {}
+	if state == null:
+		return out
+	for hx in vp_hexes():
+		var key := str(hx)
+		var owner := str(objective_sides.get(key, ""))
+		if owner == "":
+			owner = str(state.control_of(key))
+		if owner == "" and state.profile != null \
+				and state.profile.has_method("default_control"):
+			owner = str(state.profile.default_control(state, key))
+		if owner != "":
+			out[key] = owner
+	return out
+
+
+## 胜利格的控制标记：沿格边画一圈控制方色环（外白内色），画在算子之后。
+## 算子几乎占满整格，色环落在算子外的格边留白上，既不压算子图面，
+## 也能配合格心 VP 圆点看出这格归北约还是华约。
+func _draw_vp_control_rings(r: float, view_rect: Rect2) -> void:
+	var owners := vp_control_sides()
+	if owners.is_empty():
+		return
+	for hx in owners:
+		if not state.hexes.has(str(hx)):
+			continue
+		var h: Dictionary = state.hexes[str(hx)]
+		var c := map_to_screen(Vector2(float(h["cx"]), float(h["cy"])))
+		if not view_rect.has_point(c):
+			continue
+		var ring := HexGrid.hex_polyline(c, r * 0.99)
+		draw_polyline(ring, Color(1.0, 1.0, 1.0, 0.9), maxf(3.0, r * 0.1), true)
+		draw_polyline(ring, _vp_color(str(owners[hx])), maxf(2.0, r * 0.062), true)
 
 
 func _draw() -> void:
@@ -1237,6 +1294,10 @@ func _draw() -> void:
 			if not _draw_status_marker(top, "oos", Vector2(rect.position.x, rect.end.y - draw_w * 0.35), draw_w, fade):
 				draw_string(ThemeDB.fallback_font, draw_c + Vector2(-draw_w * 0.5, draw_w * 0.65), "OOS",
 					HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(7, int(r * 0.22)), Color(1.0, 0.55, 0.2, fade))
+
+	# 8.3 胜利格控制标记画在算子之后：色环落在格边留白，压不到算子图面。
+	if show_vp:
+		_draw_vp_control_rings(r, view_rect)
 
 	if victory_focus != "" and state.hexes.has(victory_focus):
 		var accent := Color(0.38, 1.0, 0.91)

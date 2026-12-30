@@ -31,6 +31,7 @@ const AiCommanderScript = preload("res://scripts/ai/ai_commander.gd")
 const AiDifficultyScript = preload("res://scripts/ai/ai_difficulty.gd")
 const ViewMirror = preload("res://scripts/net/view_mirror.gd")
 const GuideWindowScript = preload("res://scripts/ui/guide_window.gd")
+const TablesWindowScript = preload("res://scripts/ui/tables_window.gd")
 const OrientationGuardScript = preload("res://scripts/ui/orientation_guard.gd")
 const VictoryDetailsScript = preload("res://scripts/core/victory_details.gd")
 const Staff = preload("res://scripts/ai/ai_staff.gd")
@@ -142,6 +143,7 @@ var top_bar: PanelContainer
 var menu_chip: PanelContainer
 var menu_popup: PopupMenu
 var guide_window
+var tables_window
 var log_dialog: FileDialog
 var tool_bar: PanelContainer
 var weather_chip: PanelContainer
@@ -820,6 +822,11 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if tables_window != null and is_instance_valid(tables_window) and tables_window.visible:
+		if event.is_action_pressed("ui_cancel"):
+			tables_window.close()
+		get_viewport().set_input_as_handled()
+		return
 	if guide_window != null and is_instance_valid(guide_window) and guide_window.visible:
 		if event.is_action_pressed("ui_cancel"):
 			guide_window.close()
@@ -1173,14 +1180,15 @@ func _build_menu_chip() -> void:
 	b.flat = true
 	b.add_theme_font_size_override("font_size", 15)
 	b.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
-	b.tooltip_text = "设置：操作说明 / 下载记录 / 回主菜单"
+	b.tooltip_text = "设置：表格 / 操作说明 / 下载记录 / 回主菜单"
 	b.pressed.connect(_open_menu)
 	menu_chip.add_child(b)
 
-	# 右上角设置菜单：先给玩家“操作说明 / 下载记录 / 回主菜单”，
-	# 操作说明是独立覆盖层，不常驻挤压盘面。
+	# 右上角设置菜单：给玩家“表格 / 操作说明 / 下载记录 / 回主菜单”，
+	# 表格与操作说明都是独立覆盖层，不常驻挤压盘面。
 	menu_popup = PopupMenu.new()
 	menu_popup.name = "设置菜单"
+	menu_popup.add_item("表格", 3)
 	menu_popup.add_item("操作说明", 0)
 	menu_popup.add_item("下载记录", 1)
 	menu_popup.add_separator()
@@ -1205,12 +1213,62 @@ func _open_menu() -> void:
 
 
 func _on_menu_id(id: int) -> void:
-	if id == 0:
+	if id == 3:
+		_open_tables()
+	elif id == 0:
 		_open_operation_guide()
 	elif id == 1:
 		_open_log_download()
 	elif id == 2:
 		exit_to_menu.emit()
+
+
+func _ensure_tables_window():
+	if tables_window == null or not is_instance_valid(tables_window):
+		tables_window = TablesWindowScript.new()
+		add_child(tables_window)
+	return tables_window
+
+
+## 表格窗：只读印刷表，不碰对局状态。数据全部从作品图表库取，
+## 换作品只换 charts 字典，窗口本身不认作品名。
+func _open_tables() -> void:
+	var w = _ensure_tables_window()
+	var charts := _ic_charts()
+	if charts.is_empty():
+		_toast("图表库未加载")
+		return
+	var era_name := ""
+	if state != null and state.scenario != null:
+		var nm := str(state.scenario.get("nameZh", state.scenario.get("name", "")))
+		var yr := int(state.scenario.get("era", 0))
+		if nm != "" and yr > 0:
+			era_name = "%d 年 · %s" % [yr, nm]
+		elif yr > 0:
+			era_name = "%d 年" % yr
+	w.open(charts, era_name)
+
+
+func _ic_charts() -> Dictionary:
+	if state == null or state.profile == null:
+		return {}
+	var p = state.profile
+	if not p.has_method("era_split"):
+		return {}
+	var rules = p.get("rules")
+	if rules == null:
+		return {}
+	var tem = p.get("tem")
+	return {
+		"tem": tem if tem is Dictionary else {},
+		"tec45": rules.tec45,
+		"tec62": rules.tec62,
+		"crt45": rules.crt45,
+		"crt62": rules.crt62,
+		"nuclear": rules.nuclear,
+		"chemical": rules.chemical,
+		"air_loss": rules.air_loss,
+	}
 
 
 func _ensure_guide_window():
@@ -1258,7 +1316,7 @@ func _staff_dock_available() -> bool:
 	if _staff_auto_running:
 		if state.active_side != _staff_auto_side:
 			return false
-		for w in [guide_window, dialog, track_window, menu_popup]:
+		for w in [guide_window, tables_window, dialog, track_window, menu_popup]:
 			if is_instance_valid(w) and w.visible:
 				return false
 		return true
@@ -1266,7 +1324,7 @@ func _staff_dock_available() -> bool:
 			or not _staff_phase_available(state.phase):
 		return false
 	# 不因增援/空降/炮兵等阶段侧窗让位：它们是玩家行动阶段的操作面，参谋需要全程在场。
-	for w in [guide_window, dialog, track_window, menu_popup]:
+	for w in [guide_window, tables_window, dialog, track_window, menu_popup]:
 		if is_instance_valid(w) and w.visible:
 			return false
 	return true
@@ -1584,7 +1642,7 @@ func _formation_ai_can_act() -> bool:
 		return false
 	for w in [reinf_window, air_pick_window,
 			bridge_window, repl_window, air_split_window, guide_window, dialog,
-			track_window, menu_popup]:
+			tables_window, track_window, menu_popup]:
 		if is_instance_valid(w) and w.visible:
 			return false
 	return true

@@ -236,7 +236,9 @@ static func _retreat_loss_decision(state) -> Dictionary:
 	for uid in ids:
 		if not state.is_alive(str(uid)):
 			continue
-		var cap := int(state.loss_capacity(str(uid)))
+		# 与 GameState.apply_retreat_loss() 同口径：撤退折损不受 7.2a 中签保护限制，
+		# 否则被保护单位容量算 0、required 也算 0，答案与裁判侧校验对不上会卡住。
+		var cap := int(state.loss_capacity(str(uid), true))
 		if cap <= 0:
 			continue
 		available += cap

@@ -10215,6 +10215,18 @@ func _unit_hp(uid: String) -> int:
 
 
 ## 9.0b/9.0d：由拥有者指派撤退折损。
+## 容量口径必须与 `GameState.apply_retreat_loss()` 一致：2.1d/9.0b 的撤退折损
+## 与 7.2a 的中签名单无关，所以用 `loss_capacity(uid, true)`。用带保护的那个值
+## 会让被保护单位的容量算成 0 —— 卡片显示 0/0、点算子无效、确认也落不了账（卡死）。
+func _retreat_loss_hp(uid: String) -> int:
+	if _is_net():
+		# 联机由裁判随决策下发容量，本席只照抄。
+		return _unit_hp(uid)
+	if state == null:
+		return 1
+	return state.loss_capacity(uid, true)
+
+
 func _open_retreat_loss() -> void:
 	var e: Dictionary = _choice_retreat_loss_entry()
 	if e.is_empty():
@@ -10287,7 +10299,7 @@ func _retloss_group_row(letter: String, uids: Array) -> void:
 	var cap := 0
 	for uid in uids:
 		taken += int(_retloss_pick.get(uid, 0))
-		cap += maxi(1, _unit_hp(str(uid)))
+		cap += maxi(1, _retreat_loss_hp(str(uid)))
 	tag.add_child(_label("%d/%d" % [taken, cap], 8, Color(0.63, 0.93, 1.0)))
 	var cells := HBoxContainer.new()
 	cells.add_theme_constant_override("separation", 2)
@@ -10335,7 +10347,7 @@ func _retloss_cell(uid: String) -> VBoxContainer:
 		b.add_child(badge)
 	var pips := HBoxContainer.new()
 	pips.add_theme_constant_override("separation", 1)
-	for k in maxi(1, _unit_hp(uid)):
+	for k in maxi(1, _retreat_loss_hp(uid)):
 		var pip := ColorRect.new()
 		pip.custom_minimum_size = Vector2(4, 3)
 		pip.color = Color(0.95, 0.47, 0.66) if k < taken else Color(0.16, 0.24, 0.38)
@@ -10347,7 +10359,7 @@ func _retloss_cell(uid: String) -> VBoxContainer:
 func _retloss_capacity(ids: Array) -> int:
 	var cap := 0
 	for uid in ids:
-		cap += maxi(0, _unit_hp(str(uid)))
+		cap += maxi(0, _retreat_loss_hp(str(uid)))
 	return cap
 
 
@@ -10360,7 +10372,7 @@ func _retloss_add(uid: String) -> void:
 	var total := 0
 	for v in _retloss_pick.values():
 		total += int(v)
-	if total >= need or not ids.has(uid) or int(_retloss_pick.get(uid, 0)) >= _unit_hp(uid):
+	if total >= need or not ids.has(uid) or int(_retloss_pick.get(uid, 0)) >= _retreat_loss_hp(uid):
 		return
 	_retloss_pick[uid] = int(_retloss_pick.get(uid, 0)) + 1
 	_retloss_log.append(uid)

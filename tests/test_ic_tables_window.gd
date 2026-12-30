@@ -69,14 +69,20 @@ func _run() -> void:
 	a._refresh()
 	await process_frame
 
-	# ================= 入口：菜单第一项就是「表格」，点了才建窗
-	check("menu: first item is 表格", a.menu_popup.get_item_text(0), "表格")
-	check("menu: 表格 id", a.menu_popup.get_item_id(0), 3)
+	# ================= 入口：底栏最左边常驻「表格」，点了才建窗
+	check_true("entry: bottom bar has 表格 button", a.table_btn != null)
+	check("entry: 表格 button text", a.table_btn.text, "表格")
+	var bar := a.tool_bar.get_child(0) as BoxContainer
+	check("entry: 表格 sits left of 控制区", bar.get_child(0), a.table_btn)
+	check("entry: next to it is 控制区", bar.get_child(1), a.toggle_zone)
+	check("entry: bar is right aligned", bar.alignment, BoxContainer.ALIGNMENT_END)
+	check("menu: 表格 moved out of menu", a.menu_popup.get_item_text(0), "设置")
+	check("menu: 设置 id", a.menu_popup.get_item_id(0), 3)
 	check("menu: 操作说明 kept", a.menu_popup.get_item_text(1), "操作说明")
 	check("menu: 回主菜单 kept", a.menu_popup.get_item_text(a.menu_popup.item_count - 1), "回主菜单")
-	check_true("menu: window not built before open", a.tables_window == null)
+	check_true("entry: window not built before open", a.tables_window == null)
 
-	a._on_menu_id(3)
+	a.table_btn.pressed.emit()
 	await process_frame
 	await process_frame
 	var w = a.tables_window
@@ -216,7 +222,7 @@ func _run() -> void:
 	check_true("window: close button closes", not w.visible)
 
 	# ================= 换页能切（页签按钮 = 页序）；重开后回到默认右上角
-	a._on_menu_id(3)
+	a.table_btn.pressed.emit()
 	await process_frame
 	await process_frame
 	w = a.tables_window
@@ -233,7 +239,7 @@ func _run() -> void:
 	b.size = Vector2(1280, 900)
 	b._refresh()
 	await process_frame
-	b._on_menu_id(3)
+	b.table_btn.pressed.emit()
 	await process_frame
 	var wb = b.tables_window
 	check("10.3: opens", wb != null and wb.visible, true)

@@ -32,6 +32,7 @@ const AiDifficultyScript = preload("res://scripts/ai/ai_difficulty.gd")
 const ViewMirror = preload("res://scripts/net/view_mirror.gd")
 const GuideWindowScript = preload("res://scripts/ui/guide_window.gd")
 const TablesWindowScript = preload("res://scripts/ui/tables_window.gd")
+const GameSettingsScript = preload("res://scripts/ui/game_settings_window.gd")
 const OrientationGuardScript = preload("res://scripts/ui/orientation_guard.gd")
 const VictoryDetailsScript = preload("res://scripts/core/victory_details.gd")
 const Staff = preload("res://scripts/ai/ai_staff.gd")
@@ -146,8 +147,10 @@ var menu_chip: PanelContainer
 var menu_popup: PopupMenu
 var guide_window
 var tables_window
+var game_settings_window
 var log_dialog: FileDialog
 var tool_bar: PanelContainer
+var table_btn: Button
 var weather_chip: PanelContainer
 var weather_label: Label
 var weather_icon: TextureRect
@@ -837,6 +840,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			tables_window.close()
 			get_viewport().set_input_as_handled()
 			return
+	# 局内设置窗同理：Esc 只收窗，不改这一局的任何状态。
+	if game_settings_window != null and is_instance_valid(game_settings_window) and game_settings_window.visible:
+		if event.is_action_pressed("ui_cancel"):
+			game_settings_window.close()
+			get_viewport().set_input_as_handled()
+			return
 	if guide_window != null and is_instance_valid(guide_window) and guide_window.visible:
 		if event.is_action_pressed("ui_cancel"):
 			guide_window.close()
@@ -1196,15 +1205,16 @@ func _build_menu_chip() -> void:
 	b.flat = true
 	b.add_theme_font_size_override("font_size", 15)
 	b.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
-	b.tooltip_text = "设置：表格 / 操作说明 / 下载记录 / 回主菜单"
+	b.tooltip_text = "设置：局内设置 / 操作说明 / 下载记录 / 回主菜单"
 	b.pressed.connect(_open_menu)
 	menu_chip.add_child(b)
 
-	# 右上角设置菜单：给玩家“表格 / 操作说明 / 下载记录 / 回主菜单”，
-	# 表格与操作说明都是独立覆盖层，不常驻挤压盘面。
+	# 右上角 ≡ 菜单：给玩家“设置 / 操作说明 / 下载记录 / 回主菜单”，
+	# 设置与操作说明都是独立覆盖层，不常驻挤压盘面。
+	# 「表格」不在这里：那张表要边查边动，常驻底栏最左边，和图层开关一个形制。
 	menu_popup = PopupMenu.new()
 	menu_popup.name = "设置菜单"
-	menu_popup.add_item("表格", 3)
+	menu_popup.add_item("设置", 3)
 	menu_popup.add_item("操作说明", 0)
 	menu_popup.add_item("下载记录", 1)
 	menu_popup.add_separator()
@@ -1230,7 +1240,7 @@ func _open_menu() -> void:
 
 func _on_menu_id(id: int) -> void:
 	if id == 3:
-		_open_tables()
+		_open_game_settings()
 	elif id == 0:
 		_open_operation_guide()
 	elif id == 1:
@@ -1246,6 +1256,29 @@ func _ensure_tables_window():
 	return tables_window
 
 
+func _ensure_game_settings_window():
+	if game_settings_window == null or not is_instance_valid(game_settings_window):
+		game_settings_window = GameSettingsScript.new()
+		# 填色/缩放改完当场重画盘面：玩家要能一边调一边看效果。
+		game_settings_window.changed.connect(_on_game_settings_changed)
+		add_child(game_settings_window)
+	return game_settings_window
+
+
+## 局内设置：右上角 ≡ → 设置。同一时刻只留一只右上角浮窗（表格/设置不叠在一起）。
+func _open_game_settings() -> void:
+	var w = _ensure_game_settings_window()
+	if tables_window != null and is_instance_valid(tables_window) and tables_window.visible:
+		tables_window.close()
+	w.open()
+
+
+func _on_game_settings_changed() -> void:
+	if board != null and is_instance_valid(board):
+		board.queue_redraw()
+	_fit_tool_bar()
+
+
 ## 表格窗：只读印刷表，不碰对局状态。数据全部从作品图表库取，
 ## 换作品只换 charts 字典，窗口本身不认作品名。
 func _open_tables() -> void:
@@ -1254,6 +1287,8 @@ func _open_tables() -> void:
 	if charts.is_empty():
 		_toast("图表库未加载")
 		return
+	if game_settings_window != null and is_instance_valid(game_settings_window) and game_settings_window.visible:
+		game_settings_window.close()
 	var era_name := ""
 	var era := 0
 	var split := 0
@@ -4246,7 +4281,7 @@ func _build_tools() -> void:
 	tool_bar = PanelContainer.new()
 	tool_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	tool_bar.offset_left = -362
-	tool_bar.offset_top = -28
+	tool_bar.offset_top = -30
 	tool_bar.offset_right = -8
 	tool_bar.offset_bottom = 0
 	tool_bar.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
@@ -4254,7 +4289,15 @@ func _build_tools() -> void:
 
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 3)
+	# 右对齐：底板宽度按内容收，靠屏幕右边排，别让整条故意撑到左边去。
+	h.alignment = BoxContainer.ALIGNMENT_END
 	tool_bar.add_child(h)
+
+	# 表格常驻在图层开关左边：查表要一边看盘面一边翻，放菜单里每次都得点两下。
+	table_btn = _tool_button("表格", 46)
+	table_btn.name = "TableButton"
+	table_btn.pressed.connect(_open_tables)
+	h.add_child(table_btn)
 
 	toggle_zone = _tool_button("控制区", 62)
 	toggle_zone.pressed.connect(func(): _toggle_overlay("zoc"))
@@ -4306,6 +4349,21 @@ func _build_tools() -> void:
 	end_button.pressed.connect(func(): _on_action("end"))
 	h.add_child(end_button)
 	_refresh_toggles()
+	_fit_tool_bar()
+
+
+## 底栏底板宽度跟着内容走：右对齐靠的是底板右边贴屏、左边按最右那颗按钮反推，
+## 不写死宽度（特殊资产盒会显隐、VP 会改叫“目标”、撤回不在这一排）。
+func _fit_tool_bar() -> void:
+	if tool_bar == null or not is_instance_valid(tool_bar):
+		return
+	if tool_bar.get_child_count() == 0:
+		return
+	var h := tool_bar.get_child(0) as BoxContainer
+	if h == null:
+		return
+	var need := h.get_combined_minimum_size().x
+	tool_bar.offset_left = -minf(maxf(need + 8.0, 40.0), 880.0)
 
 
 ## A single line that shows up over the board and fades by itself: AI half-turn
@@ -4501,6 +4559,8 @@ func _refresh_toggles() -> void:
 		_paint_toggle(toggle_supply, show_supply)
 	if undo_button != null:
 		undo_button.disabled = _undo_disabled()
+	# 按钮显隐与文案（VP ↔ 目标）都会改这一排的宽度，跟着重排。
+	_fit_tool_bar()
 
 
 func _toggle_overlay(kind: String) -> void:

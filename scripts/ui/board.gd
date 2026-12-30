@@ -990,11 +990,11 @@ func vp_hexes() -> Array:
 	return _vp_hexes_cache
 
 
-## 8.3 胜利格归属：格号 → 控制方。控制方取状态层 control（占住即控制，
-## 初设归属来自剧本 victory 的 initialOwner / initialControl），不按格内当下
-## 站着谁的算子推；objectiveSides 里有该格时以它为准（8.x 目标派生态）。
-## 目标格里既没算子也没被剧本点名时，问作品层的 default_control（IC 按国别归阵营，
-## 不存在中立格），免得整片目标格一个标记都没有。
+## 8.x 胜利格归属：格号 → 标记色所属阵营。逐层取：
+##  1. `objectiveSides`（8.x 目标派生态）有该格时以它为准；
+##  2. 作品层 `vp_side()` —— IC 按原文「占据」算（城市点看要拿分那方的算子、
+##     理由格走 8.3 核袭口径），control 只记最后一次进入，不能当归属；
+##  3. 再退 `state.control`、`default_control`（国别归阵营，不存在中立格）。
 func vp_control_sides() -> Dictionary:
 	var out := {}
 	if state == null:
@@ -1002,6 +1002,9 @@ func vp_control_sides() -> Dictionary:
 	for hx in vp_hexes():
 		var key := str(hx)
 		var owner := str(objective_sides.get(key, ""))
+		if owner == "" and state.profile != null \
+				and state.profile.has_method("vp_side"):
+			owner = str(state.profile.vp_side(state, key))
 		if owner == "":
 			owner = str(state.control_of(key))
 		if owner == "" and state.profile != null \

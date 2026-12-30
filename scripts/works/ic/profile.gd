@@ -2685,7 +2685,8 @@ func vp_map_hexes(state) -> Array:
 	return out
 
 
-## 8.2/8.2a 的胜利理由格本身（城市点剧本也会用到，所以单列一份）：
+## 8.2/8.2a 的胜利理由格（只有走 8.2 理由制的剧本才有；cityPoints 剧本的胜负
+## 全压在剧本自己的城市点表上，不能用冷战的理由格去污染 45 年那两本）：
 ## 鲁尔三城（35.31/34.31/35.29）、Bornholm（53.5）、Copenhagen（57.11）、
 ## 北纬 43 以北的 8 个港口（Bremen/Bremerhaven/Emden/Esbjerg/Hamburg/Kiel/
 ## Lübeck/Wilhelmshaven）。格号直接取 IcRules 的常量，和崩溃检定/VP 读数同一份
@@ -2694,6 +2695,9 @@ func vp_map_hexes(state) -> Array:
 func vp_extra_hexes(state) -> Array:
 	var out: Array = []
 	if state == null:
+		return out
+	var v = scenario.get("victory", {})
+	if not (v is Dictionary) or str((v as Dictionary).get("type", "")) != "victoryReasons":
 		return out
 	var grid: Array = []
 	grid.append_array(IcRulesScript.RUHR_HEXES)
@@ -2705,6 +2709,33 @@ func vp_extra_hexes(state) -> Array:
 		if state.hexes.has(key) and not out.has(key):
 			out.append(key)
 	return out
+
+
+## 8.x 目标格此刻算归谁：盘面标记与胜利读数同一口径（8.x 原文都用「占据」，
+## 不用 control —— control 记最后一次进入，单位走了颜色还留着）。
+##  1. 理由格先走 `wp_held_hex`（8.3 北约核爆视同华约占领、8.3a 华约自爆须有
+##     单位幸存、8.3b 化武不参与）；柏林触发格与城市点只看格内单位；
+##  2. 格内有华约单位 → 红；有北约单位 → 蓝；
+##  3. 空城（东柏林这类开局没驻军的格）按剧本初设归属 `control`，再退国别兜底，
+##     不把苏联领土涂成北约（三作通用：不存在中立格）。
+func vp_side(state, hx: String) -> String:
+	if state == null:
+		return ""
+	var v = scenario.get("victory", {})
+	if not (v is Dictionary) or (v as Dictionary).is_empty():
+		return ""
+	var is_city := str((v as Dictionary).get("type", "")) == "cityPoints"
+	if not is_city and vp_extra_hexes(state).has(hx) \
+			and rules.wp_held_hex(state, hx, munitions):
+		return "wp"
+	if not state.hex_units_side(hx, "wp").is_empty():
+		return "wp"
+	if not state.hex_units_side(hx, "nato").is_empty():
+		return "nato"
+	var ctl := str(state.control_of(hx))
+	if ctl == "":
+		ctl = default_control(state, hx)
+	return ctl
 
 
 ## 8.x 目标格的兜底归属：格内既没有算子、也没被剧本 initialControl 覆盖时用。

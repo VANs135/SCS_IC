@@ -125,6 +125,25 @@ func _run() -> void:
 	check("最终剧本 10.8", str(a.lobby_room_data.get("scenarioId", "")), "10.8")
 	check("模式下拉保持 PVE 新难度", _mode_text(a).contains("PVE"), true)
 
+	# ---- 3) 等待室开局挡因与客席等待提示。
+	var base_room := {"state": "waiting", "workId": "iron-curtain", "scenarioId": "10.8",
+		"hostSide": "nato", "guestSide": "wp", "aiSides": {},
+		"seats": {"a": {"side": "nato", "host": true, "ready": true, "online": true}, "b": {}}}
+	check("PVP 无对手提示等待加入", a._lobby_start_hint(base_room), "等待对手加入")
+	var host_unready := base_room.duplicate(true)
+	host_unready["seats"]["a"]["ready"] = false
+	host_unready["seats"]["b"] = {"side": "axis" if "rostov" in str(base_room.get("workId", "")) else "wp", "ready": true, "online": true}
+	check("房主未准备提示先准备", a._lobby_start_hint(host_unready), "准备好后才能开局")
+	var pve_ready := base_room.duplicate(true)
+	pve_ready["aiSides"] = {"wp": "recruit"}
+	pve_ready["seats"] = {"a": {"side": "nato", "host": true, "ready": true, "online": true}}
+	check("PVE 房主准备好可开局", a._lobby_can_start(pve_ready), true)
+	var g_room := base_room.duplicate(true)
+	g_room["seats"]["a"]["ready"] = false
+	g_room["seats"]["b"] = {"side": "wp", "ready": true, "online": true}
+	a.lobby_match_seat = "b"
+	check("客席等房主准备提示", a._lobby_guest_wait_hint(g_room), "等待房主准备…")
+
 	if a.lobby_client != null and a.lobby_token != "":
 		a.lobby_client.leave_room(a.lobby_token)
 		await _idle(a, net, 10)

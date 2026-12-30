@@ -75,6 +75,8 @@ var _net_ai_report_seq := -1
 var _net_last_seq := -1
 var _net_game_over_shown := false
 var _net_last_error := ""
+## 上一次处理过的拒绝事件序号（ClientSession.error_seq）：同文案的重复拒绝也要清理挂起态。
+var _net_last_error_seq := 0
 var _net_last_decision_id := ""
 ## 收到新回执/补同步/被拒时置真：下一次 poll 重新评估当前待选（同 id 也重开）。
 var _net_decision_dirty := false
@@ -12205,8 +12207,14 @@ func _net_poll() -> void:
 		c.watchdog(Time.get_ticks_msec())
 	if is_instance_valid(_net_status_label):
 		_net_refresh_status()
-	if c.last_error != "" and c.last_error != _net_last_error:
+	var err_serial := int(c.get("error_seq")) if c.get("error_seq") != null else 0
+	var new_reject: bool = c.last_error != "" and (
+		c.last_error != _net_last_error
+		or (err_serial > 0 and err_serial != _net_last_error_seq))
+	if new_reject:
 		_net_last_error = c.last_error
+		if err_serial > 0:
+			_net_last_error_seq = err_serial
 		_net_move_pending = {}
 		_net_pending_finish_ids = []
 		_net_undo_pending = false
@@ -12218,6 +12226,7 @@ func _net_poll() -> void:
 			_toast("联机：" + c.last_error)
 	elif c.last_error == "" and _net_last_error != "":
 		_net_last_error = ""
+		_net_last_error_seq = 0
 	if net_guest != null and net_guest.status == "error":
 		# 终态错误（房主关闭房间/席位失效等）：弹一次提示，确认后回主菜单；
 		# 不能只把状态栏改掉让玩家留在冻住的盘面上。
@@ -12257,6 +12266,10 @@ func _net_poll() -> void:
 		_net_last_welcome = wcount
 		_net_decision_dirty = true
 		_net_undo_pending = false
+		# 补同步/重连拿到的是全量局面：上次挂起的移动命令已不再可信，
+		# 不清掉会让后续“点落点”在 _net_walk_to 里被静默吞掉。
+		_net_move_pending = {}
+		_net_pending_finish_ids = []
 	if int(c.seq) != _net_last_seq:
 		var undo_acked := _net_undo_pending
 		_net_last_seq = int(c.seq)

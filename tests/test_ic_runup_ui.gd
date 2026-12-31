@@ -128,30 +128,19 @@ func _run() -> void:
 		await process_frame
 		check_true("batch44: 6.2a assemble hex highlighted on board (%s)" % step_hex,
 			app.board.highlights.has(step_hex))
-		var hit_row: Node = null
-		for row in app.runup_list.get_children():
-			for c in row.get_children():
-				if c is Button and str((c as Button).text) == step_hex \
-						and str((c as Button).tooltip_text).contains("定位"):
-					hit_row = c
-					break
-			if hit_row != null:
-				break
-		check_true("batch44: run-up list shows a clickable hex number", hit_row != null)
-		if hit_row != null:
-			(hit_row as Button).pressed.emit()
-			await process_frame
-			check("batch44: clicking the hex number focuses the board hex",
-				app.board.victory_focus, step_hex)
-			check("batch44: clicking the hex number keeps the phase", gs.phase_key(), "movement")
+		# 批次104：清单里换成这一枚的算子图面（不再是一行「格号 + 减损数 + 整备」）
+		check_true("batch104: reduced counter art listed in the run-up window",
+			app._runup_cells.get(step_uid) != null)
 		# 复原，免得影响后续流程
 		gs.unit_state[step_uid]["step_loss"] = false
 		app.board.victory_focus = ""
+		app._runup_pick = ""
 		app.runup_sig = ""
 		app._refresh()
 		await process_frame
 		check_true("batch44: highlight clears once no reduced unit remains",
 			not app.board.highlights.has(step_hex))
+		check("batch104: counter row empties with it", app._runup_cells.size(), 0)
 	# 联机 UI 同单机：非行动席保留 Run-Up 窗控件但置灰，点击 no-op
 	app.net_guest = {}
 	app.local_side = "wp"
@@ -271,6 +260,66 @@ func _run() -> void:
 		check("run-up turn advances after both sides", int(gs.profile.runup_turn), 2)
 
 	app.queue_free()
+	await process_frame
+	# ---------- 批次104：6.2a 减损清单改成「一排算子图 + 唯一的整备按钮」——
+	# 点算子图即选中并把盘面定位到它所在格；点那唯一的「整备」就整备它所在的那一堆。
+	# 另起一局，免得整备动作（算作这一堆动过、欠续掷骰）搅乱上面的流程。
+	var app2 = packed.instantiate()
+	app2.work_id = "iron-curtain"
+	app2.scenario_id = "10.1"
+	app2.game_mode = "SOLO"
+	app2.game_seed = 20261226
+	root.add_child(app2)
+	for i in 3:
+		await process_frame
+	var gs2 = app2.state
+	for i in range(4):
+		if gs2.phase_key() == "movement":
+			break
+		app2._on_action("end")
+		await process_frame
+	check("batch104: second game opens in movement", gs2.phase_key(), "movement")
+	var r_uid := ""
+	var r_hex := ""
+	for raw in gs2.unit_state:
+		var u := str(raw)
+		if gs2.unit_side(u) == str(gs2.active_side) and gs2.is_alive(u) \
+				and str(gs2.unit_state[u].get("hex", "")) != "":
+			r_uid = u
+			r_hex = str(gs2.unit_state[u]["hex"])
+			break
+	check_true("batch104: found a unit of the active side", r_uid != "")
+	if r_uid != "":
+		gs2.unit_state[r_uid]["step_loss"] = true
+		app2.runup_sig = ""
+		app2._refresh()
+		await process_frame
+		await process_frame
+		var cell: Control = app2._runup_cells.get(r_uid)
+		check_true("batch104: the reduced unit shows up as counter art", cell != null)
+		check("batch104: one 整备 button only (greyed until picked)",
+			app2.runup_asm_btn.text, "整备")
+		check("batch104: 整备 greyed before picking", app2.runup_asm_btn.disabled, true)
+		if cell != null:
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = true
+			cell.gui_input.emit(ev)
+			await process_frame
+		check("batch104: clicking the counter art selects it", app2._runup_pick, r_uid)
+		check("batch104: clicking the counter art focuses its hex", app2.board.victory_focus, r_hex)
+		check("batch104: pick keeps the phase", gs2.phase_key(), "movement")
+		check("batch104: 整备 names the picked stack", app2.runup_asm_btn.text, "整备 %s（1 减损）" % r_hex)
+		check("batch104: 整备 enabled for the pick", app2.runup_asm_btn.disabled, false)
+		app2._runup_assemble_pick()
+		await process_frame
+		await process_frame
+		check("batch104: 整备 flips the picked stack back to full", gs2.is_step_lost(r_uid), false)
+		check_true("batch104: 整备 owes the continuation roll", bool(app2._runup_mod().pending_roll))
+		check("batch104: pick cleared once nothing is reduced", app2._runup_pick, "")
+		check("batch104: 整备 goes back to grey", app2.runup_asm_btn.disabled, true)
+		check("batch104: roll now available", app2.runup_roll_btn.disabled, false)
+	app2.queue_free()
 	await process_frame
 	print("IC RUNUP UI  passes=%d  fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)

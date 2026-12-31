@@ -184,8 +184,29 @@ func _run() -> void:
 		if c3 != "" and not gs3.unit_state.has(c3):
 			uid3 = c3
 			break
+	# 批次104：选中一枚算子不许让窗口/页签/算子格抖一下（尺寸全按最粗选中描边钉死）
+	var win_before: Vector2 = app3.reinf_window.size
+	var tabs_size_before: Vector2 = app3.reinf_tabs.size
+	var tabs_pos_before: Vector2 = app3.reinf_tabs.position
+	var cells_before: Array = []
+	for g in app3.reinf_list.get_children():
+		if g is GridContainer:
+			for cc in g.get_children():
+				cells_before.append((cc as Control).size)
 	app3._reinf_toggle_unit(idx3, uid3)
 	await process_frame
+	await process_frame
+	var cells_after: Array = []
+	for g in app3.reinf_list.get_children():
+		if g is GridContainer:
+			for cc in g.get_children():
+				cells_after.append((cc as Control).size)
+	check("batch104: selecting a unit keeps the window size", app3.reinf_window.size, win_before)
+	check("batch104: selecting a unit keeps the tab row size", app3.reinf_tabs.size, tabs_size_before)
+	check("batch104: selecting a unit keeps the tab row in place",
+		app3.reinf_tabs.position, tabs_pos_before)
+	check("batch104: selecting a unit keeps every counter the same size",
+		str(cells_after), str(cells_before))
 	var hx3 := ""
 	for h in app3._reinf_hexes:
 		if gs3.entry_area_hexes("B").has(str(h)):
@@ -195,6 +216,9 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	check("10.7: the unit landed", str(gs3.unit_state.get(uid3, {}).get("hex", "")), hx3)
+	check("batch104: placing keeps the window size", app3.reinf_window.size, win_before)
+	check("batch104: placing keeps the tab row in place",
+		app3.reinf_tabs.position, tabs_pos_before)
 	check("10.7: tab row is not rebuilt when a counter is placed",
 		is_same(tab0, app3.reinf_tabs.get_child(0)), true)
 	check("10.7: still the same four tabs after placing",

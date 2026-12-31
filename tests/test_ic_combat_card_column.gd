@@ -4,7 +4,7 @@ extends SceneTree
 ##  - combat_outcome_spans(index, modifier, full_column)：full_column = true 时整列 2..12
 ##    全出（2:1 列的「2 A2」不会被 DRM 裁掉），false 保留原来的裁段口径；
 ##  - _fill_crt(..., reach)：真掷不到的骰段仍在，但淡下去（Label modulate.a 低），
-##    不是缺项；高亮按原始 2d6 骰点落段。
+##    不是缺项；高亮按「2d6 + DRM」实际查表的那一段落（批次 105 修正：原来传原始骰点）。
 ## 运行：godot --headless --path . --script tests/test_ic_combat_card_column.gd
 
 var fails := 0
@@ -56,6 +56,18 @@ func _cell_alpha(grid: GridContainer, i: int) -> float:
 	return (p.get_child(0) as Label).modulate.a
 
 
+## 被点亮的那一段（上行骰段文字 + 下行结果）按列序拼出来，方便断言高亮落在哪一段。
+func _hot_texts(grid: GridContainer) -> Array:
+	var out: Array = []
+	var n := grid.columns
+	for i in n:
+		var p := grid.get_child(i) as PanelContainer
+		if p != null and bool(p.get_meta("hot", false)):
+			out.append(_cell_text(grid, i))
+			out.append(_cell_text(grid, n + i))
+	return out
+
+
 func _run() -> void:
 	var packed = load("res://main.tscn")
 	var app = await _boot(packed)
@@ -80,10 +92,11 @@ func _run() -> void:
 	check("DRM +2 full column count", full.size(), 5)
 	check("DRM +2 full column keeps A2", full[0], {"from": 2, "to": 2, "result": "A2"})
 
-	# 结算卡：2:1 + DRM+2，骰点 2 → A2；无法掷到的「2 A2」淡化但仍显示
+	# 结算卡：2:1 + DRM+2，原始骰 2 → 查表用 4 → A1；高亮必须落在「4」那一段。
+	# （按原始骰点高亮会点亮 die 2 的 A2 段，卡上读到的战果就和实际结算不一致。）
 	var d := {
 		"attack": 8.0, "defense": 4.0, "odds": "2:1", "column": 3, "shift": 0,
-		"roll": 2, "roll_modifier": 2, "result": "A2", "target": "17.8",
+		"roll": 2, "roll_modifier": 2, "result": "A1", "target": "17.8",
 		"alternate": false, "ok": true,
 	}
 	app._show_combat_card("战斗", d)
@@ -96,6 +109,24 @@ func _run() -> void:
 	check_true("unreachable die-2 span dimmed", _cell_alpha(grid, 0) < 0.5)
 	check("reachable die-4 span not dimmed", _cell_alpha(grid, 1), 1.0)
 	check("dice strip carries DRM", app.result_dice_sum.text, "+2 = 4")
+	check("hot segment follows 2d6+DRM", _hot_texts(grid), ["3-5", "A1"])
+
+	# 批次 105：照对局日志 45.16 那一战——1:1 + 地形左移、骰 5、DRM+2 → 查表骰 7 → D1（守方损失）。
+	# 按原始骰点高亮会点亮「4-5 A1」，玩家读到 A1 却看到敌军减损，正是这次报的错卡。
+	var d2 := {
+		"attack": 12.0, "defense": 7.0, "odds": "2:1", "column": 2, "shift": -1,
+		"roll": 5, "roll_modifier": 2, "result": "D1", "target": "45.16",
+		"alternate": false, "ok": true,
+	}
+	app._show_combat_card("战斗", d2)
+	await process_frame
+	var g2: GridContainer = app.result_crt_grid
+	check("batch105 odds caption keeps shift", app.result_odds_cap.text, "战力比 · 左移 1")
+	check("batch105 odds column is 1:1", app.result_odds.text, "1:1")
+	check("batch105 result text", app.result_result.text, "D1")
+	check("batch105 hot segment is die 7", _hot_texts(g2), ["7", "D1"])
+	check("batch105 die-5 cell is not hot", _cell_text(g2, 1), "4-5")
+	check_true("batch105 die-5 cell not highlighted", not bool((g2.get_child(1) as PanelContainer).get_meta("hot", false)))
 
 	# 预判卡：2:1 无 DRM，整列同样画齐
 	app._cstage = "attack"

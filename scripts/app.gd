@@ -2883,7 +2883,8 @@ func _build_reinf_window() -> void:
 	reinf_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# 先给自动换行标签一个有效宽度：隐藏窗初次布局前宽度仍是 0，
 	# 此时设长文案会被按逐字换行算出几百像素的最小高度，把增援窗撑大且不回落。
-	reinf_hint.custom_minimum_size = Vector2(280, 0)
+	# 高度也按两行钉死：选中/落子时提示从一行变两行，否则滚动区会被挤矮、窗里跟着抖一下。
+	reinf_hint.custom_minimum_size = Vector2(280, 29)
 	reinf_hint.add_theme_font_size_override("font_size", 8)
 	reinf_hint.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 	box.add_child(reinf_hint)
@@ -3635,10 +3636,11 @@ func _refresh_reinf_window() -> void:
 	reinf_auto_button.visible = true
 	reinf_auto_button.disabled = auto_targets.is_empty()
 	# 窗口高度跟着这一页的组数走，不留大片空白；页签按集群分页后会换行，行数也算进来。
-	var need := 100.0 + float(_reinf_tab_rows(pages) - 1) * 26.0
+	# 113 = 标题/页签/底栏/边距 + 提示行钉死的两行高度。
+	var need := 116.0 + float(_reinf_tab_rows(pages) - 1) * 26.0
 	for c in items:
 		var rows := _reinf_rows(int(c.get("index", -1)), int(c.get("count", 0)))
-		need += 6.0 + float(rows) * 45.0
+		need += 6.0 + float(rows) * 47.0
 		if (bool(c.get("optional", false)) and int(c.get("entered", 0)) == 0) \
 				or (bool(c.get("shiftable", false)) and int(c.get("count", 0)) > 0):
 			need += 27.0
@@ -3861,6 +3863,8 @@ func _counter_cell(uid: String, px: float, dim: bool = false) -> PanelContainer:
 ## spent = 这一枚已经落在图上，贴图留着灰；点它就回手，能换格重放。
 func _reinf_counter(uid: String, index: int, selected: bool, spent: bool = false) -> Control:
 	var cell := _counter_cell(uid, 42.0, spent)
+	# 选中态给 3px 描边：格子最小尺寸按最粗那档钉死，选一枚不会把整排算子格撑大 2px 再弹回。
+	cell.custom_minimum_size = Vector2(44.0, 44.0)
 	cell.mouse_filter = Control.MOUSE_FILTER_STOP
 	_reinf_cell_style(cell, selected, spent)
 	var d: Dictionary = state.unit_defs.get(uid, {})
@@ -5223,7 +5227,9 @@ func _show_combat_card(title: String, d: Dictionary) -> void:
 		result_crt_head.text = "按本作掷骰程序结算"
 	else:
 		result_crt_grid.visible = true
-		_fill_crt(result_crt_grid, spans, roll, reach)
+		# 高亮要落在「2d6 + DRM 之后」真正查表的那一段：spans 的 from/to 是加过 DRM 的骰点，
+		# 这里传原始骰点就会把 A1 段点亮而实际结果是 D1（同列不同行），读卡等于读错战果。
+		_fill_crt(result_crt_grid, spans, roll + modifier, reach)
 	# 只写着「CRT」的表头没有信息量，网格自己会说话；自动结算时才保留那句。
 	result_crt_head.visible = result_crt_head.text != "CRT"
 	for c in result_combat_dice.get_children():
@@ -15443,9 +15449,13 @@ var runup_window: PanelContainer
 var runup_title: Label
 var runup_info: Label
 var runup_list: VBoxContainer
+var runup_asm_btn: Button
 var runup_roll_btn: Button
 var runup_end_btn: Button
 var runup_sig := ""
+## 6.2a 整备清单：一排算子图，点哪一枚就选中哪一枚（整备按钮只此一个）。
+var _runup_pick := ""
+var _runup_cells := {}
 
 
 func _runup_mod():
@@ -15539,6 +15549,11 @@ func _build_runup_window() -> void:
 	runup_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	runup_list.add_theme_constant_override("separation", 2)
 	scroll.add_child(runup_list)
+	# 6.2a：整备只留一个按钮，作用于清单里选中的那一枚（按它所在的堆整备）。
+	runup_asm_btn = _spec_btn("整备", false, 0.0)
+	runup_asm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	runup_asm_btn.pressed.connect(_runup_assemble_pick)
+	box.add_child(runup_asm_btn)
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 3)
 	box.add_child(bar)
@@ -15702,44 +15717,131 @@ func _fill_runup_window(mod) -> void:
 		elif _marching:
 			end_why = "先结束当前移动"
 		_why_on_disabled(runup_end_btn, end_why)
-	# 6.2a：本方还有减损单位的格（可整备），一格一行；与盘面高亮同一口径（_runup_assemble_hexes）。
-	var rows: Array = _runup_assemble_hexes(mod)
-	if rows.is_empty():
+	# 6.2a：本方还有减损单位的算子平铺成一排图面 —— 点哪一枚就选中哪一枚，并把盘面定位到它所在格；
+	# 整备按钮只有一个（窗口里那一枚「整备」），按选中的这一枚所在的堆翻回满员。
+	_runup_cells.clear()
+	var units: Array = _runup_reduced_units()
+	if _runup_pick != "" and not units.any(func(r): return str(r["uid"]) == _runup_pick):
+		_runup_pick = ""
+	if units.is_empty():
 		runup_list.add_child(_airbox_cell("无减损单位可整备", Color(0.8, 0.87, 0.96), 9))
+		_runup_sync_asm_btn(mod)
 		return
-	for row in rows:
-		var hx := str(row["hex"])
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 3)
-		runup_list.add_child(line)
-		# 格号做成可点的紧凑按钮：点一下把盘面聚焦并圈出该格（只定位，不改对局状态）。
-		var hx_btn := _spec_btn(hx, false, 0.0)
-		hx_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		hx_btn.tooltip_text = "点击定位到 %s" % hx
-		hx_btn.pressed.connect(_runup_link_open.bind(hx))
-		line.add_child(hx_btn)
-		var lbl := _airbox_cell("%d 减损" % int(row["n"]), Color(0.93, 0.96, 1.0), 9)
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(lbl)
-		var b := _spec_btn("整备", operable and move_phase and (str(mod.open_hex) == hx or str(mod.open_hex) == ""), 62.0)
-		b.disabled = not operable or not move_phase or bool(mod.done) or bool(mod.pending_roll) \
-			or (str(mod.open_hex) != "" and str(mod.open_hex) != hx) or _marching
-		var asm_why := ""
-		if not operable:
-			asm_why = _not_operable_reason()
-		elif not move_phase:
-			asm_why = "增援段不能整备"
-		elif bool(mod.done):
-			asm_why = "本阶段已结束"
-		elif bool(mod.pending_roll):
-			asm_why = "先掷续掷骰"
-		elif _marching:
-			asm_why = "先结束当前移动"
-		elif str(mod.open_hex) != "" and str(mod.open_hex) != hx:
-			asm_why = "先动完 %s" % str(mod.open_hex)
-		_why_on_disabled(b, asm_why)
-		b.pressed.connect(_runup_assemble.bind(hx))
-		line.add_child(b)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 3)
+	flow.add_theme_constant_override("v_separation", 3)
+	runup_list.add_child(flow)
+	for r in units:
+		var uid := str(r["uid"])
+		var cell := _runup_counter(uid, uid == _runup_pick)
+		flow.add_child(cell)
+		_runup_cells[uid] = cell
+	_runup_sync_asm_btn(mod)
+
+
+## 6.2a：本方（行动方）还停在减损面的算子（uid + 所在格），按格号再按番号排。
+func _runup_reduced_units() -> Array:
+	var out: Array = []
+	if state == null:
+		return out
+	var side := str(state.active_side)
+	for raw in state.unit_state:
+		var uid := str(raw)
+		if state.unit_side(uid) != side or not state.is_alive(uid) or not state.is_step_lost(uid):
+			continue
+		var hx := str(state.unit_state[uid].get("hex", ""))
+		if hx == "":
+			continue
+		out.append({"uid": uid, "hex": hx})
+	out.sort_custom(func(a, b):
+		if str(a["hex"]) != str(b["hex"]):
+			return str(a["hex"]) < str(b["hex"])
+		return state.unit_name(str(a["uid"])) < state.unit_name(str(b["uid"])))
+	return out
+
+
+## 6.2a 清单里的一枚算子图：点一下选中（并把镜头定位到它所在格），不选中时只是普通图面。
+## 尺寸钉死：选中态的 3px 描边不改变格子大小，免得一选中整排就重排。
+func _runup_counter(uid: String, selected: bool) -> Control:
+	var cell := _counter_cell(uid, 38.0)
+	cell.custom_minimum_size = Vector2(42.0, 42.0)
+	cell.mouse_filter = Control.MOUSE_FILTER_STOP
+	_reinf_cell_style(cell, selected)
+	var hx := str(state.unit_state.get(uid, {}).get("hex", ""))
+	cell.tooltip_text = "%s · %s（点一下选中并定位）" % [state.unit_name(uid), hx]
+	var tick := Label.new()
+	tick.name = "Tick"
+	tick.text = "✓"
+	tick.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tick.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	tick.add_theme_font_size_override("font_size", 9)
+	tick.add_theme_color_override("font_color", Color(0.63, 0.93, 1.0))
+	tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tick.visible = selected
+	cell.add_child(tick)
+	cell.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_runup_pick_unit(uid))
+	return cell
+
+
+## 点清单里的算子：选中它、镜头定位到它所在格（只定位，不改对局状态），再重算整备按钮。
+func _runup_pick_unit(uid: String) -> void:
+	_runup_pick = uid
+	for u in _runup_cells:
+		_reinf_cell_style(_runup_cells[u] as Control, str(u) == uid)
+	if str(state.unit_state.get(uid, {}).get("hex", "")) != "":
+		_focus_staff_link(uid, "")
+	_runup_sync_asm_btn(_runup_mod())
+
+
+## 唯一的「整备」按钮：换选中算子、阶段推进、开堆之后重算文字与可用性。
+func _runup_sync_asm_btn(mod) -> void:
+	if runup_asm_btn == null or state == null:
+		return
+	var operable := _ic_side_operable(str(state.active_side))
+	var move_phase: bool = state.phase == GameState.Phase.MOVEMENT
+	var hx := ""
+	if _runup_pick != "":
+		hx = str(state.unit_state.get(_runup_pick, {}).get("hex", ""))
+	var n := 0
+	for r in _runup_reduced_units():
+		if hx != "" and str(r["hex"]) == hx:
+			n += 1
+	runup_asm_btn.text = "整备" if hx == "" else "整备 %s（%d 减损）" % [hx, n]
+	var open_hex := str(mod.open_hex) if mod != null else ""
+	var ready: bool = operable and mod != null and move_phase and not bool(mod.done) \
+		and not bool(mod.pending_roll) and not _marching and hx != "" \
+		and (open_hex == "" or open_hex == hx)
+	runup_asm_btn.disabled = not ready
+	var why := ""
+	if not operable:
+		why = _not_operable_reason()
+	elif mod == null:
+		why = "Run-Up 已结束"
+	elif not move_phase:
+		why = "增援段不能整备"
+	elif _runup_pick == "":
+		why = "先点一枚减损算子"
+	elif bool(mod.done):
+		why = "本阶段已结束"
+	elif bool(mod.pending_roll):
+		why = "先掷续掷骰"
+	elif _marching:
+		why = "先结束当前移动"
+	elif open_hex != "" and open_hex != hx:
+		why = "先动完 %s" % open_hex
+	_why_on_disabled(runup_asm_btn, why)
+
+
+## 整备选中的那一枚所在的堆（6.2a：一堆的减损一起翻回满员，仍算这一堆动过、须掷续掷骰）。
+func _runup_assemble_pick() -> void:
+	if _runup_mod() == null or _runup_pick == "":
+		return
+	var hx := str(state.unit_state.get(_runup_pick, {}).get("hex", ""))
+	if hx == "":
+		return
+	_runup_assemble(hx)
 
 
 ## 6.2a：本方（行动方）还有减损单位的格与其数量（按格号排序）。
@@ -15763,12 +15865,3 @@ func _runup_assemble_hexes(mod) -> Array:
 		rows.append({"hex": hx, "n": 1})
 	rows.sort_custom(func(a, b): return str(a["hex"]) < str(b["hex"]))
 	return rows
-
-
-## Run-Up 窗清单里的格号点击：盘面聚焦并圈出该格（与胜利条件窗/参谋文本同一套定位，不改对局状态）。
-func _runup_link_open(hx: String) -> void:
-	if state == null or board == null or not state.hexes.has(hx):
-		return
-	_focus_staff_link("", hx)
-
-

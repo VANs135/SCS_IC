@@ -212,6 +212,8 @@ var reinf_hint: Label
 var reinf_auto_button: Button
 var _reinf_sig := ""
 var _reinf_tab := ""
+## 当前页签集合的指纹：只是计数变化时不重建这一排按钮（避免页签文字跳动）。
+var _reinf_tabs_sig := ""
 var _reinf_open := true
 var _reinf_was_on := false
 ## 窗口里选中的算子与所属那组（选中后盘面高亮可入场格）。
@@ -3525,35 +3527,37 @@ func _refresh_reinf_window() -> void:
 	if sig == _reinf_sig:
 		return
 	_reinf_sig = sig
-	for c in reinf_tabs.get_children():
-		reinf_tabs.remove_child(c)
-		c.queue_free()
+	# 页签只在「有哪些页」变了才重建：只是计数变了就原地改字与选中样式，
+	# 否则每落一枚都拆了重建一排按钮，读起来页签在跳。
+	var tabs_sig := ""
 	for p in pages:
+		tabs_sig += "%s|%s|%s|%d;" % [str(p.get("id", "")), str(p.get("key", "")),
+			str(p.get("tip", "")), _reinf_page_total(p.get("items", []))]
+	var keep_tabs := tabs_sig == _reinf_tabs_sig and reinf_tabs.get_child_count() == pages.size()
+	_reinf_tabs_sig = tabs_sig
+	if not keep_tabs:
+		for c in reinf_tabs.get_children():
+			reinf_tabs.remove_child(c)
+			c.queue_free()
+	for i in pages.size():
+		var p: Dictionary = pages[i]
 		var key := str(p.id)
-		var tb := Button.new()
-		tb.text = p.key
+		var tb: Button = null
+		if keep_tabs:
+			tb = reinf_tabs.get_child(i) as Button
+		else:
+			tb = Button.new()
+			tb.focus_mode = Control.FOCUS_NONE
+			tb.add_theme_font_size_override("font_size", 9)
+			tb.custom_minimum_size = Vector2(0, 22)
+			tb.pressed.connect(func(): _reinf_select_tab(key))
+			reinf_tabs.add_child(tb)
+		if tb == null:
+			continue
+		tb.text = str(p.key)
 		tb.tooltip_text = "%s · %d 组 · 待入场 %d" % [
 			p.get("tip", p.key), p.items.size(), _reinf_page_total(p.items)]
-		tb.focus_mode = Control.FOCUS_NONE
-		tb.add_theme_font_size_override("font_size", 9)
-		tb.custom_minimum_size = Vector2(0, 22)
-		var active := key == _reinf_tab
-		tb.add_theme_stylebox_override("normal", _style(
-			Color(0.098, 0.118, 0.22, 1.0) if active else Color(0.062, 0.078, 0.155, 1.0),
-			Color(0.52, 0.86, 1.0, 1.0) if active else Color(0.098, 0.118, 0.22, 1.0), 4))
-		tb.add_theme_stylebox_override("hover", _style(
-			Color(0.255, 0.395, 0.545, 1.0), Color(0.42, 0.73, 0.9, 1.0), 4))
-		tb.add_theme_color_override("font_color",
-			Color(0.63, 0.93, 1.0) if active else Color(0.8, 0.87, 0.96))
-		tb.pressed.connect(func():
-			if _reinf_tab != key:
-				_reinf_sel.clear()
-				_reinf_sel_group = -1
-				(reinf_list.get_parent() as ScrollContainer).scroll_vertical = 0
-			_reinf_tab = key
-			_reinf_sig = ""
-			_refresh())
-		reinf_tabs.add_child(tb)
+		_reinf_style_tab(tb, key == _reinf_tab)
 
 	for c in reinf_list.get_children():
 		reinf_list.remove_child(c)
@@ -3625,6 +3629,7 @@ func _refresh_reinf_window() -> void:
 			row.add_child(b2)
 	reinf_hint.text = "已选 %d / %d · 点高亮入场格放置" % [_reinf_sel.size(), _reinf_page_total(items)] \
 		if not _reinf_sel.is_empty() else "多选算子后点高亮入场格；自动入场按本页集群铺开"
+	reinf_hint.text += _reinf_area_note()
 	var auto_targets := _reinf_auto_targets(items)
 	reinf_auto_button.visible = true
 	reinf_auto_button.disabled = auto_targets.is_empty()
@@ -3637,6 +3642,28 @@ func _refresh_reinf_window() -> void:
 				or (bool(c.get("shiftable", false)) and int(c.get("count", 0)) > 0):
 			need += 27.0
 	reinf_window.size = Vector2(306, clampf(need, 150.0, 340.0))
+
+
+## 页签样式（选中/未选中），原地刷，不重建按钮。
+func _reinf_style_tab(tb: Button, active: bool) -> void:
+	tb.add_theme_stylebox_override("normal", _style(
+		Color(0.098, 0.118, 0.22, 1.0) if active else Color(0.062, 0.078, 0.155, 1.0),
+		Color(0.52, 0.86, 1.0, 1.0) if active else Color(0.098, 0.118, 0.22, 1.0), 4))
+	tb.add_theme_stylebox_override("hover", _style(
+		Color(0.255, 0.395, 0.545, 1.0), Color(0.42, 0.73, 0.9, 1.0), 4))
+	tb.add_theme_color_override("font_color",
+		Color(0.63, 0.93, 1.0) if active else Color(0.8, 0.87, 0.96))
+
+
+## 点页签：换页前把选中态与滚动位置清掉。
+func _reinf_select_tab(key: String) -> void:
+	if _reinf_tab != key:
+		_reinf_sel.clear()
+		_reinf_sel_group = -1
+		(reinf_list.get_parent() as ScrollContainer).scroll_vertical = 0
+	_reinf_tab = key
+	_reinf_sig = ""
+	_refresh()
 
 
 ## 页签按集群排布后会折成几行：按每个页签的字宽估行数，窗口高度据此留位。
@@ -3708,6 +3735,16 @@ func _reinf_rows(index: int, count: int) -> int:
 	return int(ceil(float(n) / 6.0))
 
 
+## 5.3b：本组第一枚落格就把入场区定死，提示里说清楚，免得玩家以为别处点不动是坏了。
+func _reinf_area_note() -> String:
+	if state == null or _reinf_sel_group < 0 or _reinf_sel_group >= state.due_reinforcements.size():
+		return ""
+	var lock := str(state.due_reinforcements[_reinf_sel_group].get("entry_area", ""))
+	if lock == "":
+		return ""
+	return " · 本组已入场 %s 区，其余算子也只能落该区" % lock
+
+
 func _reinf_page_total(items: Array) -> int:
 	var n := 0
 	for c in items:
@@ -3715,9 +3752,10 @@ func _reinf_page_total(items: Array) -> int:
 	return n
 
 
-## 页签按「集群」分：5.3b 自由入场的批次（没有印面地点）一页一个集群——军区集群
-## 一页、国别一页，玩家一页一页地把整组铺到盘面上；5.3a 印面点名了区/格的批次仍按
-## 那个区/格并页。同一页里的组仍单独放置、单独计费；能移区的组保留原区与方向。
+## 页签按「编制」分：5.3b 自由入场的批次（没有印面地点）一页一个编制/集群，玩家
+## 一页一页地把整组铺到盘面上；5.3a 印面点名了区/格的批次仍按那个区/格并页。
+## 同一页里的组仍单独放置、单独计费；能移区的组保留原区与方向。
+## 页序按 `rank` 再按名字排，别让页签随着哪组放完就换位置。
 func _reinf_pages() -> Array:
 	var out: Array = []
 	var index := {}
@@ -3729,12 +3767,14 @@ func _reinf_pages() -> Array:
 		var label := ""
 		var id := ""
 		var tip := ""
+		var rank := 500
 		if state.profile != null and state.profile.has_method("reinforcement_cluster"):
 			var cl = state.profile.reinforcement_cluster(state, batch, c)
 			if cl is Dictionary and not (cl as Dictionary).is_empty():
 				label = str((cl as Dictionary).get("label", ""))
 				id = str((cl as Dictionary).get("id", label))
 				tip = str((cl as Dictionary).get("tip", label))
+				rank = int((cl as Dictionary).get("rank", 500))
 		if label == "":
 			label = "/".join(c.get("areas", []))
 			id = label
@@ -3757,7 +3797,13 @@ func _reinf_pages() -> Array:
 			(out[int(index[id])]["items"] as Array).append(c)
 			continue
 		index[id] = out.size()
-		out.append({"id": id, "key": label, "tip": tip, "items": [c]})
+		out.append({"id": id, "key": label, "tip": tip, "rank": rank, "items": [c]})
+	out.sort_custom(func(a, b):
+		var ra := int(a.get("rank", 500))
+		var rb := int(b.get("rank", 500))
+		if ra != rb:
+			return ra < rb
+		return str(a.get("key", "")) < str(b.get("key", "")))
 	return out
 
 
@@ -3850,6 +3896,7 @@ func _reinf_apply_sel() -> void:
 			break
 	reinf_hint.text = "已选 %d / %d · 点高亮入场格放置" % [_reinf_sel.size(), _reinf_page_total(items)] \
 		if not _reinf_sel.is_empty() else "多选算子后点高亮入场格；自动入场按本页集群铺开"
+	reinf_hint.text += _reinf_area_note()
 
 
 func _reinf_confirm() -> void:
@@ -9594,6 +9641,7 @@ func _refresh() -> void:
 				str(_net_pending_barrage.get("target", "")),
 				"点空军栏可插入空袭（1.6b）" if _air_chip_clickable else "等待结算"]
 	board.show_vp = show_vp
+	board.viewer_side = local_side
 	board.objective_sides = vp_result.get("objectiveSides", {})
 	var layers := {"a": {}, "b": {}} if state.setup_active else _zoc_layers()
 	board.overlay_zoc = layers["a"]

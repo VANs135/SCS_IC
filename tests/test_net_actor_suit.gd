@@ -104,25 +104,40 @@ func _run() -> void:
 	check("a2 移动 u2 被接受", bool(out2.get("ok", false)), true)
 	check("u2 记录 a2 的花色", int(s2.state.unit_state[u2].get("mover_suit", -1)), 1)
 
+	# 花色只发给己方席位；对手视图与镜像看不到己方花色。
+	s.mark_slim("a")
 	s.mark_slim("b")
-	var view_b: Dictionary = s.view_for("b")
-	check("紧凑视图带 u1 moverSuit=0",
-		int(((view_b.get("units", {}) as Dictionary).get(u1, {}) as Dictionary).get("moverSuit", -1)), 0)
+	var view_a: Dictionary = JSON.parse_string(JSON.stringify(s.view_for("a")))
+	var view_b: Dictionary = JSON.parse_string(JSON.stringify(s.view_for("b")))
+	check("己方紧凑视图带 u1 moverSuit=0",
+		int(((view_a.get("units", {}) as Dictionary).get(u1, {}) as Dictionary).get("moverSuit", -1)), 0)
+	check("对手紧凑视图看不到 u1 花色",
+		((view_b.get("units", {}) as Dictionary).get(u1, {}) as Dictionary).has("moverSuit"), false)
+	var s2_view: Dictionary = JSON.parse_string(JSON.stringify(s2.view_for("a2")))
+	check("己方紧凑视图带 u2 moverSuit=1",
+		int(((s2_view.get("units", {}) as Dictionary).get(u2, {}) as Dictionary).get("moverSuit", -1)), 1)
 	s2.mark_slim("b")
-	var view_b2: Dictionary = s2.view_for("b")
-	check("紧凑视图带 u2 moverSuit=1",
-		int(((view_b2.get("units", {}) as Dictionary).get(u2, {}) as Dictionary).get("moverSuit", -1)), 1)
+	var view_b2: Dictionary = JSON.parse_string(JSON.stringify(s2.view_for("b")))
+	check("对手紧凑视图看不到 u2 花色",
+		((view_b2.get("units", {}) as Dictionary).get(u2, {}) as Dictionary).has("moverSuit"), false)
 	var mirror := GameState.new()
 	mirror.load_work("iron-curtain", "10.1", 42)
-	ViewMirror.apply(mirror, JSON.parse_string(JSON.stringify(view_b)))
-	check("镜像 u1 花色", int(mirror.unit_state[u1].get("mover_suit", -1)), 0)
+	ViewMirror.apply(mirror, view_a)
+	check("己方镜像 u1 花色", int(mirror.unit_state[u1].get("mover_suit", -1)), 0)
+	var mirror_b := GameState.new()
+	mirror_b.load_work("iron-curtain", "10.1", 42)
+	ViewMirror.apply(mirror_b, view_b)
+	check("对手镜像 u1 花色隐藏", int(mirror_b.unit_state[u1].get("mover_suit", -9)), -1)
 	var mirror2 := GameState.new()
 	mirror2.load_work("iron-curtain", "10.1", 42)
-	ViewMirror.apply(mirror2, JSON.parse_string(JSON.stringify(view_b2)))
-	check("镜像 u2 花色", int(mirror2.unit_state[u2].get("mover_suit", -1)), 1)
+	ViewMirror.apply(mirror2, s2_view)
+	check("己方镜像 u2 花色", int(mirror2.unit_state[u2].get("mover_suit", -1)), 1)
 	var view_full: Dictionary = s2.view_for("a")
-	check("完整视图带 moverSuit",
+	check("己方完整视图带 moverSuit",
 		int((view_full["units"][u2] as Dictionary).get("moverSuit", -1)), 1)
+	var view_full_b: Dictionary = s2.view_for("b2")
+	check("对手完整视图隐藏 moverSuit",
+		int((view_full_b["units"][u2] as Dictionary).get("moverSuit", 0)), -1)
 
 	print("\nACTOR SUIT FAILS=", fails)
 	quit(0 if fails == 0 else 1)

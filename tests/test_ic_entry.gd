@@ -392,6 +392,15 @@ func _test_place_categories() -> void:
 	check_true("refusal is explained", str(chk_area.get("reason", "")) != "")
 	var pr2: Dictionary = m.place_reinforcement_units(mbi, a_hex, [uid_next])
 	check("cross-area placement puts nothing down", int(pr2.get("placed", 0)), 0)
+	# 回手：把落了的那一枚收回手里，整组等于还没入场，区应当重新开放
+	var un: Dictionary = m.unplace_reinforcement_unit(mbi, uid_first)
+	check_true("placed MD unit can be taken back", bool(un.get("ok", false)))
+	check("no entered unit means no locked entry area",
+		str(m.due_reinforcements[mbi].get("entry_area", "")), "")
+	var reopened: Array = m.reinforcement_place_hexes(mbi, [uid_first])
+	check("after taking it back the whole pool reopens", reopened.size(), first_hexes.size())
+	check_true("the player may now pick area A",
+		bool(m.can_place_reinforcement(mbi, a_hex, uid_first).get("ok", false)))
 	# 同回合另一支 MD Group（10.3 T6：白俄罗斯、喀尔巴阡两个 MD Group）同样不锁区
 	var md_by_turn := {}
 	for batch in c.scenario.get("reinforcements", []):

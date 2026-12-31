@@ -2457,7 +2457,8 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 	if profile != null and profile.has_method("reinforcement_auto_area"):
 		narrow = profile.reinforcement_auto_area(self, side, batch, pool)
 	# 自动铺场选定的区也要记下来：这批余下的单位（例如窗口里还没摆的那些）同样锁在这个区。
-	if not narrow.is_empty() and _group_entry_area(batch) == "":
+	# 只有「整组须同区」的批次才写，别把不需要盯区的批次也收窄成单区。
+	if not narrow.is_empty() and _group_entry_area(batch) == "" and _batch_area_required(batch):
 		batch["entry_area"] = _entry_area_of(str(narrow[0]))
 	var all_hexes: Array = pool.duplicate()
 	for uid in unit_pools:
@@ -2619,7 +2620,8 @@ func _batch_shiftable(batch: Dictionary) -> bool:
 
 
 ## 5.3b「整组同一个 Entry Area」的批次：第一枚落格定区，余下各枚都锁在这个区。
-## 记在批次自己身上（`entry_area`），跟着 due_reinforcements 一起进快照，撤回也跟着回。
+## 记在批次自己身上（`entry_area`），跟着 due_reinforcements 一起进快照；整组都收回手里就解锁。
+## （手动落子本身不是撤回点，撤回点由阶段末那些动作压栈。）
 func _batch_area_required(batch: Dictionary) -> bool:
 	if profile == null or not profile.has_method("reinforcement_group_area_required"):
 		return false
@@ -2648,8 +2650,8 @@ func _batch_at(index: int) -> Dictionary:
 
 ## 入场格 / 逐枚池缓存。`can_place_reinforcement` 会被 AI 与界面按「格 × 单位」
 ## 反复调用（1989 剧本一组 65 个入场格 × 12 枚 = 780 次），每次都重跑 5.3b 的
-## 逐枚入场池要 100 ms 以上，整窗会被拖到几分钟。指纹含回合、落子序号、本批
-## 待入单位数与在场单位数，任一处变化即失配重算。
+## 逐枚入场池要 100 ms 以上，整窗会被拖到几分钟。指纹含本组已定的入场区、
+## 回合、落子序号、本批待入单位数与在场单位数，任一处变化即失配重算。
 var _entry_ctx: Dictionary = {}
 
 
@@ -2657,7 +2659,7 @@ func _entry_ctx_of(index: int) -> Dictionary:
 	var b := _batch_at(index)
 	if b.is_empty():
 		return {"hexes": [], "pools": {}, "base": []}
-	var sig := "%d|%d|%d|%d|%d" % [index, turn, reinforcement_seq,
+	var sig := "%s|%d|%d|%d|%d|%d" % [str(b.get("entry_area", "")), index, turn, reinforcement_seq,
 		(b.get("units", []) as Array).size(), unit_state.size()]
 	var hit: Dictionary = _entry_ctx.get(index, {})
 	if str(hit.get("sig", "")) == sig:
@@ -2807,6 +2809,9 @@ func unplace_reinforcement_unit(index: int, uid: String) -> Dictionary:
 		units.append(back)
 		b["units"] = units
 	b["done"] = false
+	# 5.3b 锁区是「进场那一刻」定下的：整组都收回手里就等于还没人入场，区重新开放。
+	if (b.get("placed_uids", []) as Array).is_empty():
+		b.erase("entry_area")
 	due_reinforcements[index] = b
 	invalidate_zoc()
 	_log("%s 增援回手：%s" % [side_name(str(b.get("side", ""))), uid])

@@ -3529,10 +3529,11 @@ func _refresh_reinf_window() -> void:
 	_reinf_sig = sig
 	# 页签只在「有哪些页」变了才重建：只是计数变了就原地改字与选中样式，
 	# 否则每落一枚都拆了重建一排按钮，读起来页签在跳。
+	# 指纹里不能带「待入场数」——那正是每落一枚就变的值，带上就等于每次都重建。
 	var tabs_sig := ""
 	for p in pages:
-		tabs_sig += "%s|%s|%s|%d;" % [str(p.get("id", "")), str(p.get("key", "")),
-			str(p.get("tip", "")), _reinf_page_total(p.get("items", []))]
+		tabs_sig += "%s|%s|%s;" % [str(p.get("id", "")), str(p.get("key", "")),
+			str(p.get("tip", ""))]
 	var keep_tabs := tabs_sig == _reinf_tabs_sig and reinf_tabs.get_child_count() == pages.size()
 	_reinf_tabs_sig = tabs_sig
 	if not keep_tabs:
@@ -3629,7 +3630,7 @@ func _refresh_reinf_window() -> void:
 			row.add_child(b2)
 	reinf_hint.text = "已选 %d / %d · 点高亮入场格放置" % [_reinf_sel.size(), _reinf_page_total(items)] \
 		if not _reinf_sel.is_empty() else "多选算子后点高亮入场格；自动入场按本页集群铺开"
-	reinf_hint.text += _reinf_area_note()
+	reinf_hint.text += _reinf_area_note(items)
 	var auto_targets := _reinf_auto_targets(items)
 	reinf_auto_button.visible = true
 	reinf_auto_button.disabled = auto_targets.is_empty()
@@ -3747,13 +3748,23 @@ func _reinf_is_area_label(label: String) -> bool:
 
 
 ## 5.3b：本组第一枚落格就把入场区定死，提示里说清楚，免得玩家以为别处点不动是坏了。
-func _reinf_area_note() -> String:
-	if state == null or _reinf_sel_group < 0 or _reinf_sel_group >= state.due_reinforcements.size():
+## 按「这一页的组」算：选中态放完一格就清掉了，提示不能跟着消失；同一页就是一个编制。
+func _reinf_area_note(items: Array) -> String:
+	if state == null:
 		return ""
-	var lock := str(state.due_reinforcements[_reinf_sel_group].get("entry_area", ""))
-	if lock == "":
+	var areas: Array = []
+	for c in items:
+		var bi := int((c as Dictionary).get("index", -1))
+		if bi < 0 or bi >= state.due_reinforcements.size():
+			continue
+		var lock := str(state.due_reinforcements[bi].get("entry_area", ""))
+		if lock != "" and not areas.has(lock):
+			areas.append(lock)
+	if areas.is_empty():
 		return ""
-	return " · 本组已入场 %s 区，其余算子也只能落该区" % lock
+	if areas.size() > 1:
+		return " · 本页各组已入场 %s 区" % "/".join(areas)
+	return " · 本组已入场 %s 区，其余算子也只能落该区" % str(areas[0])
 
 
 func _reinf_page_total(items: Array) -> int:
@@ -3910,7 +3921,7 @@ func _reinf_apply_sel() -> void:
 			break
 	reinf_hint.text = "已选 %d / %d · 点高亮入场格放置" % [_reinf_sel.size(), _reinf_page_total(items)] \
 		if not _reinf_sel.is_empty() else "多选算子后点高亮入场格；自动入场按本页集群铺开"
-	reinf_hint.text += _reinf_area_note()
+	reinf_hint.text += _reinf_area_note(items)
 
 
 func _reinf_confirm() -> void:

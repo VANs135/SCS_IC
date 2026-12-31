@@ -149,5 +149,61 @@ func _run() -> void:
 	app2.queue_free()
 	await process_frame
 
+	# ---------- 10.7 战争回合：多页签的点击与「落一枚不重建页签」
+	var app3 = await _boot(packed, "10.7")
+	var gs3 = app3.state
+	gs3.profile.mode = "war"
+	gs3.profile.war_turn = 2
+	gs3.turn = 10
+	gs3.active_side = "wp"
+	gs3.reinforcement_choices = gs3.reinforcement_groups_for("wp")
+	gs3.reinforcement_hold_pending = true
+	app3._reinf_sig = ""
+	app3._refresh()
+	await process_frame
+	var pages3: Array = app3._reinf_pages()
+	check("10.7: four tabs for the wp MD turn", app3.reinf_tabs.get_child_count(), 4)
+	check("10.7: first tab is the full cluster name",
+		(app3.reinf_tabs.get_child(0) as Button).text, "波罗的海军区集群")
+	check("10.7: area tabs carry the 区 suffix", str(pages3[1].get("key", "")), "B 区")
+	# 点页签：每个按钮只切到它自己那一页（闭包别串页）
+	var key1 := str(pages3[1].get("id", ""))
+	(app3.reinf_tabs.get_child(1) as Button).pressed.emit()
+	await process_frame
+	check("10.7: clicking tab 2 selects its own page", app3._reinf_tab, key1)
+	var key0 := str(pages3[0].get("id", ""))
+	(app3.reinf_tabs.get_child(0) as Button).pressed.emit()
+	await process_frame
+	check("10.7: clicking tab 1 comes back to the cluster page", app3._reinf_tab, key0)
+	# 落一枚：页签集合没变，按钮要原样留着（只改字与选中样式），不许重建
+	var tab0: Button = app3.reinf_tabs.get_child(0)
+	var idx3 := int((pages3[0].get("items", [])[0] as Dictionary).get("index", -1))
+	var uid3 := ""
+	for u in (gs3.due_reinforcements[idx3].get("units", []) as Array):
+		var c3 := str((u as Dictionary).get("unitId", ""))
+		if c3 != "" and not gs3.unit_state.has(c3):
+			uid3 = c3
+			break
+	app3._reinf_toggle_unit(idx3, uid3)
+	await process_frame
+	var hx3 := ""
+	for h in app3._reinf_hexes:
+		if gs3.entry_area_hexes("B").has(str(h)):
+			hx3 = str(h)
+			break
+	app3._on_reinf_pick_hex(hx3)
+	await process_frame
+	await process_frame
+	check("10.7: the unit landed", str(gs3.unit_state.get(uid3, {}).get("hex", "")), hx3)
+	check("10.7: tab row is not rebuilt when a counter is placed",
+		is_same(tab0, app3.reinf_tabs.get_child(0)), true)
+	check("10.7: still the same four tabs after placing",
+		app3.reinf_tabs.get_child_count(), 4)
+	check_true("10.7: hint explains the locked entry area",
+		app3.reinf_hint.text.contains("本组已入场 B 区"))
+	root.remove_child(app3)
+	app3.queue_free()
+	await process_frame
+
 	print("IC REINF WINDOW UI  passes=%d  fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)

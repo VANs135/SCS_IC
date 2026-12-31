@@ -118,10 +118,19 @@ func _test_slim_vs_full() -> void:
 					"defendExempt", "startInEzoc", "faceBack", "roadMarched",
 					"stadiumJumper", "mpSpent", "barragedTurn", "entryTurn",
 					"noMoveTurn", "airMoves"]:
-				if su0.has(k) and (su0[k] == false or su0[k] == 0 or su0[k] == -1 or su0[k] == ""):
-					fails += 1
-					print("FAIL  ", scen, " 紧凑单位带默认键 ", raw, ".", k)
-					break
+				if su0.has(k):
+					var val = su0[k]
+					var is_default := false
+					if typeof(val) == TYPE_BOOL:
+						is_default = not bool(val)
+					elif typeof(val) == TYPE_INT or typeof(val) == TYPE_FLOAT:
+						is_default = float(val) == 0.0 or int(val) == -1
+					elif typeof(val) == TYPE_STRING:
+						is_default = str(val) == ""
+					if is_default:
+						fails += 1
+						print("FAIL  ", scen, " 紧凑单位带默认键 ", raw, ".", k)
+						break
 		var su: Dictionary = (slim["units"] as Dictionary).get(sample_uid, {}) if sample_uid != "" else {}
 		var fu: Dictionary = (full.get("units", {}) as Dictionary).get(sample_uid, {})
 		check(scen + " 完整单位保留全部字段", fu.size() > 15, true)

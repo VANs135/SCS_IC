@@ -46,7 +46,7 @@ static func apply(state, view: Dictionary) -> bool:
 				"mp_spent": 0.0, "moved": false, "attacked": false,
 				"defended": false, "defend_exempt": false,
 				"entry_turn": -1, "no_move_turn": -1, "barraged_turn": -1,
-				"start_in_ezoc": false, "eliminated": false,
+				"start_in_ezoc": false, "eliminated": false, "mover_suit": -1,
 			}
 		var src: Dictionary = units[raw_uid]
 		var st: Dictionary = state.unit_state[uid]
@@ -73,6 +73,7 @@ static func apply(state, view: Dictionary) -> bool:
 		st["entry_turn"] = int(src.get("entryTurn", -1))
 		st["no_move_turn"] = int(src.get("noMoveTurn", -1))
 		st["air_moves"] = int(src.get("airMoves", 0))
+		st["mover_suit"] = int(src.get("moverSuit", -1))
 		seen[uid] = true
 	for raw_uid in state.unit_state.keys():
 		if not seen.has(str(raw_uid)):

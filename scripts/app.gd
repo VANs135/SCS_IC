@@ -3735,6 +3735,17 @@ func _reinf_rows(index: int, count: int) -> int:
 	return int(ceil(float(n) / 6.0))
 
 
+## 「B」「A/B」这类纯区名字面：页签上加「 区」变成「B 区」。
+func _reinf_is_area_label(label: String) -> bool:
+	if label == "":
+		return false
+	for seg in label.split("/"):
+		var s := str(seg)
+		if s.length() != 1 or s < "A" or s > "Z":
+			return false
+	return true
+
+
 ## 5.3b：本组第一枚落格就把入场区定死，提示里说清楚，免得玩家以为别处点不动是坏了。
 func _reinf_area_note() -> String:
 	if state == null or _reinf_sel_group < 0 or _reinf_sel_group >= state.due_reinforcements.size():
@@ -3790,6 +3801,9 @@ func _reinf_pages() -> Array:
 			if label.is_empty() or label == "<null>":
 				# 无番号、也点不出单一格的 5.3b 批次（formation 为空串）：页签给通用名，不留空白。
 				label = "增援"
+			# 印面点名的入场区就写「B 区」，光一个字母当页签太生硬。
+			if _reinf_is_area_label(label):
+				label += " 区"
 			if id.is_empty():
 				id = label
 			tip = label

@@ -56,7 +56,7 @@ func _run() -> void:
 	check_true("ui: title names the reinforcement window", app.reinf_title.text.contains("增援"))
 	check("ui: one entry-area tab (D)", app.reinf_tabs.get_child_count(), 1)
 	if app.reinf_tabs.get_child_count() > 0:
-		check("ui: tab reads the entry area D", (app.reinf_tabs.get_child(0) as Button).text, "D")
+		check("ui: tab reads the entry area D", (app.reinf_tabs.get_child(0) as Button).text, "D 区")
 	check("ui: window lists the 2 wp counters", app.reinf_list.get_child_count() > 0, true)
 	var idx := int(gs.reinforcement_choices[0].get("index", -1))
 	check_true("window group has a due index", idx >= 0)
@@ -102,7 +102,7 @@ func _run() -> void:
 	check_true("ui: reinforcement window hidden after confirm", not app.reinf_window.visible)
 	check("ui: still wp's turn in movement", str(gs.active_side), "wp")
 
-	# 无番号 + 同池 5.3b 批：页签不留空、并成一页（nato 的两批同池，页签按国别给短名）
+	# 无番号 + 同池 5.3b 批：页签不留空、并成一页（nato 的两批同池，页签给中文国名全称）
 	gs.active_side = "nato"
 	gs.reinforcement_choices = gs.reinforcement_groups_for("nato")
 	gs.reinforcement_hold_pending = true
@@ -112,13 +112,15 @@ func _run() -> void:
 	check("nato: two same-pool 5.3b batches merge into one page", app.reinf_tabs.get_child_count(), 1)
 	if app.reinf_tabs.get_child_count() > 0:
 		var tab: Button = app.reinf_tabs.get_child(0)
-		check("nato: 5.3b page tab reads the cluster (netherlands)", tab.text, "荷")
+		check("nato: 5.3b page tab reads the country in Chinese", tab.text, "荷兰")
 		check_true("nato: page tooltip lists both groups", tab.tooltip_text.contains("2 组"))
-	# 集群页签：军区集群按组名、其余按国别；5.3a 点名了区的批次仍回到「区」页签
+	# 集群页签：军区集群按编制给中文全称、其余按国别；5.3a 点名了区的批次仍回到「区」页签
 	var md_tab: Dictionary = gs.profile.reinforcement_cluster(gs,
 		{"formation": "Carpathian MD Group", "units": []}, {"areas": []})
-	check("ui: MD group cluster tab label", str(md_tab.get("label", "")), "喀尔")
-	check("ui: MD group cluster tab tip", str(md_tab.get("tip", "")), "喀尔巴阡军区集群")
+	check("ui: MD group tab label is the full cluster name", str(md_tab.get("label", "")),
+		"喀尔巴阡军区集群")
+	check("ui: MD group tab tip", str(md_tab.get("tip", "")), "喀尔巴阡军区集群")
+	check("ui: MD groups get a stable rank before nations", int(md_tab.get("rank", 0)) < 300, true)
 	var area_tab: Dictionary = gs.profile.reinforcement_cluster(gs,
 		{"formation": "", "areas": ["D"], "units": [{"nation": "hu"}]}, {"areas": ["D"]})
 	check("ui: 5.3a area batch keeps the area page (no cluster)", area_tab, {})

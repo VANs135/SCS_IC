@@ -2456,6 +2456,9 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 	var narrow: Array = []
 	if profile != null and profile.has_method("reinforcement_auto_area"):
 		narrow = profile.reinforcement_auto_area(self, side, batch, pool)
+	# 自动铺场选定的区也要记下来：这批余下的单位（例如窗口里还没摆的那些）同样锁在这个区。
+	if not narrow.is_empty() and _group_entry_area(batch) == "":
+		batch["entry_area"] = _entry_area_of(str(narrow[0]))
 	var all_hexes: Array = pool.duplicate()
 	for uid in unit_pools:
 		for hx in (unit_pools[uid] as Array):
@@ -2615,6 +2618,28 @@ func _batch_shiftable(batch: Dictionary) -> bool:
 	return int(batch.get("shift", 0)) < profile.reinforcement_shift_max()
 
 
+## 5.3b「整组同一个 Entry Area」的批次：第一枚落格定区，余下各枚都锁在这个区。
+## 记在批次自己身上（`entry_area`），跟着 due_reinforcements 一起进快照，撤回也跟着回。
+func _batch_area_required(batch: Dictionary) -> bool:
+	if profile == null or not profile.has_method("reinforcement_group_area_required"):
+		return false
+	return bool(profile.reinforcement_group_area_required(self, batch))
+
+
+## 这个格属于哪个入场区（不在任何区里给空串）。
+func _entry_area_of(hx: String) -> String:
+	for letter in entry_areas:
+		var key := str(letter)
+		if entry_area_hexes(key).has(hx):
+			return key
+	return ""
+
+
+## 本组已经定下的入场区（没定过给空串）。
+func _group_entry_area(batch: Dictionary) -> String:
+	return str(batch.get("entry_area", ""))
+
+
 func _batch_at(index: int) -> Dictionary:
 	if index < 0 or index >= due_reinforcements.size():
 		return {}
@@ -2680,6 +2705,9 @@ func can_place_reinforcement(index: int, hx: String, uid: String) -> Dictionary:
 		return {"ok": false, "reason": "格内有敌军"}
 	if terrain_mp_for(uid, hx) >= INF:
 		return {"ok": false, "reason": "地形不可通行"}
+	var lock := _group_entry_area(b)
+	if lock != "" and _entry_area_of(hx) != lock:
+		return {"ok": false, "reason": "5.3b：本组已锁定 %s 区，其余单位须落在同一个区" % lock}
 	return {"ok": true, "reason": ""}
 
 
@@ -2695,6 +2723,9 @@ func place_reinforcement_units(index: int, hx: String, uids: Array) -> Dictionar
 		if not bool(chk.get("ok", false)):
 			return {"ok": false, "reason": str(chk.get("reason", "")), "placed": 0}
 	var side := str(b.get("side", ""))
+	# 5.3b：第一枚落格就把本组的入场区定下来，余下各枚都锁在这个区。
+	if _group_entry_area(b) == "" and _batch_area_required(b):
+		b["entry_area"] = _entry_area_of(hx)
 	# 5.1b：手动入场也要打上入场格豁免，否则这批算子会被当普通单位算堆叠。
 	var ctx := _entry_ctx_of(index)
 	var pool: Array = ctx["base"]
@@ -2810,8 +2841,11 @@ func reinforcement_place_hexes(index: int, uids: Array) -> Array:
 	var ctx := _entry_ctx_of(index)
 	var ups: Dictionary = ctx["pools"]
 	var enemy := enemy_hex_set(str(b.get("side", "")))
+	var lock := _group_entry_area(b)
 	for hx in (ctx["hexes"] as Array):
 		var h := str(hx)
+		if lock != "" and _entry_area_of(h) != lock:
+			continue
 		if not hexes.has(h) or enemy.has(h):
 			continue
 		var ok := true

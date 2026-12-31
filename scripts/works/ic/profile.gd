@@ -664,23 +664,23 @@ const HOME_COUNTRY := {
 	"uk": "United Kingdom", "us": "United States", "wg": "West Germany",
 	"eg": "East Germany",
 }
-## 增援窗页签的集群短名（[短名, 全名]）：军区集群与国别。
-## 5.3b 自由入场的批次没有印面地点，页签就按这些集群分，玩家一页铺一个集群。
+## 增援窗页签的集群名（编制名给全称，不要缩写）：军区集群与国别。
+## 5.3b 自由入场的批次没有印面地点，页签就按编制/国别分，玩家一页铺一个集群。
 const CLUSTER_MD := {
-	"Baltic MD Group": ["波罗", "波罗的海军区集群"],
-	"Belorussian MD Group": ["白俄", "白俄罗斯军区集群"],
-	"Carpathian MD Group": ["喀尔", "喀尔巴阡军区集群"],
-	"Kiev MD Group": ["基辅", "基辅军区集群"],
-	"Odessa MD Group": ["敖德", "敖德萨军区集群"],
-	"Moscow MD Group": ["莫斯", "莫斯科军区集群"],
+	"Baltic MD Group": "波罗的海军区集群",
+	"Belorussian MD Group": "白俄罗斯军区集群",
+	"Carpathian MD Group": "喀尔巴阡军区集群",
+	"Kiev MD Group": "基辅军区集群",
+	"Odessa MD Group": "敖德萨军区集群",
+	"Moscow MD Group": "莫斯科军区集群",
 }
 const CLUSTER_NATION := {
-	"su": ["苏", "苏联"], "eg": ["东德", "东德"],
-	"pl": ["波", "波兰"], "cz": ["捷", "捷克"], "hu": ["匈", "匈牙利"],
-	"us": ["美", "美国"], "uk": ["英", "英国"], "ca": ["加", "加拿大"],
-	"wg": ["德", "西德"], "fr": ["法", "法国"], "nl": ["荷", "荷兰"],
-	"be": ["比", "比利时"], "dk": ["丹", "丹麦"], "it": ["意", "意大利"],
-	"au": ["奥", "奥地利"], "lu": ["卢", "卢森堡"],
+	"su": "苏联", "eg": "东德",
+	"pl": "波兰", "cz": "捷克", "hu": "匈牙利",
+	"us": "美国", "uk": "英国", "ca": "加拿大",
+	"wg": "西德", "fr": "法国", "nl": "荷兰",
+	"be": "比利时", "dk": "丹麦", "it": "意大利",
+	"au": "奥地利", "lu": "卢森堡",
 }
 ## 2.3b：Special Assets 候选的二选一预设（uid → "box" / "regular"）；没预设按印面进盒。
 var special_choice: Dictionary = {}
@@ -764,9 +764,10 @@ func _ic_wp_area_hexes(state, side: String, letter: String) -> Array:
 	return out
 
 
-## L1 钩子（app._reinf_pages）：增援窗页签按「集群」分。5.3a 印面点名了地点/区
-## 的批次返回空字典（照那个地点并页）；5.3b 自由入场的批次一页一个集群：
-## 军区集群按组名、其余按国别（混编批次单列一页）。返回 {id, label, tip}。
+## L1 钩子（app._reinf_pages）：增援窗页签按「编制」分。5.3a 印面点名了地点/区
+## 的批次返回空字典（照那个地点并页）；5.3b 自由入场的批次一页一个编制：军区集群
+## 给中文全称，其余编制照印面代号、没有番号才退回国别（混编批次单列一页）。
+## 返回 {id, label, tip}。
 func reinforcement_cluster(state, batch: Dictionary, choice: Dictionary) -> Dictionary:
 	if state == null or not (batch is Dictionary) or batch.is_empty():
 		return {}
@@ -775,22 +776,32 @@ func reinforcement_cluster(state, batch: Dictionary, choice: Dictionary) -> Dict
 		return {}
 	var formation := str(batch.get("formation", ""))
 	if CLUSTER_MD.has(formation):
-		var md: Array = CLUSTER_MD[formation]
-		return {"id": "md|" + formation, "label": str(md[0]), "tip": str(md[1])}
+		return {"id": "form|" + formation, "label": str(CLUSTER_MD[formation]),
+			"tip": str(CLUSTER_MD[formation]), "rank": 100 + CLUSTER_MD.keys().find(formation)}
 	var nations: Array = []
 	for u in batch.get("units", []):
 		var nat := str(u.get("nation", "")).to_lower()
 		if nat != "" and not nations.has(nat):
 			nations.append(nat)
 	if nations.size() > 1:
-		return {"id": "mix|" + formation, "label": "混编",
-			"tip": "多国混编增援" if formation == "" else formation}
+		return {"id": "mix|", "label": "多国混编", "tip": "多国混编增援", "rank": 290}
 	if nations.size() == 1 and CLUSTER_NATION.has(str(nations[0])):
-		var nn: Array = CLUSTER_NATION[str(nations[0])]
-		return {"id": "nat|" + str(nations[0]), "label": str(nn[0]), "tip": str(nn[1])}
+		return {"id": "nat|" + str(nations[0]), "label": str(CLUSTER_NATION[str(nations[0])]),
+			"tip": str(CLUSTER_NATION[str(nations[0])]),
+			"rank": 300 + CLUSTER_NATION.keys().find(str(nations[0]))}
 	if formation != "":
-		return {"id": "form|" + formation, "label": formation, "tip": formation}
+		return {"id": "form|" + formation, "label": formation, "tip": formation, "rank": 200}
 	return {}
+
+
+## L1 钩子（game_state）：5.3b 的 MD Group 一回合整组只能在一个 Entry Area 里进场，
+## 由玩家第一枚落格定区，其余各枚都锁在那个区；北约的 5.3b 批次没有这条限制。
+func reinforcement_group_area_required(state, batch: Dictionary) -> bool:
+	if state == null or not (batch is Dictionary):
+		return false
+	if str(batch.get("side", "")) != "wp":
+		return false
+	return CLUSTER_MD.has(str(batch.get("formation", "")))
 
 
 ## L1 钩子（game_state._place_batch）：程序替玩家铺场（「自动入场」/ AI）时，5.3b

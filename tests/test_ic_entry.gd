@@ -355,6 +355,43 @@ func _test_place_categories() -> void:
 	check("auto area names exactly one entry area", narrow_areas.size(), 1)
 	check("other sides get no narrowing",
 		c.profile.reinforcement_auto_area(c, "nato", md, pool0), [])
+	# 玩家手动铺：第一枚落格就把整组锁进那个区，其余各枚不许换区
+	var m := _load("10.3")
+	var mbi := -1
+	for i in range(m.due_reinforcements.size()):
+		if str(m.due_reinforcements[i].get("formation", "")).ends_with("MD Group"):
+			mbi = i
+			break
+	check_true("MD batch is due at open", mbi >= 0)
+	var m_units: Array = m.due_reinforcements[mbi].get("units", [])
+	var uid_first := str(m_units[0].get("unitId", ""))
+	var uid_next := str(m_units[1].get("unitId", ""))
+	var first_hexes: Array = m.reinforcement_place_hexes(mbi, [uid_first])
+	check_true("open pool before the first placement", first_hexes.size() > 4)
+	var b_hex := ""
+	var a_hex := ""
+	for hx in first_hexes:
+		if b_hex == "" and _area_of(m, str(hx)) == "B":
+			b_hex = str(hx)
+		if a_hex == "" and _area_of(m, str(hx)) == "A":
+			a_hex = str(hx)
+	check_true("area B has a legal hex", b_hex != "")
+	check_true("area A has a legal hex", a_hex != "")
+	var pr: Dictionary = m.place_reinforcement_units(mbi, b_hex, [uid_first])
+	check_true("first MD unit lands in area B", bool(pr.get("ok", false)))
+	check("the batch records its entry area", str(m.due_reinforcements[mbi].get("entry_area", "")), "B")
+	var after: Array = m.reinforcement_place_hexes(mbi, [uid_next])
+	var still_b := not after.is_empty()
+	for hx in after:
+		if _area_of(m, str(hx)) != "B":
+			still_b = false
+			break
+	check_true("remaining MD units are locked to area B", still_b)
+	var chk_area: Dictionary = m.can_place_reinforcement(mbi, a_hex, uid_next)
+	check("cross-area placement is refused", bool(chk_area.get("ok", true)), false)
+	check_true("refusal is explained", str(chk_area.get("reason", "")) != "")
+	var pr2: Dictionary = m.place_reinforcement_units(mbi, a_hex, [uid_next])
+	check("cross-area placement puts nothing down", int(pr2.get("placed", 0)), 0)
 	# 同回合另一支 MD Group（10.3 T6：白俄罗斯、喀尔巴阡两个 MD Group）同样不锁区
 	var md_by_turn := {}
 	for batch in c.scenario.get("reinforcements", []):

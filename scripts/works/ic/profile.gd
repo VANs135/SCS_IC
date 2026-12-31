@@ -664,6 +664,24 @@ const HOME_COUNTRY := {
 	"uk": "United Kingdom", "us": "United States", "wg": "West Germany",
 	"eg": "East Germany",
 }
+## 增援窗页签的集群短名（[短名, 全名]）：军区集群与国别。
+## 5.3b 自由入场的批次没有印面地点，页签就按这些集群分，玩家一页铺一个集群。
+const CLUSTER_MD := {
+	"Baltic MD Group": ["波罗", "波罗的海军区集群"],
+	"Belorussian MD Group": ["白俄", "白俄罗斯军区集群"],
+	"Carpathian MD Group": ["喀尔", "喀尔巴阡军区集群"],
+	"Kiev MD Group": ["基辅", "基辅军区集群"],
+	"Odessa MD Group": ["敖德", "敖德萨军区集群"],
+	"Moscow MD Group": ["莫斯", "莫斯科军区集群"],
+}
+const CLUSTER_NATION := {
+	"su": ["苏", "苏联"], "eg": ["东德", "东德"],
+	"pl": ["波", "波兰"], "cz": ["捷", "捷克"], "hu": ["匈", "匈牙利"],
+	"us": ["美", "美国"], "uk": ["英", "英国"], "ca": ["加", "加拿大"],
+	"wg": ["德", "西德"], "fr": ["法", "法国"], "nl": ["荷", "荷兰"],
+	"be": ["比", "比利时"], "dk": ["丹", "丹麦"], "it": ["意", "意大利"],
+	"au": ["奥", "奥地利"], "lu": ["卢", "卢森堡"],
+}
 ## 2.3b：Special Assets 候选的二选一预设（uid → "box" / "regular"）；没预设按印面进盒。
 var special_choice: Dictionary = {}
 ## 2.3b：已到货但还没决定去向的批次（准备阶段问玩家「入盒 / 地面增援」用）。
@@ -746,24 +764,53 @@ func _ic_wp_area_hexes(state, side: String, letter: String) -> Array:
 	return out
 
 
-## 5.3b「Military District Group Entry」：整组这一回合必须用同一个 Entry Area。
-## memo 在「一批」内共享（同一批里同名 group 用同一区）；取环序第一个有可用格的区。
-func _ic_md_group_pool(state, side: String, group: String, memo: Dictionary) -> Array:
-	var k := "md|" + group
-	if memo.has(k):
-		return memo[k]
-	var picked: Array = []
+## L1 钩子（app._reinf_pages）：增援窗页签按「集群」分。5.3a 印面点名了地点/区
+## 的批次返回空字典（照那个地点并页）；5.3b 自由入场的批次一页一个集群：
+## 军区集群按组名、其余按国别（混编批次单列一页）。返回 {id, label, tip}。
+func reinforcement_cluster(state, batch: Dictionary, choice: Dictionary) -> Dictionary:
+	if state == null or not (batch is Dictionary) or batch.is_empty():
+		return {}
+	if not (batch.get("areas", []) as Array).is_empty() \
+			or not (batch.get("hexes", []) as Array).is_empty():
+		return {}
+	var formation := str(batch.get("formation", ""))
+	if CLUSTER_MD.has(formation):
+		var md: Array = CLUSTER_MD[formation]
+		return {"id": "md|" + formation, "label": str(md[0]), "tip": str(md[1])}
+	var nations: Array = []
+	for u in batch.get("units", []):
+		var nat := str(u.get("nation", "")).to_lower()
+		if nat != "" and not nations.has(nat):
+			nations.append(nat)
+	if nations.size() > 1:
+		return {"id": "mix|" + formation, "label": "混编",
+			"tip": "多国混编增援" if formation == "" else formation}
+	if nations.size() == 1 and CLUSTER_NATION.has(str(nations[0])):
+		var nn: Array = CLUSTER_NATION[str(nations[0])]
+		return {"id": "nat|" + str(nations[0]), "label": str(nn[0]), "tip": str(nn[1])}
+	if formation != "":
+		return {"id": "form|" + formation, "label": formation, "tip": formation}
+	return {}
+
+
+## L1 钩子（game_state._place_batch）：程序替玩家铺场（「自动入场」/ AI）时，5.3b
+## 的 MD Group 仍要守住「同一回合整组落在同一个 Entry Area」。这里挑格最全、且格上
+## 最后进入的是我军（脚注 *）的那个区；并列时取环序靠前的区。手动铺不受此限。
+## `_pool` 是批次级基池（MD Group 批次没有印面地点，这里为空），所以只按区算。
+func reinforcement_auto_area(state, side: String, batch: Dictionary, _pool: Array) -> Array:
+	if state == null or side != "wp" or not (batch is Dictionary):
+		return []
+	if not CLUSTER_MD.has(str(batch.get("formation", ""))):
+		return []
+	var best: Array = []
 	for a in state.entry_area_ring():
-		var lt := str(a)
-		var rec: Dictionary = state.entry_areas.get(lt, {})
-		if str(rec.get("side", "")) != "wp":
-			continue
-		var hx := _ic_wp_area_hexes(state, side, lt)
-		if not hx.is_empty():
-			picked = hx
-			break
-	memo[k] = picked
-	return picked
+		var inpool: Array = []
+		for hx in _ic_wp_area_hexes(state, side, str(a)):
+			if _entry_last_ok(state, side, str(hx)):
+				inpool.append(str(hx))
+		if inpool.size() > best.size():
+			best = inpool
+	return best
 
 
 ## 5.3b 入场类别池：按国别给「这一枚」能进的格。
@@ -802,9 +849,9 @@ func reinforcement_unit_pool(state, side: String, unit: Dictionary, batch: Dicti
 			var phx := str(pm[uuid])
 			if state.hexes.has(phx) and _entry_last_ok(state, side, phx):
 				return [phx]
-	var group := str(unit.get("group", ""))
-	if side == "wp" and nation != "eg" and group.ends_with("MD Group"):
-		return _ic_md_group_pool(state, side, group, memo)
+	# MD Group 走的也是「All Others — Any Eastern Map Edge Entry Area」：入场池与
+	# 其他苏军同一份（全部华约东缘区）。5.3b 只要求同一回合整组落在同一个区，
+	# 由玩家在盘面上自己挑区、自己按住组铺，所以这里不替玩家锁区。
 	# 5.3b 按国别的入场池要扫全图（国别/禁入/最后进入方），同一批里同国别的算子
 	# 共用一份结果，避免 10+ 枚增援各扫一遍全图（选中/落子时明显卡顿）。
 	var ck := "cat|%s|%s" % [side, nation]

@@ -2451,6 +2451,11 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 	var pool := _batch_base_pool(batch)
 	# 作品层可以逐枚指定入场格（IC 5.3b：按国别/兵种给池）；没给就照本组的 pool 走。
 	var unit_pools := batch_unit_pools(side, batch, pool)
+	# 程序替玩家铺（自动入场 / AI）时，作品层可以把池再收窄一次：规则只许整组落在
+	# 同一个区的批次（IC 5.3b 的 MD Group）不该被自动铺进两个区；玩家手动铺不受此限。
+	var narrow: Array = []
+	if profile != null and profile.has_method("reinforcement_auto_area"):
+		narrow = profile.reinforcement_auto_area(self, side, batch, pool)
 	var all_hexes: Array = pool.duplicate()
 	for uid in unit_pools:
 		for hx in (unit_pools[uid] as Array):
@@ -2473,7 +2478,7 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 		var uid := str(u.get("unitId", ""))
 		if uid == "" or not unit_defs.has(uid) or unit_state.has(uid):
 			continue
-		var cand: Array = unit_pools.get(uid, pool)
+		var cand: Array = _narrow_entry_cand(unit_pools.get(uid, pool), narrow)
 		var hx := _entry_hex(side, uid, cand, usage, blocked)
 		if hx == "":
 			left.append(u)
@@ -2502,6 +2507,17 @@ func _place_batch(batch: Dictionary, side: String) -> Dictionary:
 ## 5.1b：增援在 Entry locations 不适用堆叠；记住其入场池用于入场格免堆。
 ## 自动入场（_place_batch）与玩家手动入场（place_reinforcement_units）都必须走这里，
 ## 否则手工落子的增援会在阶段末被当普通单位算进超堆叠消灭。
+## 自动铺场时按作品层给的窄池过滤候选格；窄池里一格都不剩就退回原候选（免得整批落不下去）。
+func _narrow_entry_cand(cand: Array, narrow: Array) -> Array:
+	if narrow.is_empty():
+		return cand
+	var out: Array = []
+	for hx in cand:
+		if narrow.has(str(hx)):
+			out.append(hx)
+	return cand if out.is_empty() else out
+
+
 func _mark_reinforced(uid: String, cand: Array, hx: String = "") -> void:
 	if not unit_state.has(uid):
 		return

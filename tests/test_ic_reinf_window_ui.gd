@@ -102,7 +102,7 @@ func _run() -> void:
 	check_true("ui: reinforcement window hidden after confirm", not app.reinf_window.visible)
 	check("ui: still wp's turn in movement", str(gs.active_side), "wp")
 
-	# 无番号 + 同池 5.3b 批：页签不留空、并成一页（nato 的两批同池）
+	# 无番号 + 同池 5.3b 批：页签不留空、并成一页（nato 的两批同池，页签按国别给短名）
 	gs.active_side = "nato"
 	gs.reinforcement_choices = gs.reinforcement_groups_for("nato")
 	gs.reinforcement_hold_pending = true
@@ -112,8 +112,19 @@ func _run() -> void:
 	check("nato: two same-pool 5.3b batches merge into one page", app.reinf_tabs.get_child_count(), 1)
 	if app.reinf_tabs.get_child_count() > 0:
 		var tab: Button = app.reinf_tabs.get_child(0)
-		check("nato: unnamed 5.3b page gets the generic label (not blank)", tab.text, "增援")
+		check("nato: 5.3b page tab reads the cluster (netherlands)", tab.text, "荷")
 		check_true("nato: page tooltip lists both groups", tab.tooltip_text.contains("2 组"))
+	# 集群页签：军区集群按组名、其余按国别；5.3a 点名了区的批次仍回到「区」页签
+	var md_tab: Dictionary = gs.profile.reinforcement_cluster(gs,
+		{"formation": "Carpathian MD Group", "units": []}, {"areas": []})
+	check("ui: MD group cluster tab label", str(md_tab.get("label", "")), "喀尔")
+	check("ui: MD group cluster tab tip", str(md_tab.get("tip", "")), "喀尔巴阡军区集群")
+	var area_tab: Dictionary = gs.profile.reinforcement_cluster(gs,
+		{"formation": "", "areas": ["D"], "units": [{"nation": "hu"}]}, {"areas": ["D"]})
+	check("ui: 5.3a area batch keeps the area page (no cluster)", area_tab, {})
+	var eg_tab: Dictionary = gs.profile.reinforcement_cluster(gs,
+		{"formation": "", "units": [{"nation": "eg"}]}, {"areas": []})
+	check("ui: nation cluster tab label", str(eg_tab.get("label", "")), "东德")
 	root.remove_child(app)
 	app.queue_free()
 	await process_frame

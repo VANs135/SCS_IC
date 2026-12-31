@@ -205,10 +205,10 @@ var rule_popup: PopupMenu
 var reinf_window: PanelContainer
 var reinf_open_button: Button
 var reinf_list: VBoxContainer
-var reinf_tabs: HBoxContainer
+var reinf_tabs: HFlowContainer
 var reinf_title: Label
 var reinf_hint: Label
-## 整个窗口只此一个「自动入场」：按当前入场区把该区待入场编制一次铺开。
+## 整个窗口只此一个「自动入场」：把本页集群的待入场编制一次铺开。
 var reinf_auto_button: Button
 var _reinf_sig := ""
 var _reinf_tab := ""
@@ -2865,8 +2865,9 @@ func _build_reinf_window() -> void:
 		_reinf_sig = ""
 		_refresh())
 	head.add_child(close)
-	reinf_tabs = HBoxContainer.new()
-	reinf_tabs.add_theme_constant_override("separation", 3)
+	reinf_tabs = HFlowContainer.new()
+	reinf_tabs.add_theme_constant_override("h_separation", 3)
+	reinf_tabs.add_theme_constant_override("v_separation", 2)
 	box.add_child(reinf_tabs)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -2884,12 +2885,12 @@ func _build_reinf_window() -> void:
 	reinf_hint.add_theme_font_size_override("font_size", 8)
 	reinf_hint.add_theme_color_override("font_color", Color(0.8, 0.87, 0.96))
 	box.add_child(reinf_hint)
-	# 底部一行：左「自动入场」作用于当前入场区整页；右「确认」收尾。
+	# 底部一行：左「自动入场」作用于本页集群整页；右「确认」收尾。
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 4)
 	box.add_child(foot)
 	reinf_auto_button = _reinf_button("自动入场", Color(0.05, 0.26, 0.34))
-	reinf_auto_button.tooltip_text = "把当前入场区的待入场编制一次铺开"
+	reinf_auto_button.tooltip_text = "把本页集群的待入场编制一次铺开"
 	reinf_auto_button.pressed.connect(_reinf_auto_enter)
 	foot.add_child(reinf_auto_button)
 	var confirm := Button.new()
@@ -3513,7 +3514,7 @@ func _refresh_reinf_window() -> void:
 	# 选中态不进签名：选中只影响那几格的边框/勾，就地刷（`_reinf_apply_sel`）。
 	var sig := "%d|%s" % [state.turn, _reinf_tab]
 	for p in pages:
-		sig += "|%s#%d" % [str(p.get("key", "")), (p.get("items", []) as Array).size()]
+		sig += "|%s#%d" % [str(p.get("id", "")), (p.get("items", []) as Array).size()]
 		for c in p.get("items", []):
 			var bi := int(c.get("index", -1))
 			var spent := 0
@@ -3531,10 +3532,11 @@ func _refresh_reinf_window() -> void:
 		var key := str(p.id)
 		var tb := Button.new()
 		tb.text = p.key
-		tb.tooltip_text = "%s · %d 组 · 待入场 %d" % [p.key, p.items.size(), _reinf_page_total(p.items)]
+		tb.tooltip_text = "%s · %d 组 · 待入场 %d" % [
+			p.get("tip", p.key), p.items.size(), _reinf_page_total(p.items)]
 		tb.focus_mode = Control.FOCUS_NONE
 		tb.add_theme_font_size_override("font_size", 9)
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.custom_minimum_size = Vector2(0, 22)
 		var active := key == _reinf_tab
 		tb.add_theme_stylebox_override("normal", _style(
 			Color(0.098, 0.118, 0.22, 1.0) if active else Color(0.062, 0.078, 0.155, 1.0),
@@ -3622,12 +3624,12 @@ func _refresh_reinf_window() -> void:
 				b2.pressed.connect(func(): _reinf_decide(idx, "ccw"))
 			row.add_child(b2)
 	reinf_hint.text = "已选 %d / %d · 点高亮入场格放置" % [_reinf_sel.size(), _reinf_page_total(items)] \
-		if not _reinf_sel.is_empty() else "多选算子后点高亮入场格；自动入场按当前区铺开"
+		if not _reinf_sel.is_empty() else "多选算子后点高亮入场格；自动入场按本页集群铺开"
 	var auto_targets := _reinf_auto_targets(items)
 	reinf_auto_button.visible = true
 	reinf_auto_button.disabled = auto_targets.is_empty()
-	# 窗口高度跟着这一页的组数走，不留大片空白。
-	var need := 100.0
+	# 窗口高度跟着这一页的组数走，不留大片空白；页签按集群分页后会换行，行数也算进来。
+	var need := 100.0 + float(_reinf_tab_rows(pages) - 1) * 26.0
 	for c in items:
 		var rows := _reinf_rows(int(c.get("index", -1)), int(c.get("count", 0)))
 		need += 6.0 + float(rows) * 45.0
@@ -3637,7 +3639,21 @@ func _refresh_reinf_window() -> void:
 	reinf_window.size = Vector2(306, clampf(need, 150.0, 340.0))
 
 
-## 当前入场区里可以由「自动入场」一次铺开的组：未决定的可选增援不含在内。
+## 页签按集群排布后会折成几行：按每个页签的字宽估行数，窗口高度据此留位。
+func _reinf_tab_rows(pages: Array) -> int:
+	var rows := 1
+	var used := 0.0
+	for p in pages:
+		var w := float(str(p.get("key", "")).length()) * 9.0 + 14.0
+		if used > 0.0 and used + w > 292.0:
+			rows += 1
+			used = w
+		else:
+			used += w
+	return rows
+
+
+## 本页集群里可以由「自动入场」一次铺开的组：未决定的可选增援不含在内。
 func _reinf_auto_targets(items: Array) -> Array:
 	var out: Array = []
 	for c in items:
@@ -3649,7 +3665,7 @@ func _reinf_auto_targets(items: Array) -> Array:
 	return out
 
 
-## 窗口唯一的「自动入场」：把当前入场区里的待入场编制一次铺开；可选增援仍逐组决策。
+## 窗口唯一的「自动入场」：把本页集群的待入场编制一次铺开；可选增援仍逐组决策。
 func _reinf_auto_enter() -> void:
 	if state == null:
 		return
@@ -3699,32 +3715,49 @@ func _reinf_page_total(items: Array) -> int:
 	return n
 
 
-## 同一批可选进场格只占一页，各组仍单独放置、计费。能移区的组保留原区与方向。
+## 页签按「集群」分：5.3b 自由入场的批次（没有印面地点）一页一个集群——军区集群
+## 一页、国别一页，玩家一页一页地把整组铺到盘面上；5.3a 印面点名了区/格的批次仍按
+## 那个区/格并页。同一页里的组仍单独放置、单独计费；能移区的组保留原区与方向。
 func _reinf_pages() -> Array:
 	var out: Array = []
 	var index := {}
 	for c in state.reinforcement_choices:
-		var label := "/".join(c.get("areas", []))
-		var id := label
-		if not c.get("shiftable", false):
-			var entries := state.reinforcement_entry_hexes(c["index"])
-			if not entries.is_empty():
-				entries.sort()
-				id = str(entries)
-				if label.is_empty() and entries.size() == 1:
-					label = entries[0]
-		if label.is_empty():
-			label = str(c.get("formation", "指定格"))
-		if label.is_empty() or label == "<null>":
-			# 无番号、也点不出单一格的 5.3b 批次（formation 为空串）：页签给通用名，不留空白。
-			label = "增援"
-		if id.is_empty():
+		var batch: Dictionary = {}
+		var bi := int(c.get("index", -1))
+		if bi >= 0 and bi < state.due_reinforcements.size():
+			batch = state.due_reinforcements[bi]
+		var label := ""
+		var id := ""
+		var tip := ""
+		if state.profile != null and state.profile.has_method("reinforcement_cluster"):
+			var cl = state.profile.reinforcement_cluster(state, batch, c)
+			if cl is Dictionary and not (cl as Dictionary).is_empty():
+				label = str((cl as Dictionary).get("label", ""))
+				id = str((cl as Dictionary).get("id", label))
+				tip = str((cl as Dictionary).get("tip", label))
+		if label == "":
+			label = "/".join(c.get("areas", []))
 			id = label
+			if not c.get("shiftable", false):
+				var entries := state.reinforcement_entry_hexes(c["index"])
+				if not entries.is_empty():
+					entries.sort()
+					id = str(entries)
+					if label.is_empty() and entries.size() == 1:
+						label = entries[0]
+			if label.is_empty():
+				label = str(c.get("formation", "指定格"))
+			if label.is_empty() or label == "<null>":
+				# 无番号、也点不出单一格的 5.3b 批次（formation 为空串）：页签给通用名，不留空白。
+				label = "增援"
+			if id.is_empty():
+				id = label
+			tip = label
 		if index.has(id):
 			(out[int(index[id])]["items"] as Array).append(c)
 			continue
 		index[id] = out.size()
-		out.append({"id": id, "key": label, "items": [c]})
+		out.append({"id": id, "key": label, "tip": tip, "items": [c]})
 	return out
 
 
@@ -3816,7 +3849,7 @@ func _reinf_apply_sel() -> void:
 			items = p.get("items", [])
 			break
 	reinf_hint.text = "已选 %d / %d · 点高亮入场格放置" % [_reinf_sel.size(), _reinf_page_total(items)] \
-		if not _reinf_sel.is_empty() else "多选算子后点高亮入场格；自动入场按当前区铺开"
+		if not _reinf_sel.is_empty() else "多选算子后点高亮入场格；自动入场按本页集群铺开"
 
 
 func _reinf_confirm() -> void:

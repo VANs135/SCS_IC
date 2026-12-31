@@ -2,7 +2,8 @@ extends SceneTree
 
 ## Iron Curtain 入场类别 acceptance（批次 5）：
 ##   5.3a  印面点名 location（hex / Entry Area X / "hex or Port"）→ 照印面
-##   5.3b  没点名：WP 东德→东德城市；WP 其余→东缘 Entry Area（MD Group 整组同区）；
+##   5.3b  没点名：WP 东德→东德城市；WP 其余→东缘 Entry Area（MD Group 与其余同池，
+##         整组落哪个区由玩家挑）；
 ##         NATO US/CA→POMCUS；UK→Port；WG→西德城市；其余→本国任意格；
 ##         脚注 *：最后进入该格的是敌军时不能用作增援入场
 ##   5.3c  空军增援 → Available Box（不进地面批）
@@ -303,7 +304,7 @@ func _test_place_categories() -> void:
 		if int(a.hexes[hx].get("pomcus", 0) or 0) != 1:
 			ok = false
 	check_true("5.3b US units arrive on POMCUS hexes", ok)
-	# WP 的 MD Group → 整组同一 Entry Area
+	# WP 的 MD Group → 与其余苏军同一入场池：四个东缘区全开，整组落哪个区由玩家自己挑
 	var c := _load("10.3")
 	var md := {}
 	for batch in c.scenario.get("reinforcements", []):
@@ -312,20 +313,49 @@ func _test_place_categories() -> void:
 			md = batch
 			break
 	check_true("found an MD Group batch", not md.is_empty())
+	var md_pool: Dictionary = c.batch_unit_pools("wp", md, c._batch_base_pool(md))
+	var pool0: Array = []
+	for uid in md_pool:
+		if not (md_pool[uid] as Array).is_empty():
+			pool0 = md_pool[uid]
+			break
+	var union := {}
+	for letter in ENTRY_AREAS:
+		for hx in c.entry_area_hexes(letter):
+			union[str(hx)] = true
+	check("5.3b MD Group pool = every eastern entry area hex", pool0.size(), union.size())
+	var areas_hit := {}
+	for hx in pool0:
+		areas_hit[_area_of(c, str(hx))] = true
+	check("MD Group pool spans all four entry areas", areas_hit.size(), ENTRY_AREAS.size())
 	var r2: Dictionary = c._place_batch(md, "wp")
 	check("MD group placed in full", int(r2.get("placed", 0)),
 		(md.get("units", []) as Array).size())
-	var area := ""
-	var same := true
+	# 程序替玩家铺（自动入场 / AI）时仍守 5.3b「整组同一个区」；玩家手动铺才由玩家自己挑区。
+	var area_one := ""
+	var one_area := true
 	for uid in (r2.get("landed", []) as Array):
-		var got := _area_of(c, str(c.unit_state[uid]["hex"]))
-		if area == "":
-			area = got
-		elif got != area:
-			same = false
-	check_true("5.3b MD Group: the whole group uses ONE entry area (%s)" % area,
-		area != "" and same)
-	# 同回合另一支 MD Group（10.3 T6：白俄罗斯、喀尔巴阡两个 MD Group）也各自整组同区
+		var letter := _area_of(c, str(c.unit_state[uid]["hex"]))
+		if letter == "":
+			one_area = false
+			break
+		if area_one == "":
+			area_one = letter
+		elif area_one != letter:
+			one_area = false
+			break
+	check_true("5.3b MD Group lands inside an eastern entry area", one_area)
+	check("auto-placed MD group keeps one single entry area", one_area, true)
+	var auto_pool: Array = c.profile.reinforcement_auto_area(c, "wp", md, pool0)
+	check_true("auto area narrows the pool to a single entry area",
+		not auto_pool.is_empty() and auto_pool.size() < pool0.size())
+	var narrow_areas := {}
+	for hx in auto_pool:
+		narrow_areas[_area_of(c, str(hx))] = true
+	check("auto area names exactly one entry area", narrow_areas.size(), 1)
+	check("other sides get no narrowing",
+		c.profile.reinforcement_auto_area(c, "nato", md, pool0), [])
+	# 同回合另一支 MD Group（10.3 T6：白俄罗斯、喀尔巴阡两个 MD Group）同样不锁区
 	var md_by_turn := {}
 	for batch in c.scenario.get("reinforcements", []):
 		if str(batch.get("side", "")) == "wp" \
@@ -335,23 +365,21 @@ func _test_place_categories() -> void:
 				md_by_turn[kt] = []
 			md_by_turn[kt].append(batch)
 	var md2 := {}
-	for kt in md_by_turn:
-		if (md_by_turn[kt] as Array).size() >= 2:
-			md2 = (md_by_turn[kt] as Array)[1]
+	for kt2 in md_by_turn:
+		if (md_by_turn[kt2] as Array).size() >= 2:
+			md2 = (md_by_turn[kt2] as Array)[1]
 			break
 	check_true("found a second MD Group due the same turn", not md2.is_empty())
+	var md2_pool: Dictionary = c.batch_unit_pools("wp", md2, c._batch_base_pool(md2))
+	var pool2: Array = []
+	for uid2 in md2_pool:
+		if not (md2_pool[uid2] as Array).is_empty():
+			pool2 = md2_pool[uid2]
+			break
+	check("second MD Group pool is just as open", pool2.size(), pool0.size())
 	var r3: Dictionary = c._place_batch(md2, "wp")
 	check("second MD group also placed in full", int(r3.get("placed", 0)),
 		(md2.get("units", []) as Array).size())
-	var area2 := ""
-	var same2 := true
-	for uid in (r3.get("landed", []) as Array):
-		var got2 := _area_of(c, str(c.unit_state[uid]["hex"]))
-		if area2 == "":
-			area2 = got2
-		elif got2 != area2:
-			same2 = false
-	check_true("second MD Group is also single-area (%s)" % area2, area2 != "" and same2)
 	# 5.3a：印面点名 Entry Area D 的批次照印面走
 	var d := _load("10.3")
 	var db := {}

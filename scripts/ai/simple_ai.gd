@@ -32,6 +32,10 @@ var _barrage_lock := ""
 
 ## 有棋盘时由外壳播算子移动动画：AI 只交出这一步的起落，执行完再继续。
 var defer_moves := false
+var _runup_fast := false
+var last_move_uid := ""
+## Run-Up 整堆调度每拍最多走几枚，避免在线 PVE 一帧里算完整堆造成假卡死。
+const RUNUP_MOVE_UNITS_PER_BEAT := 4
 var pending_move: Dictionary = {}
 var pending_combat: Dictionary = {}
 ## 编制级 AI：非空时只操作这些单位；空字典 = 原有的整方 AI。
@@ -334,17 +338,46 @@ func _step_runup() -> Dictionary:
 
 
 ## 只在这一堆的成员范围内走一步；返回是否真的动了。
+## 联机 PVE 一次 step 只提交一拍：这里在本堆脚程内连续走完本堆所有还能走的单位，
+## 避免每走一小步就快照/广播一次，把整方 Run-Up 拖成几十秒的假卡死。
 func _runup_move_stack(mod, hx: String) -> bool:
 	var ids := _runup_stack_ids(mod, hx)
 	if ids.is_empty():
 		return false
 	var keep: Dictionary = unit_scope.duplicate()
-	set_unit_scope(ids)
-	_queue_phase = -1
-	var moved := _step_move()
+	var pending: Array = ids.duplicate()
+	var saved_defer := defer_moves
+	defer_moves = false
+	_runup_fast = true
+	var moved_any := false
+	# 每一枚本堆单位只走一次（走到本步选定的最远可达目标）；同堆单位全部动过后
+	# 由 6.0f 停下并进入续掷骰。每拍最多处理 RUNUP_MOVE_UNITS_PER_BEAT 枚，
+	# 避免整堆一次算完把房主浏览器/盘面单帧卡住；已走的先记为停下，不重复算。
+	var limit := mini(ids.size(), RUNUP_MOVE_UNITS_PER_BEAT)
+	var moved_n := 0
+	for i in limit:
+		set_unit_scope(pending)
+		_queue_phase = -1
+		last_move_uid = ""
+		if not _step_move():
+			break
+		moved_any = true
+		moved_n += 1
+		if last_move_uid == "":
+			break
+		pending.erase(last_move_uid)
+		if state.has_method("finish_move"):
+			state.finish_move([last_move_uid])
+		if pending.is_empty():
+			break
+	var capped := pending.size() > 0 and moved_n >= limit and limit < ids.size()
+	_runup_fast = false
+	defer_moves = saved_defer
 	set_unit_scope(keep.keys())
 	_queue_phase = -1
-	return moved
+	if moved_any and not capped and state.has_method("finish_move"):
+		state.finish_move(ids)
+	return moved_any
 
 
 ## 一个 Run-Up 堆的成员：已经开过堆的单位按原格归堆（6.0g），其余的按现格。
@@ -993,8 +1026,16 @@ func _apply_move(uid: String, pick: String, reach: Dictionary, field: Dictionary
 		return false
 	if defer_moves:
 		pending_move = {"uid": uid, "to": pick}
-	elif not state.move_unit(uid, pick, reach, field):
-		return false
+	else:
+		var path: Array = []
+		if _runup_fast:
+			path = state.path_from(field, pick) if not field.is_empty() else state.move_path(uid, pick)
+		if not state.move_unit(uid, pick, reach, field):
+			return false
+		last_move_uid = uid
+		if _runup_fast and path.size() >= 2:
+			state.fx_event.emit("move", {"uid": uid, "path": path,
+				"group": [uid], "step": 0.045})
 	counts["move"] += 1
 	return true
 

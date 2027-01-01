@@ -324,6 +324,29 @@ func _best_goal(uid: String, start: String, targets: Array) -> String:
 	return best
 
 
+## Run-Up 的移动落点目标：只在本步可达的目标格里挑，价值相近时尽量走远，
+## 避免沿胜利路径一格一停。返回 "" = 沿用普通 `_best_goal` 结果。
+func _runup_far_goal(uid: String, start: String, targets: Array, reach: Dictionary) -> String:
+	var best := ""
+	var best_score := -INF
+	var best_d := -1
+	for raw in targets:
+		var h := str(raw)
+		if h == start or not reach.has(h):
+			continue
+		if state.is_exit_hex(h) and not evaluator.unit_may_exit(uid):
+			continue
+		var w := maxf(0.01, evaluator.target_weight(h))
+		# 用走法场里的 MP 花费而不是格距：优先把本步脚程走满，减少同一枚反复调度。
+		var cost := float(reach.get(h, 0.0))
+		var sc := w * (1.0 + cost)
+		if sc > best_score + 1e-9 or (absf(sc - best_score) <= 1e-9 and cost > float(best_d)):
+			best_score = sc
+			best_d = int(cost * 100.0)
+			best = h
+	return best
+
+
 func _step_move() -> bool:
 	evaluator.ensure()
 	var targets: Array = _move_targets()
@@ -367,7 +390,9 @@ func _step_move() -> bool:
 				var th := str(raw_t)
 				if th == start or th == prev or seen.has(th):
 					continue
-				if not state.is_exit_hex(th) and _ally_at(th):
+				# occupied 是本步现数的友军占格；Run-Up 整堆连续调度时 _occ 会滞后，
+				# 若用 _ally_at 会把刚被上一枚走掉的空格重复当目标，造成叠堆。
+				if not state.is_exit_hex(th) and int(occupied.get(th, 0)) > 0:
 					continue
 				fresh.append(th)
 			if not fresh.is_empty():
@@ -413,6 +438,17 @@ func _step_move() -> bool:
 		var reach: Dictionary = field.get("dist", {})
 		if reach.is_empty():
 			continue
+		# Run-Up 逐堆调度：胜利路径上的每一格都是目标，原来挑最近格会让同一枚
+		# 一格一顿地爬完整张图（在线 PVE 每格一拍广播，观感就是北约 AI 卡死）。
+		# Run-Up 内改挑“本步脚程内够得着的高权目标、同级取最远”，一次走到位。
+		if _runup_module() != null and not unit_targets.is_empty():
+			var far_goal := _runup_far_goal(uid, start, unit_targets, reach)
+			if far_goal != "":
+				# 目标已从可达目标里按价值+脚程挑好，直接走这一格：不再逐个可达格
+				# 算 move_score/前瞻（整堆调度时这一圈能把主线程顶到秒级）。
+				if _apply_move(uid, far_goal, reach, field):
+					return true
+				continue
 		var start_pull: float = evaluator.target_pull_for(uid, start)
 		var start_tw: float = evaluator.target_weight(start)
 		var open_any: bool = disperse or escape_oos

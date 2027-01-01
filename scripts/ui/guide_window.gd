@@ -153,7 +153,8 @@ func open_work(work_id: String, include_general: bool = true, fallback_name: Str
 		intro = str(g.get("intro", ""))
 		for s in g.get("sections", []):
 			sections.append(s)
-		if not w.is_empty():
+		# 只有本作另有专规章节时才插分隔标题；专规并进通用段之后留空，插了就是个孤零零的空标题。
+		if not w.get("sections", []).is_empty():
 			sections.append({"title": "本作操作 · " + name, "items": []})
 	for s in w.get("sections", []):
 		sections.append(s)
@@ -162,7 +163,9 @@ func open_work(work_id: String, include_general: bool = true, fallback_name: Str
 		title += " · " + name
 	var subtitle := str(w.get("subtitle", ""))
 	if subtitle == "":
-		subtitle = "通用操作" + (" + 本作操作" if not w.is_empty() else "")
+		subtitle = str(Manual.general().get("subtitle", ""))
+		if subtitle == "":
+			subtitle = "盘面操作"
 	open_sections(title, subtitle, sections, intro)
 
 

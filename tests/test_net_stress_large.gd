@@ -57,13 +57,24 @@ func _run() -> void:
 		print("SETUP_FAIL ", str(started))
 		quit(1)
 		return
+	for i in 30:
+		st.push_undo("stress", str(st.active_side))
 	var snap: Dictionary = session.snapshot()
 	var snap_text := JSON.stringify(snap)
 	var view_a: Dictionary = session.view_for("a")
 	var view_text := JSON.stringify(view_a)
+	var undo_bounded := st.undo_stack.size() <= st.UNDO_LIMIT
+	var undo_in_snap := (snap.get("state", {}) as Dictionary).has("undo_stack") \
+		or snap_text.contains("\"undo_stack\"")
 	print("  SIZE snapshot=%d viewA=%d viewB=%d" % [
 		snap_text.length(), view_text.length(),
 		JSON.stringify(session.view_for("b")).length()])
+	print("  BOUNDS undo_in_snapshot=%s undo_limit=%d undo_size=%d log_window=%d" % [
+		str(undo_in_snap), st.UNDO_LIMIT, st.undo_stack.size(), st.log_lines.size()])
+	if undo_in_snap or not undo_bounded:
+		print("BOUNDS_FAIL")
+		quit(1)
+		return
 	for raw_seat in session.seats.keys():
 		var sid := str(raw_seat)
 		session.mark_slim(sid)

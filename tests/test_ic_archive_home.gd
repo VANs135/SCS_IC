@@ -89,7 +89,7 @@ func _run() -> void:
 	await _frames(2)
 	check_true("主菜单有读取存档卡片", _find_label(home, "读取存档"))
 	check_true("无档时副标题显示暂无存档", _find_label(home, "暂无存档"))
-	check("无档时份数为 0", home._archive_slot_count(), 0)
+	check("无档时份数为 0", home._archive_entries().size(), 0)
 	# 批次 108：存档入口与其余入口同形制，排在同一行（不再单独浮在右侧留白）。
 	var row: Array = _bottom_row(home.page_root, 342.0)
 	var save_card = _find_card(home.page_root, "读取存档")
@@ -139,7 +139,7 @@ func _run() -> void:
 	await _frames(2)
 
 	# ---------- 有档后的主菜单与存档页 ----------
-	check("有档时份数为 1", home._archive_slot_count(), 1)
+	check("有档时份数为 1", home._archive_entries().size(), 1)
 	home._goto("main")
 	await _frames(2)
 	check_true("有档时副标题显示份数", _find_label(home, "已存 1 份"))
@@ -152,6 +152,23 @@ func _run() -> void:
 		check("列表项模式为 PVE", str(entries[0].get("mode", "")), "PVE")
 		check("列表项玩家方为 nato", str(entries[0].get("player", "")), "nato")
 		check("列表项回合", int(entries[0].get("turn", 0)), saved_turn)
+	# 批次 110：份数与列表同源——坏档（文件在、记录头读不出）不再被算进份数。
+	var key_before: String = str(home._archive_files_key())
+	var bad := archive.path_for(WID, "10.2")
+	var bf := FileAccess.open(bad, FileAccess.WRITE)
+	if bf != null:
+		bf.store_string("not a save")
+		bf.close()
+	check("坏档不计入份数", home._archive_entries().size(), 1)
+	check("坏档不进列表", home._archive_entries().size(), 1)
+	check_true("新出现档位会改指纹", home._archive_files_key() != key_before)
+	if FileAccess.file_exists(bad):
+		DirAccess.remove_absolute(bad)
+	# 指纹没变就复用上次的扫描结果（主菜单每次重绘不必重读整份存档）。
+	var base: int = home._archive_entries().size()
+	home._saves_cache.append({"kind": "probe"})
+	check("指纹未变时复用缓存", home._archive_entries().size(), base + 1)
+	home._saves_cache.pop_back()
 	home._goto("saves")
 	await _frames(2)
 	check_true("存档页列出单机行徽标", _find_label(home, "单机"))

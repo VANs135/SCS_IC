@@ -223,6 +223,9 @@ var _works: Array = []
 ## key = "path|max_dim" -> {path, orig_path, max_dim, targets}；完成后缩到 max_dim 再缓存。
 var _loading_covers := {}
 var _cover_cache := {}
+## 存档扫描缓存：文件集合与「修改时间+大小」没变就复用，主菜单只要份数，不必每次重读整份存档。
+var _saves_cache: Array = []
+var _saves_key := ""
 var _bg: TextureRect
 var _dim: ColorRect
 var page_root: Control
@@ -1062,7 +1065,8 @@ func _render_main() -> void:
 		cards.append(["多人游戏", "swords", func(): _goto("multi"), C_CARD2, C_NEON_CYAN])
 	# 读取存档：单机档直接续局，联机档落到直连页按当前阵营重新分席开新房。
 	# 与其余入口同形制排在同一行末尾（卡片窄了副标题只写份数，明细进「读取存档」页）。
-	var save_slots := _archive_slot_count()
+	# 份数与存档页列表同源（都走 _archive_entries）：坏档读不出记录头时不算一份，两边不会分叉。
+	var save_slots := _archive_entries().size()
 	cards.append(["读取存档", "folder", func(): _goto("saves"), C_CARD2, C_NEON_CYAN,
 		"已存 %d 份" % save_slots if save_slots > 0 else "暂无存档"])
 	cards.append(["设置", "gear", func(): _goto("settings"), C_CARD2, C_NEON_MAGENTA])
@@ -5761,7 +5765,11 @@ func _archive_time_text(ts: int) -> String:
 
 
 ## 扫已装作品的全部剧本找存档记录（只读记录头，不重建盘面），新的排前面。
+## 主菜单的份数与存档页的列表都走这一处，两边口径不会分叉；扫描结果按文件指纹缓存。
 func _archive_entries() -> Array:
+	var key := _archive_files_key()
+	if key == _saves_key:
+		return _saves_cache
 	var out: Array = []
 	for raw_work in _works:
 		var wd: Dictionary = raw_work
@@ -5782,12 +5790,14 @@ func _archive_entries() -> Array:
 					out.append(net_info)
 	out.sort_custom(func(a, b):
 		return int((a as Dictionary).get("savedAt", 0)) > int((b as Dictionary).get("savedAt", 0)))
+	_saves_cache = out
+	_saves_key = key
 	return out
 
 
-## 主菜单存档卡片副标题用的份数：只看文件在不在，不读档。
-func _archive_slot_count() -> int:
-	var n := 0
+## 已装作品全部存档档位的指纹：路径 + 修改时间 + 大小，任一变化都会重新扫。
+func _archive_files_key() -> String:
+	var parts: PackedStringArray = []
 	for raw_work in _works:
 		var wd: Dictionary = raw_work
 		var wid := str(wd.get("id", ""))
@@ -5797,11 +5807,21 @@ func _archive_slot_count() -> int:
 			var sid := str((raw_scen as Dictionary).get("id", ""))
 			if sid == "":
 				continue
-			if archive.exists(wid, sid):
-				n += 1
-			if net_archive.exists(wid, sid):
-				n += 1
-	return n
+			parts.append("L" + _archive_stamp(archive, wid, sid))
+			parts.append("N" + _archive_stamp(net_archive, wid, sid))
+	return "|".join(parts)
+
+
+func _archive_stamp(store, wid: String, sid: String) -> String:
+	var path := str(store.path_for(wid, sid))
+	# 主档和回退用的 .bak 都算进指纹：读档会在主档坏掉时改读 .bak。
+	return wid + "/" + sid + "/" + _file_stamp(path) + "/" + _file_stamp(path + ".bak")
+
+
+func _file_stamp(path: String) -> String:
+	if not FileAccess.file_exists(path):
+		return "-"
+	return "%d:%d" % [FileAccess.get_modified_time(path), FileAccess.get_size(path)]
 
 
 func _archive_warning(title: String, text: String) -> void:

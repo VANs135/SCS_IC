@@ -167,7 +167,7 @@ func setup(host) -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 7)
 	col.add_child(head)
-	_text(head, Label.new(), GOLD, 13, false).text = "作战参谋"
+	_text(head, Label.new(), GOLD, 13, false).text = "作战参谋 · 测试中"
 	_text(head, _side, MUTED, 10, false)
 	_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_side.clip_text = true
@@ -614,6 +614,14 @@ func _changed(_text: String) -> void:
 func _current() -> bool:
 	return card.visible and _host._staff_dock_available() and _host._can_draft_march() \
 		and _checkpoint == _state_checkpoint()
+
+
+## 局内读档续局：把存档里的任务与回执装回参谋室；不恢复任何托管/暂停态，
+## 任务到期与完成判定交给 update_mission，面板内容等玩家打开参谋室时再按现行重算。
+func restore_archive(staff: Dictionary) -> void:
+	missions = (staff.get("missions", {}) as Dictionary).duplicate(true)
+	_receipts = (staff.get("receipts", {}) as Dictionary).duplicate(true)
+	update_mission()
 
 
 func accept_mission(job: Dictionary) -> void:

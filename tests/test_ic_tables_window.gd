@@ -227,6 +227,35 @@ func _run() -> void:
 	check("tabs: switch page", w.current_page(), 4)
 	w.close()
 
+	# ================= 批次107：打开 / 换页 / 重开不跳动
+	# 布局当帧就算定：当帧的矩形与随后若干帧一致，换页直接落在终态，同页重开同尺寸。
+	a.table_btn.pressed.emit()
+	w = a.tables_window
+	var open_pos: Vector2 = w._card.position
+	var open_size: Vector2 = w._card.size
+	await process_frame
+	await process_frame
+	check("no-jump: open lands final rect on first frame", w._card.position, open_pos)
+	check("no-jump: open keeps size after frames", w._card.size, open_size)
+	w.show_page(1)
+	var p1_pos: Vector2 = w._card.position
+	var p1_size: Vector2 = w._card.size
+	await process_frame
+	await process_frame
+	check("no-jump: page switch lands final rect on first frame", w._card.position, p1_pos)
+	check("no-jump: page switch keeps size after frames", w._card.size, p1_size)
+	w.show_page(0)
+	check("no-jump: page 0 back to same rect", w._card.position, open_pos)
+	check("no-jump: page 0 back to same size", w._card.size, open_size)
+	check_true("no-jump: docked to top right on first frame",
+		absf(open_pos.x + open_size.x - (vp.x - 14.0)) < 2.0 and open_pos.y < 80.0)
+	w.close()
+	a.table_btn.pressed.emit()
+	w = a.tables_window
+	check("no-jump: reopen same size", w._card.size, open_size)
+	check("no-jump: reopen same position", w._card.position, open_pos)
+	w.close()
+
 	# ================= 62 年剧本：只开后期那套表，早期那两页不出现（副标题带年代）
 	var b = _open("10.3")
 	for i in range(3):

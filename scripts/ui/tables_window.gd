@@ -18,9 +18,14 @@ const C_ROW := Color(0.09, 0.115, 0.205, 0.5)
 
 const HEAD_SIZE := 8.5
 const CELL_SIZE := 8.5
+## 卡片外框占宽：左右边距 8+8 加卡片描边 1+1（不随页变）。
+const CARD_CHROME_W := 18.0
+## 折注释行的安全留白：字形量宽与排版可能有 1px 出入，少给 2px 免得最末一字被切。
+const NOTE_WRAP_SLACK := 2.0
 
 var _built := false
 var _card: PanelContainer
+var _head: HBoxContainer
 var _title_label: Label
 var _subtitle_label: Label
 var _tabs: HBoxContainer
@@ -31,7 +36,6 @@ var _close_button: Button
 var _specs: Array = []
 var _tab_buttons: Array = []
 var _page := 0
-var _fit_rev := 0
 var _dragging := false
 var _drag_off := Vector2.ZERO
 ## 玩家拖过窗就以拖到的位置为准（关窗再开回默认右上角）；(-1,-1) = 没拖过。
@@ -88,6 +92,7 @@ func _build() -> void:
 	head.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	head.gui_input.connect(_on_head_gui_input)
 	root.add_child(head)
+	_head = head
 
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -143,11 +148,15 @@ func _build() -> void:
 	_scroll.add_child(_page_box)
 
 	_note_label = Label.new()
-	_note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# 注释行在 _layout_page 里按内宽手工折行：不用 Label 自适应折行。
+	# 自适应折行的最小高度要等下一帧按新宽度重排才准（首帧甚至按 1px 宽折出一千多像素高），
+	# 窗高就会先按错值写、下一帧再被撑大——开窗/换页的跳动就是这么来的。
+	_note_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_note_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_note_label.add_theme_font_size_override("font_size", 8)
 	_note_label.add_theme_color_override("font_color", C_MUTED)
 	_note_label.add_theme_constant_override("line_spacing", 1)
+	_note_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_note_label)
 
 
@@ -171,8 +180,8 @@ func open(charts: Dictionary, era_name: String = "", era: int = 0, era_split: in
 	_dragging = false
 	_pinned = Vector2(-1.0, -1.0)
 	visible = true
+	# _show_page 同步把卡片尺寸与位置写定（不等帧），首帧画出来就是最终样子。
 	_show_page(0)
-	_fit_card()
 
 
 func close() -> void:
@@ -213,37 +222,67 @@ func show_page(index: int) -> void:
 # ---------------------------------------------------------------- layout
 ## 窗只占屏幕右上角一小块：宽按当前页内容收（不拉满屏），高按内容收、
 ## 超过八成就把超出的行交给滚动框。盘面既不变暗也不被整块挡住。
-func _fit_card() -> void:
+## 整个布局在换页的同一拍算完并写定 _card 尺寸与位置（不 await 帧）：
+## 以前要等两帧才量尺寸，量的时候注释还没按新宽度折行、滚动条也还没出现，
+## 于是开窗先在左上角以旧尺寸闪一两帧再跳到右上角；换页则先撑大再缩回。
+func _layout_page(spec: Dictionary) -> void:
 	if _card == null:
-		return
-	_fit_rev += 1
-	var rev := _fit_rev
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if rev != _fit_rev or not visible or _card == null:
 		return
 	var vp := get_viewport_rect().size
 	if vp.x <= 1.0 or vp.y <= 1.0:
 		vp = Vector2(1280, 900)
 	var cap_h := maxf(200.0, vp.y - 96.0)
+	# 内宽 = 本页最宽的那条：表体、页签行、标题行里取最大；注释按这个宽折行，不参与撑宽。
+	var inner_w := maxf(_page_box.get_combined_minimum_size().x, _tabs.get_combined_minimum_size().x)
+	inner_w = floorf(maxf(inner_w, _head.get_combined_minimum_size().x))
+	var notes: Array = spec.get("notes", [])
+	_note_label.text = _wrap_note("\n".join(notes), maxf(24.0, inner_w - NOTE_WRAP_SLACK))
+	_note_label.custom_minimum_size = Vector2(inner_w, 0.0)
+	# 先把滚动框最小高度清零，量出来的就是「标题 + 页签 + 注释」的固定高度。
 	_scroll.custom_minimum_size.y = 0.0
 	var fixed_h := _card.get_combined_minimum_size().y
 	var rows_h := _page_box.get_combined_minimum_size().y
 	var room := rows_h
 	if fixed_h + rows_h > cap_h:
 		# 行数多的那一页（地形移动 15 行）：只把滚动框压到剩下这点高度，
-		# 窗高封在八成屏内，不会一路撑到屏幕底。
+		# 窗高封在屏高以内。
 		room = maxf(60.0, cap_h - fixed_h)
 	_scroll.custom_minimum_size.y = room
-	var need := _card.get_combined_minimum_size()
-	var w := minf(need.x, vp.x - 24.0)
-	var h := minf(need.y, cap_h)
+	# 滚动条宽度一律先留出来（不管这一页眼下用不用滚动）：滚动条出现/消失会让
+	# ScrollContainer 的最小宽在 inner_w 与 inner_w + 条宽之间来回变，窗宽跟着两态跳、
+	# 右对齐的左边缘也会抖；固定留出这一条，页宽与窗位就与滚动条状态无关。
+	var bar_w := _scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	var w := minf(inner_w + bar_w + CARD_CHROME_W, vp.x - 24.0)
+	var h := minf(fixed_h + room, cap_h)
 	_card.size = Vector2(w, h)
 	# 默认贴右上角；玩家拖过就留在拖到的位置（换页、改尺寸都跟着走，不弹回角落）。
 	if _pinned.x >= 0.0:
 		_card.position = _clamp_pos(_pinned, vp)
 	else:
 		_card.position = Vector2(maxf(12.0, vp.x - w - 14.0), 52.0)
+
+
+## 注释按给定宽度逐字折行（中英混排、保留原有换行）。量宽用标签自己的字体与字号，
+## 这样折出来的行数与标签自己的最小高度一致，窗高一步到位。
+func _wrap_note(text_value: String, width: float) -> String:
+	if text_value == "":
+		return ""
+	var font := _note_label.get_theme_font("font")
+	var fsize := _note_label.get_theme_font_size("font_size")
+	if font == null:
+		return text_value
+	var out: Array = []
+	for para in text_value.split("\n"):
+		var line := ""
+		for ch in para:
+			var cand := line + ch
+			if line != "" and font.get_string_size(cand, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > width:
+				out.append(line)
+				line = ch
+			else:
+				line = cand
+		out.append(line)
+	return "\n".join(out)
 
 
 ## 拖动时不许把窗拖出屏：至少留 44 宽的标题能抓回来。
@@ -351,12 +390,9 @@ func _show_page(index: int) -> void:
 	_page_box.add_child(_make_row(header, widths, true))
 	for i in rows.size():
 		_page_box.add_child(_make_row(rows[i], widths, false, i % 2 == 1))
-	var notes: Array = spec.get("notes", [])
-	_note_label.text = "\n".join(notes)
 	if _scroll != null:
 		_scroll.scroll_vertical = 0
-	if visible:
-		_fit_card()
+	_layout_page(spec)
 
 
 func _make_row(cells: Array, widths: Array, is_head: bool, striped: bool = false) -> Control:

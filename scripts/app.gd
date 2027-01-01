@@ -38,6 +38,8 @@ const VictoryDetailsScript = preload("res://scripts/core/victory_details.gd")
 const Staff = preload("res://scripts/ai/ai_staff.gd")
 const StaffOrders = preload("res://scripts/ai/ai_staff_orders.gd")
 const StaffDock = preload("res://scripts/ui/staff_dock.gd")
+const StaffArchive = preload("res://scripts/ai/staff_archive.gd")
+const NetArchive = preload("res://scripts/net/net_archive.gd")
 const HexTip = preload("res://scripts/ui/hex_tip.gd")
 const TerrainNames = preload("res://scripts/core/terrain_names.gd")
 var staff_dock: StaffDock
@@ -158,6 +160,11 @@ var _staff_auto_side := ""
 var _staff_auto_token := 0
 var _staff_auto_brain = null
 var staff_auto_delay := 0.12
+## 单机存档/读档（本机 PVE/SOLO）。local_resume 只在从存档续局时由主菜单写入，
+## 装配盘面时直接接管已恢复的 GameState，跳过开局选项落地。
+var archive = StaffArchive.new()
+var net_archive = NetArchive.new()
+var local_resume := {}
 ## 编制级 AI 指挥：按行动方存 {fid: {label, unit_ids, commander, core, sig, rev}}。
 ## 参谋室打开时暂停，收起后自动只操作被指派编制，玩家可同时操作其他编制。
 var _formation_ai: Dictionary = {}
@@ -165,6 +172,7 @@ var _formation_ai_ticking := false
 var formation_ai_delay := 0.12
 
 signal exit_to_menu
+signal resume_save_requested(saved: Dictionary)
 
 var top_bar: PanelContainer
 var menu_chip: PanelContainer
@@ -671,6 +679,11 @@ func _ready() -> void:
 			_show_message("数据加载失败", "检查作品目录下的 JSON 是否完整，或回主菜单换一个剧本。")
 			return
 		_net_apply_view(net_guest.client.view)
+	elif not local_resume.is_empty():
+		# 续局：盘面状态已在存档还原里恢复完毕，不再按剧本重新初设，也不重跑开局选项。
+		state = local_resume.state
+		game_seed = state.seed_value
+		_air_split_closed = local_resume.split
 	else:
 		if not state.load_work(work_id, scenario_id, game_seed):
 			_show_message("数据加载失败", "检查作品目录下的 JSON 是否完整，或回主菜单换一个剧本。")
@@ -678,7 +691,8 @@ func _ready() -> void:
 	var map_path := ""
 	if state.profile != null:
 		map_path = state.profile.map_image
-	_apply_scenario_options()
+	if local_resume.is_empty():
+		_apply_scenario_options()
 	# 网页/安卓端不能先加载原图再运行时缩：超过 GPU 纹理上限（常见 4096）时
 	# Texture2D 创建就会失败，回读只会得到花屏。这里直接换用预生成的 4096 宽副本；
 	# 桌面原生保持原图分辨率，不牺牲 PC 端的贴图质量。
@@ -721,7 +735,9 @@ func _ready() -> void:
 		if state.setup_active:
 			_setup_focus_current()
 		else:
-			_select_hex(start, false)
+			# 续局时镜头可以居中，但不能替玩家打开入场选择或选中尚有移动力的堆叠。
+			if local_resume.is_empty():
+				_select_hex(start, false)
 			board.focus_hex(start)
 	if _is_net():
 		ai = null
@@ -757,7 +773,11 @@ func _ready() -> void:
 	if state.setup_active:
 		_setup_focus_current()
 	_refresh()
-	if not state.setup_active and _is_pve() and state.active_side == ai_side:
+	if not local_resume.is_empty():
+		# 续局：把存档里的参谋任务/回执装回参谋室；AI 托管与行军都不自动接手。
+		staff_dock.restore_archive(local_resume.staff)
+		local_resume = {}
+	elif not state.setup_active and _is_pve() and state.active_side == ai_side:
 		_ai_turn()
 
 
@@ -1243,12 +1263,11 @@ func _build_menu_chip() -> void:
 	b.flat = true
 	b.add_theme_font_size_override("font_size", 15)
 	b.add_theme_color_override("font_color", Color(0.93, 0.96, 1.0))
-	b.tooltip_text = "设置：局内设置 / 操作说明 / 下载记录 / 回主菜单"
+	b.tooltip_text = "设置：局内设置 / 操作说明 / 下载记录 / 存档 / 回主菜单"
 	b.pressed.connect(_open_menu)
 	menu_chip.add_child(b)
 
-	# 右上角 ≡ 菜单：给玩家“设置 / 操作说明 / 下载记录 / 回主菜单”，
-	# 设置与操作说明都是独立覆盖层，不常驻挤压盘面。
+	# 右上角 ≡ 菜单：每次打开按当前局面重建（存档/读档只在可用时出现）。
 	# 「表格」不在这里：那张表要边查边动，常驻底栏最左边，和图层开关一个形制。
 	menu_popup = PopupMenu.new()
 	menu_popup.name = "设置菜单"
@@ -1268,12 +1287,49 @@ func _build_menu_chip() -> void:
 func _open_menu() -> void:
 	if menu_popup == null:
 		return
+	_rebuild_menu_items()
 	menu_popup.min_size = Vector2i(136, 0)
 	menu_popup.reset_size()
 	var r := menu_chip.get_global_rect()
 	var sz := menu_popup.size
 	menu_popup.position = Vector2i(int(r.end.x - sz.x), int(r.end.y + 4))
 	menu_popup.popup()
+
+
+## 菜单按当前局面重建：只有本机对局且当前可安全存/读档时才出现「存档」「读档」，
+## 不可用项直接不出现，不置灰；联机仅房主可存（只存局面，换玩家可读档续玩）。
+func _rebuild_menu_items() -> void:
+	menu_popup.clear()
+	menu_popup.add_item("设置", 3)
+	menu_popup.add_item("操作说明", 0)
+	menu_popup.add_item("下载记录", 1)
+	if not _is_net() and state != null and not state.game_over and (_is_solo() or _is_pve()):
+		if archive.blocked(self) == "":
+			menu_popup.add_item("存档", 5)
+		if archive.exists(_archive_work(), _archive_scenario()):
+			menu_popup.add_item("读档", 6)
+	if _net_host_session() != null and state != null and not state.game_over:
+		menu_popup.add_item("存档", 5)
+	menu_popup.add_separator()
+	menu_popup.add_item("回主菜单", 2)
+
+
+func _archive_work() -> String:
+	if state != null and state.profile != null:
+		return str(state.profile.work_id)
+	return work_id
+
+
+func _archive_scenario() -> String:
+	if state != null:
+		return str(state.scenario.get("scenarioId", scenario_id))
+	return scenario_id
+
+
+func _net_host_session():
+	if net_host == null:
+		return null
+	return net_host.session
 
 
 func _on_menu_id(id: int) -> void:
@@ -1285,6 +1341,42 @@ func _on_menu_id(id: int) -> void:
 		_open_log_download()
 	elif id == 2:
 		_show_exit_confirm()
+	elif id == 5:
+		_save_game_menu()
+	elif id == 6:
+		_load_game_menu()
+
+
+## 局内菜单存档/读档：单机与联机房主共用同一套校验与落盘口径。
+## 联机仅房主可存，只写对局局面，不带旧玩家席位与 AI 归属，换玩家可读档续玩。
+func _save_game_menu() -> void:
+	if state == null:
+		return
+	var host_session = _net_host_session()
+	if host_session != null:
+		var net_err := net_archive.save_host(host_session)
+		if net_err != "":
+			_toast(net_err)
+			return
+		_toast("联机存档已保存，可在主菜单「读取存档」或直连页读取继续。")
+		return
+	if _is_net():
+		return
+	var err := archive.save(self)
+	if err != "":
+		_toast(err)
+		return
+	_toast("已存档，可在右上 ≡ 菜单「读档」或主菜单「读取存档」继续。")
+
+
+func _load_game_menu() -> void:
+	if _is_net() or state == null:
+		return
+	var saved := archive.load_game(_archive_work(), _archive_scenario())
+	if saved.has("error"):
+		_toast(str(saved.error))
+		return
+	resume_save_requested.emit(saved)
 
 
 func _ensure_tables_window():
@@ -1315,6 +1407,9 @@ func _on_game_settings_changed() -> void:
 	if board != null and is_instance_valid(board):
 		board.queue_redraw()
 	_fit_tool_bar()
+	# 参谋被关掉的瞬间，正在跑的托管要收尾，不然 AI 还会替玩家动下去。
+	if not AppSettings.staff_enabled and _staff_auto_running:
+		_stop_staff_auto(false)
 
 
 ## 表格窗：只读印刷表，不碰对局状态。数据全部从作品图表库取，
@@ -1404,6 +1499,10 @@ func _staff_phase_available(phase: int) -> bool:
 
 
 func _staff_dock_available() -> bool:
+	# 参谋是测试中的可选功能：设置在默认关闭时，对局里连立绘入口都不出现。
+	# staff_dock 每帧轮询这里，所以玩家在设置里一开/一关就当场生效。
+	if not AppSettings.staff_enabled:
+		return false
 	if state == null or _is_net() or not (_is_solo() or _is_pve()) or state.game_over:
 		return false
 	if _staff_auto_running:

@@ -6,6 +6,13 @@ extends Control
 
 const MENU_BG_MAP := "res://assets/map/ic_cover.png"
 const GAME_SCENE := preload("res://main.tscn")
+## 构建开关也走 preload：headless 下 class_name 缓存不一定刷新。
+const BuildFlagsScript = preload("res://scripts/core/build_flags.gd")
+## 联机相关页面：Toy 构建里「多人游戏」入口不摆，这些页也一概不许进。
+const NET_PAGES := ["multi", "lobby", "net_server", "net_direct", "net_create",
+	"net_wait", "net_mine", "room"]
+## 测试/预览用：置 true 就当 Toy 构建渲染主菜单（不开联机），不必真去改导出预设。
+var force_toy := false
 ## 内置默认大厅信息（与本机 lobby_info.json 同格式；换正式服务器时替换此文件）。
 const DEFAULT_LOBBY_INFO_PATH := "res://data/net/default_lobby.json"
 ## 跨境链路对 443 的 SYN 丢包可达一半，且会成片断流：单次只等 12 秒
@@ -46,6 +53,9 @@ const AiDifficultyScript = preload("res://scripts/ai/ai_difficulty.gd")
 const GuideWindowScript = preload("res://scripts/ui/guide_window.gd")
 const OrientationGuardScript = preload("res://scripts/ui/orientation_guard.gd")
 const BgmPlayerScript = preload("res://scripts/ui/bgm_player.gd")
+const NetArchiveScript = preload("res://scripts/net/net_archive.gd")
+var archive := preload("res://scripts/ai/staff_archive.gd").new()
+var net_archive = NetArchiveScript.new()
 
 ## 首页背景与作品卡封面只做屏幕尺寸的压暗底图，不按 5610×3630 的原地图整张上传：
 ## 原图会超过部分安卓 GPU 的 4096 纹理上限，也白占几十 MB 显存。
@@ -125,6 +135,8 @@ var room_name_input := "对战房间"
 ## 好友直连：房主/客机门面都留在菜单进程里，进入盘面前的连接、邀请和重连
 ## 状态在这里展示；盘面适配由 app.gd 下一层接。
 var net_host = null
+## 当前中继房是否由联机存档恢复，以及对应的存档/席位签名；用于重试复用与区分新开局。
+var net_host_archive_sig := ""
 var net_guest = null
 var net_host_resume = null
 var net_invite := ""
@@ -552,7 +564,14 @@ func _process(_delta: float) -> void:
 		or net_host_resume != null or lobby_client != null or lobby_retry_at_ms > 0)
 
 
+## 多人游戏入口是否开放：Toy 构建先关（昵称输入要接平台内容安全、中继域名要登记）。
+func _multi_enabled() -> bool:
+	return BuildFlagsScript.multiplayer_enabled(force_toy)
+
+
 func _goto(next: String) -> void:
+	if not _multi_enabled() and NET_PAGES.has(next):
+		return
 	page = next
 	if next == "lobby":
 		# 进入统一联机大厅：内置官方服务器自动填写并自动连接。
@@ -884,6 +903,9 @@ func _render() -> void:
 	_drag_scroll = null
 	_drag_target = null
 	_drag_moved = false
+	# Toy 构建（没开通联机）里任何联机页都退回主菜单，别让玩家从后退键/旧状态摸进大厅。
+	if not _multi_enabled() and NET_PAGES.has(page):
+		page = "main"
 	for c in page_root.get_children():
 		page_root.remove_child(c)
 		c.queue_free()
@@ -908,6 +930,8 @@ func _render() -> void:
 			_render_works()
 		"scenarios":
 			_render_scenarios()
+		"saves":
+			_render_saves()
 		"settings":
 			_render_settings()
 		_:
@@ -974,10 +998,15 @@ func _menu_card(pos: Vector2, sz: Vector2, title: String, sub: String, icon_kind
 		_add(card, _neon_label(title, 11, title_color, accent) if neon \
 			else _label(title, 11, title_color), Vector2(58, 0), Vector2(sz.x - 92, sz.y))
 	else:
+		# 矮卡（46 高的一行入口）把标题与副标题各上提一点，副标题不得探出下沿。
+		var tall := sz.y >= 50.0
+		var sub_size := 9 if tall else 8
 		_add(card, _neon_label(title, 12, title_color, accent) if neon \
-			else _label(title, 12, title_color), Vector2(58, 8), Vector2(sz.x - 92, 22))
+			else _label(title, 12, title_color),
+			Vector2(58, 8 if tall else 5), Vector2(sz.x - 92, 22 if tall else 19))
 		var sub_color := Color(accent.r, accent.g, accent.b, 0.85) if neon else C_MUTED
-		_add(card, _label(sub, 9, sub_color), Vector2(58, 30), Vector2(sz.x - 84, 16))
+		_add(card, _label(sub, sub_size, sub_color),
+			Vector2(58, 30 if tall else 25), Vector2(sz.x - 84, 16 if tall else 14))
 	var chevron := _label("›", 15, accent if neon else C_AMBER)
 	chevron.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_add(card, chevron, Vector2(sz.x - 30, 0), Vector2(20, sz.y))
@@ -1027,14 +1056,25 @@ func _render_main() -> void:
 
 	_neon_rule(Vector2(24, 326), Vector2(848, 2))
 
-	_menu_card(Vector2(24, 342), Vector2(203, 46), "单人游戏", "", "play",
-		func(): _enter_solo(), C_RED, C_NEON_CYAN)
-	_menu_card(Vector2(239, 342), Vector2(203, 46), "多人游戏", "", "swords",
-		func(): _goto("multi"), C_CARD2, C_NEON_CYAN)
-	_menu_card(Vector2(454, 342), Vector2(203, 46), "设置", "", "gear",
-		func(): _goto("settings"), C_CARD2, C_NEON_MAGENTA)
-	_menu_card(Vector2(669, 342), Vector2(203, 46), "操作说明", "", "book",
-		func(): _open_general_manual(), C_CARD2, C_NEON_MAGENTA)
+	# 菜单卡按可用项顺排：Toy 构建少了「多人游戏」，剩下三张仍从左边同样间距起排。
+	var cards: Array = [["单人游戏", "play", func(): _enter_solo(), C_RED, C_NEON_CYAN]]
+	if _multi_enabled():
+		cards.append(["多人游戏", "swords", func(): _goto("multi"), C_CARD2, C_NEON_CYAN])
+	# 读取存档：单机档直接续局，联机档落到直连页按当前阵营重新分席开新房。
+	# 与其余入口同形制排在同一行末尾（卡片窄了副标题只写份数，明细进「读取存档」页）。
+	var save_slots := _archive_slot_count()
+	cards.append(["读取存档", "folder", func(): _goto("saves"), C_CARD2, C_NEON_CYAN,
+		"已存 %d 份" % save_slots if save_slots > 0 else "暂无存档"])
+	cards.append(["设置", "gear", func(): _goto("settings"), C_CARD2, C_NEON_MAGENTA])
+	cards.append(["操作说明", "book", func(): _open_general_manual(), C_CARD2, C_NEON_MAGENTA])
+	# 一行铺满 848 宽：卡数变了只改卡宽、间距固定 12，四张时仍是 203 宽的老样子。
+	var n := cards.size()
+	var gap := 12.0
+	var cw := (848.0 - gap * float(n - 1)) / float(n)
+	for i in n:
+		var c: Array = cards[i]
+		_menu_card(Vector2(24.0 + float(i) * (cw + gap), 342), Vector2(cw, 46),
+			str(c[0]), str(c[5]) if c.size() > 5 else "", str(c[1]), c[2], c[3], c[4])
 
 	var installed := _label("已装作品：" + " / ".join(names), 8, Color(0.55, 0.86, 0.95, 0.7))
 	installed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -1115,6 +1155,8 @@ func _multi_card(pos: Vector2, title: String, sub: String) -> void:
 
 
 func _choose_mode(group: String, mode: String) -> void:
+	if group == "multi" and not _multi_enabled():
+		return
 	mode_group = group
 	mode_name = mode
 	mode_from_room = false
@@ -1407,6 +1449,11 @@ func _scenario_footer(host: Control, pick: Dictionary) -> void:
 
 	# 阵营与开局合并到本页：点哪一方就执哪一方，AI 接手另一边；最后一个按钮是 SOLO。
 	var ready := not pick.is_empty()
+	# 本剧本有本机存档时多一个「继续存档 →」：难度面板与三个开局按钮之间正好空出 284 位；
+	# 预览/本地双边分支只有右侧一颗按钮，改摆到 570 位，不与提示行重叠。
+	if ready and not mode_from_room and archive.exists(work_id, selected_scenario):
+		var offset := 570.0 if bool(pick.get("preview", false)) or bool(pick.get("localOnly", false)) else 284.0
+		_launch_button(Vector2(offset, 340), 136, "继续存档 →", true, _continue_archive, false, host)
 	if bool(pick.get("preview", false)):
 		_add(host, _label("部分专规待完成 · 双方由同一玩家操作", 8, C_DIM),
 			Vector2(56, 348), Vector2(350, 16))
@@ -2084,12 +2131,22 @@ func _render_net_direct() -> void:
 			_add(host_panel, port_edit, Vector2(16, 242), Vector2(140, 24))
 
 		var create_y := 186.0 if web else 278.0
-		var create := _panel(host_panel, Vector2(16, create_y), Vector2(350, 34),
+		var has_net_archive: bool = net_archive.exists(work_id, selected_scenario)
+		var create_w := 168.0 if has_net_archive else 350.0
+		var create := _panel(host_panel, Vector2(16, create_y), Vector2(create_w, 34),
 			_style(C_GREEN, C_GREEN_LINE, 5))
 		var create_label := _label("创建中继房 →" if web else "创建直连 →", 10, C_TEXT)
 		create_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_add(create, create_label, Vector2.ZERO, create.size)
 		_hit(create, func(): _create_direct_host())
+		if has_net_archive:
+			var load_btn := _panel(host_panel, Vector2(192, create_y), Vector2(174, 34),
+				_style(C_CARD2, C_AMBER, 5))
+			load_btn.name = "DirectLoadArchive"
+			var load_label := _label("读取联机档 →", 9.5, C_TEXT)
+			load_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_add(load_btn, load_label, Vector2.ZERO, load_btn.size)
+			_hit(load_btn, func(): _resume_direct_archive())
 		_add(host_panel, _label("作品、剧本和阵营在创建时锁进邀请，客机必须同版本。", 7.5, C_DIM),
 			Vector2(16, create_y + 42.0), Vector2(350, 14))
 	else:
@@ -2325,6 +2382,7 @@ func _create_direct_host() -> void:
 			_render()
 			return
 		net_host = rres.get("host")
+		net_host_archive_sig = ""
 		DirectMatchScript.save_web_host_identity(net_host)
 		net_invite = net_host.invite_text("b", "")
 		net_status = "中继房已创建，等待朋友加入"
@@ -2358,6 +2416,7 @@ func _create_direct_host() -> void:
 		_render()
 		return
 	net_host = res.get("host")
+	net_host_archive_sig = ""
 	net_invite = net_host.invite_text("b", host_addr)
 	net_status = "直连已创建 · 端口 %d，等待朋友加入" % int(net_host.port)
 	# 菜单空闲时 _process 会被关掉（封面加载完就关）。建房后必须重新打开，
@@ -2454,8 +2513,87 @@ func _close_direct() -> void:
 	if net_host != null:
 		net_host.stop()
 	net_host = null
+	net_host_archive_sig = ""
 	net_invite = ""
 	net_status = "已关闭直连"
+	_render()
+
+
+## 直连页读取联机存档：新建中继/直连房，按当前作品、剧本与所选阵营重新分配席位，
+## 存档只恢复对局局面，换一批玩家拿新邀请继续。
+func _resume_direct_archive() -> void:
+	_init_direct_pick()
+	if not _ensure_net_work():
+		net_status = "没有可用的作品或剧本"
+		_render()
+		return
+	var host_side := _resolve_player_side(work_id, player_side)
+	var sides: Array = _sides_of(work_id)
+	if sides.size() < 2:
+		sides = ["axis", "soviet"]
+	if not sides.has(host_side):
+		host_side = str(sides[0])
+	var guest_side := _other_side_for(work_id, host_side)
+	if guest_side == "":
+		guest_side = str(sides[1]) if host_side == str(sides[0]) else str(sides[0])
+	var loaded: Dictionary = net_archive.load_game(work_id, selected_scenario)
+	if loaded.has("error"):
+		net_status = str(loaded.error)
+		_render()
+		return
+	var seats := {"a": host_side, "b": guest_side}
+	if _is_web():
+		var origin := _relay_origin()
+		if origin == "":
+			net_status = "无法获取网页地址，无法读取联机存档"
+			_render()
+			return
+		var rres: Dictionary = DirectMatchScript.create_relay_host_from_archive(loaded,
+			seats, {}, "a", "user://net_matches_ui", "", self, origin)
+		if not bool(rres.get("ok", false)):
+			net_status = "读联机档失败：" + str(rres.get("error", "创建中继房失败"))
+			_render()
+			return
+		net_host = rres.get("host")
+		net_host_archive_sig = "archive_direct|%s|%s|%s|%s" % [work_id,
+			selected_scenario, JSON.stringify(seats), str(int(loaded.get("savedAt", 0)))]
+		DirectMatchScript.save_web_host_identity(net_host)
+		net_invite = net_host.invite_text("b", "")
+		net_status = "已读取联机存档，等待不同玩家加入"
+		set_process(true)
+		_render()
+		return
+	var host_addr := net_lan_host.strip_edges()
+	if host_addr == "":
+		net_status = "先填写朋友可访问的地址"
+		_render()
+		return
+	if net_direct_port < 0 or net_direct_port > 65535:
+		net_status = "监听端口必须是 0–65535"
+		_render()
+		return
+	var res: Dictionary = DirectMatchScript.create_host_from_archive(loaded, seats, {},
+		net_direct_port, "a", "user://net_matches_ui", "")
+	var final_status := ""
+	if not bool(res.get("ok", false)) and str(res.get("code", "")) == "PORT_BUSY" \
+			and net_direct_port != 0:
+		res = DirectMatchScript.create_host_from_archive(loaded, seats, {},
+			0, "a", "user://net_matches_ui", "")
+		if bool(res.get("ok", false)):
+			final_status = "端口 %d 被占用，已改用空闲端口 %d · 已读取联机存档" % [
+				net_direct_port, int(res.get("port", 0))]
+			net_direct_port = int(res.get("port", 0))
+	if not bool(res.get("ok", false)):
+		net_status = "读联机档失败：" + str(res.get("error", "创建直连失败"))
+		_render()
+		return
+	net_host = res.get("host")
+	net_host_archive_sig = "archive_direct|%s|%s|%s|%s" % [work_id,
+		selected_scenario, JSON.stringify(seats), str(int(loaded.get("savedAt", 0)))]
+	net_invite = net_host.invite_text("b", host_addr)
+	net_status = final_status if final_status != "" \
+		else "已读取联机存档 · 端口 %d，等待不同玩家加入" % int(net_host.port)
+	set_process(true)
 	_render()
 
 
@@ -3147,6 +3285,16 @@ func _render_net_wait() -> void:
 			nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_add(no, nl, Vector2.ZERO, no.size)
 			_hit(no, func(): _lobby_reply_side(false))
+
+	if can_config and proposal.is_empty() and _is_web() and not lobby_start_inflight \
+			and _lobby_can_start(rd) and net_archive.exists(room_work, room_scen):
+		var archive_btn := _panel(head, Vector2(616, 74), Vector2(148, 20),
+			_style(C_CARD2, C_AMBER, 5))
+		archive_btn.name = "WaitLoadArchive"
+		var archive_label := _label("读联机档开局", 8.5, C_TEXT)
+		archive_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_add(archive_btn, archive_label, Vector2.ZERO, archive_btn.size)
+		_hit(archive_btn, func(): _web_lobby_start_match(true))
 
 	# 席位表：左列房主方（a / a2..a4），右列对手方（b / b2..b4，或单个 AI 席）。
 	# 席位槽由大厅按每方最多 4 席发，空槽显示“等待加入”，房主可逐席清空。
@@ -5009,7 +5157,9 @@ func _lobby_start_match() -> void:
 
 ## 网页版开局：房主浏览器先建好中继房（DirectHost 中继模式），再把给客席的邀请
 ## 随 lobby_start 交给大厅登记；客席轮询房间发现已开局后取邀请经中继入席。
-func _web_lobby_start_match() -> void:
+## use_archive=true 时从本机联机存档恢复局面，席位与 AI 方仍按当前等待室配置重建，
+## 生成新房间与新邀请给当前玩家，存档本身不保存任何玩家归属。
+func _web_lobby_start_match(use_archive: bool = false) -> void:
 	if lobby_match_seat != "a" or str(lobby_room_data.get("state", "")) != "waiting":
 		return
 	# 开局请求在途时忽略重复点击：重复建中继房会把首个房间关掉，而服务端
@@ -5050,23 +5200,43 @@ func _web_lobby_start_match() -> void:
 		lobby_server_status = "房间还没有可开局的玩家席位"
 		_render()
 		return
+	var loaded_archive := {}
+	if use_archive:
+		loaded_archive = net_archive.load_game(w, s)
+		if loaded_archive.has("error"):
+			lobby_server_status = "读联机档失败：" + str(loaded_archive.error)
+			_render()
+			return
+	var archive_sig := ""
+	if use_archive:
+		archive_sig = "archive|%s|%s|%s|%s|%s" % [w, s, JSON.stringify(human_seats),
+			JSON.stringify(ai_map), str(int(loaded_archive.get("savedAt", 0)))]
 	if net_host != null:
 		var same_seats: bool = net_host.session != null \
+			and net_host_archive_sig == archive_sig \
 			and JSON.stringify(net_host.session.seats) == JSON.stringify(human_seats) \
 			and JSON.stringify(net_host.session.ai_sides) == JSON.stringify(ai_map)
 		if not same_seats:
 			net_host.stop()
 			net_host = null
+			net_host_archive_sig = ""
 			net_invite = ""
 	if net_host == null:
-		var rres: Dictionary = DirectMatchScript.create_relay_host(w, s, 0,
-			human_seats, "a", "user://net_matches_ui", "", self, origin, ai_map, true,
-			_scenario_options_for(w, s))
+		var rres: Dictionary
+		if use_archive:
+			rres = DirectMatchScript.create_relay_host_from_archive(loaded_archive,
+				human_seats, ai_map, "a", "user://net_matches_ui", "", self, origin)
+		else:
+			rres = DirectMatchScript.create_relay_host(w, s, 0,
+				human_seats, "a", "user://net_matches_ui", "", self, origin, ai_map, true,
+				_scenario_options_for(w, s))
 		if not bool(rres.get("ok", false)):
-			lobby_server_status = "开局失败：" + str(rres.get("error", "中继开房失败"))
+			lobby_server_status = ("读联机档开局失败：" if use_archive else "开局失败：") \
+				+ str(rres.get("error", "中继开房失败"))
 			_render()
 			return
 		net_host = rres.get("host")
+		net_host_archive_sig = archive_sig
 	# 重试时复用已创建的中继房；给每个远端人类席位各生成一张中继邀请。
 	var invites := {}
 	for raw_seat in human_seats.keys():
@@ -5499,6 +5669,230 @@ func _leave_room(r) -> void:
 	_goto("lobby")
 
 
+# ------------------------------------------------------------------ archives
+## 主菜单「读取存档」：把已装作品的单机档（SOLO/PVE）与联机档列在一起。
+## 单机档点一下直接续局；联机档落到直连页并选好作品/剧本，再由玩家选本机阵营开新房。
+func _render_saves() -> void:
+	_header("读取存档", "main")
+	var entries := _archive_entries()
+	var hint_text := "还没有存档：局内右上角 ≡ 菜单点「存档」保存当前对局。" if entries.is_empty() \
+		else "%d 份存档 · 单机档直接续局；联机档打开直连页，按当前阵营重新分席开新房" % entries.size()
+	_hint(hint_text, Vector2(56, 42), 800.0)
+	var panel := _panel(page_root, Vector2(56, 64), Vector2(784, 338), _style(C_CARD, C_LINE, 7))
+	if entries.is_empty():
+		_add(panel, _label("暂无存档", 12, C_MUTED), Vector2(24, 22), Vector2(300, 20))
+		_add(panel, _label("本机对局（SOLO / PVE）和联机房主都能在局内右上角 ≡ 菜单点「存档」保存。", 9, C_DIM),
+			Vector2(24, 50), Vector2(680, 18))
+		return
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_add(panel, scroll, Vector2(10, 10), Vector2(764, 318))
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 6)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	for e in entries:
+		_archive_row(list, e)
+
+
+func _archive_row(parent: Control, e: Dictionary) -> void:
+	var net := str(e.get("kind", "")) == "net"
+	var wid := str(e.get("work", ""))
+	var sid := str(e.get("scenario", ""))
+	var card := Panel.new()
+	card.custom_minimum_size = Vector2(736, 52)
+	var normal := _style(C_INSET, C_LINE, 6)
+	var hover := _style(C_CARD2, C_AMBER, 6)
+	card.add_theme_stylebox_override("panel", normal)
+	parent.add_child(card)
+	var accent := ColorRect.new()
+	accent.color = C_AMBER if net else C_GREEN_LINE
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_add(card, accent, Vector2.ZERO, Vector2(3, 52))
+	var badge := _panel(card, Vector2(12, 8), Vector2(38, 18),
+		_style(C_CARD2, C_AMBER if net else C_GREEN_LINE, 4))
+	var kind_label := _label("联机" if net else "单机", 8, C_AMBER if net else C_TEXT)
+	kind_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_add(badge, kind_label, Vector2.ZERO, badge.size)
+	var title := "%s · %s" % [_work_label(wid), _scenario_label(wid, sid)]
+	var title_label := _label(title, 10, C_TEXT)
+	title_label.clip_text = true
+	title_label.tooltip_text = title
+	_add(card, title_label, Vector2(60, 6), Vector2(560, 20))
+	_add(card, _label(_archive_meta_text(e), 8.5, C_MUTED), Vector2(60, 27), Vector2(430, 15))
+	var time_label := _label(_archive_time_text(int(e.get("savedAt", 0))), 8, C_DIM)
+	time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_add(card, time_label, Vector2(492, 27), Vector2(160, 15))
+	var go := _label("去开房 ›" if net else "读取 ›", 9.5, C_AMBER)
+	go.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_add(card, go, Vector2(656, 0), Vector2(74, 52))
+	_hit(card, func(): _load_archive_entry(e), normal, hover)
+
+
+func _archive_meta_text(e: Dictionary) -> String:
+	var wid := str(e.get("work", ""))
+	var parts: Array = []
+	if str(e.get("kind", "")) == "net":
+		var net_side := str(e.get("activeSide", ""))
+		parts.append("联机对局")
+		if net_side != "":
+			parts.append(_work_side_name(wid, net_side) + " 行动")
+	else:
+		var mode := str(e.get("mode", ""))
+		if mode == "PVE":
+			parts.append("PVE · 你执" + _work_side_name(wid, str(e.get("player", ""))))
+		else:
+			parts.append("SOLO · 双方同机")
+		var side := str(e.get("activeSide", ""))
+		if side != "":
+			parts.append(_work_side_name(wid, side) + " 行动")
+	parts.append("第 %d 回合" % int(e.get("turn", 0)))
+	if bool(e.get("backup", false)):
+		parts.append("主档损坏·读取备份")
+	return " · ".join(parts)
+
+
+func _archive_time_text(ts: int) -> String:
+	if ts <= 0:
+		return ""
+	var d := Time.get_datetime_dict_from_unix_time(ts)
+	return "%04d-%02d-%02d %02d:%02d" % [int(d.get("year", 0)), int(d.get("month", 0)),
+		int(d.get("day", 0)), int(d.get("hour", 0)), int(d.get("minute", 0))]
+
+
+## 扫已装作品的全部剧本找存档记录（只读记录头，不重建盘面），新的排前面。
+func _archive_entries() -> Array:
+	var out: Array = []
+	for raw_work in _works:
+		var wd: Dictionary = raw_work
+		var wid := str(wd.get("id", ""))
+		if wid == "":
+			continue
+		for raw_scen in wd.get("scenarios", []):
+			var sid := str((raw_scen as Dictionary).get("id", ""))
+			if sid == "":
+				continue
+			if archive.exists(wid, sid):
+				var local_info := archive.info(wid, sid)
+				if not local_info.is_empty():
+					out.append(local_info)
+			if net_archive.exists(wid, sid):
+				var net_info = net_archive.info(wid, sid)
+				if net_info is Dictionary and not (net_info as Dictionary).is_empty():
+					out.append(net_info)
+	out.sort_custom(func(a, b):
+		return int((a as Dictionary).get("savedAt", 0)) > int((b as Dictionary).get("savedAt", 0)))
+	return out
+
+
+## 主菜单存档卡片副标题用的份数：只看文件在不在，不读档。
+func _archive_slot_count() -> int:
+	var n := 0
+	for raw_work in _works:
+		var wd: Dictionary = raw_work
+		var wid := str(wd.get("id", ""))
+		if wid == "":
+			continue
+		for raw_scen in wd.get("scenarios", []):
+			var sid := str((raw_scen as Dictionary).get("id", ""))
+			if sid == "":
+				continue
+			if archive.exists(wid, sid):
+				n += 1
+			if net_archive.exists(wid, sid):
+				n += 1
+	return n
+
+
+func _archive_warning(title: String, text: String) -> void:
+	var warning := AcceptDialog.new()
+	warning.title = title
+	warning.dialog_text = text
+	add_child(warning)
+	warning.close_requested.connect(warning.queue_free)
+	warning.confirmed.connect(warning.queue_free)
+	warning.popup_centered()
+
+
+func _load_archive_entry(e: Dictionary) -> void:
+	if mode_from_room or get_node_or_null("Main") != null:
+		return
+	var wid := str(e.get("work", ""))
+	var sid := str(e.get("scenario", ""))
+	if str(e.get("kind", "")) == "net":
+		_open_net_archive(wid, sid)
+		return
+	_load_local_archive(wid, sid)
+
+
+func _load_local_archive(wid: String, sid: String) -> void:
+	if mode_from_room or get_node_or_null("Main") != null:
+		return
+	var saved := archive.load_game(wid, sid)
+	if saved.has("error"):
+		_archive_warning("无法续局", str(saved.error))
+		return
+	_launch_archive(saved, wid, sid)
+
+
+## 读联机档不在这里直接开房：先落到直连页并选好作品/剧本，玩家确认本机阵营、
+## 地址和端口后再点「读取联机档 →」重建席位开新房（跟直连页原流程一致）。
+func _open_net_archive(wid: String, sid: String) -> void:
+	if not _multi_enabled():
+		_archive_warning("联机已关闭", "当前版本未开放联机，只能读取单机存档。")
+		return
+	if net_host != null or net_guest != null:
+		_archive_warning("已有联机房间", "当前已有联机房间在运行：请先在直连页关闭它或进入盘面，再读取联机存档。")
+		return
+	mode_from_room = false
+	fixed_local_side = ""
+	var prev_work := work_id
+	var prev_scenario := selected_scenario
+	work_id = wid
+	selected_scenario = sid
+	_init_direct_pick()
+	if work_id != wid or selected_scenario != sid:
+		work_id = prev_work
+		selected_scenario = prev_scenario
+		_archive_warning("无法读取联机档", "该存档的作品或剧本当前未开放联机。")
+		return
+	net_status = "已选中联机存档，选好本机阵营后点「读取联机档 →」开新房"
+	page = "net_direct"
+	_render()
+
+
+## 剧本页「继续存档 →」：读本剧本最新的本机存档续局。
+func _continue_archive() -> void:
+	if mode_from_room or get_node_or_null("Main")!=null:
+		return
+	var saved := archive.load_game(work_id,selected_scenario)
+	if saved.has("error"):
+		_archive_warning("无法续局", str(saved.error))
+		return
+	_launch_archive(saved, work_id, selected_scenario)
+
+
+## 局内菜单「读档」：用本剧本最新本机存档重建盘面，不绕回主菜单。
+func _on_resume_save_requested(saved: Dictionary) -> void:
+	var old := get_node_or_null("Main")
+	if old != null:
+		remove_child(old)
+		old.queue_free()
+	_launch_archive(saved, str(saved.get("work", work_id)),
+		str(saved.get("scenario", selected_scenario)))
+
+
+func _launch_archive(saved: Dictionary, work: String, sid: String) -> void:
+	mode_from_room = false
+	mode_group = "solo"
+	mode_name = str(saved.get("mode", "SOLO"))
+	player_side = str(saved.get("player", player_side))
+	fixed_local_side = ""
+	work_id = work
+	selected_scenario = sid
+	_start_game(work, sid, saved)
+
+
 # ------------------------------------------------------------------ launch
 ## 好友直连进入盘面：把已经建立的 HostSeat/GuestSeat 直接交给 app.gd，
 ## 菜单层停止 poll，避免两边抢同一批 WebSocket 消息。
@@ -5528,7 +5922,7 @@ func _start_net_game() -> void:
 	set_process(false)
 
 
-func _start_game(work: String, sid: String) -> void:
+func _start_game(work: String, sid: String, saved := {}) -> void:
 	var entry := _work_by_id(work)
 	if not entry.is_empty():
 		var pick := _scenario_by_id(entry.get("scenarios", []), sid)
@@ -5562,15 +5956,20 @@ func _start_game(work: String, sid: String) -> void:
 	# 批次73：可选规则（9.1 POMCUS / 勘误 S3 备选初设）在剧本页勾定，开局即落地；
 	# 对局中不再切换。
 	app.scenario_options = _scenario_options_for(work, sid)
+	if not saved.is_empty():
+		app.local_resume = saved
+		app.player_side = saved.player
+		app.ai_difficulty = saved.difficulty
 	if mode_name.contains("PVE"):
 		# 侧别只认作品 profile：玩家一方按作品 sides 归一，AI 方由外壳按 profile 取对手方。
 		app.player_side = _resolve_player_side(work, player_side)
 		app.ai_side = ""
-		app.ai_difficulty = AiDifficultyScript.normalize(ai_difficulty)
+		app.ai_difficulty = AiDifficultyScript.normalize(str(saved.get("difficulty", ai_difficulty)))
 	# 本机固定席位只属于这一次启动；回菜单后同机 PVP/SOLO 不应继承。
 	fixed_local_side = ""
 	add_child(app)
 	app.exit_to_menu.connect(_on_back_to_menu)
+	app.resume_save_requested.connect(_on_resume_save_requested)
 	page_root.visible = false
 	_dim.visible = false
 	_bg.visible = false

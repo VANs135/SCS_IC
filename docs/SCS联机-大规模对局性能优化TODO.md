@@ -1,0 +1,69 @@
+# 铁幕（SCS_IC）联机大规模对局性能优化 TODO
+
+对应方案：[SCS联机-大规模对局性能优化方案.md](SCS联机-大规模对局性能优化方案.md)
+
+## 阶段 0：基线测量与压力用例
+- [ ] 新建铁幕大剧本压力用例，默认加载 `iron-curtain` 10.1，支持切换任意 10.x
+- [ ] 统计单步耗时、snapshot/view 大小、committed 字节、落盘量、客机 apply 耗时
+- [ ] 模拟单回合 1000 步与 15 回合长局（含 AI 连续行动）
+- [ ] profile 铁幕规则与专规热点并登记
+- [ ] 确认 `snapshot()` / `_capture_state()` 不含 undo_stack 与无界历史
+
+## 阶段 1：裁判批处理与历史分离
+- [ ] `MatchSession.execute_batch(seat, commands[])`：批内逐条规则执行/回执，批边界统一投影/落盘/广播
+- [ ] 批级回滚（批开始一次快照），失败不留半修改
+- [ ] 协议能力位 `batchCommit` + 批 `committed` 的 `seqFrom/seqTo/baseSeq`
+- [ ] `ClientSession` 接受连续序号区间；决策/战斗/待选/阶段边界强制 flush
+- [ ] 撤销栈保持上限并评估紧凑逆操作；历史字段确认有界
+- [ ] `MatchSession.pump_ai_batch(budget_ms)` 与 `DirectHost._pump_ai` 时间预算批处理
+- [ ] 按 profile 结果优化铁幕规则热点
+
+## 阶段 2：持久化与恢复改造
+- [ ] `NetMatchStore` 检查点 + 紧凑命令日志，滚动检查点保留 1–2 份并裁剪旧日志
+- [ ] `restore_from_snapshot` 共用恢复入口；检查点 + 有限日志重放 + 状态哈希校验
+- [ ] 网页房主检查点异步上报 `/relay/hoststate`（压缩检查点 + 有限尾部，上限 2–4MB）
+- [ ] 离线席位 `needs_resync`，重连发最新 welcome；中继队列/账本设上限
+
+## 阶段 3：视图增量与网络合并
+- [ ] HELLO `deltaView`；每席 `last_sent_seq/last_sent_view`
+- [ ] `viewPatch` 生成与异常回退全量
+- [ ] `ClientSession` 补丁应用 + `view_stamp` 校验；`ViewMirror.apply_delta()`
+- [ ] 发送端合并未发批次；决策/战斗/阶段/终局立即 flush
+- [ ] 客机 UI 节流刷新 10–15Hz，本席操作与边界立即刷新
+
+## 阶段 4：网页大厅与中继账本统一持久化
+- [ ] `relay_lobby.mjs` 增加 `snapshot()/restore(data)`
+- [ ] `relay_server.mjs` 合并 `relayRooms + lobby` 单一原子账本
+- [ ] 启动一致性对账与席位离线重置；单实例约束；共享黄金用例
+
+## 阶段 5A：网页房主刷新原房恢复
+- [ ] localStorage 保存房主身份并正常结束清理
+- [ ] 抽取 `restore_from_snapshot`
+- [ ] 刷新后原房原 key 接管中继房，客机续局重连验证
+
+## 阶段 5B/5C：后续规划
+- [ ] 中继协调 `hostEpoch` 裁判接管
+- [ ] Godot headless 裁判服务
+
+## 验收
+- [ ] 单回合 1000 步：committed 条数几十条级别
+- [ ] 15 回合长局：内存/日志/账本有界，客机帧耗时稳定
+- [ ] 长局重连、崩溃恢复、掉线队列、批边界 flush、旧客户端兼容通过
+- [ ] 全量既有联机回归通过
+
+## 本轮已落地（2027-01-01）
+- [x] `tests/test_net_stress_large.gd`：支持 `iron-curtain` 任意 10.x（默认 10.1），测单步耗时、消息字节、落盘字节、snapshot/view 大小
+- [x] 增量视图补丁：HELLO `deltaView`、每席基线、`viewPatch`、超大/撤回/错基线自动回退全量；`tests/test_net_delta_view.gd` 19/0
+- [x] 客机补丁浅拷贝应用 + `view_stamp` 校验 + 变化累计；`ViewMirror.apply_delta()`；app 接入
+- [x] `MatchSession.pump_ai_batch()` + `DirectHost._pump_ai` 时间预算批处理
+- [x] `NetMatchStore` 紧凑增量补丁日志（兼容旧格式）+ 持久日志句柄 + 数字归一回读
+- [x] 网页大厅+中继合并单一原子账本 `scs-ic-relay-rooms.json`、`snapshot()/restore()`、Node `tests/test_web_lobby_persist.mjs` 21/0
+- [x] 局部回归：`test_ic_net` 79/0、`test_net_overlay` 0 fails、`test_board_touch` 0、`test_net_direct_autoreconnect` 24/0、`test_net_phase_lock` 0、`test_net_repeated_reject_pending` 0、`test_ic_net_pve_combat_loss_cap` 3/0、`test_ic_pve_resume` 9/0、`test_net_backup_restore`、`test_web_lobby_persist` 21/0；10.1 100 步压测 5.20ms/步、日志 431B/步、平均消息 522 字符
+
+### 待继续（下一批）
+- [ ] `T_COMMAND_BATCH` 玩家批量事务与区间 seq
+- [ ] 滚动检查点裁剪、网页 `/relay/hoststate` 异步检查点
+- [ ] 离线席位 `needs_resync` 与中继队列上限
+- [ ] 客机 UI `_refresh()` 节流、发送端普适合并
+- [ ] 15 回合 / 5 万步长局压测与铁幕规则热点 profile
+- [ ] 网页房主刷新原房恢复（阶段 5A）与裁判接管（5B）

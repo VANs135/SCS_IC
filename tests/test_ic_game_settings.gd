@@ -41,9 +41,12 @@ func _run() -> void:
 	var old_scale := AppSettings.ui_scale
 	var old_vol := AppSettings.bgm_volume
 	var old_style := AppSettings.fill_style
+	var old_staff := AppSettings.staff_enabled
 	var tmp := "user://test_game_settings_settings.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
 	AppSettings.settings_path = tmp
+	# 参谋是测试中的可选功能：这测例按默认关（关=对局里不出现参谋入口）来验。
+	AppSettings.staff_enabled = false
 
 	app = load("res://main.tscn").instantiate()
 	app.work_id = "iron-curtain"
@@ -97,7 +100,8 @@ func _run() -> void:
 	check_true("settings: window opens", w != null and w.visible)
 	check("settings: backdrop passes clicks", w.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	check("settings: card takes clicks", w._card.mouse_filter, Control.MOUSE_FILTER_STOP)
-	check("settings: rows", w.row_titles(), ["全屏", "界面缩放", "音乐音量", "盘面填色"])
+	check("settings: rows", w.row_titles(),
+		["全屏", "界面缩放", "音乐音量", "盘面填色", "参谋（测试中）"])
 	check("settings: 全屏 button", w.fullscreen_button().text,
 		"开" if AppSettings.fullscreen else "关")
 	check("settings: three scale buttons", w._scale_buttons.size(), 3)
@@ -172,6 +176,21 @@ func _run() -> void:
 	w.fullscreen_button().pressed.emit()
 	check("fullscreen: toggled back", AppSettings.fullscreen, before_full)
 
+	# 参谋（测试中）：默认关 → 对局里根本没有参谋入口；在设置里打开当场生效，cfg 落盘。
+	check_true("staff: switch present", w.staff_button() != null)
+	check("staff: default off", AppSettings.staff_enabled, false)
+	check("staff: label off", w.staff_button().text, "关")
+	check("staff: dock gated off", app._staff_dock_available(), false)
+	w.staff_button().pressed.emit()
+	await process_frame
+	check("staff: switch on", AppSettings.staff_enabled, true)
+	check("staff: label follows", w.staff_button().text, "开")
+	check("staff: cfg written", _cfg_value("game", "staff_enabled"), true)
+	check_true("staff: marked as under test", "测试中" in w.staff_button().tooltip_text)
+	w.staff_button().pressed.emit()
+	check("staff: switch back off", AppSettings.staff_enabled, false)
+	check("staff: cfg written off", _cfg_value("game", "staff_enabled"), false)
+
 	# 恢复默认：全屏关、缩放 100%、音量回默认、填色回清晰。
 	w.fill_button("bold").pressed.emit()
 	w.scale_button(1.5).pressed.emit()
@@ -182,6 +201,7 @@ func _run() -> void:
 	check("reset: volume default", AppSettings.bgm_volume, AppSettings.DEFAULT_BGM_VOLUME)
 	check("reset: volume label", w._vol_label.text, "%d%%" % AppSettings.DEFAULT_BGM_VOLUME)
 	check("reset: fullscreen off", AppSettings.fullscreen, false)
+	check("reset: staff back off", AppSettings.staff_enabled, false)
 
 	# ================= 4) 收窗：完成 / 关闭 / Esc，都不改这一局
 	w.done_button().pressed.emit()
@@ -218,6 +238,7 @@ func _run() -> void:
 	AppSettings.ui_scale = old_scale
 	AppSettings.bgm_volume = old_vol
 	AppSettings.fill_style = old_style
+	AppSettings.staff_enabled = old_staff
 
 	print("TOTAL PASS=%d FAIL=%d" % [passes, fails])
 	quit(1 if fails > 0 else 0)

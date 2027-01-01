@@ -52,6 +52,10 @@ func _click(app, pos: Vector2) -> void:
 
 
 func _run() -> void:
+	# 参谋是测试中的可选功能、默认关：本测例验的是参谋立绘与浮窗的点击归属，
+	# 先把它打开（只改内存值，结尾还原，不动玩家真档）。
+	var old_staff := AppSettings.staff_enabled
+	AppSettings.staff_enabled = true
 	var app = load("res://main.tscn").instantiate()
 	app.work_id = "iron-curtain"
 	app.scenario_id = "10.4"
@@ -160,5 +164,6 @@ func _run() -> void:
 
 	app.queue_free()
 	await process_frame
+	AppSettings.staff_enabled = old_staff
 	print("IC STAFF OVERLAY  passes=%d  fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)

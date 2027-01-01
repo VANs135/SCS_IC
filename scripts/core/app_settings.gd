@@ -13,12 +13,16 @@ const DEFAULT_BGM_VOLUME := 70
 const FILL_STYLES := ["soft", "clear", "bold"]
 const FILL_STYLE_LABELS := {"soft": "柔和", "clear": "清晰", "bold": "浓显"}
 const FILL_STYLE_DEFAULT := "clear"
+## 对局内「作战参谋」开关。功能仍在测试中，默认关闭：关着时对局右下角不出现参谋立绘，
+## 也就没有任何拟案 / 托管入口；在设置里打开后当场出现，不用重开这一局。
+const DEFAULT_STAFF_ENABLED := false
 
 static var fullscreen := false
 static var ui_scale := 1.0
 ## 背景音乐音量（0–100）。设置页滑条修改，BgmPlayer 读取并映射成 dB。
 static var bgm_volume := DEFAULT_BGM_VOLUME
 static var fill_style := FILL_STYLE_DEFAULT
+static var staff_enabled := DEFAULT_STAFF_ENABLED
 
 
 static func load_settings() -> void:
@@ -26,6 +30,7 @@ static func load_settings() -> void:
 	ui_scale = 1.0
 	bgm_volume = DEFAULT_BGM_VOLUME
 	fill_style = FILL_STYLE_DEFAULT
+	staff_enabled = DEFAULT_STAFF_ENABLED
 	var cfg := ConfigFile.new()
 	if cfg.load(settings_path) != OK:
 		return
@@ -34,6 +39,7 @@ static func load_settings() -> void:
 	ui_scale = _nearest_scale(s)
 	bgm_volume = clampi(int(round(float(cfg.get_value("audio", "bgm_volume", DEFAULT_BGM_VOLUME)))), 0, 100)
 	fill_style = _known_fill_style(str(cfg.get_value("board", "fill_style", FILL_STYLE_DEFAULT)))
+	staff_enabled = bool(cfg.get_value("game", "staff_enabled", DEFAULT_STAFF_ENABLED))
 
 
 static func save_settings() -> void:
@@ -42,6 +48,7 @@ static func save_settings() -> void:
 	cfg.set_value("display", "ui_scale", ui_scale)
 	cfg.set_value("audio", "bgm_volume", bgm_volume)
 	cfg.set_value("board", "fill_style", fill_style)
+	cfg.set_value("game", "staff_enabled", staff_enabled)
 	cfg.save(settings_path)
 
 
@@ -65,11 +72,18 @@ static func set_fill_style(value: String) -> void:
 	save_settings()
 
 
+## 参谋（测试中）：开关即时生效，下一帧对局里的参谋立绘按新状态出现或收起。
+static func set_staff_enabled(value: bool) -> void:
+	staff_enabled = value
+	save_settings()
+
+
 static func reset() -> void:
 	fullscreen = false
 	ui_scale = 1.0
 	bgm_volume = DEFAULT_BGM_VOLUME
 	fill_style = FILL_STYLE_DEFAULT
+	staff_enabled = DEFAULT_STAFF_ENABLED
 	save_settings()
 
 

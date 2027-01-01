@@ -16,7 +16,7 @@ const C_LINE := Color(0.255, 0.395, 0.545)
 const C_SEG_ON := Color(0.075, 0.19, 0.32, 1.0)
 const C_SEG_OFF := Color(0.045, 0.055, 0.135, 1.0)
 
-const ROW_TITLES := ["全屏", "界面缩放", "音乐音量", "盘面填色"]
+const ROW_TITLES := ["全屏", "界面缩放", "音乐音量", "盘面填色", "参谋（测试中）"]
 
 var _built := false
 var _card: PanelContainer
@@ -24,6 +24,7 @@ var _close_button: Button
 var _full_btn: Button
 var _scale_buttons := {}
 var _fill_buttons := {}
+var _staff_btn: Button
 var _vol_slider: HSlider
 var _vol_label: Label
 var _reset_btn: Button
@@ -192,6 +193,17 @@ func _build() -> void:
 		_fill_buttons[style_key] = seg
 		fill_row.add_child(seg)
 
+	# 参谋：功能还在测试中，默认关闭。开着才有右下角参谋立绘（军情 / 拟案 / 托管），
+	# 关着时对局里连入口都不出现；在这一局里改完当场生效，不用退出去重开。
+	var staff_row := _row(root, "参谋（测试中）", 96)
+	_staff_btn = _seg("关", 52)
+	_staff_btn.name = "SettingsStaff"
+	_staff_btn.tooltip_text = "测试中 · 默认关闭；开启后右下角出现参谋立绘与托管入口，本局即时生效"
+	_staff_btn.pressed.connect(func() -> void:
+		AppSettings.set_staff_enabled(not AppSettings.staff_enabled)
+		_sync())
+	staff_row.add_child(_staff_btn)
+
 	var tail := HBoxContainer.new()
 	tail.add_theme_constant_override("separation", 6)
 	tail.alignment = BoxContainer.ALIGNMENT_END
@@ -214,7 +226,7 @@ func _build() -> void:
 
 
 ## 一行：左边固定宽的名字，右边控件靠右排。
-func _row(parent: Node, title: String) -> HBoxContainer:
+func _row(parent: Node, title: String, label_width := 60.0) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -222,7 +234,7 @@ func _row(parent: Node, title: String) -> HBoxContainer:
 	label.text = title
 	label.add_theme_font_size_override("font_size", 9.5)
 	label.add_theme_color_override("font_color", C_TEXT)
-	label.custom_minimum_size = Vector2(60, 0)
+	label.custom_minimum_size = Vector2(label_width, 0)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(label)
 	parent.add_child(row)
@@ -271,6 +283,9 @@ func _sync() -> void:
 		_paint_seg(_scale_buttons[key], absf(float(key) - AppSettings.ui_scale) < 0.01)
 	for key in _fill_buttons:
 		_paint_seg(_fill_buttons[key], str(key) == AppSettings.fill_style)
+	if _staff_btn != null:
+		_staff_btn.text = "开" if AppSettings.staff_enabled else "关"
+		_paint_seg(_staff_btn, AppSettings.staff_enabled)
 	if _vol_label != null:
 		_vol_label.text = "%d%%" % int(AppSettings.bgm_volume)
 	if _vol_slider != null:
@@ -342,6 +357,10 @@ func fill_button(key: String) -> Button:
 
 func volume_slider() -> HSlider:
 	return _vol_slider
+
+
+func staff_button() -> Button:
+	return _staff_btn
 
 
 func reset_button() -> Button:

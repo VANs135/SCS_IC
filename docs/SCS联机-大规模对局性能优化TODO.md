@@ -19,10 +19,10 @@
 - [ ] 按 profile 结果优化铁幕规则热点
 
 ## 阶段 2：持久化与恢复改造
-- [ ] `NetMatchStore` 检查点 + 紧凑命令日志，滚动检查点保留 1–2 份并裁剪旧日志
+- [x] `NetMatchStore` 检查点 + 紧凑命令日志，滚动检查点保留 1–2 份并裁剪旧日志
 - [ ] `restore_from_snapshot` 共用恢复入口；检查点 + 有限日志重放 + 状态哈希校验
 - [ ] 网页房主检查点异步上报 `/relay/hoststate`（压缩检查点 + 有限尾部，上限 2–4MB）
-- [ ] 离线席位 `needs_resync`，重连发最新 welcome；中继队列/账本设上限
+- [x] 离线席位 `needs_resync`，重连发最新 welcome；中继队列/账本设上限
 
 ## 阶段 3：视图增量与网络合并
 - [ ] HELLO `deltaView`；每席 `last_sent_seq/last_sent_view`
@@ -60,10 +60,15 @@
 - [x] 网页大厅+中继合并单一原子账本 `scs-ic-relay-rooms.json`、`snapshot()/restore()`、Node `tests/test_web_lobby_persist.mjs` 21/0
 - [x] 局部回归：`test_ic_net` 79/0、`test_net_overlay` 0 fails、`test_board_touch` 0、`test_net_direct_autoreconnect` 24/0、`test_net_phase_lock` 0、`test_net_repeated_reject_pending` 0、`test_ic_net_pve_combat_loss_cap` 3/0、`test_ic_pve_resume` 9/0、`test_net_backup_restore`、`test_web_lobby_persist` 21/0；10.1 100 步压测 5.20ms/步、日志 431B/步、平均消息 522 字符
 
+### 第二批已落地（2027-01-01）
+- [x] `NetMatchStore` 滚动检查点裁剪：写新检查点时只裁掉上一代检查点（`.prev`）已覆盖的日志，保留最近一段供回放；首代检查点区间不动，裁剪失败不影响检查点有效性；`tests/test_net_store_trim.gd` 19/0
+- [x] 离线席位 `needs_resync`：掉线超宽限后清增量基线、不再生成/下发该席 committed；重连 welcome 清标记重建基线；`DirectHost` 巡检见中继席位回线后主动补 resync welcome；`tests/test_net_offline_resync.gd` 17/0
+- [x] 中继队列上限：除条数上限 5000 外增加每方向 2MB 字符上限 `MAX_QUEUE_CHARS`，超限丢最旧保留最新；载入统一扣减/恢复记账；`tests/test_web_relay_queue_limit.mjs` 13/0
+- [x] 既有联机回归与压测：离线/检查点/中继队列/增量视图/直连重连/阶段锁定/网页中继内存裁判等用例通过
+
 ### 待继续（下一批）
 - [ ] `T_COMMAND_BATCH` 玩家批量事务与区间 seq
-- [ ] 滚动检查点裁剪、网页 `/relay/hoststate` 异步检查点
-- [ ] 离线席位 `needs_resync` 与中继队列上限
+- [ ] 网页 `/relay/hoststate` 异步检查点、`restore_from_snapshot` 共用入口
+- [ ] 网页房主刷新原房恢复（阶段 5A）与裁判接管（5B）
 - [ ] 客机 UI `_refresh()` 节流、发送端普适合并
 - [ ] 15 回合 / 5 万步长局压测与铁幕规则热点 profile
-- [ ] 网页房主刷新原房恢复（阶段 5A）与裁判接管（5B）

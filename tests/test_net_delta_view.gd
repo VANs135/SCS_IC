@@ -83,6 +83,8 @@ func _run() -> void:
 	c.seq = old_seq
 	c.view = old_view_b.duplicate(true)
 	c.side = str(s.seat_side("b"))
+	# 模拟 app 已在 welcome 后消费过全量变化，后续补丁才应计入增量变化集合。
+	c.consume_view_change()
 	c._apply_committed(msg_b)
 	check("应用补丁后客机序号推进", int(c.seq), old_seq + 1)
 	check("应用补丁后客机视图与裁判一致",

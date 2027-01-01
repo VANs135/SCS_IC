@@ -27,21 +27,21 @@
 - [x] 离线席位 `needs_resync`，重连发最新 welcome；中继队列/账本设上限
 
 ## 阶段 3：视图增量与网络合并
-- [ ] HELLO `deltaView`；每席 `last_sent_seq/last_sent_view`
-- [ ] `viewPatch` 生成与异常回退全量
-- [ ] `ClientSession` 补丁应用 + `view_stamp` 校验；`ViewMirror.apply_delta()`
+- [x] HELLO `deltaView`；每席 `last_sent_seq/last_sent_view`
+- [x] `viewPatch` 生成与异常回退全量
+- [x] `ClientSession` 补丁应用 + `view_stamp` 校验；`ViewMirror.apply_delta()`
 - [ ] 发送端合并未发批次；决策/战斗/阶段/终局立即 flush
-- [ ] 客机 UI 节流刷新 10–15Hz，本席操作与边界立即刷新
+- [x] 客机 UI 节流刷新 10–15Hz，本席操作与边界立即刷新
 
 ## 阶段 4：网页大厅与中继账本统一持久化
-- [ ] `relay_lobby.mjs` 增加 `snapshot()/restore(data)`
-- [ ] `relay_server.mjs` 合并 `relayRooms + lobby` 单一原子账本
-- [ ] 启动一致性对账与席位离线重置；单实例约束；共享黄金用例
+- [x] `relay_lobby.mjs` 增加 `snapshot()/restore(data)`
+- [x] `relay_server.mjs` 合并 `relayRooms + lobby` 单一原子账本
+- [x] 启动一致性对账与席位离线重置；单实例约束；共享黄金用例
 
 ## 阶段 5A：网页房主刷新原房恢复
-- [ ] localStorage 保存房主身份并正常结束清理
-- [ ] 抽取 `restore_from_snapshot`
-- [ ] 刷新后原房原 key 接管中继房，客机续局重连验证
+- [x] localStorage 保存房主身份并正常结束清理
+- [x] 抽取 `restore_from_snapshot`
+- [x] 刷新后原房原 key 接管中继房，客机续局重连验证
 
 ## 阶段 5B/5C：后续规划
 - [ ] 中继协调 `hostEpoch` 裁判接管
@@ -80,8 +80,12 @@
 - [x] `/relay/hoststate` GET 响应附带各客席在线快照 `peers/peerOnline`；续开房主据此在 `start_relay` 补建已认证伪连接并补发全量 welcome，客机无需先吃一次 NOT_JOINED
 - [x] 集成回归 `tests/test_net_web_host_resume.gd` 28/0（本地 8787 中继）：刷新前客机指令同步 → 检查点上报 → 取回续开 → 原房/原 key/原序号恢复 → 客机自动拿回 welcome、光标及续局凭证重入均通；`tests/test_web_relay_hoststate.mjs` 32/0
 
+### 第五批已落地（2027-01-01）
+- [x] 客机 UI `_refresh()` 节流：`_process` 帧循环中的网络局面变化按 `NET_UI_REFRESH_MS = 80ms`（约 12.5Hz）合并，挂起后补刷一次；本席操作回执、补同步 welcome、待选/插入/炮击边界、拒绝回执、终局与 `_net_reset_view_cache` 仍立即刷新；手动 `_net_poll()`（非 `_process` 路径）保持立即刷新兼容既有调用；`tests/test_net_ui_refresh_throttle.gd` 12/0
+- [x] 回归：`test_net_phase_lock`、`test_net_repeated_reject_pending`、`test_ic_net_undo`、`test_net_overlay`、`test_ic_airwar_ui` 187/0 均通过
+
 ### 待继续（下一批）
 - [ ] `T_COMMAND_BATCH` 玩家批量事务与区间 seq
 - [ ] 中继协调 `hostEpoch` 裁判接管（5B）
-- [ ] 客机 UI `_refresh()` 节流、发送端普适合并
+- [ ] 发送端未发批次合并（中继 outbox 已按条数/字符双上限合批，直连/网页待统一核对）
 - [ ] 15 回合 / 5 万步长局压测与铁幕规则热点 profile

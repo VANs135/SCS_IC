@@ -9,6 +9,9 @@ signal closed
 ## 任何一项改完都发一次，让盘面按新设置重画（填色档位改了要立刻看到差别）。
 signal changed
 
+## 音量改了要当场套到正在播的那只 BgmPlayer 上（和主菜单一样走 preload，不靠全局类缓存）。
+const BgmPlayerScript = preload("res://scripts/ui/bgm_player.gd")
+
 const C_TEXT := Color(0.93, 0.96, 1.0)
 const C_MUTED := Color(0.66, 0.75, 0.87)
 const C_AMBER := Color(0.52, 0.86, 1.0)
@@ -138,7 +141,8 @@ func _build() -> void:
 		_scale_buttons[scale_value] = seg
 		scale_row.add_child(seg)
 
-	# 音乐音量：局内没有背景音乐，这一项存的是主菜单那份音量，改完下次进主菜单就生效。
+	# 音乐音量：进局后主菜单那份背景音乐照常在播（主菜单节点不销毁），所以改完必须当场
+	# 套到那只播放器上；存的和主菜单设置页是同一份 AppSettings.bgm_volume。
 	var vol_row := _row(root, "音乐音量")
 	_vol_label = Label.new()
 	_vol_label.add_theme_font_size_override("font_size", 9)
@@ -178,6 +182,7 @@ func _build() -> void:
 	_vol_slider.value_changed.connect(func(v: float) -> void:
 		AppSettings.set_bgm_volume(v)
 		_vol_label.text = "%d%%" % int(AppSettings.bgm_volume)
+		BgmPlayerScript.volume_refresh()
 		changed.emit())
 	vol_row.add_child(_vol_slider)
 
@@ -290,6 +295,8 @@ func _sync() -> void:
 		_vol_label.text = "%d%%" % int(AppSettings.bgm_volume)
 	if _vol_slider != null:
 		_vol_slider.set_value_no_signal(float(AppSettings.bgm_volume))
+		# 开窗对齐 / 「恢复默认」后也把正在播的那只播放器刷成同一个音量。
+		BgmPlayerScript.volume_refresh()
 	changed.emit()
 	# 改界面缩放会换掉整屏的逻辑尺寸，窗得跟着重新贴回右上角，不然会跑到屏外。
 	if visible:

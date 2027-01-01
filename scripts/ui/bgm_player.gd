@@ -9,12 +9,25 @@ const EXTS := ["ogg", "mp3", "wav"]
 const FALLBACK_TRACKS := ["IC1.ogg", "IC2.ogg"]
 const SILENT_DB := -80.0
 
+## 当前挂在树上的那只播放器（主菜单建的那只）。进局后主菜单节点不销毁，音乐照常播，
+## 局内设置窗改音量时靠它把新音量当场套上去，不用各处去翻节点树。
+static var _active = null
+
 var player: AudioStreamPlayer
 var tracks: Array[String] = []
 var bag: Array[String] = []
 var current_track := ""
 var muted := false
 var _tracks_loaded := false
+
+
+func _enter_tree() -> void:
+	_active = self
+
+
+func _exit_tree() -> void:
+	if _active == self:
+		_active = null
 
 
 func _ready() -> void:
@@ -116,6 +129,13 @@ func apply_volume() -> void:
 	if player == null:
 		return
 	player.volume_db = volume_to_db(AppSettings.bgm_volume)
+
+
+## 设置改了音量后调这里：让正在播的那只播放器当场按 AppSettings.bgm_volume 出声。
+## 主菜单设置页和局内设置窗共用这一处；没有活着的播放器（无头测试等）就直接跳过。
+static func volume_refresh() -> void:
+	if _active != null and is_instance_valid(_active):
+		_active.apply_volume()
 
 
 static func volume_to_db(percent: float) -> float:

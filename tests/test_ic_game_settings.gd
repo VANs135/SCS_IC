@@ -160,7 +160,7 @@ func _run() -> void:
 		and absf(w.card_position().x + w.card_size().x - (svp.x - 14.0)) < 3.0)
 	w.scale_button(1.0).pressed.emit()
 
-	# 音乐音量：局内没有背景音乐，存的是主菜单那份，拖了要落盘。
+	# 音乐音量：进局后主菜单那份背景音乐照常在播，拖了要落盘（并即时刷到播放器，见 test_bgm.gd 第 6 节）。
 	w.volume_slider().value = 35.0
 	await process_frame
 	check("volume: applied", AppSettings.bgm_volume, 35)

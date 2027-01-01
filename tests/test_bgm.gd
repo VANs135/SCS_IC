@@ -168,6 +168,36 @@ func _run() -> void:
 	check("settings: saved file readable", cfg2.load(tmp), OK)
 	check("settings: slider value persisted", int(cfg2.get_value("audio", "bgm_volume", -1)), 35)
 
+	# 6) 局内设置窗：进局后主菜单那只 BgmPlayer 还在放，拖滑条要当场跟着变，
+	#    不能等这一曲放完/回主菜单才生效（原先局内窗只写 AppSettings，不刷播放器）。
+	var gw = load("res://scripts/ui/game_settings_window.gd").new()
+	root.add_child(gw)
+	await process_frame
+	gw.open()
+	await process_frame
+	await process_frame
+	check("ingame: slider opens at saved volume", gw.volume_slider().value, 35.0)
+	gw.volume_slider().value = 20.0
+	await process_frame
+	check("ingame: slider writes AppSettings", AppSettings.bgm_volume, 20)
+	check("ingame: label follows", gw._vol_label.text, "20%")
+	if bplayer != null and bplayer.player != null:
+		check_true("ingame: live BGM player volume follows at once",
+			absf(bplayer.player.volume_db - linear_to_db(0.20)) < 0.01)
+	gw.volume_slider().value = 0.0
+	await process_frame
+	if bplayer != null and bplayer.player != null:
+		check_true("ingame: 0% silences the live BGM player", bplayer.player.volume_db <= -79.0)
+	gw.reset_button().pressed.emit()
+	await process_frame
+	check("ingame: reset restores default 70", AppSettings.bgm_volume, 70)
+	if bplayer != null and bplayer.player != null:
+		check_true("ingame: reset re-applies volume to live BGM player",
+			absf(bplayer.player.volume_db - linear_to_db(0.70)) < 0.01)
+	root.remove_child(gw)
+	gw.queue_free()
+	await process_frame
+
 	# 清理
 	root.remove_child(home)
 	home.queue_free()

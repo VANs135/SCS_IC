@@ -6061,6 +6061,8 @@ func _on_back_to_menu() -> void:
 	page_root.visible = true
 	_dim.visible = true
 	_bg.visible = true
+	# 回菜单按当前设置再对齐一次音量：局内设置窗改完已即时生效，这里兜底不留旧音量。
+	_apply_bgm_volume()
 	page = "main"
 	mode_name = ""
 	fixed_local_side = ""

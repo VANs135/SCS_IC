@@ -172,7 +172,21 @@ static func sections(state) -> Array:
 	if not rule_lines.is_empty():
 		out.append({"title": "判定口径", "items": rule_lines})
 
+	# 内置 NotoSansSC 缺 Latin Extended-A 的 ł（如 Wrocław），安卓上会缺字/乱码：
+	# 显示层统一换成 ASCII l，只改呈现文本，不改规则/剧本数据。
+	for sec in out:
+		if not (sec is Dictionary):
+			continue
+		var items = sec.get("items", [])
+		if items is Array:
+			for i in items.size():
+				if items[i] is String:
+					items[i] = _safe_glyphs(str(items[i]))
 	return out
+
+
+static func _safe_glyphs(text: String) -> String:
+	return text.replace("ł", "l").replace("Ł", "L")
 
 
 static func _live_score(live: Dictionary) -> String:

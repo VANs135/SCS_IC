@@ -149,6 +149,27 @@ func _test_city_points_live() -> void:
 	check_true("10.1 live: Poznań +1 detail", text.contains("Poznań +1"))
 
 
+func _test_city_name_glyph_fallback() -> void:
+	# 内置 NotoSansSC 缺 ł（Wrocław），安卓上会缺字/乱码；胜利窗与结算摘要改显 Wroclaw。
+	for sid in ["10.6", "10.8"]:
+		var gs := _load(sid)
+		var all_text := ""
+		for sec in VictoryDetails.sections(gs):
+			if sec is Dictionary and sec.get("items", []) is Array:
+				all_text += "\n".join(sec.get("items", []))
+		check_true(sid + " 胜利窗 Wroclaw 无缺字",
+			all_text.contains("Wroclaw") and not all_text.contains("Wrocław"))
+		var placed := _put_side_units(gs, "nato", ["30.0"])
+		check(sid + " placed NATO on 30.0", placed.size(), 1)
+		var status := _status_text(gs)
+		check_true(sid + " 当前局面明细 Wroclaw +1",
+			status.contains("Wroclaw +1") and not status.contains("Wrocław"))
+		gs.game_over = true
+		var summary: String = gs.vp_summary()
+		check_true(sid + " 结算摘要无 Wrocław",
+			summary.contains("Wroclaw +1") and not summary.contains("Wrocław"))
+
+
 func _init() -> void:
 	call_deferred("_run")
 
@@ -158,5 +179,6 @@ func _run() -> void:
 	_test_game_over_summary_glyphs()
 	_test_city_points_live()
 	_test_city_points_condition_and_denominator()
+	_test_city_name_glyph_fallback()
 	print("IC VICTORY WINDOW  passes=%d  fails=%d" % [passes, fails])
 	quit(0 if fails == 0 else 1)

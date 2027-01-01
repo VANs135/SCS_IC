@@ -7118,9 +7118,10 @@ func vp_summary() -> String:
 	return _summary_glyphs(text)
 
 
-## 作品 details 里的 ✔/✘ 不在自带字体（NotoSansSC）里，战报摘要改显同义的 ✓/×。
+## 作品 details 里的 ✔/✘ 与 ł（Wrocław）不在自带字体（NotoSansSC）里，
+## 战报摘要改显同义的 ✓/× 与 ASCII l。
 func _summary_glyphs(s: String) -> String:
-	return s.replace("✔", "✓").replace("✘", "×")
+	return s.replace("✔", "✓").replace("✘", "×").replace("ł", "l").replace("Ł", "L")
 
 
 # ---------------------------------------------------------------- 1.1 / 1.8 rolls

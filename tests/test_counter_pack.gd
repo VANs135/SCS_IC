@@ -44,6 +44,41 @@ func _units_image_names(dir_name: String) -> Dictionary:
 	return out
 
 
+func _marker_image_names(dir_name: String) -> Dictionary:
+	var out := {}
+	var path := "res://data/works/%s/markers.json" % dir_name
+	if not FileAccess.file_exists(path):
+		return out
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not (data is Dictionary):
+		return out
+	for piece in data.get("pieces", []):
+		if not (piece is Dictionary):
+			continue
+		var raw_names: Array = []
+		for key in ["image", "back_image", "overlay_image"]:
+			var raw = piece.get(key, null)
+			if raw != null:
+				raw_names.append(raw)
+		var faces = piece.get("faces", {})
+		if faces is Dictionary:
+			for fk in faces:
+				raw_names.append(faces[fk])
+		for list_key in ["layers", "variants"]:
+			var arr = piece.get(list_key, [])
+			if arr is Array:
+				for item in arr:
+					raw_names.append(item)
+		for raw in raw_names:
+			if raw == null:
+				continue
+			var source := str(raw)
+			if source == "" or source.begins_with("res://"):
+				continue
+			out[source.get_file().get_basename()] = true
+	return out
+
+
 func _run() -> void:
 	var root := DirAccess.open("res://data/works")
 	for dir_name in root.get_directories():
@@ -67,6 +102,16 @@ func _run() -> void:
 		check("%s 整包覆盖 %d 张算子图" % [wid, need.size()], missing.size(), 0)
 		if not missing.is_empty():
 			print("      缺: ", ", ".join(missing.slice(0, 12)))
+		var marker_need := _marker_image_names(str(dir_name))
+		if not marker_need.is_empty():
+			var marker_missing: Array = []
+			for name in marker_need:
+				if not items.has(name):
+					marker_missing.append(str(name))
+			check("%s 整包覆盖 %d 张标记图" % [wid, marker_need.size()],
+				marker_missing.size(), 0)
+			if not marker_missing.is_empty():
+				print("      缺标记: ", ", ".join(marker_missing.slice(0, 12)))
 		# 抽样解码：整包里的字节必须还是能解开的 PNG，尺寸非零。
 		var sample: Array = items.keys().slice(0, 3)
 		var ok := true

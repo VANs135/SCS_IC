@@ -100,4 +100,29 @@ func _names(dir_name: String) -> Array:
 			if source == "" or source.begins_with("res://"):
 				continue
 			out[source.get_file().get_basename()] = true
+	var markup := FileAccess.get_file_as_string(WORKS_ROOT + "/" + dir_name + "/markers.json")
+	var mdata = JSON.parse_string(markup)
+	if mdata is Dictionary:
+		for piece in mdata.get("pieces", []):
+			if not (piece is Dictionary):
+				continue
+			var raws: Array = []
+			for key in ["image", "back_image", "overlay_image"]:
+				raws.append(piece.get(key, null))
+			var faces = piece.get("faces", {})
+			if faces is Dictionary:
+				for fk in faces:
+					raws.append(faces[fk])
+			for list_key in ["layers", "variants"]:
+				var arr = piece.get(list_key, [])
+				if arr is Array:
+					for item in arr:
+						raws.append(item)
+			for mraw in raws:
+				if mraw == null:
+					continue
+				var msource := str(mraw)
+				if msource == "" or msource.begins_with("res://"):
+					continue
+				out[msource.get_file().get_basename()] = true
 	return out.keys()

@@ -5985,11 +5985,17 @@ func _load_counters() -> Dictionary:
 				for piece in mdata.get("pieces", []):
 					if not (piece is Dictionary):
 						continue
-					var raws: Array = [piece.get("image", null), piece.get("back_image", null)]
+					var raws: Array = [piece.get("image", null), piece.get("back_image", null),
+						piece.get("overlay_image", null)]
 					var faces = piece.get("faces", {})
 					if faces is Dictionary:
 						for fk in faces:
 							raws.append(faces[fk])
+					for list_key in ["layers", "variants"]:
+						var arr = piece.get(list_key, [])
+						if arr is Array:
+							for item in arr:
+								raws.append(item)
 					for raw in raws:
 						if raw == null:
 							continue
@@ -6047,7 +6053,11 @@ func _scan_counters(dir_path: String, need: Dictionary, out: Dictionary) -> void
 	var dir := DirAccess.open(dir_path)
 	if dir == null:
 		return
-	for f in dir.get_files():
+	# 导出包（Android/Web）的 DirAccess 列到的是 .png.import，复原文件名后再匹配加载。
+	for raw_f in dir.get_files():
+		var f := str(raw_f)
+		if f.ends_with(".png.import"):
+			f = f.trim_suffix(".import")
 		if not f.ends_with(".png") or not need.has(f):
 			continue
 		var cname := f.get_basename()

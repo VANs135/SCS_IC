@@ -23,7 +23,7 @@
 - [x] `restore_from_snapshot` 共用恢复入口（本地 `resume` 与网页房主检查点共用）；空快照/内容清单不一致明确拒绝
 - [ ] 状态哈希校验与有限尾部重放校验
 - [x] 网页房主检查点异步上报 `/relay/hoststate`（压缩快照文本上限 2MB，节流 2s 仅变化时上报，失败退避不阻塞消息）
-- [ ] 网页房主刷新原房恢复（阶段 5A）：localStorage 身份保存/清理与启动自动续开
+- [x] 网页房主刷新原房恢复（阶段 5A）：localStorage 身份保存/清理、启动自动取回检查点续开、在线客席自动补 welcome 重绑
 - [x] 离线席位 `needs_resync`，重连发最新 welcome；中继队列/账本设上限
 
 ## 阶段 3：视图增量与网络合并
@@ -75,8 +75,13 @@
 - [x] `DirectMatch.resume_relay_host(host_doc, tree, origin)`：用检查点恢复会话并以原身份续开中继房主
 - [x] 回归：`test_web_relay_queue_limit` 13/0、`test_web_lobby_persist` 21/0、`test_net_web_inmemory` 21/0、`test_net_offline_resync` 17/0、`test_net_store_trim` 19/0、`test_net_delta_view` 19/0、`test_ic_net` 79/0、`test_ic_pve_resume` 通过
 
+### 第四批已落地（2027-01-01）
+- [x] 网页房主刷新原房恢复（阶段 5A）：`DirectMatch.save_web_host_identity/load_web_host_identity/clear_web_host_identity`（localStorage 保存房间/双 key/matchId/席位，`_close_direct` 正常结束清理）；`DirectMatch.RelayHostResume` 异步 GET `/relay/hoststate`；`home` 启动自动恢复并切回网页联机页，失效码清理本地身份
+- [x] `/relay/hoststate` GET 响应附带各客席在线快照 `peers/peerOnline`；续开房主据此在 `start_relay` 补建已认证伪连接并补发全量 welcome，客机无需先吃一次 NOT_JOINED
+- [x] 集成回归 `tests/test_net_web_host_resume.gd` 28/0（本地 8787 中继）：刷新前客机指令同步 → 检查点上报 → 取回续开 → 原房/原 key/原序号恢复 → 客机自动拿回 welcome、光标及续局凭证重入均通；`tests/test_web_relay_hoststate.mjs` 32/0
+
 ### 待继续（下一批）
 - [ ] `T_COMMAND_BATCH` 玩家批量事务与区间 seq
-- [ ] 网页房主刷新原房恢复（阶段 5A：localStorage 身份保存/清理 + 启动读检查点续开）与裁判接管（5B）
+- [ ] 中继协调 `hostEpoch` 裁判接管（5B）
 - [ ] 客机 UI `_refresh()` 节流、发送端普适合并
 - [ ] 15 回合 / 5 万步长局压测与铁幕规则热点 profile

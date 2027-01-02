@@ -369,6 +369,12 @@ func _step_move() -> bool:
 		var start := str(state.unit_state[uid].get("hex", ""))
 		if start == "":
 			continue
+		# 先取走法场：没有可达格（已停下 / 0 脚程 / 规则禁动）就跳过，不再算目标权重
+		# 与逐格评分。整堆连续调度时同一批堆员会被每一步重扫到，这些空转曾占单拍大半。
+		var field := _walk_cached(uid)
+		var reach: Dictionary = field.get("dist", {})
+		if reach.is_empty():
+			continue
 		var disperse: bool = int(occupied.get(start, 0)) > 1 and state.stack_room_at(start, side, [uid]) == 0
 		if uid in staff_reserved and not disperse:
 			continue
@@ -434,10 +440,6 @@ func _step_move() -> bool:
 			if cross_goal != "" and state.hexes.has(cross_goal):
 				goal = cross_goal
 				goal_d = HexGrid.distance(start, goal)
-		var field := _walk_cached(uid)
-		var reach: Dictionary = field.get("dist", {})
-		if reach.is_empty():
-			continue
 		# Run-Up 逐堆调度：胜利路径上的每一格都是目标，原来挑最近格会让同一枚
 		# 一格一顿地爬完整张图（在线 PVE 每格一拍广播，观感就是北约 AI 卡死）。
 		# Run-Up 内改挑“本步脚程内够得着的高权目标、同级取最远”，一次走到位。

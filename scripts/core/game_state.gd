@@ -6723,6 +6723,11 @@ func supply_map(side: String) -> Dictionary:
 		var custom: Dictionary = profile.supply_map_for(self, side)
 		if not custom.is_empty() or profile.has_unit_supply_override():
 			return custom
+		# 本作/本剧本不用 SCS 补给规则时（IC 1.2d：1945 之后的场次整段无视 12.0–12.2），
+		# 不存在通补/断补概念，直接给空表：整图 BFS 一次要 0.3–0.4 s，别为没有的规则付这笔。
+		# 空表在 AI 侧 `in_supply()` 里就等价「全通补、不罚」，补给图层也不会铺色。
+		if profile.has_method("uses_supply_trace") and not profile.uses_supply_trace(side):
+			return {}
 	# 补给网一次 BFS 在 11k 格地图上要几百毫秒；同一个状态版本里补给阶段、
 	# 补给图层和逐单位判定会反复问同一答案，缓存起来。版本号兜底，任何
 	# 状态变化都不会拿到旧图。
@@ -6734,11 +6739,26 @@ func supply_map(side: String) -> Dictionary:
 	var enemy := other_side(side)
 	var ezoc := zoc_hexes(enemy)
 	var zoc_blocks := series == null or series.zoc_blocks_supply()
+	# 逐格问 `enemy_units_at()`/`hex_units_side()` 会走 `hex_units()`——那是全表扫单位，
+	# 大图上这一条就是整次 BFS 的八成开销（约 2000 格 × 3 次 × 全部单位）。先扫一遍单位
+	# 建占格计数表，循环里只查字典，口径与那两个函数一致。
+	var friend_occ := {}
+	var enemy_occ := {}
+	for uid in unit_state:
+		if not is_alive(uid):
+			continue
+		var uhx := str(unit_state[uid].get("hex", ""))
+		if uhx == "":
+			continue
+		if unit_side(str(uid)) == side:
+			friend_occ[uhx] = int(friend_occ.get(uhx, 0)) + 1
+		else:
+			enemy_occ[uhx] = int(enemy_occ.get(uhx, 0)) + 1
 	var reachable := {}
 	var queue: Array = []
 	for s in sources:
-		if hexes.has(s) and enemy_units_at(s, side).is_empty() \
-				and (not zoc_blocks or not ezoc.has(s) or not hex_units_side(s, side).is_empty()):
+		if hexes.has(s) and int(enemy_occ.get(s, 0)) == 0 \
+				and (not zoc_blocks or not ezoc.has(s) or int(friend_occ.get(s, 0)) > 0):
 			reachable[s] = true
 			queue.append(s)
 	while not queue.is_empty():
@@ -6746,9 +6766,9 @@ func supply_map(side: String) -> Dictionary:
 		for nb in _nb_list.get(cur, []):
 			if reachable.has(nb) or not hexes.has(nb):
 				continue
-			if not enemy_units_at(nb, side).is_empty():
+			if int(enemy_occ.get(nb, 0)) > 0:
 				continue
-			if zoc_blocks and ezoc.has(nb) and hex_units_side(nb, side).is_empty():
+			if zoc_blocks and ezoc.has(nb) and int(friend_occ.get(nb, 0)) == 0:
 				continue
 			if not can_enter_for_zoc("", cur, nb, side):
 				continue

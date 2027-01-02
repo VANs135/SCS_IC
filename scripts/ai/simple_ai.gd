@@ -34,8 +34,11 @@ var _barrage_lock := ""
 var defer_moves := false
 var _runup_fast := false
 var last_move_uid := ""
-## Run-Up 整堆调度每拍最多走几枚，避免在线 PVE 一帧里算完整堆造成假卡死。
+## Run-Up 整堆调度每拍最多走几枚、且每拍最多占用主线程多少毫秒。
+## 一拍里连算多枚时单拍会叠到 0.4–0.6 s（单枚 `_step_move` 就要 60–190 ms）；
+## 首枚无论如何都走，之后超出预算就把剩下的堆员留给下一拍。
 const RUNUP_MOVE_UNITS_PER_BEAT := 4
+const RUNUP_BEAT_BUDGET_MS := 24
 var pending_move: Dictionary = {}
 var pending_combat: Dictionary = {}
 ## 编制级 AI：非空时只操作这些单位；空字典 = 原有的整方 AI。
@@ -344,17 +347,27 @@ func _runup_move_stack(mod, hx: String) -> bool:
 	var ids := _runup_stack_ids(mod, hx)
 	if ids.is_empty():
 		return false
+	# 已经在本次/本阶段停下（MP 记满）或被规则禁动的堆员不进候选：`_rb` 判定与
+	# `move_unit` 的入口检查同口径，有缓存。不过滤的话每一步重扫队列都会先撞上
+	# 一串走不动的堆员，逐个算目标权重（单拍 0.4–0.5 s 的卡顿来源）。
+	var pending: Array = []
+	for raw in ids:
+		if _rb(str(raw)) == "":
+			pending.append(raw)
+	if pending.is_empty():
+		return false
 	var keep: Dictionary = unit_scope.duplicate()
-	var pending: Array = ids.duplicate()
 	var saved_defer := defer_moves
 	defer_moves = false
 	_runup_fast = true
+	var t_beat := Time.get_ticks_msec()
 	var moved_any := false
 	# 每一枚本堆单位只走一次（走到本步选定的最远可达目标）；同堆单位全部动过后
-	# 由 6.0f 停下并进入续掷骰。每拍最多处理 RUNUP_MOVE_UNITS_PER_BEAT 枚，
-	# 避免整堆一次算完把房主浏览器/盘面单帧卡住；已走的先记为停下，不重复算。
-	var limit := mini(ids.size(), RUNUP_MOVE_UNITS_PER_BEAT)
+	# 由 6.0f 停下并进入续掷骰。每拍最多 RUNUP_MOVE_UNITS_PER_BEAT 枚、且超过
+	# RUNUP_BEAT_BUDGET_MS 就收手，避免单拍把盘面顶住；已走的先记为停下，不重复算。
+	var limit := mini(pending.size(), RUNUP_MOVE_UNITS_PER_BEAT)
 	var moved_n := 0
+	var capped := false
 	for i in limit:
 		set_unit_scope(pending)
 		_queue_phase = -1
@@ -370,7 +383,11 @@ func _runup_move_stack(mod, hx: String) -> bool:
 			state.finish_move([last_move_uid])
 		if pending.is_empty():
 			break
-	var capped := pending.size() > 0 and moved_n >= limit and limit < ids.size()
+		if Time.get_ticks_msec() - t_beat >= RUNUP_BEAT_BUDGET_MS:
+			capped = true
+			break
+	if not capped and not pending.is_empty() and moved_n >= limit:
+		capped = true
 	_runup_fast = false
 	defer_moves = saved_defer
 	set_unit_scope(keep.keys())

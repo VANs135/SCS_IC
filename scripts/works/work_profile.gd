@@ -449,6 +449,12 @@ func supply_sources_with_state(hexes: Dictionary, side: String, _state) -> Array
 	return supply_sources(hexes, side)
 
 
+## 是否按补给迹线判断补/生成补给图。作品或剧本不用 SCS 补给规则（12.0–12.2）时置
+## false，core 的 supply_map() 就直接给空表、不跑整图 BFS，AI 侧按「全通补」处理。
+func uses_supply_trace(_side: String = "") -> bool:
+	return true
+
+
 ## Can the core judge trace supply for this side yet? true = yes, judge normally;
 ## false = treat every unit as supplied (use it while a work has no calibrated
 ## entry areas/DZ, so a half-built data set does not mark the whole army OOS).

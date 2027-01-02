@@ -2337,6 +2337,13 @@ func supply_rules_ready(_side: String = "") -> bool:
 	return false
 
 
+## 1.2d：初期纪元之后的场次完全不用 SCS 12.0–12.2，没有通补/断补这回事，整图补给迹线
+## 一次 0.3–0.4 s 纯属白算，冷战各场次直接关掉（AI 视为全通补）。
+## 只有初期纪元（era_split 之前的两场开局）按 4.3h 的简版迹线在战斗瞬间算 DRM，保留迹线。
+func uses_supply_trace(_side: String = "") -> bool:
+	return era() <= era_split()
+
+
 ## 4.3h：双方各自沿自己的友善地图边缘格补给（NATO 西缘 B=35；WP 东缘 = 最东的边缘列）。
 ## 东缘按格邻接表判：东邻（nb[0]，地图 A 行自下而上 / B 列自东向西安放）不在图上才算边缘格，
 ## 且只取 B<=1 的边列——live 的 00 半格列入库（如 30.0 Wrocław）后，偶数行 B=0 是东缘、

@@ -132,5 +132,19 @@ func _initialize() -> void:
 	var bump_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	check_true("20 次状态变化重算 < 1200ms（实测 %.1fms）" % bump_ms, bump_ms < 1200.0)
 
+	# 7) 1.2d：初期纪元的场次才按 4.3h 算迹线；冷战各场次根本不用补给规则，
+	#    supply_map 必须直接给空表（AI 侧按全通补处理），不许白跑整图 BFS。
+	check_true("初期纪元剧本 %s 开迹线" % SCEN, prof.uses_supply_trace("nato"))
+	var cold := GameState.new()
+	check_true("载入冷战剧本 10.5", cold.load_work(WORK_ID, "10.5"))
+	check("10.5 不用补给迹线", cold.profile.uses_supply_trace("nato"), false)
+	t0 = Time.get_ticks_usec()
+	var cold_map: Dictionary = cold.supply_map("nato")
+	var cold_map_ms := (Time.get_ticks_usec() - t0) / 1000.0
+	check("10.5 supply_map 为空表", cold_map.size(), 0)
+	check_true("10.5 supply_map 不跑全图 BFS（%.1fms < 20ms）" % cold_map_ms, cold_map_ms < 20.0)
+	var cold_map_wp: Dictionary = cold.supply_map("wp")
+	check("10.5 wp 侧同样空表", cold_map_wp.size(), 0)
+
 	print("TOTAL ", passes + fails, "  PASS ", passes, "  FAIL ", fails)
 	quit(0 if fails == 0 else 1)
